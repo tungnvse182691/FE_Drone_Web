@@ -258,7 +258,9 @@ test('source lock guards, pointer-drag stability, compact bottom bar, and unifie
   assert.match(mapSrc, /data-testid="confirm-interactive-width-btn"/)
   assert.match(mapSrc, /data-testid="cancel-interactive-width-btn"/)
   assert.match(mapSrc, /data-testid="finish-interactive-width-btn"/)
-  assert.match(mapSrc, /data-testid="confirm-exit-width-bar"/)
+  assert.match(mapSrc, /<AppDialog\s+open=\{widthEdit\.confirmExitOpen\}/)
+  assert.match(mapSrc, /onClick=\{widthEdit\.confirmApplyAndFinish\}/)
+  assert.match(mapSrc, /onClick=\{widthEdit\.confirmDiscardAndFinish\}/)
 
   // Draft save payload uses edited form.widths rather than stale fileDraft.widthProfile
   assert.match(draftWfSrc, /form\.widths\.trim\(\)\s*\?\s*rows\(form\.widths,\s*3\)/)

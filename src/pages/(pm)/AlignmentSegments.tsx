@@ -213,7 +213,11 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
     !draftWorkflow.form.reason.trim() ? 'lý do thay đổi' : ''
   ].filter(Boolean)
 
-  const routeAction = (geometryRead.currentRoutes || []).length > 0 && <select aria-label="Tuyến hiện hành từ máy chủ" value={(geometryRead.currentRoutes || []).some(route => route.roadSectionId === geometryRead.roadReference && route.currentVersionId === geometryRead.versionReference) ? `${geometryRead.roadReference}:${geometryRead.versionReference}` : ''} disabled={geometryRead.contextLoading || draftWorkflow.busy || segmentWorkflow.busy || !!segmentWorkflow.held} onChange={event => { const route = geometryRead.currentRoutes.find(route => `${route.roadSectionId}:${route.currentVersionId}` === event.target.value); if (route) geometryRead.openGeometry(route.roadSectionId, route.currentVersionId) }} className={alignmentControl}>
+  const canImportRoute = !isSupervisor && !contentLocked && !geometryRead.draftId &&
+    !importState.hasUnverifiedFile && currentCoords.length === 0 && !draftWorkflow.busy && !draftWorkflow.pending
+  const viewingCurrentRoute = geometryRead.currentRoutes.some(route =>
+    route.roadSectionId === geometryRead.roadReference && route.currentVersionId === geometryRead.versionReference)
+  const routeAction = (geometryRead.currentRoutes.length > 1 || (geometryRead.currentRoutes.length === 1 && !viewingCurrentRoute)) && <select aria-label="Tuyến hiện hành từ máy chủ" value={viewingCurrentRoute ? `${geometryRead.roadReference}:${geometryRead.versionReference}` : ''} disabled={geometryRead.contextLoading || draftWorkflow.busy || segmentWorkflow.busy || !!segmentWorkflow.held} onChange={event => { const route = geometryRead.currentRoutes.find(route => `${route.roadSectionId}:${route.currentVersionId}` === event.target.value); if (route) geometryRead.openGeometry(route.roadSectionId, route.currentVersionId) }} className={alignmentControl}>
       <option value="">{geometryRead.roadReference ? geometryRead.geometry?.isCurrent === false ? 'Đang xem phiên bản tuyến lịch sử' : 'Đang xem phiên bản tuyến khác' : 'Chọn tuyến hiện hành để xem'}</option>
       {geometryRead.currentRoutes.map(route => <option key={route.roadSectionId} value={`${route.roadSectionId}:${route.currentVersionId}`}>{route.name?.trim() ? route.name : 'Chưa có thông tin tên'}</option>)}
     </select>
@@ -472,8 +476,12 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
         branchesCount={branchesCount}
         currentCoords={currentCoords}
         isSupervisor={isSupervisor}
-        onOpenImportModal={() => { if (!contentLocked) importState.setIsImportModalOpen(true) }}
-        onDiscardImport={contentLocked ? undefined : discardImport}
+        onOpenImportModal={canImportRoute ? () => importState.setIsImportModalOpen(true) : undefined}
+        onDiscardImport={contentLocked || !discardImport ? undefined : () => {
+          if (!discardImport()) return
+          widthEdit.resetWidthEdit()
+          setSurveyWidthError('')
+        }}
         onSubmitAlignment={handleSubmitAlignment}
         onLockAlignment={draftWorkflow.openConfirm}
         commandBusy={draftWorkflow.busy || submissionWorkflow.busy}
@@ -592,7 +600,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           onOpenAddBranchModal={() => setIsAddBranchModalOpen(true)}
           onDeleteBranch={handleDeleteBranch}
           onClearAllSegments={() => { segmentsState.handleClearAllSegments(); markWidthDraft() }}
-          onOpenImportModal={() => { if (!contentLocked) importState.setIsImportModalOpen(true) }}
           mainlineLengthKm={importedLengthKm}
           alignmentStatus={submitted ? 'SUBMITTED' : alignmentStatus}
           isSupervisor={isSupervisor}

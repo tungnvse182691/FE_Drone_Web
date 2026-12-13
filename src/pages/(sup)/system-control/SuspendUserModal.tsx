@@ -71,7 +71,7 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
           <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-[var(--danger)] space-y-1">
             <div className="font-bold flex items-center gap-1.5">
               <Lock className="w-4 h-4" />
-              {action === 'ACTIVE' ? 'Khôi phục trạng thái tài khoản (API-239):' : 'Quy trình thu hồi token trên CSDL Backend (API-239):'}
+              {action === 'ACTIVE' ? 'Khôi phục tài khoản' : 'Thu hồi quyền truy cập'}
             </div>
             <p className="text-[11px] leading-relaxed text-[var(--foreground)]">
               {action === 'ACTIVE' ? 'Trạng thái sẽ chuyển thành ACTIVE. Tài khoản cần đăng nhập lại; lịch sử và phân công dự án được giữ nguyên.' : 'Trạng thái sẽ chuyển thành SUSPENDED trên Backend. Các phiên làm việc bị thu hồi; lịch sử thao tác và phân công được giữ nguyên.'}

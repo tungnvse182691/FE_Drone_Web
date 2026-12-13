@@ -28,7 +28,6 @@ import {
 } from '../ui/sidebar'
 import {
   getNavGroups,
-  isDirectPathActive,
   isSubItemActive,
 } from '../../config/navigation'
 
@@ -55,7 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ onCloseMobile }) =>
   const isCollapsed = state === 'collapsed' && !isMobile
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
-    projects: true,
+    dashboard: true,
     surveys: true,
     construction: true,
     approval: true,
@@ -147,7 +146,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ onCloseMobile }) =>
                   const GroupIcon = group.icon
 
                   if (group.directPath) {
-                    const directActive = isDirectPathActive(effectivePath, group.directPath)
+                    const directActive = isSubItemActive(effectivePath, { id: group.id, path: group.directPath })
                     return (
                       <SidebarMenuItem key={group.id}>
                         <SidebarMenuButton

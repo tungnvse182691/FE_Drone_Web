@@ -116,7 +116,7 @@ export const ProfilePage: React.FC = () => {
         displayName: updated.displayName
       } as any)
 
-      triggerNotice('success', `Đã cập nhật Họ và tên thành [${updated.displayName}] trên CSDL thành công!`)
+      triggerNotice('success', `Đã cập nhật họ và tên thành ${updated.displayName}.`)
     } catch (err: any) {
       console.error('Lỗi khi cập nhật profile:', err)
       const data = err?.response?.data
@@ -333,7 +333,7 @@ export const ProfilePage: React.FC = () => {
                 </div>
               ) : (
                 <div className="p-4 rounded-lg border border-dashed border-[var(--border)] text-center text-xs text-[var(--text-muted)] bg-[var(--surface-muted)]/50">
-                  Tài khoản hiện chưa được phân công quản lý dự án nào trong CSDL.
+                  Tài khoản chưa được phân công quản lý dự án nào.
                 </div>
               )}
             </div>

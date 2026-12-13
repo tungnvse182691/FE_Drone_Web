@@ -107,19 +107,19 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor, acto
     const entry = view?.history?.find(item => item.id === action.id)
     const declarationIndex = declarations.findIndex(item => item.id === action.sourceActionId)
     return (
-      <details key={action.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-xs">
-        <summary className="cursor-pointer font-medium text-[var(--foreground)]">
+      <section key={action.id} className="border-t border-[var(--border-subtle)] py-2 text-xs">
+        <h3 className="font-medium text-[var(--foreground)]">
           {action.kind === 'DeclareConstruction' ? 'Hồ sơ khai báo' : 'Hồ sơ xác nhận'} · {formatActionTime(action.at)}
-        </summary>
+        </h3>
         <div className="mt-2 space-y-2 text-[var(--text-secondary)]">
           <p>{action.kind === 'DeclareConstruction' ? 'Người khai báo' : 'Người xác nhận'} · {actorNames.get(action.actorId) || 'Chưa có tên'}</p>
           {declarationIndex >= 0 && <p>Xác nhận hồ sơ khai báo ngày {formatActionTime(declarations[declarationIndex].at)}</p>}
-          <p className="whitespace-pre-wrap break-words">{entry?.reason?.trim() || 'Chưa có nội dung trong dữ liệu vòng đời.'}</p>
+          {entry?.reason?.trim() && <p className="whitespace-pre-wrap break-words">{entry.reason}</p>}
           {files.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Minh chứng đã gửi">
             {files.map((fileId, index) => <PanelButton key={fileId} disabled={downloading} onClick={() => void downloadEvidence(fileId, index)}>Tải minh chứng {index + 1}</PanelButton>)}
           </div>}
         </div>
-      </details>
+      </section>
     )
   }
 

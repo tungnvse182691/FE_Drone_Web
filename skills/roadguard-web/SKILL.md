@@ -17,6 +17,14 @@ Skill này cung cấp toàn bộ đặc tả chức năng của 18 màn hình tr
 - Giữ trang, bản đồ, vị trí cuộn, bộ lọc và dự án phía sau. Tránh form inline, Accordion, Collapse, điều hướng và `PageSubView`/`PageModalSlot` toàn màn hình cho thao tác ngắn. Dành trang riêng cho nghiệp vụ cần xem nhiều dữ liệu hoặc chỉnh sửa không gian lớn.
 - Có nút đóng, Hủy và xác nhận phù hợp. Chờ API và bước đối chiếu hiện có trước khi đóng, rồi cập nhật dữ liệu tại chỗ. Khi lỗi, giữ dữ liệu nhập và hiển thị lỗi trong dialog. Trong lúc gửi, chặn gửi trùng và giữ nguyên cơ chế retry/đối chiếu đã có.
 
+## Điều hướng, trạng thái và nội dung PM/SUP
+
+- Đặt Danh mục dự án dưới Tổng quan. Đặt chức năng tim tuyến ở menu chính và giữ thứ tự tương đối, tuyến điều hướng, quyền, active state và deep link theo vai trò. Chỉ giữ nhóm một mục khi có lý do nghiệp vụ.
+- Dùng Project Selector trên header cho phạm vi dự án. Giữ quyền và phạm vi của danh mục toàn hệ thống, hàng đợi liên dự án, thao tác chuyển giao và hồ sơ đã ghim nguồn. Không thêm bộ chọn hoặc ngữ cảnh dự án trùng.
+- Dùng bố cục tĩnh cho thông tin nghiệp vụ. Tránh Accordion, Collapse, details/summary và card lồng nhiều cấp. Loại bỏ banner, badge và KPI trùng khi đã có vị trí hiển thị phù hợp.
+- Dùng thông báo nghiệp vụ thay cho mã kỹ thuật. Tách trạng thái đang tải, chưa có dữ liệu, lỗi và thiếu quyền. Khi tải lại hoặc gửi thao tác nhỏ, giữ dữ liệu hiện có và chỉ hiển thị trạng thái chờ ở vùng thao tác.
+- Giữ tiêu điểm, giá trị nhập và vị trí cuộn khi cập nhật form. Chỉ đọc lại khi phạm vi dữ liệu đổi hoặc cần đối chiếu kết quả từ máy chủ.
+
 ## 1. Bản Đồ 18 Màn Hình Chi Tiết
 
 ### Giai Đoạn 1: Tiếp Cận & Khởi Tạo Dự Án (Access & Initiation)

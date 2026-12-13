@@ -1,11 +1,11 @@
-import React, { useId } from 'react'
+import React, { useId, useState } from 'react'
 import { Lock, Send, Trash2, Upload, Verified, AlertCircle } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { HoldToConfirm } from '@/components/arc/hold-to-confirm/hold-to-confirm'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 
 const controlSize =
-  'inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
+  'inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
 export const alignmentControl = `${controlSize} border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--foreground)] hover:border-[var(--accent)] hover:bg-[var(--hover-bg)]`
 export const alignmentPrimary = `${controlSize} border-transparent [background:var(--cta-bg)] text-[var(--cta-fg)] hover:[background:var(--cta-hover-bg)]`
 const actionGroup = 'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden'
@@ -30,7 +30,7 @@ export interface AlignmentHeaderProps {
   branchesCount?: number
   currentCoords?: [number, number][]
   isSupervisor: boolean
-  onOpenImportModal: () => void
+  onOpenImportModal?: () => void
   onDiscardImport?: () => void
   onSubmitAlignment: () => void
   onLockAlignment: () => void
@@ -62,6 +62,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   onLockAlignment,
 }) => {
   const saveReasonId = useId()
+  const [discardOpen, setDiscardOpen] = useState(false)
   const saveBlocker =
     saveDisabledReason || (commandBusy ? 'Đang lưu hoặc đọc lại hồ sơ; vui lòng chờ.' : '')
   const displayTotalKm =
@@ -157,27 +158,23 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           </div>
         )}
         <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
-            {!isSupervisor && ['DRAFT', 'REJECTED'].includes(alignmentStatus) && (
-              <ArcButton variant="secondary" size="sm" onClick={onOpenImportModal}>
+            {!isSupervisor && onOpenImportModal && (
+              <ArcButton variant="primary" onClick={onOpenImportModal}>
                 <Upload className="w-3.5 h-3.5" />
-                <span>Nhập tuyến / Tọa độ</span>
+                <span>Nhập tuyến</span>
               </ArcButton>
             )}
 
             {!isSupervisor &&
               ['DRAFT', 'REJECTED'].includes(alignmentStatus) &&
               onDiscardImport && (
-                <HoldToConfirm
-                  label="Giữ để bỏ bản nhập"
-                  confirmedLabel="Đã bỏ bản nhập"
-                  icon={<Trash2 className="w-3.5 h-3.5" />}
-                  tone="danger"
-                  duration={1000}
-                  onConfirm={onDiscardImport}
-                />
+                <ArcButton variant="secondary" onClick={() => setDiscardOpen(true)}>
+                  <Trash2 className="w-4 h-4" />
+                  Bỏ thay đổi
+                </ArcButton>
               )}
 
-            {!isSupervisor && (
+            {!isSupervisor && !onOpenImportModal && !['SUBMITTED', 'PENDING_APPROVAL', 'CONFIRMED'].includes(alignmentStatus) && (
               <span
                 className={saveBlocker ? 'inline-flex min-w-0 cursor-not-allowed' : 'inline-flex min-w-0'}
                 title={saveBlocker || undefined}
@@ -190,7 +187,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
                       ? 'secondary'
                       : 'primary'
                   }
-                  size="sm"
                   loading={commandBusy}
                   disabled={commandBusy || !!saveDisabledReason}
                   aria-describedby={saveBlocker ? saveReasonId : undefined}
@@ -215,21 +211,16 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
               </span>
             )}
 
-            {isSupervisor && (
+            {isSupervisor && alignmentStatus === 'SUBMITTED' && (
               <ArcButton
-                variant={alignmentStatus === 'CONFIRMED' ? 'secondary' : 'primary'}
-                size="sm"
+                variant="primary"
                 loading={commandBusy}
                 disabled={commandBusy || !!confirmDisabledReason}
                 title={confirmDisabledReason || 'Xác nhận phiên bản bản nháp đã xem trước'}
                 onClick={onLockAlignment}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>
-                  {alignmentStatus === 'CONFIRMED'
-                    ? 'Đã khóa tim tuyến'
-                    : 'Xác nhận & Khóa tim tuyến'}
-                </span>
+                <span>Xác nhận &amp; Khóa tim tuyến</span>
               </ArcButton>
             )}
             {alignmentActions}
@@ -247,34 +238,23 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
 
       {submitBlocker && <p id={submitBlocker.id} role="status" className="text-xs text-[var(--text-secondary)]">{submitBlocker.message}</p>}
 
-      {/* Collapsible single-line notice summary so alerts never push the map below the fold */}
       {uniqueNotices.length > 0 && (
-        <details className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs">
-          <summary
-            role="status"
-            className="flex cursor-pointer items-center justify-between gap-2 font-medium text-[var(--text-secondary)] select-none"
-          >
-            <span className="flex min-w-0 items-center gap-1.5">
-              <AlertCircle className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
-              <span className="truncate">{uniqueNotices[0]}</span>
-            </span>
-            {uniqueNotices.length > 1 && (
-              <span className="shrink-0 rounded-full bg-[var(--accent-subtle)] text-[var(--accent-ink)] px-2 py-0.5 text-[10px] font-bold">
-                +{uniqueNotices.length - 1} ghi chú
-              </span>
-            )}
-          </summary>
-          {uniqueNotices.length > 1 && (
-            <div className="mt-1.5 space-y-1 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] text-[var(--text-secondary)]">
-              {uniqueNotices.map((notice) => (
-                <p key={notice} role="status" className="break-words">
-                  {notice}
-                </p>
-              ))}
-            </div>
-          )}
-        </details>
+        <ul className="space-y-1 text-xs text-[var(--text-secondary)]" role="status">
+          {uniqueNotices.map(notice => (
+            <li key={notice} className="flex items-start gap-1.5">
+              <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--accent-ink)]" />
+              <span className="min-w-0 break-words">{notice}</span>
+            </li>
+          ))}
+        </ul>
       )}
+      <AppDialog open={discardOpen && !!onDiscardImport} onOpenChange={setDiscardOpen} title="Bỏ thay đổi tim tuyến?" size="sm"
+        footer={<>
+          <ArcButton variant="secondary" onClick={() => setDiscardOpen(false)}>Hủy</ArcButton>
+          <ArcButton variant="danger" onClick={() => { onDiscardImport?.(); setDiscardOpen(false) }}>Bỏ thay đổi</ArcButton>
+        </>}>
+        <p className="text-sm text-[var(--text-secondary)]">Các thay đổi chưa lưu trong phiên chỉnh sửa này sẽ bị bỏ.</p>
+      </AppDialog>
     </section>
   )
 }

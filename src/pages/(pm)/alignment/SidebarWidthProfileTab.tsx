@@ -50,12 +50,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
 
   const ordered = [...segments].sort((a, b) => a.startKm - b.startKm)
   const validWidths = ordered.map(s => s.roadWidthM).filter(width => Number.isFinite(width) && width > 0)
-  const complete = ordered.length > 0 && validWidths.length === ordered.length
-    && routeStartKm !== undefined && Math.abs(ordered[0].startKm - routeStartKm) < 1e-8
-    && Math.abs(ordered.at(-1)!.endKm - ordered[0].startKm - routeLengthKm) < 1e-8
-    && ordered.every((s, index) => s.lengthKm > 0 && Math.abs(s.endKm - s.startKm - s.lengthKm) < 1e-8
-      && (!index || Math.abs(ordered[index - 1].endKm - s.startKm) < 1e-8))
-  const area = complete ? ordered.reduce((sum, s) => sum + s.lengthKm * 1000 * s.roadWidthM, 0) : null
+
 
   const applyRowWidth = (idx: number, segId: string, rawVal: number) => {
     if (!canEdit) return
@@ -180,7 +175,6 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
             ['Số khoảng bề rộng', segments.length],
             ['Bề rộng nhỏ nhất', validWidths.length ? `${formatQuantity(Math.min(...validWidths))} m` : '—'],
             ['Bề rộng lớn nhất', validWidths.length ? `${formatQuantity(Math.max(...validWidths))} m` : '—'],
-            ...(area === null ? [] : [['Diện tích mặt đường', `${formatQuantity(area)} m²`]]),
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-xs text-[var(--text-secondary)]">{label}</dt>
@@ -253,7 +247,6 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
         <div className="mt-2 flex flex-col gap-1.5">
         {ordered.map((seg, idx) => {
           const width = seg.roadWidthM
-          const areaM2 = seg.lengthKm * 1000 * width
           const isChecked = widthEdit?.selectedIntervalIndices.includes(idx) ?? false
           const isActiveOnMap = widthEdit?.active && widthEdit.activeIntervalIndex === idx
           const isSelected = seg.id === selectedSegmentId || isChecked || isActiveOnMap
@@ -293,7 +286,6 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
                     </div>
                     <div className="text-[10px] text-[var(--text-muted)]">
                       Dài {displayRouteDistance(seg.lengthKm)}
-                      {Number.isFinite(areaM2) && areaM2 > 0 && width > 0 ? ` · ${formatQuantity(areaM2)} m²` : ''}
                     </div>
                   </div>
                 </div>

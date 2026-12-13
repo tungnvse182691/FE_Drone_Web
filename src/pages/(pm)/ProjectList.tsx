@@ -34,7 +34,6 @@ import {
   ProjectViewMode,
 } from './projects/types'
 import { ProjectListHeader } from './projects/ProjectListHeader'
-import { ProjectListKpis } from './projects/ProjectListKpis'
 import { ProjectListFilters } from './projects/ProjectListFilters'
 import { ProjectGridView } from './projects/ProjectGridView'
 import { ProjectTableView } from './projects/ProjectTableView'
@@ -442,14 +441,6 @@ export const ProjectList: React.FC = () => {
         onNavigateHome={handleNavigateHome}
         onOpenCreateModal={handleOpenCreateModal}
       />
-
-      {showCounts && (
-        <ProjectListKpis
-          kpiStats={kpiStats}
-          showClosureCounts={showClosureCounts}
-          showPendingAlignmentCount={showPendingAlignmentCount}
-        />
-      )}
 
       <ProjectListFilters
         filterTab={filterTab}

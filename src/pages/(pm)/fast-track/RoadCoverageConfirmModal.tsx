@@ -274,7 +274,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                   <span className="text-xs">Hợp đồng bảo hành</span>
                 </div>
                 <span className="text-[10px] text-[var(--text-muted)] font-normal pl-6">
-                  {roadCoverage.hasWarrantySource ? 'Theo điều khoản bảo hành công trình' : 'Chưa có hợp đồng bảo hành trong CSDL'}
+                  {roadCoverage.hasWarrantySource ? 'Theo điều khoản bảo hành công trình' : 'Chưa có hợp đồng bảo hành'}
                 </span>
               </label>
             </div>

@@ -27,6 +27,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
   onProcessManualCoordinates,
   activeProject,
 }) => {
+  const [file, setFile] = React.useState<File | null>(null)
   return (
     <div className="flex flex-col gap-4">
       <div className="border-b border-[var(--border-subtle)] pb-3">
@@ -35,13 +36,13 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
             <TabsTrigger value="FILE">
               <span className="inline-flex items-center gap-1.5">
                 <FileUp className="w-4 h-4" />
-                <span>Tải tệp tin (GeoJSON / KML / GPX)</span>
+                <span>Tệp tim tuyến</span>
               </span>
             </TabsTrigger>
             <TabsTrigger value="MANUAL">
               <span className="inline-flex items-center gap-1.5">
                 <FileText className="w-4 h-4" />
-                <span>Dán chuỗi tọa độ (Manual Polyline)</span>
+                <span>Nhập tọa độ</span>
               </span>
             </TabsTrigger>
           </TabsList>
@@ -51,20 +52,19 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
       {/* TAB 1: FILE UPLOAD & PRESET */}
       {importTab === 'FILE' && (
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-1">
-            Tải lên tệp trắc địa tim tuyến thực tế (GeoJSON, KML, GPX) từ máy tính:
-          </p>
-
+          <p className="text-sm text-[var(--text-secondary)]">Chọn hoặc kéo thả tệp GeoJSON hay bản nháp RoadGuard (.geojson, .json).</p>
           <RgFileDropzone
-            label="Tải tệp trắc địa tim tuyến"
-            description="Kéo thả hoặc bấm để tải tệp trắc địa lên (GeoJSON, JSON, KML, GPX)"
+            label="Chọn tệp tim tuyến"
             inputAriaLabel="Tệp trắc địa tim tuyến"
-            accept=".geojson,.json,.kml,.gpx"
-            note="Kiểm tra một tim tuyến GeoJSON LineString; chưa lưu bản nháp."
-            onFileSelect={(file) => {
-              if (file) onProcessGeoJsonFile(file)
-            }}
+            accept=".geojson,.json"
+            file={file}
+            onFileSelect={setFile}
           />
+          <div className="flex justify-end">
+            <ArcButton type="button" disabled={!file} onClick={() => { if (file) onProcessGeoJsonFile(file) }}>
+              Xác nhận nhập tuyến
+            </ArcButton>
+          </div>
         </div>
       )}
 

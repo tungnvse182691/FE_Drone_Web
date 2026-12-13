@@ -343,7 +343,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       setIsSubmitValueModalOpen(false)
       setSelectedTaskToSubmit(null)
       await onRefreshTasks()
-      notify(`✅ Đã ghi nhận số đo thực tế ${val} mm cho phiếu [${code}] lên CSDL!`, 'success')
+      notify(`✅ Đã ghi nhận số đo thực tế ${val} mm cho phiếu ${code}.`, 'success')
     } catch (err: any) {
       const errMsg = err?.response?.data?.message || err?.message || 'Không thể ghi nhận số đo'
       notify(`❌ Lỗi: ${errMsg}`, 'error')
@@ -486,7 +486,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               <tr>
                 <td colSpan={7} className="py-6">
                   <EmptyState
-                    title="Chưa có nhiệm vụ đo đạc nào trong CSDL"
+                    title="Chưa có nhiệm vụ đo đạc"
                     description='Tuyến đường này chưa phát sinh lệnh đo đạc hiện trường. PM có thể bấm "Tạo nhiệm vụ" để chỉ định kỹ sư thực địa.'
                     icon="straighten"
                   />

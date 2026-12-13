@@ -5,7 +5,8 @@ import { TableCellTitle, TablePagination } from '../../../components/ui/DataTabl
 import { hasWarrantyData } from '../../../utils/projectWarranty'
 import { ProjectLegalHoldBadge } from './ProjectLegalHoldBadge'
 import { HubProject } from './types'
-import { projectClosureAction, projectClosureLabel } from './projectClosureQuery'
+import { projectClosureAction } from './projectClosureQuery'
+import { ProjectStatusDot } from './ProjectStatusDot'
 
 interface ProjectTableViewProps {
   filteredProjects: HubProject[]
@@ -41,10 +42,6 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
             </thead>
             <tbody>
               {filteredProjects.map((prj, idx) => {
-                const closureLabel =
-                  prj.operationalClosure !== 'UNKNOWN'
-                    ? projectClosureLabel(prj.operationalClosure)
-                    : undefined
                 const closeAction =
                   isSupervisor && onOpenCloseModal && projectClosureAction(prj)
                 return (
@@ -105,19 +102,7 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                   </td>
                   <td>
                     <div className="flex flex-wrap items-center gap-1">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
-                          prj.operationalClosure === 'CONFIRMED' || prj.status === 'CLOSED'
-                            ? 'bg-slate-500/15 text-[var(--rg-text-secondary)] border-slate-500/30'
-                            : prj.status === 'NEAR_EXPIRY'
-                            ? 'bg-rose-500/15 text-rose-500 border-rose-500/35'
-                            : prj.status === 'PENDING_ALIGNMENT'
-                            ? 'bg-amber-500/15 text-amber-500 border-amber-500/35'
-                            : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/35'
-                        }`}
-                      >
-                        {closureLabel ?? prj.status_label}
-                      </span>
+                      <ProjectStatusDot project={prj} />
                       <ProjectLegalHoldBadge projectId={prj.id} />
                     </div>
                   </td>

@@ -21,6 +21,8 @@ import type { useInteractiveWidthEdit } from './useInteractiveWidthEdit'
 import { AlignmentMapLegend } from './AlignmentMapLegend'
 import { calculateCoordsLengthKm } from './alignmentGeometryHelpers'
 import { MapWorkspaceBar, MapToolButton } from '../../../components/ui/MapWorkspaceBar'
+import { AppDialog } from '../../../components/ui/OverlayKit'
+import { Button as ArcButton } from '@/components/arc/button/button'
 
 export interface AlignmentMapProps {
   mapContainerRef: React.RefObject<HTMLDivElement | null>
@@ -343,42 +345,22 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                 </div>
               </div>
 
-              {widthEdit.confirmExitOpen && (
-                <div
-                  data-testid="confirm-exit-width-bar"
-                  className="mt-2 pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs"
-                >
-                  <span className="font-medium text-[var(--accent-ink)]">
-                    Còn khoảng bề rộng đang chỉnh chưa áp dụng.
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      data-testid="confirm-apply-and-finish-btn"
-                      onClick={widthEdit.confirmApplyAndFinish}
-                      disabled={Boolean(widthEdit.validationError)}
-                      className="h-7 px-2.5 rounded-md [background:var(--cta-bg)] disabled:opacity-40 text-[var(--cta-fg)] font-semibold cursor-pointer"
-                    >
-                      Áp dụng &amp; Xong
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="confirm-discard-and-finish-btn"
-                      onClick={widthEdit.confirmDiscardAndFinish}
-                      className="h-7 px-2.5 rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--foreground)] font-medium cursor-pointer"
-                    >
-                      Bỏ thay đổi
-                    </button>
-                    <button
-                      type="button"
-                      onClick={widthEdit.dismissConfirmExit}
-                      className="h-7 px-2 rounded-md text-[var(--text-muted)] hover:text-[var(--foreground)] cursor-pointer"
-                    >
-                      Ở lại
-                    </button>
-                  </div>
-                </div>
-              )}
+              <AppDialog
+                open={widthEdit.confirmExitOpen}
+                onOpenChange={open => { if (!open) widthEdit.dismissConfirmExit() }}
+                title="Kết thúc chỉnh bề rộng?"
+                size="sm"
+                footer={<>
+                  <ArcButton variant="secondary" onClick={widthEdit.dismissConfirmExit}>Ở lại</ArcButton>
+                  <ArcButton variant="secondary" data-testid="confirm-discard-and-finish-btn"
+                    onClick={widthEdit.confirmDiscardAndFinish}>Bỏ thay đổi</ArcButton>
+                  <ArcButton variant="primary" data-testid="confirm-apply-and-finish-btn"
+                    onClick={widthEdit.confirmApplyAndFinish}
+                    disabled={Boolean(widthEdit.validationError)}>Áp dụng và kết thúc</ArcButton>
+                </>}
+              >
+                <p className="text-sm text-[var(--text-secondary)]">Còn khoảng bề rộng đang chỉnh chưa áp dụng.</p>
+              </AppDialog>
 
               {widthEdit.validationError && (
                 <p role="alert" className="mt-1.5 text-[11px] font-medium text-[var(--danger)]">

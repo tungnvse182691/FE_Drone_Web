@@ -174,7 +174,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
               <div>
                 <div className="font-bold text-[12px] text-[var(--foreground)]">Chế độ Giám sát (Chỉ đọc)</div>
                 <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                  Thẩm tra mô hình khung nhận diện, tọa độ và ảnh đa kỳ từ CSDL.
+                  Thẩm tra mô hình khung nhận diện, tọa độ và ảnh đa kỳ.
                 </div>
               </div>
             </div>

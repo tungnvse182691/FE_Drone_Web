@@ -200,7 +200,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
               <div className="flex items-center gap-1.5">
                 <FolderKanban className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                 <label className="font-semibold text-[var(--foreground)]">
-                  Dự án bảo hành đang phụ trách (CSDL):
+                  Dự án bảo hành đang phụ trách:
                 </label>
               </div>
 
@@ -232,7 +232,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
                 </div>
               ) : (
                 <div className="p-3 bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl text-[var(--text-secondary)] text-[11px]">
-                  Nhân sự hiện chưa được phân công quản lý dự án nào trong CSDL.
+                  Nhân sự hiện chưa được phân công quản lý dự án nào.
                 </div>
               )}
             </div>

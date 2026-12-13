@@ -31,6 +31,20 @@ test('getNavGroupsData isolates PM and SUP navigation trees', () => {
   assert.deepEqual(nav.getNavGroupsData(undefined), [])
 })
 
+test('PM and SUP list projects under Tổng quan and keep alignment as a standalone menu', () => {
+  for (const [role, base] of [['PROJECT_MANAGER', '/pm'], ['SUPERVISOR', '/sup']]) {
+    const groups = nav.getNavGroupsData(role)
+    const overview = groups.find(group => group.id === 'dashboard')
+    const alignment = groups.find(group => group.directPath === base + '/alignment')
+
+    assert.deepEqual(overview.items.map(item => item.path), [base + '/dashboard', base + '/projects'])
+    assert.equal(groups.indexOf(alignment), groups.indexOf(overview) + 1)
+    assert.ok(groups.every(group => !group.items || group.items.length > 1))
+    assert.ok(nav.isSubItemActive(base + '/projects/project-1/alignment', { id: alignment.id, path: alignment.directPath }))
+    assert.ok(!nav.isSubItemActive(base + '/projects/project-1/alignment', overview.items[1]))
+  }
+})
+
 test('100% of rendered /pm and /sup routes in App.tsx map to an explicit ROUTE_REGISTRY node', async () => {
   const appSrc = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
   const pmSection = appSrc.slice(appSrc.indexOf('path="/pm"'), appSrc.indexOf('path="/sup"'))

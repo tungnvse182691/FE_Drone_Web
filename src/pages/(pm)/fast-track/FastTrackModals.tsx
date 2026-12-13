@@ -96,7 +96,6 @@ export const FastTrackModals: React.FC<FastTrackModalsProps> = ({
           actionError={actionError}
           isOpen={isPolicyModalOpen}
           onClose={() => setIsPolicyModalOpen(false)}
-          currentPolicy={currentPolicy}
           formVersionName={formVersionName}
           setFormVersionName={setFormVersionName}
           formMaxArea={formMaxArea}

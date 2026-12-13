@@ -536,8 +536,8 @@ export const RgDatePicker: React.FC<RgDatePickerProps> = ({
       onDateChange?.(parsed)
       onValueChange?.(formatLocalIsoDate(parsed))
     } else {
-      // Only show error immediately if user finished typing a full-length invalid date
-      if (trimmed.length >= 8) {
+      // Validate complete input while typing. A partial year is checked only on blur.
+      if (/^(?:\d{8}|\d{1,2}[/.-\s]\d{1,2}[/.-\s]\d{4}|\d{4}-\d{2}-\d{2})$/.test(trimmed)) {
         setTypingError('Ngày không hợp lệ. Nhập theo định dạng dd/mm/yyyy (VD: 25/12/2026).')
         onDateChange?.(undefined)
         onValueChange?.('')

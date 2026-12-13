@@ -140,7 +140,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                       type="button"
                       onClick={() => onUnlinkReport(secondary?.id || code)}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/25 text-xs font-semibold transition-colors cursor-pointer"
-                      title="Tách phản ánh này khỏi hồ sơ gốc để chuyển thành ca độc lập trong CSDL"
+                      title="Tách phản ánh này khỏi hồ sơ gốc để chuyển thành hồ sơ độc lập"
                     >
                       <Icon name="link_off" size={14} />
                       <span>Tách hồ sơ</span>

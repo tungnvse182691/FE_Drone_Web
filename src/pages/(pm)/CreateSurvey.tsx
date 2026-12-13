@@ -508,7 +508,7 @@ const CreateSurveyContent: React.FC = () => {
     return (
       <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px]">
         <Icon name="sync" size={32} className="text-[var(--accent-ink)] animate-spin" />
-        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải danh mục dự án từ CSDL máy chủ...</p>
+        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải danh mục dự án…</p>
       </div>
     )
   }

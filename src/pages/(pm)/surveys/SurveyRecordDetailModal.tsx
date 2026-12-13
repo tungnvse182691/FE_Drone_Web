@@ -24,7 +24,6 @@ import {
   type SurveyPresentation,
 } from '../../../api/services/surveyPlanningService'
 import type { SurveyMissionItem } from '../../../api/services/surveyService'
-import { useToastStore } from '../../../store/toastStore'
 import { surveyCalendarPlacement } from './surveyCalendarDates'
 
 function TaskCode({ id, code }: { id: string; code: string }) {
@@ -74,7 +73,6 @@ export function SurveyRecordDetailModal({
   const isPM = useAuthStore((s) => s.user?.role) === RoleCode.PROJECT_MANAGER
   const isSup = useAuthStore((s) => s.user?.role) === RoleCode.SUPERVISOR
   const isPlan = (record?.recordKind ?? target?.serverRecordKind) === 'PLAN'
-  const showToast = useToastStore((s) => s.show)
   const isTask = (record?.recordKind ?? target?.serverRecordKind) === 'TASK'
   const ownSchedule = surveyFlightScheduleLabel(record?.plannedAt, record?.plannedEndAt)
   const planSchedule = isTask && linkedPlan && surveyFlightScheduleLabel(linkedPlan.plannedStartAt, linkedPlan.plannedEndAt)
@@ -89,10 +87,6 @@ export function SurveyRecordDetailModal({
         ? 'Không đọc được chi tiết kế hoạch khảo sát.'
         : 'Không đọc được chi tiết nhiệm vụ khảo sát.'
       : error
-
-  React.useEffect(() => {
-    if (goldHeader && readError) showToast('error', readError, 'amber')
-  }, [goldHeader, readError, showToast])
 
   const backLabel = isSup ? 'Giám sát Drone' : 'Đợt bay Drone'
   const modalTitle = isPlan

@@ -8,6 +8,8 @@ import { surveyPlanningService, surveyPlannedAtLabel, surveyStatusLabel, type Su
 import { surveyScheduleIssue, surveyTimeAtVietnam, warrantyScheduleContains } from '../../../api/services/surveyWarrantySchedule'
 import { projectWarrantyService } from '../../../api/services/projectWarrantyService'
 import { useToastStore } from '../../../store/toastStore'
+import { AppDialog } from '../../../components/ui/OverlayKit'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
@@ -151,8 +153,8 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
         ? `${issue?.hint || 'Lệnh đã bị từ chối.'} Chưa đọc lại được lịch. Hãy thử đối chiếu lại.`
         : issue?.hint || 'Chưa xác nhận được kết quả cập nhật lượt khảo sát.')
       setError(notice)
-      showToast('error', notice, 'amber')
       if (err instanceof SurveyOccurrenceRefreshRequired && err.refreshed) {
+        showToast('error', notice, 'amber')
         setSelection(undefined)
         if (record.warrantyId) void warranties.refetch()
         onDone()
@@ -176,8 +178,8 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
   if (!record.occurrences?.length) return null
   const missingMoveVersion = editable && !!record.warrantyId && record.occurrences.some(row =>
     row.surveyPlanId === null && row.status.toUpperCase() === 'SCHEDULED' && !canMoveUnmaterializedOccurrence(row))
-  return <details className="rounded-xl border border-brand-border p-3 text-xs">
-    <summary className="cursor-pointer font-semibold">Các lượt khảo sát{record.occurrenceCount != null && ' · ' + record.occurrenceCount}</summary>
+  return <section className="rounded-xl border border-brand-border p-3 text-xs">
+    <h3 className="font-semibold">Các lượt khảo sát{record.occurrenceCount != null && ' · ' + record.occurrenceCount}</h3>
     {record.firstPlannedAt && record.lastPlannedAt && <p>{surveyPlannedAtLabel(record.firstPlannedAt)} – {surveyPlannedAtLabel(record.lastPlannedAt)} (UTC+07:00)</p>}
     <ul className="mt-2 divide-y">
       {record.occurrences.map(row => {
@@ -191,7 +193,20 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
             {(pendingAssign || ['SCHEDULED','PLANNED'].includes(status)) && <button type="button" className="rg-btn" disabled={busy} onClick={() => select(row.id,'assign')}>{pendingAssign ? 'Đối chiếu lệnh giao' : 'Giao người điều khiển'}</button>}
             {(pendingPostpone || (row.surveyPlanId ? canRescheduleSurvey(status) : canMoveUnmaterializedOccurrence(row))) && <button type="button" className="rg-btn" disabled={busy} onClick={() => select(row.id,'postpone')}>{pendingPostpone ? 'Đối chiếu dời lượt' : 'Dời lượt khảo sát'}</button>}
           </div>}
-          {selection?.id === row.id && <div className="space-y-2 mt-2">
+          {selection?.id === row.id && <AppDialog
+            open
+            title={selection.action === 'assign' ? 'Giao người điều khiển' : 'Dời lượt khảo sát'}
+            size="sm"
+            preventClose={busy}
+            onOpenChange={open => { if (!open) setSelection(undefined) }}
+            footer={<>
+              <ArcButton variant="secondary" disabled={busy} onClick={() => setSelection(undefined)}>Hủy</ArcButton>
+              <ArcButton variant="primary" {...fieldAttributes('occurrenceId')} disabled={busy} loading={busy} onClick={() => { void submit() }}>
+                {heldSelection ? 'Đối chiếu lệnh đã gửi' : selection.action === 'assign' ? 'Xác nhận giao nhiệm vụ' : 'Xác nhận dời lượt'}
+              </ArcButton>
+            </>}
+          >
+          <div className="space-y-3 text-sm">
             {selection.action === 'assign' ? <>
               <div className="grid gap-1">
                 <RgSelect
@@ -237,13 +252,11 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
             {fieldFeedback('occurrenceId')}
             <SurveyScopeLinks issue={scopeIssue} />
             {error && !errorField && <p role="alert" className="text-[var(--danger)]">{error}</p>}
-            <button type="button" className="rg-btn" {...fieldAttributes('occurrenceId')} disabled={busy} onClick={() => { void submit() }}>
-              {heldSelection ? 'Đối chiếu lệnh đã gửi' : selection.action === 'assign' ? 'Xác nhận giao nhiệm vụ' : 'Xác nhận dời lượt'}
-            </button>
-          </div>}
+          </div>
+          </AppDialog>}
         </li>
       })}
     </ul>
     {missingMoveVersion && <p role="status">Một số lượt chưa có phiên bản hợp lệ từ máy chủ để dời lịch.</p>}
-  </details>
+  </section>
 }

@@ -11,17 +11,19 @@ async function loadTs(relPath, deps = {}) {
   return mod.exports
 }
 
-test('AcceptanceList builds project dropdown from authorized projectCatalogQuery, preserves duplicate names, distinguishes 403, and separates pending PM vs SUP KPIs', async () => {
+test('AcceptanceList scopes packages to the header project, distinguishes 403, and separates pending PM vs SUP KPIs', async () => {
   const src = await readFile(new URL('../src/pages/(sup)/AcceptanceList.tsx', import.meta.url), 'utf8')
   assert.doesNotMatch(src, /packages\.forEach\(\(p\)\s*=>\s*map\.set\(p\.project_id/)
-  assert.match(src, /const items = catalog\.data \?\? \[\]/)
-  assert.match(src, /data-testid="acceptance-project-filter"/)
+  assert.match(src, /params\.get\('projectId'\)/)
+  assert.match(src, /repairPackageRowsQuery\([^\n]*selectedProject, catalog\.data \?\? \[\]/)
+  assert.match(src, /packages\.filter\(\(pkg\) => pkg\.project_id === selectedProject\)/)
+  assert.doesNotMatch(src, /data-testid="acceptance-project-filter"/)
   assert.match(src, /data-testid="acceptance-forbidden"/)
-  assert.match(src, /data-testid="acceptance-kpi-scope"/)
+
   assert.match(src, /data-testid="acceptance-pending-breakdown"/)
   assert.match(src, /it\.step === 'PM_REVIEW' \|\| it\.step === 'PM_CONFIRM'/)
   assert.match(src, /it\.step === 'SUP_CONFIRM'/)
-  assert.match(src, /isDup \? `\$\{baseName\} \(\$\{disambiguator\}\)` : baseName/)
+
 })
 
 test('offlineCoordinationService distinguishes grantEffect (ACTIVE/EXPIRED/REVOKED/MISSING), deviceState, and Vietnamese error/reason codes', async () => {

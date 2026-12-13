@@ -285,6 +285,12 @@ export function useInteractiveWidthEdit({
     cleanupMapArtifacts()
   }, [cleanupMapArtifacts])
 
+  const resetWidthEdit = useCallback(() => {
+    exitWidthEdit()
+    setUndoStack([])
+    setSelectedIntervalIndices([])
+  }, [exitWidthEdit])
+
   const hasUnappliedChanges =
     active &&
     step === 'ADJUST' &&
@@ -923,6 +929,7 @@ export function useInteractiveWidthEdit({
     confirmExitOpen,
     startWidthEdit,
     exitWidthEdit,
+    resetWidthEdit,
     requestFinishWidthEdit,
     confirmApplyAndFinish,
     confirmDiscardAndFinish,

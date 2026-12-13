@@ -39,7 +39,6 @@ const SurveyRequestsContent: React.FC = () => {
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const isPM = user?.role === RoleCode.PROJECT_MANAGER
   const basePath = isSupervisor ? '/sup' : '/pm'
-  const shownSuccessToastRef = useRef<string | null>(null)
 
   const {
     view: calendarView, tab: activeTab, project: requestedProject, search: searchQuery, anchor,
@@ -83,14 +82,6 @@ const SurveyRequestsContent: React.FC = () => {
   useEffect(() => {
     if (list.error) console.warn('[Đợt bay Drone] Không đọc được danh sách khảo sát', list.error)
   }, [list.error])
-
-  const successMessage = (location.state as { successMessage?: string } | null)?.successMessage
-  useEffect(() => {
-    if (successMessage && shownSuccessToastRef.current !== successMessage) {
-      shownSuccessToastRef.current = successMessage
-      useToastStore.getState().success(successMessage)
-    }
-  }, [successMessage])
 
   useEffect(() => {
     if (highlightCode) {

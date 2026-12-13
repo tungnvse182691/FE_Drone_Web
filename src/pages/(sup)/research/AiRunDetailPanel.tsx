@@ -39,7 +39,7 @@ export const AiRunDetailPanel: React.FC<{ projectId: string }> = ({ projectId })
         </select>
       </Field>
       {loading && <Loading />}
-      {!loading && runs.length === 0 && !error && <Empty icon="smart_toy">Dự án chưa có lần chạy AI nào trong CSDL.</Empty>}
+      {!loading && runs.length === 0 && !error && <Empty icon="smart_toy">Dự án chưa có lần chạy AI nào.</Empty>}
       <Feedback error={error} />
       {detail && (
         <div data-testid="ai-run-detail" className="rg-subcard">

@@ -180,7 +180,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
   )
 
   const segmentTable = (
-      <div className="rg-holo-card rounded-[20px] overflow-hidden flex flex-col">
+      <div className="rg-holo-card min-w-0 rounded-[20px] overflow-hidden flex flex-col">
         <div className="p-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[18px] text-orange-400">segment</span>
@@ -198,7 +198,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
             <thead>
               <tr>
                 <th className="w-12 text-center">STT</th>
-                <th>Tên đoạn</th>
+                {!renderLayout && <th>Tên đoạn</th>}
                 <th>Lý trình</th>
                 <th>Chiều dài</th>
                 <th className="text-center">Định vị</th>
@@ -207,13 +207,13 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="p-4" role="status">
+                  <td colSpan={renderLayout ? 4 : 5} className="p-4" role="status">
                     <SkeletonLayout variant="table" />
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-rose-400">
+                  <td colSpan={renderLayout ? 4 : 5} className="p-8 text-center text-rose-400">
                     <div className="inline-flex items-center gap-2">
                       <span className="material-symbols-outlined text-[18px]">error</span>
                       <span>Không tải được phân đoạn.</span>
@@ -222,7 +222,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                 </tr>
               ) : !segments.length ? (
                 <tr>
-                  <td colSpan={5} className="py-6">
+                  <td colSpan={renderLayout ? 4 : 5} className="py-6">
                     <EmptyState title="Chưa có phân đoạn đã công bố trong phạm vi này." icon="inbox" />
                   </td>
                 </tr>
@@ -237,12 +237,12 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                       }`}
                     >
                       <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
-                      <td className="font-medium">
+                      {!renderLayout && <td className="font-medium">
                         <div className="flex items-center gap-2">
                           <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-orange-500 ring-2 ring-orange-500/30' : 'bg-sky-400'}`} />
                           <span>{s.section_name}</span>
                         </div>
-                      </td>
+                      </td>}
                       <td className="font-mono opacity-85">
                         {s.chainage_display}
                       </td>
@@ -264,7 +264,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                           }
                         >
                           <span className="material-symbols-outlined text-[14px]">my_location</span>
-                          <span>Xem đoạn</span>
+                          <span className={renderLayout ? 'sr-only' : undefined}>Xem đoạn {idx + 1}</span>
                         </ArcButton>
                       </td>
                     </tr>

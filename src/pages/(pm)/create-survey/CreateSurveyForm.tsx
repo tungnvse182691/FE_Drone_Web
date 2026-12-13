@@ -238,7 +238,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             <div className="mt-3 p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-xs text-[var(--foreground)] flex items-start gap-2.5 leading-relaxed">
               <Icon name="warning" size={16} className="text-amber-500 shrink-0 mt-0.5" />
               <div>
-                <strong className="font-bold">Dự án chưa có tim tuyến kỹ thuật:</strong> Dự án này chưa được Chỉ huy trưởng (PM) lập tim tuyến hoặc chưa được Giám sát (Supervisor) phê duyệt. Bạn cần vào màn hình <strong>Dự án bảo hành → Thiết lập tim tuyến</strong> để hoàn thiện tim tuyến trước khi ban hành lệnh bay khảo sát.
+                <strong className="font-bold">Dự án chưa có tim tuyến kỹ thuật:</strong> Dự án này chưa được Chỉ huy trưởng (PM) lập tim tuyến hoặc chưa được Giám sát (Supervisor) phê duyệt. Bạn cần vào màn hình <strong>Tim tuyến & Phân đoạn</strong> để hoàn thiện tim tuyến trước khi ban hành lệnh bay khảo sát.
               </div>
             </div>
           )}

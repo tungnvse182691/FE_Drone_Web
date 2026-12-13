@@ -73,16 +73,7 @@ export const FastTrackDispatch: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* 1. BREADCRUMB & HEADER SECTION */}
-      <FastTrackHeader
-        basePath={basePath}
-        isSupervisor={isSupervisor}
-        onNavigateDashboard={() => navigate(`${basePath}/dashboard`)}
-        onOpenPolicyModal={() => setIsPolicyModalOpen(true)}
-        onScrollToDispatch={() => {
-          const el = document.getElementById('dispatch-table-section')
-          el?.scrollIntoView({ behavior: 'smooth' })
-        }}
-      />
+      <FastTrackHeader />
 
       {(projectError || policyError || coverageError || dispatchError) && <p role="alert" className="text-sm text-[var(--danger)] bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-3">{[projectError,policyError,coverageError,dispatchError].filter(Boolean).join(' · ')}</p>}
       {/* 2. SECTION A: QUY CHUẨN CHÍNH SÁCH XỬ LÝ NHANH ÁP DỤNG & ĐỘ PHỦ TUYẾN (API-175, API-176) */}

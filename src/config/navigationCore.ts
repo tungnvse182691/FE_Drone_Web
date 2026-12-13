@@ -55,6 +55,8 @@ export interface NavGroupCore {
   title: string
   iconId: NavIconId
   directPath?: string
+  keywords?: NavSubItemCore['keywords']
+  description?: NavSubItemCore['description']
   items?: NavSubItemCore[]
 }
 
@@ -142,13 +144,15 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
     id: 'dashboard',
     title: 'Tổng quan',
     iconId: 'dashboard',
-    directPath: '/pm/dashboard',
-  },
-  {
-    id: 'projects',
-    title: 'Dự án bảo hành',
-    iconId: 'projects',
     items: [
+      {
+        id: 'dashboard',
+        label: 'Bảng điều hành',
+        path: '/pm/dashboard',
+        iconId: 'dashboard',
+        keywords: ['tong quan', 'dashboard', 'trang chu'],
+        description: 'Bảng điều hành Chỉ huy trưởng dự án',
+      },
       {
         id: 'pm-projects',
         label: 'Danh mục dự án',
@@ -157,16 +161,15 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
         keywords: ['du an', 'bao hanh', 'cong trinh'],
         description: 'Quản lý tuyến đường & hồ sơ bảo hành',
       },
-      {
-        id: 'pm-alignment',
-        label: 'Tim tuyến & Phân đoạn',
-        path: '/pm/alignment',
-        matchPrefixes: ['/pm/alignment'],
-        iconId: 'alignment',
-        keywords: ['gis', 'ban do', 'ly trinh', 'km', 'tuyen'],
-        description: 'Bản đồ tim tuyến GIS & phân đoạn lý trình',
-      },
     ],
+  },
+  {
+    id: 'pm-alignment',
+    title: 'Tim tuyến & Phân đoạn',
+    iconId: 'alignment',
+    directPath: '/pm/alignment',
+    keywords: ['gis', 'ban do', 'ly trinh', 'km', 'tuyen'],
+    description: 'Bản đồ tim tuyến GIS & phân đoạn lý trình',
   },
   {
     id: 'surveys',
@@ -318,13 +321,15 @@ export const SUP_NAV_GROUPS: NavGroupCore[] = [
     id: 'dashboard',
     title: 'Tổng quan',
     iconId: 'dashboard',
-    directPath: '/sup/dashboard',
-  },
-  {
-    id: 'projects',
-    title: 'Dự án & Tim tuyến',
-    iconId: 'projects',
     items: [
+      {
+        id: 'dashboard',
+        label: 'Bảng điều hành',
+        path: '/sup/dashboard',
+        iconId: 'dashboard',
+        keywords: ['tong quan', 'dashboard', 'trang chu'],
+        description: 'Bảng điều hành giám sát tổng hợp',
+      },
       {
         id: 'sup-projects',
         label: 'Danh mục dự án',
@@ -333,16 +338,15 @@ export const SUP_NAV_GROUPS: NavGroupCore[] = [
         keywords: ['du an', 'bao hanh', 'giam sat'],
         description: 'Danh sách dự án bảo hành thuộc quyền giám sát',
       },
-      {
-        id: 'sup-alignment',
-        label: 'Thẩm duyệt tim tuyến',
-        path: '/sup/alignment',
-        matchPrefixes: ['/sup/alignment'],
-        iconId: 'alignment',
-        keywords: ['gis', 'tim tuyen', 'tham duyet', 'ly trinh'],
-        description: 'Kiểm tra hình học tim tuyến & phân đoạn đường',
-      },
     ],
+  },
+  {
+    id: 'sup-alignment',
+    title: 'Thẩm duyệt tim tuyến',
+    iconId: 'alignment',
+    directPath: '/sup/alignment',
+    keywords: ['gis', 'tim tuyen', 'tham duyet', 'ly trinh'],
+    description: 'Kiểm tra hình học tim tuyến & phân đoạn đường',
   },
   {
     id: 'surveys',
@@ -522,7 +526,7 @@ export const PM_ROUTE_REGISTRY: RouteRegistryNode[] = [
     parentId: 'pm-dashboard',
     label: 'Danh mục dự án',
     sidebarItemId: 'pm-projects',
-    navGroupId: 'projects',
+    navGroupId: 'dashboard',
     permission: 'PM_OR_SUPERVISOR',
   },
   {
@@ -532,7 +536,7 @@ export const PM_ROUTE_REGISTRY: RouteRegistryNode[] = [
     parentId: 'pm-projects',
     label: 'Chi tiết dự án',
     sidebarItemId: 'pm-projects',
-    navGroupId: 'projects',
+    navGroupId: 'dashboard',
     permission: 'PM_OR_SUPERVISOR',
     dynamicSlot: 'project',
     buildPath: ({ id }) => `/pm/projects/${encodeURIComponent(id)}`,
@@ -544,7 +548,7 @@ export const PM_ROUTE_REGISTRY: RouteRegistryNode[] = [
     parentId: 'pm-project-detail',
     label: 'Tim tuyến & Phân đoạn',
     sidebarItemId: 'pm-alignment',
-    navGroupId: 'projects',
+    navGroupId: 'pm-alignment',
     permission: 'PM_OR_SUPERVISOR',
     isFullBleed: true,
     buildPath: ({ id }) => `/pm/projects/${encodeURIComponent(id)}/alignment`,
@@ -556,7 +560,7 @@ export const PM_ROUTE_REGISTRY: RouteRegistryNode[] = [
     parentId: 'pm-dashboard',
     label: 'Tim tuyến & Phân đoạn',
     sidebarItemId: 'pm-alignment',
-    navGroupId: 'projects',
+    navGroupId: 'pm-alignment',
     permission: 'PM_OR_SUPERVISOR',
     isFullBleed: true,
   },
@@ -909,7 +913,7 @@ export const SUP_ROUTE_REGISTRY: RouteRegistryNode[] = [
     parentId: 'sup-dashboard',
     label: 'Danh mục dự án',
     sidebarItemId: 'sup-projects',
-    navGroupId: 'projects',
+    navGroupId: 'dashboard',
     permission: 'PM_OR_SUPERVISOR',
   },
   {
@@ -919,7 +923,7 @@ export const SUP_ROUTE_REGISTRY: RouteRegistryNode[] = [
     parentId: 'sup-projects',
     label: 'Chi tiết dự án',
     sidebarItemId: 'sup-projects',
-    navGroupId: 'projects',
+    navGroupId: 'dashboard',
     permission: 'PM_OR_SUPERVISOR',
     dynamicSlot: 'project',
     buildPath: ({ id }) => `/sup/projects/${encodeURIComponent(id)}`,
@@ -931,7 +935,7 @@ export const SUP_ROUTE_REGISTRY: RouteRegistryNode[] = [
     parentId: 'sup-project-detail',
     label: 'Thẩm duyệt tim tuyến',
     sidebarItemId: 'sup-alignment',
-    navGroupId: 'projects',
+    navGroupId: 'sup-alignment',
     permission: 'PM_OR_SUPERVISOR',
     isFullBleed: true,
     buildPath: ({ id }) => `/sup/projects/${encodeURIComponent(id)}/alignment`,
@@ -943,7 +947,7 @@ export const SUP_ROUTE_REGISTRY: RouteRegistryNode[] = [
     parentId: 'sup-dashboard',
     label: 'Thẩm duyệt tim tuyến',
     sidebarItemId: 'sup-alignment',
-    navGroupId: 'projects',
+    navGroupId: 'sup-alignment',
     permission: 'PM_OR_SUPERVISOR',
     isFullBleed: true,
   },
@@ -1548,16 +1552,13 @@ export function getAuthorizedCommandsData(role: string | undefined): CommandSpec
   for (const group of navGroups) {
     if (group.directPath) {
       routeCommands.push({
-        id: `cmd-${targetRole.toLowerCase()}-${group.id}`,
+        id: `cmd-${group.id}`,
         label: group.title,
-        description:
-          targetRole === 'SUPERVISOR'
-            ? 'Bảng điều hành giám sát tổng hợp'
-            : 'Bảng điều hành Chỉ huy trưởng dự án',
+        description: group.description ?? group.title,
         group: 'Điều hướng nhanh',
         iconId: group.iconId,
         path: group.directPath,
-        keywords: ['tong quan', 'dashboard', 'trang chu'],
+        keywords: group.keywords ?? [group.title.toLowerCase()],
         roles: [targetRole],
       })
       continue
@@ -1565,7 +1566,7 @@ export function getAuthorizedCommandsData(role: string | undefined): CommandSpec
 
     for (const item of group.items ?? []) {
       routeCommands.push({
-        id: `cmd-${item.id}`,
+        id: item.id === 'dashboard' ? `cmd-${targetRole.toLowerCase()}-dashboard` : `cmd-${item.id}`,
         label: item.label,
         description: item.description ?? group.title,
         group: group.title,

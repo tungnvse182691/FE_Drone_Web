@@ -112,7 +112,7 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
     }
   }, [key, routeMatches, freshScope, loading, error, sets, held, params])
   const publishedSet = freshScope ? publishedSetForRoute(sets, routeVersionId) : null
-  const selectionLabel = currentPreview ? 'Đang xem trước — chưa lưu, chưa áp dụng.' : currentSnapshot?.data.status === 'DRAFT' ? 'Đang xem bản nháp — chưa áp dụng.' : currentSnapshot?.data.status === 'PUBLISHED' ? 'Đang xem bộ phân đoạn đã công bố.' : currentSnapshot?.data.status === 'SUPERSEDED' ? 'Đang xem bộ phân đoạn lịch sử — đã thay thế.' : ''
+  const selectionLabel = currentPreview ? 'Đang xem trước — chưa lưu, chưa áp dụng.' : currentSnapshot?.data.status === 'DRAFT' ? 'Đang xem bản nháp — chưa áp dụng.' : currentSnapshot?.data.status === 'SUPERSEDED' ? 'Đang xem bộ phân đoạn lịch sử — đã thay thế.' : ''
   const editable = auth.user?.role === RoleCode.PROJECT_MANAGER && mainline && routeMatches && confirmationRead && freshScope && !loading && !error && (setId ? currentSnapshot?.data.status === 'DRAFT' : true) && !busy && !held
   const openSet = (id: string) => {
     if (busy || held) { refs.current.notify('Đối chiếu command đang chờ trước khi đổi segment set.'); return }

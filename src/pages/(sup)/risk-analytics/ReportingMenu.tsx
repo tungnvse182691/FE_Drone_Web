@@ -6,7 +6,6 @@ import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { exportPeriod } from '../../../api/services/projectExportService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { Empty, Feedback, Loading, PanelButton, PanelShell, Pill } from '../../../components/ui/PanelKit'
-import { RgSelect } from '../../../components/ui/FormControls'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 const ReportingGeometryMap = lazy(() => import('./ReportingGeometryMap').then(m => ({ default: m.ReportingGeometryMap })))
@@ -15,9 +14,9 @@ import { availabilityLabel, availabilityTone, explainReasons, label, matchedDefe
 
 const card = '!p-4 !rounded-xl'
 const listClass = 'divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]'
-const auditOnly = new Set(['validationMetrics'])
+const auditOnly = new Set(['validationMetrics', 'legacyUnclassified'])
 const caseCodes = ['casesByStatus', 'repairItemsByStatus', 'matchedDistinctDefects']
-const surveyCodes = ['surveyTasksByStatus', 'legacyUnclassified', 'baselineCoverageByBand', 'verifiedSourceBytes']
+const surveyCodes = ['surveyTasksByStatus', 'baselineCoverageByBand', 'verifiedSourceBytes']
 const headerClass = 'rg-holo-card flex flex-wrap items-center justify-between gap-3 rounded-xl p-4'
 
 function Availability({ value }: { value: Pick<Metric, 'availability' | 'reasonCodes'> }) {
@@ -59,18 +58,15 @@ function MetricEntry({ metric, title, geometry, hasPeriod, compact = false, grou
   </div>
 }
 
-function ReportFilter({ geometry, geometryError, onApply }: {
-  geometry?: ReportingGeometry; geometryError?: string; onApply: (filters: ReportingFilters) => void
+function ReportFilter({ onApply }: {
+  onApply: (filters: ReportingFilters) => void
 }) {
   const [from, setFrom] = useState(''), [to, setTo] = useState('')
-  const [route, setRoute] = useState(''), [set, setSet] = useState(''), [segment, setSegment] = useState('')
   const [error, setError] = useState('')
-  const sets = [...new Set(geometry?.segments.filter(s => s.routeVersionId === route).map(s => s.segmentSetId))]
   const submit = (event: FormEvent) => {
     event.preventDefault()
     try {
-      onApply({ ...exportPeriod(from, to), ...(route && { routeVersionId: route }),
-        ...(set && { segmentSetId: set }), ...(segment && { segmentIds: [segment] }) })
+      onApply(exportPeriod(from, to))
       setError('')
     } catch (err) { setError(aiApiErrorText(err)) }
   }
@@ -81,52 +77,7 @@ function ReportFilter({ geometry, geometryError, onApply }: {
       <label className="grid min-w-0 gap-1">Đến trước thời điểm<input className="rg-field min-w-0" type="datetime-local" value={to} onChange={e => setTo(e.target.value)} /></label>
       <PanelButton type="submit" variant="primary" className="justify-self-start">Áp dụng bộ lọc</PanelButton>
     </div>
-    <details>
-      <summary className="cursor-pointer py-1 text-xs font-semibold text-[var(--accent-ink)]">Bộ lọc nâng cao</summary>
-      <div className="mt-2 grid grid-cols-1 items-end gap-2.5 text-xs sm:flex sm:flex-wrap">
-      {!!geometry?.routes.length && (
-        <div className="min-w-0 sm:w-48">
-          <RgSelect
-            label="Tuyến đường"
-            value={route}
-            onValueChange={val => { setRoute(val); setSet(''); setSegment('') }}
-            options={[
-              { value: '', label: 'Tất cả tuyến' },
-              ...geometry.routes.map(row => ({ value: row.id, label: row.name })),
-            ]}
-          />
-        </div>
-      )}
-      {!!sets.length && (
-        <div className="min-w-0 sm:w-48">
-          <RgSelect
-            label="Bộ phân đoạn đã công bố"
-            value={set}
-            onValueChange={val => { setSet(val); setSegment('') }}
-            options={[
-              { value: '', label: 'Tất cả bộ phân đoạn' },
-              ...sets.map((id, i) => ({ value: id, label: `Bộ phân đoạn ${i + 1}` })),
-            ]}
-          />
-        </div>
-      )}
-      {set && (
-        <div className="min-w-0 sm:w-48">
-          <RgSelect
-            label="Phân đoạn"
-            value={segment}
-            onValueChange={setSegment}
-            options={[
-              { value: '', label: 'Tất cả phân đoạn trong bộ' },
-              ...(geometry?.segments.filter(row => row.segmentSetId === set).map(row => ({ value: row.id, label: row.name })) ?? []),
-            ]}
-          />
-        </div>
-      )}
-      </div>
-      {!geometry?.routes.length && !geometryError && <p className="text-xs text-[var(--text-muted)]">{geometry ? 'Chưa có tuyến để lọc.' : 'Đang tải danh mục tuyến…'}</p>}
-    </details>
-    <Feedback error={error || geometryError} />
+    <Feedback error={error} />
   </form>
 }
 
@@ -152,7 +103,7 @@ function ProjectReport({ projectId, projectName, epoch, pageHeading }: {
         Tải lại tổng hợp
       </PanelButton>
     </header>
-    <ReportFilter geometry={geometry.data} geometryError={geometry.error ? aiApiErrorText(geometry.error, 'Không đọc được danh mục tuyến và phân đoạn') : undefined} onApply={setFilters} />
+    <ReportFilter onApply={setFilters} />
     <section className="space-y-3" aria-label="Tổng quan dự án">
       {summary.isLoading && <Loading>Đang tải chỉ số…</Loading>}
       {summary.error && <Feedback error={aiApiErrorText(summary.error, 'Không tải được báo cáo')} />}
@@ -164,11 +115,9 @@ function ProjectReport({ projectId, projectName, epoch, pageHeading }: {
     <Suspense fallback={<Loading>Đang tải bản đồ báo cáo...</Loading>}>
       <ReportingGeometryMap projectName={projectName} geometry={geometry.data} filters={filters} loading={geometry.isLoading}
         error={geometry.error ? aiApiErrorText(geometry.error) : undefined}
-        renderLayout={(map, segmentTable) => <div className="min-w-0 space-y-4">
-          <div className="space-y-3">
-            <section className="min-w-0 space-y-2">{map}</section>
-            {segmentTable}
-          </div>
+        renderLayout={(map, segmentTable) => <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(18rem,1fr)]">
+          <section className="min-w-0 space-y-2">{map}</section>
+          {segmentTable}
         </div>} />
     </Suspense>
     {summary.isSuccess && !!metrics.length && <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">

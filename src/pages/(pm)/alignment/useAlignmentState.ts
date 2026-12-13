@@ -686,20 +686,48 @@ export function useAlignmentState() {
   const handleLockAlignment = draftWorkflow.confirm
 
   const basePath = isSupervisor ? '/sup' : '/pm'
-  const canDiscardImport = !isSupervisor && !geometryRead.draftId && !geometryRead.geometry &&
-    localDraftDirty && !draftWorkflow.busy && !draftWorkflow.pending && !draftWorkflow.conflict
+  const canRestoreDraft = savedDraft?.id === geometryRead.draftId && savedDraft?.projectId === selectedProjectId &&
+    savedDraft?.sourceKind === 'COORDINATES' && ['DRAFT', 'REJECTED'].includes(savedDraft.status || '') &&
+    !!savedDraft.version && geometryRead.draft?.etag === `"${savedDraft.version}"`
+  const canDiscardImport = !isSupervisor && !geometryRead.geometry &&
+    (!geometryRead.draftId || canRestoreDraft) && localDraftDirty &&
+    !draftWorkflow.busy && !draftWorkflow.pending && !draftWorkflow.conflict && !geometryRead.draftLoading
   const handleDiscardImport = () => {
-    if (!canDiscardImport) return
+    if (!canDiscardImport) return false
+    let restored: typeof fileDraft = null
+    if (canRestoreDraft && savedDraft) {
+      try { restored = restoreCoordinateDraft(savedDraft) }
+      catch (error) {
+        showToast(error instanceof Error ? error.message : 'Không khôi phục được bản nháp đã lưu.')
+        return false
+      }
+    }
     branchGeneration.current++
     if (mapState.isPickingOnMap) mapState.cancelPickingCoords()
     resetEditor()
-    setFileDraft(null)
-    setFilePreviewCoords(null)
     setLocalDraftDirty(false)
     setLocalWidthsDirty(false)
     importState.discardImport()
-    draftWorkflow.setForm(old => ({ ...old, profileId: '', origin: '', surveyWidth: '', widths: '', reason: '' }))
-    showToast('Đã bỏ bản nhập chưa lưu.')
+    if (restored && savedDraft) {
+      const source = restored
+      editorDraft.current = `${savedDraft.id}:${savedDraft.status}`
+      setFileDraft(source)
+      try { setFilePreviewCoords(previewCenterlineCoordinates(source.coordinates.map(p => [p.x, p.y]), source.sourceCrs)) }
+      catch { setFilePreviewCoords([]) }
+      draftWorkflow.setForm({
+        sectionId: savedDraft.roadSectionId || '', profileId: '',
+        origin: String(source.stationOriginMeters), surveyWidth: String(source.surveyWidthMeters),
+        widths: source.widthProfile.map(w => `${w.fromOffsetMeters}, ${w.toOffsetMeters}, ${w.widthMeters}`).join('\n'),
+        reason: source.changeReason || '',
+      })
+      showToast('Đã khôi phục bản nháp đã lưu.')
+    } else {
+      setFileDraft(null)
+      setFilePreviewCoords(null)
+      draftWorkflow.setForm(old => ({ ...old, profileId: '', origin: '', surveyWidth: '', widths: '', reason: '' }))
+      showToast('Đã bỏ bản nhập chưa lưu.')
+    }
+    return true
   }
 
   return {

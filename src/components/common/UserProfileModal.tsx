@@ -126,7 +126,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         } as any)
       }
 
-      triggerNotice('success', `Đã cập nhật Họ và tên thành [${updated.displayName}] trên CSDL thành công!`)
+      triggerNotice('success', `Đã cập nhật họ và tên thành ${updated.displayName}.`)
     } catch (err: any) {
       console.error('Lỗi khi cập nhật profile:', err)
       const data = err?.response?.data
@@ -250,7 +250,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <FormSection
                 title="Thông tin nhân sự & Phân quyền"
-                subtitle="Hồ sơ được đồng bộ trực tiếp với CSDL Backend."
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="sm:col-span-2">
@@ -344,7 +343,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </div>
                 ) : (
                   <div className="p-3 rounded-lg border border-dashed border-[var(--border)] text-center text-xs text-[var(--text-muted)] bg-[var(--surface-muted)]/50">
-                    Tài khoản hiện chưa được phân công quản lý dự án nào trong CSDL.
+                    Tài khoản chưa được phân công quản lý dự án nào.
                   </div>
                 )}
               </div>

@@ -121,9 +121,9 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
       {job.error && <Feedback error={aiApiErrorText(job.error, 'Không tải được lượt xử lý')} />}
       {detections.error && <Feedback error={aiApiErrorText(detections.error, 'Không tải được danh sách phát hiện')} />}
       {candidate.error && <Feedback error={aiApiErrorText(candidate.error, 'Không tải được chi tiết phát hiện')} />}
-      {datasets.isSuccess && !datasets.data.length && <Empty>Dự án chưa có bộ dữ liệu khảo sát trong CSDL.</Empty>}
+      {datasets.isSuccess && !datasets.data.length && <Empty>Dự án chưa có bộ dữ liệu khảo sát.</Empty>}
       {works.isSuccess && !works.data.rows.length && <Empty>Bộ dữ liệu chưa có lượt xử lý AI thực.</Empty>}
-      {detections.isSuccess && !detections.data.rows.length && <Empty>Lượt xử lý chưa có phát hiện trong CSDL.</Empty>}
+      {detections.isSuccess && !detections.data.rows.length && <Empty>Lượt xử lý chưa có phát hiện.</Empty>}
     </PanelShell>
     <div className="min-w-0 space-y-4">
       {facts && <PanelShell icon="image" title="Khung hình và thông tin phát hiện" className="min-w-0 !p-4">

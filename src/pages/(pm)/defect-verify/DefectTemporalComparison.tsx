@@ -88,7 +88,7 @@ export const DefectTemporalComparison: React.FC<DefectTemporalComparisonProps> =
               <Icon name="compare" size={18} className="text-[var(--accent-ink)]" />
               <div>
                 <span className="text-xs font-bold text-[var(--foreground)] block">
-                  So sánh đối chiếu ảnh đa kỳ từ CSDL
+                  So sánh đối chiếu ảnh đa kỳ
                 </span>
                 <span className="text-[11px] text-[var(--text-muted)]">
                   {epochPrevLabel} ↔ {epochCurrLabel}
@@ -324,7 +324,7 @@ export const DefectTemporalComparison: React.FC<DefectTemporalComparisonProps> =
             <div className="flex items-center gap-2">
               <Icon name="history_toggle_off" size={18} className="text-[var(--text-muted)]" />
               <span className="text-xs font-semibold text-[var(--foreground)]">
-                Ghi nhận mốc chuẩn Baseline từ CSDL ({epochCurrLabel})
+                Mốc tham chiếu ({epochCurrLabel})
               </span>
             </div>
             <span className="text-[10px] font-bold text-[var(--text-secondary)] bg-[var(--surface-subtle)] px-2 py-0.5 rounded border border-[var(--border)]">

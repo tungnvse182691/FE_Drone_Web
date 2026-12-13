@@ -1,42 +1,5 @@
-import React from 'react'
 import { PageHeader } from '../../../components/ui/PageHeader'
-import { Button as ArcButton } from '@/components/arc/button/button'
-import { Send } from 'lucide-react'
 
-export interface FastTrackHeaderProps {
-  basePath: string
-  isSupervisor?: boolean
-  onNavigateDashboard: () => void
-  onOpenPolicyModal?: () => void
-  onScrollToDispatch: () => void
-}
-
-export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
-  isSupervisor = false,
-  onScrollToDispatch
-}) => {
-  return (
-    <PageHeader
-      title="Chính sách & Điều phối xử lý nhanh"
-      badge={
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-orange-500/15 text-orange-400 border border-orange-500/30">
-          <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
-          Dự án bảo hành
-        </span>
-      }
-      actions={
-        !isSupervisor ? (
-          <ArcButton
-            onClick={onScrollToDispatch}
-            type="button"
-            size="sm"
-            className="gap-1.5"
-          >
-            <Send aria-hidden size={15} />
-            <span>Tạo lệnh giao việc</span>
-          </ArcButton>
-        ) : undefined
-      }
-    />
-  )
-}
+export const FastTrackHeader = () => (
+  <PageHeader title="Chính sách & Điều phối xử lý nhanh" />
+)

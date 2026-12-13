@@ -24,7 +24,7 @@ const REASONS: Record<string, string> = {
 export function defectNotice(value?: string | null, context: 'defect' | 'read' | 'condition' = 'condition'): string {
   if (!value) return context === 'condition' ? UNKNOWN_CONDITION : 'Chưa có thông tin'
   if (/\b403\b|access_forbidden/.test(value)) return context === 'defect' ? 'Bạn không có quyền xem hồ sơ khiếm khuyết này.' : 'Chưa thể hiển thị thông tin do quyền truy cập.'
-  if (context === 'defect' && /\b404\b|not_found/.test(value)) return 'Không tìm thấy hồ sơ khiếm khuyết trong CSDL.'
+  if (context === 'defect' && /\b404\b|not_found/.test(value)) return 'Không tìm thấy hồ sơ khiếm khuyết.'
   const parts = value.split(';').map(v => v.trim()).filter(Boolean)
   return [...new Set(parts.map(part => {
     if (REASONS[part]) return REASONS[part]

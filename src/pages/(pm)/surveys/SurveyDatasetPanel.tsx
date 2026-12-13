@@ -7,7 +7,6 @@ import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 import { surveyDatasetService, type AssessmentItem, type AssessmentView, type DatasetCoverage, type DatasetDetail, type DatasetListItem, type ProcessingJob, type Verdict, type VideoGpsCheck } from '../../../api/services/surveyDatasetService'
 import type { SurveyPresentation, SurveyRecord } from '../../../api/services/surveyPlanningService'
 import { surveySegmentLabel } from './surveySegmentLabel'
-import { useToastStore } from '../../../store/toastStore'
 import { surveyDetailLabel } from './surveyPlanAppearance'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { Empty, Feedback, Field, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
@@ -179,8 +178,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     fileId !== (sourceVideosOf(dataset?.sourceFiles ?? [])[0]?.fileId || '') ||
     rows.some(row => row.positionStatus !== 'UNKNOWN' || row.qualityStatus !== 'UNKNOWN' || row.coverageStatus !== 'UNKNOWN'))
   const guard = useSubmitGuard()
-  const showToast = useToastStore(state => state.show)
-  const notify = (text: string) => { setMessage(text); showToast('success', text, 'amber') }
+
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [formErrors, setFormErrors] = useState<FieldErrorMap<'reason' | 'baselineReason' | 'jobReason'>>({})
@@ -214,7 +212,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
         return
       }
       const notice = e instanceof Error && e.message === evidenceRangeError ? evidenceRangeError : ({ load: 'Không đọc được bản nộp.', dsmore: 'Không tải được thêm bản nộp.', assess: 'Chưa xác nhận được kết quả lưu đánh giá.', lock: 'Chưa xác nhận được kết quả chọn mốc.', baseline: 'Không đọc được mốc tham chiếu.', jobs: 'Không đọc được danh sách xử lý.', job: 'Không đọc được thông tin xử lý.', retry: 'Chưa xác nhận được yêu cầu chạy lại.', wp: 'Không đọc được gói công việc.' } as Record<string, string>)[name] || 'Không hoàn tất được thao tác.'
-      setError(notice); showToast('error', notice, 'amber')
+      setError(notice)
     } finally { setBusy(''); guard.release() }
   }
   useEffect(() => {
@@ -290,7 +288,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     const created = await surveyDatasetService.createAssessment(dataset.id, etag, items)
     setAssessment(created)
     setCoverage(await surveyDatasetService.coverage(dataset.id))
-    notify('Đã tạo đánh giá bộ dữ liệu.')
+    setMessage('Đã tạo đánh giá bộ dữ liệu.')
   })
   // Điều kiện khóa baseline theo BE: phương pháp pm-evidence-review.v1 và CẢ BA kết quả (vị trí, chất lượng, độ phủ) của đúng đoạn/dải đều PASS.
   const eligibility = (a: AssessmentItem) => {
@@ -327,7 +325,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     if (useAuthStore.getState().authEpoch !== authEpoch) return
     void queryClient.invalidateQueries({ queryKey: surveyBaselineKey(authEpoch, record.projectId) })
     if (locked?.id) setBaselineId(locked.id)
-    notify('Đã cập nhật mốc tham chiếu.')
+    setMessage('Đã cập nhật mốc tham chiếu.')
     setAssessment((x) => (x ? { ...x } : x)) // nạp lại baseline hiện hành sau khi khóa
   })
   const readBaseline = () => {
@@ -351,7 +349,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   const createJob = () => run('create-job', async () => {
     if (!dataset) return
     const created = await surveyDatasetService.createJob(dataset, { scopeIndex, mode, preprocessingVersion: pre, configVersion: cfg, modelVersionId })
-    setJobId(created.id || ''); notify('Đã nhận yêu cầu xử lý.')
+    setJobId(created.id || ''); setMessage('Đã nhận yêu cầu xử lý.')
     if (created.id) setJob((await surveyDatasetService.job(created.id)).job)
   })
   const retry = () => run('retry', async () => {
@@ -369,10 +367,10 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
       })
       if (result.datasetId === datasetId) void detail.refetch({ cancelRefetch: false })
       else setDatasetId(result.datasetId)
-      notify('Đã yêu cầu kiểm tra lại GPS của video nguồn.')
+      setMessage('Đã yêu cầu kiểm tra lại GPS của video nguồn.')
       return
     }
-    setJob((await surveyDatasetService.job(jobId)).job); notify('Đã yêu cầu xử lý lại.')
+    setJob((await surveyDatasetService.job(jobId)).job); setMessage('Đã yêu cầu xử lý lại.')
   })
 
   const cls = 'rg-field w-full'

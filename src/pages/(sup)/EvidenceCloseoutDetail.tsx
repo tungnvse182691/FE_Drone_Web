@@ -356,7 +356,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
       <div className="flex items-center justify-center min-h-[360px]">
         <EmptyState
           title="Không có hạng mục nghiệm thu"
-          description="Không có hạng mục nghiệm thu trong CSDL cho gói này. Chọn một hạng mục từ danh sách hoặc kiểm tra quyền truy cập dự án."
+          description="Gói này chưa có hạng mục nghiệm thu. Chọn một hạng mục từ danh sách hoặc kiểm tra quyền truy cập dự án."
         />
       </div>
     )

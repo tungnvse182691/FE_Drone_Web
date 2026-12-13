@@ -15,7 +15,8 @@ import { displayKm } from '../../../utils/projectDistanceDisplay'
 import { hasWarrantyData } from '../../../utils/projectWarranty'
 import { ProjectLegalHoldBadge } from './ProjectLegalHoldBadge'
 import { HubProject } from './types'
-import { projectClosureAction, projectClosureLabel } from './projectClosureQuery'
+import { projectClosureAction } from './projectClosureQuery'
+import { ProjectStatusDot } from './ProjectStatusDot'
 
 interface ProjectGridViewProps {
   filteredProjects: HubProject[]
@@ -40,10 +41,6 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
       {filteredProjects.map((prj, idx) => {
         const isRestrictedForCurrentPM = !isSupervisor && prj.is_restricted_for_pm
-        const closureLabel =
-          prj.operationalClosure !== 'UNKNOWN'
-            ? projectClosureLabel(prj.operationalClosure)
-            : undefined
         const closeAction =
           isSupervisor && onOpenCloseModal && projectClosureAction(prj)
 
@@ -91,33 +88,7 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                   </span>
 
                   <div className="flex flex-wrap items-center justify-end gap-1">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 border ${
-                        prj.operationalClosure === 'CONFIRMED' || prj.status === 'CLOSED'
-                          ? 'bg-slate-900/80 text-slate-200 border-slate-600'
-                          : prj.status === 'NEAR_EXPIRY'
-                          ? 'bg-rose-950/90 text-rose-300 border-rose-500/50 font-bold'
-                          : prj.status === 'PENDING_ALIGNMENT'
-                          ? 'bg-amber-950/90 text-amber-300 border-amber-500/50'
-                          : 'bg-emerald-950/90 text-emerald-300 border-emerald-500/50'
-                      }`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          prj.operationalClosure === 'CONFIRMED' || prj.status === 'CLOSED'
-                            ? 'bg-slate-400'
-                            : prj.status === 'NEAR_EXPIRY'
-                            ? 'bg-rose-400'
-                            : prj.status === 'PENDING_ALIGNMENT'
-                            ? 'bg-amber-400'
-                            : 'bg-emerald-400'
-                        }`}
-                      />
-                      {closureLabel ??
-                        (prj.status_label === 'Chưa thiết lập tim tuyến'
-                          ? 'Chưa có tim tuyến'
-                          : prj.status_label)}
-                    </span>
+                    <ProjectStatusDot project={prj} />
                     <ProjectLegalHoldBadge projectId={prj.id} />
                   </div>
                 </div>

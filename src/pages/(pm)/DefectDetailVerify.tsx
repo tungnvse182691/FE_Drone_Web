@@ -745,7 +745,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
           entry.projectId === verified.projectId && entry.dto.id === verified.id ? { ...entry, dto: verified } : entry))
 
         showToast(
-          `✅ Đã lưu quyết định (${newStatus === DefectStatus.VERIFIED ? 'Chấp nhận' : 'Báo sai'}) cho [${defect.code}] vào CSDL!`
+          `✅ Đã lưu quyết định (${newStatus === DefectStatus.VERIFIED ? 'Chấp nhận' : 'Báo sai'}) cho ${defect.code}.`
         )
       } else if (detectionItem) {
         const decisionRes = await surveyService.decideCandidate(defect.project_id, {
@@ -833,7 +833,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     return (
       <div className="space-y-4">
         <ErrorState
-          title={apiError ? 'Không tải được hồ sơ thẩm định' : 'Không có dữ liệu khiếm khuyết trong CSDL'}
+          title={apiError ? 'Không tải được hồ sơ thẩm định' : 'Chưa có hồ sơ khiếm khuyết'}
           message={
             apiError ||
             `Không tìm thấy phát hiện AI hoặc Defect có ID "${id || ''}" trong dữ liệu đã đọc. Không hiển thị bản ghi khác thay thế.`

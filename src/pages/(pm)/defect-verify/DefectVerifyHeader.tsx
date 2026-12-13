@@ -49,7 +49,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
             <h1 className="text-xl md:text-2xl font-bold text-[var(--foreground)] tracking-tight font-headline">
-              Thẩm Định Khiếm Khuyết CSDL: {defect.code}
+              Thẩm định khiếm khuyết {defect.code}
             </h1>
             <StatusBadge status={defect.status} />
             {severity && <StatusBadge status={severity} />}
@@ -80,7 +80,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
             {availableItems.length > 0 && (
               <div className="ml-2 flex items-center gap-1.5 text-xs bg-[var(--surface-subtle)] px-3 py-1 rounded-full border border-[var(--border)]">
                 <ArrowLeftRight aria-hidden="true" size={16} className="text-[var(--text-muted)]"/>
-                <span className="text-[var(--text-muted)] font-semibold">Hồ sơ CSDL:</span>
+                <span className="text-[var(--text-muted)] font-semibold">Hồ sơ</span>
                 <select
                   value={defect.id}
                   onChange={(e) =>
@@ -90,7 +90,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
                     )
                   }
                   className="bg-transparent font-bold text-[var(--foreground)] cursor-pointer focus:outline-none max-w-[280px] truncate"
-                  title="Chuyển sang xem khiếm khuyết khác từ CSDL Backend"
+                  title="Xem khiếm khuyết khác"
                 >
                   {availableItems.map((item) => (
                     <option key={item.id} value={item.id}>

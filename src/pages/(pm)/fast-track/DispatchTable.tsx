@@ -196,7 +196,7 @@ export const DispatchTable: React.FC<DispatchTableProps> = ({
           description={
             readError
               ? 'Xem thông báo lỗi phía trên; không dùng dữ liệu thay thế.'
-              : 'CSDL hiện tại chưa ghi nhận khiếm khuyết nào khớp với bộ lọc được chọn.'
+              : 'Chưa có khiếm khuyết phù hợp với bộ lọc.'
           }
           icon="inbox"
         />

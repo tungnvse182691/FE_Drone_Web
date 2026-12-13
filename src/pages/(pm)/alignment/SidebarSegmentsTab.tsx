@@ -204,7 +204,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                   max="50"
                   value={Number.isFinite(splitDistance) ? splitDistance : ''}
                   onChange={(e) => onSetSplitDistance(parseFloat(e.target.value))}
-                  className="w-full h-8.5 pl-3 pr-14 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg tabular-nums text-xs font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  className="w-full h-10 pl-3 pr-14 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg tabular-nums text-xs font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   placeholder="Nhập km..."
                 />
                 <span className="absolute right-2.5 text-[11px] text-[var(--text-muted)] font-medium pointer-events-none">
@@ -215,7 +215,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               <select
                 value={splitSortOrder}
                 onChange={(e) => onSetSplitSortOrder(e.target.value as any)}
-                className="h-8.5 px-2 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-xs font-medium text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
+                className="h-10 min-w-0 px-2 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-xs font-medium text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
               >
                 <option value="asc">Km tăng dần</option>
                 <option value="desc">Km giảm dần</option>
@@ -233,7 +233,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                     onSetSplitDistance(kmVal)
                     setTimeout(() => onApplyAutoSplit(), 50)
                   }}
-                  className={`px-2 py-0.5 rounded text-[10px] tabular-nums font-bold transition-all cursor-pointer shrink-0 border ${
+                  className={`min-h-8 px-2.5 rounded-md text-xs tabular-nums font-bold transition-all cursor-pointer shrink-0 border ${
                     splitDistance === kmVal
                       ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-2xs'
                       : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]'
@@ -249,7 +249,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               <button
                 type="button"
                 onClick={onApplyAutoSplit}
-                className="w-full h-8.5 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                className="w-full h-10 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Áp dụng chia đoạn tự động</span>
@@ -267,11 +267,6 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
           const isMain = selectedTargetType === 'MAINLINE'
           const curBranch = !isMain ? branches.find((b) => b.id === selectedTargetType) : null
           const hasCoords = isMain ? currentCoords.length > 0 || segments.length > 0 || importedLengthKm > 0 : true
-          const title = isMain
-            ? hasCoords
-              ? `Toàn tuyến chính: ${routeLabel || 'Chưa có tên tuyến'} (${mainlineLenText})`
-              : `Toàn tuyến chính (Chưa có tim tuyến)`
-            : `Toàn tuyến nhánh: ${curBranch?.name || 'Tuyến nhánh'}`
           return (
             <div
               onClick={onSelectAllRoute}
@@ -289,7 +284,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                     }`}
                   />
                   <span className="font-bold text-xs text-[var(--foreground)] truncate">
-                    {title}
+                    Toàn tuyến
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">

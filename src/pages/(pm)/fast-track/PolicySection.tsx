@@ -5,7 +5,7 @@ import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React, { useState } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { BadgeCheck, Clock, History, Info, ListChecks, Map, Plus, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { BadgeCheck, Clock, History, Info, ListChecks, Map, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { policyRuleRange, policyRuleText, policyRuleSupported, policyRuleHasBounds } from '../../../api/services/fastTrackPolicyRules'
 import type { PolicyThresholdConfig, PolicyHistoryItem, RoadCoverageFact, AuditLogItem } from './types'
 
@@ -87,7 +87,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                 title="Chỉnh sửa hoặc lập dự thảo quy chuẩn kỹ thuật xử lý nhanh mới"
               >
                 <SlidersHorizontal aria-hidden size={14} />
-                <span>Điều chỉnh chính sách</span>
+                <span>{currentPolicy ? 'Điều chỉnh chính sách' : 'Thiết lập chính sách'}</span>
               </button>
             )}
 
@@ -225,16 +225,6 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
             <p className="text-xs font-medium text-[var(--foreground)]">
               {emptyPolicyMessage}
             </p>
-            {!isSupervisor && onOpenPolicyModal && (
-              <button
-                onClick={onOpenPolicyModal}
-                type="button"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg cursor-pointer transition-colors shadow-2xs"
-              >
-                <Plus aria-hidden size={14} />
-                <span>Lập dự thảo chính sách mới</span>
-              </button>
-            )}
           </div>
         )}
       </div>

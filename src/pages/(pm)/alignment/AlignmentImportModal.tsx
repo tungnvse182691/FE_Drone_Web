@@ -1,6 +1,6 @@
 import React from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { AssignedProjectOption } from './types'
 import { ImportPanel } from './ImportPanel'
 
@@ -34,23 +34,13 @@ export const AlignmentImportModal: React.FC<AlignmentImportModalProps> = ({
   activeProject,
 }) => {
   return (
-    <PageModalSlot
-      isOpen={isOpen}
-      onClose={onClose}
-      breadcrumbs={[
-        { label: 'Hình học tuyến', onClick: onClose },
-        { label: 'Thiết lập tim tuyến' },
-      ]}
-      title="Thiết lập tim tuyến & tọa độ"
-      subtitle={`Dự án: ${activeProject?.name || 'Đang chọn'}`}
-      backLabel="Quay lại bản đồ"
-      actions={
-        <ArcButton variant="secondary" size="sm" onClick={onClose}>
-          Đóng
-        </ArcButton>
-      }
+    <AppDialog
+      open={isOpen}
+      onOpenChange={open => { if (!open) onClose() }}
+      title="Nhập tuyến"
+      footer={<ArcButton type="button" variant="secondary" onClick={onClose}>Hủy</ArcButton>}
     >
-      <div className="max-w-2xl rg-holo-card p-6 space-y-4">
+      <div className="space-y-3">
         <fieldset disabled={importDisabled} className="border-0 p-0 m-0 min-w-0">
           <ImportPanel
             importTab={importTab}
@@ -64,11 +54,11 @@ export const AlignmentImportModal: React.FC<AlignmentImportModalProps> = ({
           />
         </fieldset>
         {importStatus && (
-          <p role="status" className="text-xs font-medium text-[#f97316]">
+          <p role="status" className="text-xs font-medium text-[var(--text-secondary)]">
             {importStatus}
           </p>
         )}
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

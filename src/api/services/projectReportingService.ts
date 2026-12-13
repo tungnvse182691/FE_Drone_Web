@@ -1,4 +1,5 @@
 import {isAxiosError} from 'axios'
+import type { WidthProfileItem } from './alignmentService'
 import {confirmedGeometryDisplay} from '../../pages/(pm)/alignment/confirmedGeometryDisplay'
 import {previewCenterlineCoordinates} from '../../pages/(pm)/alignment/alignmentImportHelpers'
 import {apiClient} from '../client'
@@ -12,7 +13,7 @@ export interface Summary {schemaVersion:string;projectId:string;readAt:string;de
 export interface ReportItem {id:string;metric:string;type:string;version:string;status?:string|null;routeVersionId?:string|null;segmentSetId?:string|null;segmentId?:string|null;band?:string|null;sizeBytes?:number|null;unit?:string|null;bias?:number|null;mae?:number|null;rmse?:number|null;used?:number|null;excluded?:number|null;measurementType?:string|null}
 export interface TimelineItem {eventId:string;occurredAt:string;actorDisplay:string|null;actorId?:string|null;actorKind?:string|null;actorUnavailableReason?:string|null;actorDisplaySemantics?:string|null;action:string;summary:string;source:{type:string;id:string;version:string}}
 export interface MapSegment {id:string;routeVersionId:string;segmentSetId:string;roadSectionId:string;name:string;from:number;to:number;length:number;coordinates:[number,number][]}
-export interface ReportingGeometry {routes:Array<{id:string;name:string;coordinates:[number,number][]}>;segments:MapSegment[];warnings:string[]}
+export interface ReportingGeometry {routes:Array<{id:string;name:string;coordinates:[number,number][];kmPoints?:number[];stationOriginMeters?:number; widthProfile?:WidthProfileItem[]}>;segments:MapSegment[];warnings:string[]}
 function scope(){const s=useAuthStore.getState();if(!s.user||!['PROJECT_MANAGER','SUPERVISOR'].includes(s.user.role))throw new Error('Chưa có quyền PM/Giám sát đọc báo cáo.');return `${s.authEpoch}:${s.user.id}:${s.user.role}`}
 function active(s:string,signal?:AbortSignal){if(signal?.aborted||scope()!==s)throw new Error('Phạm vi đọc báo cáo đã thay đổi.')}
 function filter(f:ReportingFilters){if(!!f.from!==!!f.to||f.from&&(!f.from.endsWith('Z')||!f.to?.endsWith('Z')||!Number.isFinite(Date.parse(f.from))||!Number.isFinite(Date.parse(f.to))||Date.parse(f.from)>=Date.parse(f.to)))throw new Error('Khoảng báo cáo cần đủ Từ–Đến UTC và Từ trước Đến.');if(f.segmentSetId&&!f.routeVersionId||f.segmentIds?.length&&!f.segmentSetId)throw new Error('Chọn tuyến/bộ phân đoạn trước khi lọc đoạn.')}
@@ -83,18 +84,23 @@ export const projectReportingService={
    active(s, signal)
    const route = geometryResponse.data
    if(route?.projectId!==p||route.roadSectionId!==road.roadSectionId||route.routeVersionId!==road.currentVersionId)throw new Error('Tuyến sai project/reference.')
-   const coordinates=line({type:'LineString',coordinates:confirmedGeometryDisplay(route).coordinates})
+   const display=confirmedGeometryDisplay(route)
+   const coordinates=line({type:'LineString',coordinates:display.coordinates})
    const warning=!coordinates.length?`Chưa thể định vị tuyến ${road.name||road.code} với hệ tọa độ hiện có.`:undefined
    const setPayloads=await mapConcurrent(sets,3,async set=>{
     const {data}=await apiClient.get(`/projects/${p}/road-sections/${road.roadSectionId}/versions/${road.currentVersionId}/segment-sets/${set.id}`,{signal});active(s,signal)
     if(data?.id!==set.id||data.routeVersionId!==road.currentVersionId||data.status!=='PUBLISHED'||!Array.isArray(data.segments))throw new Error('Bộ phân đoạn sai tuyến hoặc không còn PUBLISHED.')
     return {set,data}
    },signal)
-   return {road,route,coordinates,warning,setPayloads}
+   return {road,route,coordinates,kmPoints:display.kmPoints,warning,setPayloads}
   },signal)
   const result:ReportingGeometry={routes:[],segments:[],warnings:[]}
-  for(const {road,route,coordinates,warning,setPayloads} of roadResults){
-   result.routes.push({id:road.currentVersionId,name:road.name||road.code,coordinates})
+  for(const {road,route,coordinates,kmPoints,warning,setPayloads} of roadResults){
+   const profile: WidthProfileItem[] | undefined = route.isCurrent === true && !route.sampleOnly && Array.isArray(route.widthProfile)
+    ? route.widthProfile : undefined
+   result.routes.push({id:road.currentVersionId,name:road.name||road.code,coordinates,kmPoints,
+    stationOriginMeters: Number.isFinite(route.stationOriginMeters) ? route.stationOriginMeters : undefined,
+    widthProfile: profile})
    if(warning)result.warnings.push(warning)
    for(const {set,data} of setPayloads){
     for(const part of data.segments){if(!part.id||result.segments.some(x=>x.id===part.id)||![part.startStationMeters,part.endStationMeters,part.lengthMeters].every(Number.isFinite))throw new Error('Phân đoạn thiếu ID/lý trình/chiều dài.');result.segments.push({id:part.id,routeVersionId:road.currentVersionId,segmentSetId:set.id,roadSectionId:road.roadSectionId,name:`${road.name||road.code} · Đoạn ${part.sequence}`,from:part.startStationMeters,to:part.endStationMeters,length:part.lengthMeters,coordinates:part.wgs84Geometry?line(part.wgs84Geometry):route.engineeringSrid===32648?line({type:'LineString',coordinates:previewCenterlineCoordinates(part.metricGeometry?.coordinates,route.engineeringSrid)}):[]})}

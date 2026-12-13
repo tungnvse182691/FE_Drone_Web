@@ -11,7 +11,7 @@ import { policyRuleSupported, policyRuleText } from '../../../api/services/fastT
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { exportError } from '../../../api/services/projectExportService'
 import { CircleCheck } from 'lucide-react'
-import { PolicyThresholdConfig, PolicyRuleSelection } from './types'
+import { PolicyRuleSelection } from './types'
 
 export interface PolicyModalProps {
   policyEditor:FastTrackPolicyEditor
@@ -21,7 +21,6 @@ export interface PolicyModalProps {
   actionError: string
   isOpen: boolean
   onClose: () => void
-  currentPolicy: PolicyThresholdConfig | null
   formVersionName: string
   setFormVersionName: (v: string) => void
   formMaxArea: string
@@ -39,7 +38,6 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
   projectId, actionError,
   isOpen,
   onClose,
-  currentPolicy,
   formVersionName,
   setFormVersionName,
   formMaxArea,
@@ -89,7 +87,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
   const unsupportedPending=!!(policyEditor.pendingInput || policyEditor.record)?.measurements.some(r=>!policyRuleSupported(r))
   const locked=unsupportedPending || policyEditor.pending || policyEditor.busy || policyEditor.mode==='view'
   const canCreate=!locked && !loading && types.some(t=>t.code===type) && !!formVersionName.trim() && formVersionName.length<=200 && !!formPolicyNote.trim() && formPolicyNote.length<=2000 && (ruleSelection.area || ruleSelection.depth) && (!ruleSelection.area || fastTrackService.policyBound(formMaxArea)!==null) && (!ruleSelection.depth || ['mm','cm','m'].includes(ruleSelection.depthUnit) && fastTrackService.policyBound(formMaxDepth)!==null) && ruleSelection.stopConditions.every(code=>savedStops.includes(code) || catalogStops.includes(code))
-  const currentArea=(policyEditor.record?.measurements || currentPolicy?.rules)?.find(r=>r.code==='Area'),currentDepth=(policyEditor.record?.measurements || currentPolicy?.rules)?.find(r=>r.code==='DepressionDepth')
+  const currentArea=policyEditor.record?.measurements?.find(r=>r.code==='Area'),currentDepth=policyEditor.record?.measurements?.find(r=>r.code==='DepressionDepth')
   const additionalRules = policyEditor.record?.measurements.filter(rule => !['Area', 'DepressionDepth'].includes(rule.code)) || []
   const record = policyEditor.record
   const viewing = policyEditor.mode === 'view'
