@@ -11,7 +11,7 @@ import { normalizeAppError } from '../../utils/errorNormalizer'
 import { prefetchRouteIntent } from '../../utils/routePrefetch'
 import { LoginViewMode } from './login/types'
 import { LoginForm } from './login/LoginForm'
-import { LoginHeader, LoginFooter } from './login/LoginHeader'
+import { LoginHeader } from './login/LoginHeader'
 import brandLogoUrl from '@/assets/brand-logo.webp'
 import loginDroneBg from '@/assets/login-drone-bg.webp'
 
@@ -319,7 +319,6 @@ export const Login: React.FC = () => {
         </main>
       )}
 
-      <LoginFooter />
     </div>
   )
 }

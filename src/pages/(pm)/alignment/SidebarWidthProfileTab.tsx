@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Sliders, Check, X, Undo2 } from 'lucide-react'
 import { SegmentItem } from './types'
 import { formatQuantity } from '../../../utils/formatQuantity'
@@ -47,6 +47,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
   const [batchWidth, setBatchWidth] = useState<string>('')
   const [batchError, setBatchError] = useState<string>('')
   const [rowError, setRowError] = useState<{ index: number; message: string } | null>(null)
+  const [widthPage, setWidthPage] = useState(1)
 
   const hasSurveyLimit =
     typeof surveyWidthMeters === 'number' && Number.isFinite(surveyWidthMeters) && surveyWidthMeters > 0
@@ -65,7 +66,14 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
   const incompleteRange = widthEdit?.fromOffsetMeters == null || widthEdit.toOffsetMeters == null
   const equalEndpoints = !incompleteRange && Math.abs(widthEdit!.toOffsetMeters! - widthEdit!.fromOffsetMeters!) <= 1e-3
   const ordered = [...segments].sort((a, b) => a.startKm - b.startKm)
+  const widthPageSize = 4
+  const widthPageCount = Math.max(1, Math.ceil(ordered.length / widthPageSize))
+  const visibleWidths = ordered.slice((widthPage - 1) * widthPageSize, widthPage * widthPageSize)
   const validWidths = ordered.map(s => s.roadWidthM).filter(width => Number.isFinite(width) && width > 0)
+
+  useEffect(() => {
+    setWidthPage(page => Math.min(page, widthPageCount))
+  }, [widthPageCount])
 
 
   const applyRowWidth = (idx: number, segId: string, rawVal: number) => {
@@ -309,7 +317,8 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
       <section>
         <h3 className="text-sm font-semibold text-[var(--foreground)]">Các khoảng bề rộng</h3>
         <div className="mt-2 flex flex-col gap-1.5">
-        {ordered.map((seg, idx) => {
+        {visibleWidths.map((seg) => {
+          const idx = ordered.findIndex(item => item.id === seg.id)
           const width = seg.roadWidthM
           const isChecked = widthEdit?.selectedIntervalIndices.includes(idx) ?? false
           const isActiveOnMap = widthEdit?.active && widthEdit.activeIntervalIndex === idx
@@ -390,6 +399,13 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
           )
         })}
         </div>
+        {widthPageCount > 1 && (
+          <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+            <button type="button" className="rounded-md px-2 py-1 border border-[var(--border)] disabled:opacity-50" disabled={widthPage === 1} onClick={() => setWidthPage(page => Math.max(1, page - 1))}>Trang trước</button>
+            <span className="text-[var(--text-secondary)]">Trang {widthPage}/{widthPageCount}</span>
+            <button type="button" className="rounded-md px-2 py-1 border border-[var(--border)] disabled:opacity-50" disabled={widthPage === widthPageCount} onClick={() => setWidthPage(page => Math.min(widthPageCount, page + 1))}>Trang sau</button>
+          </div>
+        )}
       </section>
 
       {/* Đặt nhanh toàn tuyến — ẩn/khóa nút vượt surveyWidthMeters */}
