@@ -25,7 +25,20 @@ Skill này cung cấp toàn bộ đặc tả chức năng của 18 màn hình tr
 - Dùng thông báo nghiệp vụ thay cho mã kỹ thuật. Tách trạng thái đang tải, chưa có dữ liệu, lỗi và thiếu quyền. Khi tải lại hoặc gửi thao tác nhỏ, giữ dữ liệu hiện có và chỉ hiển thị trạng thái chờ ở vùng thao tác.
 - Dùng GlobalBreadcrumb thay cho nút Quay lại trùng chức năng khi cấp cha hiển thị đúng, kể cả trong menu thu gọn. Giữ nút Hủy, Đóng, bước wizard và các guard khi rời form. Dùng cùng callback nếu breadcrumb thay thế thao tác có khôi phục ngữ cảnh.
 - Giữ focus, caret, DOM của trường nhập và vị trí cuộn khi cập nhật form. Chỉ cuộn về đầu khi vào trang hoặc mở màn con, tách effect cuộn khỏi callback đóng thay đổi theo dữ liệu nhập. Chỉ đọc lại khi phạm vi dữ liệu đổi hoặc cần đối chiếu kết quả từ máy chủ.
-- Giữ kích thước vùng bản đồ và danh sách ổn định với dữ liệu rỗng, ít hoặc nhiều. Giới hạn chiều rộng panel, để danh sách cuộn dọc độc lập và giữ bản đồ trong chiều cao theo viewport.
+## Một vùng cuộn nội dung — bắt buộc
+
+- Áp dụng cho toàn bộ Web PM/SUP, kể cả khi sửa màn hình hiện có. Dùng vùng cuộn chính của `OfficeLayout`. Card, bảng, danh sách, Timeline và panel chi tiết đi theo luồng nội dung của trang. Bản đồ có thể giới hạn chiều cao theo viewport; danh sách bên cạnh dùng vùng cuộn chính.
+- Cấm cuộn lồng và nhiều thanh cuộn dọc trong cùng màn nghiệp vụ. Không ghép `max-height` với `overflow-y-auto` hoặc `overflow-scroll` để ép nội dung vào khung. Không dùng cuộn ngang để vá bố cục. Cho nội dung xuống dòng, đổi bố cục theo viewport, phân trang hoặc tải thêm dữ liệu.
+- Modal Dialog được có tối đa một vùng cuộn trong thân dialog. Khóa cuộn nền khi mở, giữ tiêu đề và thao tác trong tầm truy cập, rồi khôi phục vị trí cuộn khi đóng. Không tạo vùng cuộn con trong dialog.
+- Header và Sidebar không giành thao tác cuộn của nội dung chính. Khi nhập, chọn, tải lại hoặc cập nhật trạng thái, giữ vị trí cuộn, focus và caret. Kiểm tra với dữ liệu dài và viewport hẹp trước khi bàn giao.
+
+Xem [quy chuẩn vùng cuộn trong Design System V2](../../docs/ai-handover/02_DESIGN_SYSTEM.md#5-một-vùng-cuộn-nội-dung--bắt-buộc).
+
+## Hoàng Hải UI rules
+
+- Không dùng icon trang trí đứng trước tiêu đề Page, Section, Card hoặc nhóm nội dung. Icon chỉ xuất hiện khi hỗ trợ điều hướng, thao tác, trạng thái hoặc dữ liệu bản đồ.
+- Không lặp dữ liệu đã có trong breadcrumb, header, card hoặc badge. Tái sử dụng dữ liệu trong props, context và query cache, không tạo request trùng.
+- Không hardcode dữ liệu nghiệp vụ. Dùng CSS semantic variables cho màu sắc và `[background:var(--cta-bg)]` cho CTA có nền gradient. Badge trạng thái dùng `whitespace-nowrap shrink-0`.
 
 ## Bố cục toolbar và form
 

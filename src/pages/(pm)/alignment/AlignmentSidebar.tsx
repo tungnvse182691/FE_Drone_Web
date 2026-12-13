@@ -99,7 +99,6 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
       aria-label="Thiết lập tuyến và phân đoạn"
       className="rg-holo-card flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl"
     >
-      {/* Sticky Tab Header — luôn hiện rõ khi cuộn danh sách phân đoạn/bề rộng/tấm */}
       <div className="shrink-0 border-b border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2.5 flex flex-col gap-2">
         {/* Tabs: Segments vs Road Width Profile vs Slabs */}
         <div className="grid grid-cols-2 items-stretch bg-[var(--surface-subtle)] border border-[var(--border)] p-1 rounded-lg gap-1">
@@ -130,8 +129,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
         </div>
       </div>
 
-      {/* Single Unified Scrollable Body — loại bỏ hoàn toàn double scrollbar lồng nhau */}
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] p-3 flex flex-col gap-3">
+      <div className="p-3 flex flex-col gap-3">
 
         {/* TAB CONTENT: SEGMENTS */}
         {rightTab === 'SEGMENTS' && (

@@ -129,8 +129,8 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
           <p className="mt-3 border-t border-[var(--border-subtle)] pt-2 text-xs text-[var(--text-muted)]">Giờ Việt Nam (UTC+07:00)</p>
         </aside>
         {view === 'MONTH' ? (
-          <div className="min-w-0 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]">
-            <div className="grid min-w-[40rem] grid-cols-7 gap-px bg-[var(--border)]">
+          <div className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]">
+            <div className="grid grid-cols-2 gap-px sm:grid-cols-4 xl:grid-cols-7 bg-[var(--border)]">
               {days.map(day => (
                 <section key={day} className={`min-h-28 space-y-1 p-2 ${new Date(day).getUTCMonth() !== month ? 'bg-[var(--surface-subtle)]' : 'bg-[var(--surface-raised)]'}`}>
                   <h3 className={`rounded px-1 text-xs font-bold ${day === today ? 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'text-[var(--text-secondary)]'}`}>{dayLabel(day)}</h3>
@@ -150,10 +150,10 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
           <div
             data-testid="survey-calendar-week-grid"
             aria-label={view === 'DAY' ? 'Lịch theo ngày' : 'Lịch theo tuần'}
-            className="min-w-0 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]"
+            className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]"
           >
             <div
-              className={`grid gap-px bg-[var(--border)] ${view === 'DAY' ? 'grid-cols-1' : 'min-w-[52rem] grid-cols-7'}`}
+              className={`grid gap-px bg-[var(--border)] ${view === 'DAY' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7'}`}
             >
               {days.map(day => {
                 const timedEntries = [...(byDay.get(day) ?? [])].sort((a, b) => a.start - b.start || a.end - b.end)
@@ -166,7 +166,7 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
                     className="flex min-h-[16rem] flex-col bg-[var(--surface-raised)]"
                   >
                     <h3
-                      className={`sticky top-0 z-10 border-b border-[var(--border)] px-2.5 py-2 text-center text-xs font-bold ${
+                      className={`border-b border-[var(--border)] px-2.5 py-2 text-center text-xs font-bold ${
                         day === today
                           ? 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
                           : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)]'
@@ -219,7 +219,7 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
           <h3 className="font-semibold">Hồ sơ chưa xác định lịch ({undated.length})</h3>
           <button type="button" className="rg-btn" onClick={onList}>Xem danh sách</button>
         </div>
-        <div className="grid max-h-40 gap-1.5 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-w-0 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
           {undated.map(mission => recordWithoutSlot(mission))}
         </div>
       </section>}

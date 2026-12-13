@@ -259,7 +259,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                 <p className="font-semibold text-[var(--foreground)] pb-2 mb-2 border-b border-[var(--border-subtle)]">
                                   Dự án phụ trách ({scopeInfo.items.length})
                                 </p>
-                                <ul className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                                <ul className="space-y-1.5">
                                   {scopeInfo.items.map((projName, i) => (
                                     <li key={`${projName}-${i}`} className="text-[var(--text-secondary)] leading-snug">
                                       • {projName}

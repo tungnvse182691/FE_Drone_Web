@@ -111,8 +111,7 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
             </div>
           </div>
         ) : members.length > 0 ? (
-          <div role="region" aria-label="Danh sách thành viên" tabIndex={members.length > 3 ? 0 : undefined}
-            className="max-h-[234px] space-y-1.5 overflow-y-auto overscroll-contain rounded-xl [scrollbar-gutter:stable]">
+          <div role="region" aria-label="Danh sách thành viên" className="space-y-1.5 rounded-xl">
             {members.map((mem) => {
               const isPrimary = primaryPm?.userId === mem.user_id
               const st = mem.membership_status ? MEMBERSHIP_STATUS_LABEL[mem.membership_status.toUpperCase()] : undefined

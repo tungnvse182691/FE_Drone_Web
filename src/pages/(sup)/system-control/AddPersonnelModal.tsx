@@ -245,7 +245,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                   </div>
                 ) : (
                   <>
-                    <div className="max-h-44 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-2 space-y-1.5 divide-y divide-[var(--border-subtle)]">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-2 space-y-1.5 divide-y divide-[var(--border-subtle)]">
                       {projectsList.map((p) => {
                         const isChecked = newPersonnelProjectIds.includes(p.id)
                         const isLocked = isProjectLockedForNewPm(p)

@@ -202,7 +202,7 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
     return `${title} · Ngày bàn giao: ${formatViDate(row.handoverDate)}`
   }
 
-  return <div aria-label="Biên bản bàn giao gốc" className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">
+  return <div aria-label="Biên bản bàn giao gốc" className="space-y-2 border-t border-[var(--border-subtle)] pt-3 text-xs">
     <p className="font-semibold text-[var(--foreground)]">Biên bản bàn giao gốc</p>
     {listError ? <div className="space-y-1.5">
       <p role="alert" className="text-[var(--danger)] break-words">Không đọc được hồ sơ bàn giao. {listError}</p>
@@ -371,7 +371,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
           const st = w.status ? WARRANTY_STATUS_LABEL[w.status.toUpperCase()] : undefined
           const scopeText = (w.scope && WARRANTY_SCOPE_LABEL[w.scope.toUpperCase()]) || 'Toàn dự án'
           return (
-            <div key={w.warrantyId} className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs space-y-1">
+            <div key={w.warrantyId} className="border-b border-[var(--border-subtle)] pb-2.5 text-xs space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-[var(--foreground)]">Hồ sơ bảo hành #{i + 1} · {scopeText}</span>
                 <Pill tone={st?.tone ?? 'neutral'}>{st?.label ?? (w.status || 'Chưa có trạng thái')}</Pill>

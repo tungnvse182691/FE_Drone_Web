@@ -14,7 +14,6 @@ import { fastTrackStorage } from '../../../api/services/fastTrackJournal'
 import { TriangleAlert } from 'lucide-react'
 import { defectNotice, defectSeverity, defectStatus } from './defectPresentation'
 import { DefectItem, type RoadCoverageFact } from './types'
-import { ProposalSourcePanel } from '../repair-proposals/ProposalSourcePanel'
 import { ProposalChainagePicker } from '../repair-proposals/ProposalChainagePicker'
 import { useProposalChainage } from '../repair-proposals/useProposalChainage'
 import { dispatchPreparation } from './dispatchPreparation'
@@ -181,8 +180,6 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
           <div className="text-xs space-y-1.5 bg-[var(--surface-subtle)] p-3 rounded-xl border border-[var(--border)]">
             <div>Đội hiện trường phụ trách: <strong>{fastTrackCrewLabel(detailDefect)}</strong></div>
           </div>
-
-          <details open><summary className="text-xs font-semibold cursor-pointer">Nguồn khiếm khuyết và đo hiện trường</summary><ProposalSourcePanel key={`${detailDefect.originProjectId || detailDefect.projectId}:${detailDefect.defectId || detailDefect.id}`} projectId={detailDefect.originProjectId || detailDefect.projectId} defectId={detailDefect.defectId || detailDefect.id} defectCode={detailDefect.code} transferred={!!detailDefect.originProjectId && detailDefect.originProjectId !== detailDefect.projectId} hidePmRange fastTrackUi /></details>
 
           {!isEligible && (!!detailDefect.itemId || !canPrepare) && missingReasons.length > 0 && (
             <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl space-y-1">

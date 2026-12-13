@@ -161,7 +161,7 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
           {refs.length === 0 ? (
             <p className="text-[var(--rg-text-muted)] bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] rounded-xl px-3 py-2">{NO_DATA}: bản nộp chưa có ảnh/bằng chứng.</p>
           ) : (
-            <ul className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+            <ul className="space-y-1.5">
               {refs.map((r) => (
                 <li key={`${r.source}:${r.fileId}`} className="p-2.5 rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] text-[11px] flex flex-wrap items-center justify-between gap-1">
                   <span className="font-semibold text-[var(--rg-text)]">{r.source === 'DEFECT_SOURCE' ? 'Ảnh nguồn khiếm khuyết' : r.purpose || 'Ảnh'}</span>

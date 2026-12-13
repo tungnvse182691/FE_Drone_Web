@@ -151,16 +151,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                   : 'Cần Giám sát xác nhận hình học trước khi chia phân đoạn.'}
               </span>
             </div>
-          ) : isSupervisor ? (
-            <div className="px-2.5 py-1.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg flex items-center gap-2 text-xs text-[var(--text-secondary)] font-medium">
-              <Lock className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-              <span>
-                {currentCoords.length === 0
-                  ? 'Chế độ Giám sát: Đang chờ Chỉ huy trưởng PM nạp tệp tim tuyến và chia phân đoạn.'
-                  : 'Chế độ Giám sát: Hồ sơ tim tuyến đang ở bản nháp do PM quản lý. Giám sát sẽ thẩm duyệt khi PM gửi trình duyệt.'}
-              </span>
-            </div>
-          ) : (
+          ) : isSupervisor ? null : (
           <>
             <div className="grid grid-cols-2 gap-2">
               <div className="relative flex items-center">
@@ -190,7 +181,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             </div>
 
             {/* Nút chọn nhanh cự ly mẫu */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
               <span className="text-[10px] text-[var(--text-muted)] font-semibold shrink-0">Mẫu:</span>
               {[0.2, 0.25, 0.5, 1.0, 2.5, 5.0].map((kmVal) => (
                 <button

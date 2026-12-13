@@ -90,7 +90,7 @@ export const ProposalBOQCard: React.FC<ProposalBOQCardProps> = ({
             role="radiogroup"
             aria-label="Chọn một khiếm khuyết lập gói sửa chữa"
             data-testid="eligible-defects-list"
-            className="border border-[var(--border)] rounded-xl divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto bg-[var(--surface-raised)] custom-scrollbar"
+            className="border border-[var(--border)] rounded-xl divide-y divide-[var(--border-subtle)] bg-[var(--surface-raised)]"
           >
             {eligibleDefects.map((def) => {
               const displayName = formatDefectTypeLabel(def.defect_type_code || def.title)
@@ -157,7 +157,7 @@ export const ProposalBOQCard: React.FC<ProposalBOQCardProps> = ({
           <p className="font-bold text-[var(--text-secondary)] uppercase text-[11px]">
             Khiếm khuyết đã có hồ sơ sửa chữa ({existingRepairDefects.length}) — tiếp tục xử lý tại hồ sơ hiện hành
           </p>
-          <div className="border border-[var(--border)] rounded-xl divide-y divide-[var(--border-subtle)] max-h-56 overflow-y-auto bg-[var(--surface-subtle)]">
+          <div className="border border-[var(--border)] rounded-xl divide-y divide-[var(--border-subtle)] bg-[var(--surface-subtle)]">
             {existingRepairDefects.map(({ defect, profiles }) => {
               const displayName = formatDefectTypeLabel(defect.defect_type_code || defect.title)
               return (

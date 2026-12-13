@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-test('AI-UX-01: MissionTriageList traps sr-only absolute spans inside relative overflow-y-auto rail', async () => {
+test('AI-UX-01: MissionTriageList keeps detection rows in the page scroll', async () => {
   const src = await readFile(new URL('../src/pages/(pm)/drone-review/MissionTriageList.tsx', import.meta.url), 'utf8')
-  assert.match(src, /data-review-rail\s+className="relative\s+[^"]*overflow-y-auto/, '[data-review-rail] must be position: relative + overflow-y-auto')
+  assert.match(src, /data-review-rail\s+className="relative"/)
+  assert.doesNotMatch(src, /overflow-y-auto|rail\.scrollTop/)
   assert.match(src, /className="relative block w-full cursor-pointer/, 'detection row button must be position: relative to contain sr-only span')
 })
 

@@ -244,7 +244,7 @@ function TransferProject({ projectId, actorId, supervisor, projects }: {
       )}
       {view && <details className="text-sm">
         <summary className="cursor-pointer font-medium">Hành động chuyển giao đã ghi nhận</summary>
-        <ul className="mt-2 max-h-56 space-y-2 overflow-auto">
+        <ul className="mt-2 space-y-2">
           {view.actions.filter(row => row.kind === 'IssueTransfer' || row.kind === 'AcceptTransfer').slice().reverse().map(row => (
             <li key={row.id} className="break-all rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] p-2 text-xs">
               <strong>{row.kind === 'IssueTransfer' ? 'Phát hành' : 'Tiếp nhận'}</strong> · {row.at} · Nghĩa vụ: {row.obligationId} · Mã: {row.id}

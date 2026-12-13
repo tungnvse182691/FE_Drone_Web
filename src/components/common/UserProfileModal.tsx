@@ -243,7 +243,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         )}
 
         {/* Nội dung Modal */}
-        <div className="p-5 overflow-y-auto flex-1">
+        <div className="p-5 flex-1">
           {loading ? (
             <SkeletonLayout variant="detail" />
           ) : activeTab === 'profile' ? (

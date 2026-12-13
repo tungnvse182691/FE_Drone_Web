@@ -90,39 +90,6 @@ export const ProjectRenewScopeCard: React.FC<{
   }
   const cls = 'rg-field w-full'
 
-  if (view && closures.length === 0 && !readError && !error && !message) {
-    return (
-      <details
-        data-testid="project-renew-scope"
-        className="rg-holo-card rounded-2xl px-4 py-3 text-xs group"
-      >
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-[var(--foreground)]">
-          <span className="inline-flex items-center gap-2 min-w-0">
-            <span className="material-symbols-outlined text-[18px] text-[var(--accent-ink)] shrink-0">event_repeat</span>
-            <span className="truncate">Gia hạn phạm vi xử lý sau đóng vận hành</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 shrink-0">
-            <Pill tone="neutral">{projectClosureLabel(view.operationalClosure) ?? 'Chưa đóng vận hành'}</Pill>
-            <span className="material-symbols-outlined text-[16px] text-[var(--text-muted)] transition-transform group-open:rotate-180">expand_more</span>
-          </span>
-        </summary>
-        <div className="mt-3 space-y-2 border-t border-[var(--border-subtle)] pt-3 text-[var(--text-secondary)]">
-          <p className="leading-relaxed">
-            Dự án chưa có bản ghi đóng vận hành nên chưa áp dụng gia hạn phạm vi xử lý. Khi dự án đã đóng vận hành, Giám sát có thể ghi nhận phạm vi cần tiếp tục xử lý kèm căn cứ vào lịch sử vòng đời.
-          </p>
-          {view.history.length > 0 && (
-            <div data-testid="lifecycle-history" className="space-y-1.5 pt-1">
-              <SectionTitle icon="history">Lịch sử vòng đời</SectionTitle>
-              <div className="space-y-1.5">
-                {view.history.map((h) => (<p key={h.id} className="rg-row !py-2">{LIFECYCLE_KIND_LABEL[String(h.kind)] ?? String(h.kind)} · {h.recordedAtUtc ? new Date(h.recordedAtUtc).toLocaleString('vi-VN') : '—'}{h.reason ? ` — ${h.reason}` : ''}{h.handlingScope ? ` · phạm vi: ${h.handlingScope}` : ''}</p>))}
-              </div>
-            </div>
-          )}
-        </div>
-      </details>
-    )
-  }
-
   return (
     <PanelShell
       icon="event_repeat"
@@ -138,7 +105,7 @@ export const ProjectRenewScopeCard: React.FC<{
       </div>}
       {!view && !readError && <Loading />}
       {view && (
-        <div className="rg-subcard">
+        <div>
           <KV items={[
             { k: 'Đóng vận hành', v: projectClosureLabel(view.operationalClosure) ?? 'Chưa xác định' },
           ]} />

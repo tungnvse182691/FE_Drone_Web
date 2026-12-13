@@ -80,16 +80,17 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
   const revokePending=policyEditor.record?.revision!=null?fastTrackPending(projectId,`policy-revoke:${policyEditor.record.id}`):null
 
   const readReference=async()=>{try{setError('');setNotice('');const row=available.find(p=>p.id===reference);if(!row)throw new Error('Chọn chính sách từ hồ sơ đã đọc.');if(await policyEditor.read(row))setNotice('Đã tải chính sách đã chọn.')}catch(e){setError(exportError(e))}}
-  const savedStops = policyEditor.record?.stopConditions ?? []
+  const record = policyEditor.mode === 'new' ? null : policyEditor.record
+  const savedStops = record?.stopConditions ?? []
   const catalogStops = policies.filter(p=>p.defectTypeCode===type).flatMap(p=>p.stopConditions ?? [])
     .filter(code=>code.trim() && code.length<=200)
   const stopCodes=[...new Set([...catalogStops,...savedStops,...ruleSelection.stopConditions])]
   const unsupportedPending=!!(policyEditor.pendingInput || policyEditor.record)?.measurements.some(r=>!policyRuleSupported(r))
   const locked=unsupportedPending || policyEditor.pending || policyEditor.busy || policyEditor.mode==='view'
   const canCreate=!locked && !loading && types.some(t=>t.code===type) && !!formVersionName.trim() && formVersionName.length<=200 && !!formPolicyNote.trim() && formPolicyNote.length<=2000 && (ruleSelection.area || ruleSelection.depth) && (!ruleSelection.area || fastTrackService.policyBound(formMaxArea)!==null) && (!ruleSelection.depth || ['mm','cm','m'].includes(ruleSelection.depthUnit) && fastTrackService.policyBound(formMaxDepth)!==null) && ruleSelection.stopConditions.every(code=>savedStops.includes(code) || catalogStops.includes(code))
-  const currentArea=policyEditor.record?.measurements?.find(r=>r.code==='Area'),currentDepth=policyEditor.record?.measurements?.find(r=>r.code==='DepressionDepth')
-  const additionalRules = policyEditor.record?.measurements.filter(rule => !['Area', 'DepressionDepth'].includes(rule.code)) || []
-  const record = policyEditor.record
+  const currentArea = record?.measurements.find(rule => rule.code === 'Area')
+  const currentDepth = record?.measurements.find(rule => rule.code === 'DepressionDepth')
+  const additionalRules = record?.measurements.filter(rule => !['Area', 'DepressionDepth'].includes(rule.code)) || []
   const viewing = policyEditor.mode === 'view'
   const viewReason = viewing ? record?.publishReason || record?.reason : undefined
   const additionalReasons = [

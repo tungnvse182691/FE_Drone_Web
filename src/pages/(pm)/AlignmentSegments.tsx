@@ -489,7 +489,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
       )}
 
       {/* WORKSPACE GRID: MAP-FIRST + COLLAPSIBLE INSPECTOR */}
-      <section className={`grid grid-cols-1 gap-2 xl:h-[max(34rem,calc(100dvh_-_var(--rg-header-offset,4rem)_-_8.5rem))] ${inspectorOpen ? 'xl:grid-cols-[minmax(0,1fr)_390px]' : 'xl:grid-cols-1'} xl:grid-rows-[minmax(0,1fr)]`}>
+      <section className={`grid grid-cols-1 items-start gap-2 ${inspectorOpen ? 'xl:grid-cols-[minmax(0,1fr)_390px]' : 'xl:grid-cols-1'}`}>
         <AlignmentMap
           mapContainerRef={mapState.mapContainerRef}
           mapRef={mapState.mapRef}

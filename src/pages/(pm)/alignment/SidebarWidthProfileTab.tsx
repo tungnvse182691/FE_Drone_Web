@@ -223,9 +223,6 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
               </span>
             )}
           </div>
-          <p className="text-[10px] text-[var(--text-muted)]">
-            Phạm vi khảo sát toàn hành lang — giới hạn tối đa cho bề rộng mặt đường.
-          </p>
           {surveyWidthError && (
             <p role="alert" data-testid="survey-width-error" className="text-[11px] font-medium text-[var(--danger)]">
               {surveyWidthError}

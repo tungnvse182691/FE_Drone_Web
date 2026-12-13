@@ -49,7 +49,7 @@ test('Project detail UX simplification removes duplicated metrics, raw enums, an
   assert.match(personnel, /Đang hoạt động/)
   assert.doesNotMatch(personnel, /\{mem\.role_code\}/)
   assert.doesNotMatch(construction, /Ghi nhận bổ sung/)
-  assert.match(renew, /<details/)
+  assert.doesNotMatch(renew, /<details|<summary/)
   assert.doesNotMatch(renew, /Bản ghi lịch sử/)
 })
 

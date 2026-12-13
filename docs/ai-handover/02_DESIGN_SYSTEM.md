@@ -87,3 +87,21 @@ RoadGuard V2 áp dụng hai chủ đề song hành (**Solar Orange Light** & **O
 | **Nhúng Base64 ảnh lớn hoặc `src="/logo.png"`** | Phình JS bundle hoặc lỗi vỡ ảnh khi deploy subpath | Import tĩnh qua Vite ES module (`import brandLogoUrl from '@/assets/brand-logo.webp'`). |
 | **Chỉnh Global CSS để vá 1 màn hình cục bộ** | Gây regression z-index/padding hàng loạt màn khác | Scoped utility classes hoặc CSS module riêng của component. |
 | **Lạm dụng `will-change` hoặc animation chặn tương tác** | Tăng RAM GPU và kéo dài INP (`> 100ms`) | Chỉ animate `transform`/`opacity` ngắn (`140–200ms`), tắt sạch khi `prefers-reduced-motion: reduce`. |
+
+---
+
+## 5. Một vùng cuộn nội dung — bắt buộc
+
+Áp dụng cho toàn bộ RoadGuard Web PM/SUP, gồm các màn hiện có và các task sau này.
+
+- Mỗi màn nghiệp vụ có đúng một vùng cuộn nội dung chính. Header và Sidebar nằm ngoài luồng cuộn nội dung, không chặn hoặc chuyển hướng thao tác cuộn trên trang.
+- Card, bảng dữ liệu, danh sách, Timeline và panel chi tiết nằm trong luồng của vùng cuộn chính. Cấm scroll trong scroll và nhiều thanh cuộn dọc đồng thời trong một màn nghiệp vụ. Không dùng `max-height`, `overflow-y-auto` hay `overflow-scroll` để thu nhỏ vùng dữ liệu.
+- Ưu tiên bố cục responsive và xuống dòng. Dùng phân trang hoặc tải thêm cho tập dữ liệu dài. Không dùng thanh cuộn ngang để vá bố cục.
+- Modal Dialog có thể cuộn một lần ở phần thân. Khóa cuộn nền khi mở và giữ nguyên vị trí sau khi đóng. Nội dung con trong dialog không tạo vùng cuộn khác.
+- Nhập liệu, chọn dữ liệu, refetch và cập nhật trạng thái phải giữ vị trí cuộn. Kiểm tra trên viewport hẹp và với dữ liệu dài, kể cả khi mở và đóng dialog.
+
+## 6. Quy tắc trình bày Hoàng Hải
+
+- Không dùng icon trang trí trước tiêu đề. Icon chỉ dùng cho điều hướng, thao tác, trạng thái hoặc dữ liệu bản đồ.
+- Không lặp dữ liệu đã có ở breadcrumb, header, card hoặc badge. Tái sử dụng props, context và query cache để tránh request trùng.
+- Không hardcode dữ liệu nghiệp vụ. Màu sắc dùng semantic variables. CTA có nền gradient dùng `[background:var(--cta-bg)]` và badge trạng thái dùng `whitespace-nowrap shrink-0`.

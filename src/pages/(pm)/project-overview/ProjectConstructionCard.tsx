@@ -109,11 +109,11 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor, acto
     return (
       <section key={action.id} className="border-t border-[var(--border-subtle)] py-2 text-xs">
         <h3 className="font-medium text-[var(--foreground)]">
-          {action.kind === 'DeclareConstruction' ? 'Hồ sơ khai báo' : 'Hồ sơ xác nhận'} · {formatActionTime(action.at)}
+          {action.kind === 'DeclareConstruction' ? `Hồ sơ khai báo số ${declarations.findIndex(item => item.id === action.id) + 1}` : 'Hồ sơ xác nhận'} · {formatActionTime(action.at)}
         </h3>
         <div className="mt-2 space-y-2 text-[var(--text-secondary)]">
           <p>{action.kind === 'DeclareConstruction' ? 'Người khai báo' : 'Người xác nhận'} · {actorNames.get(action.actorId) || 'Chưa có tên'}</p>
-          {declarationIndex >= 0 && <p>Xác nhận hồ sơ khai báo ngày {formatActionTime(declarations[declarationIndex].at)}</p>}
+          {declarationIndex >= 0 && <p>Xác nhận hồ sơ khai báo số {declarationIndex + 1}</p>}
           {entry?.reason?.trim() && <p className="whitespace-pre-wrap break-words">{entry.reason}</p>}
           {files.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Minh chứng đã gửi">
             {files.map((fileId, index) => <PanelButton key={fileId} disabled={downloading} onClick={() => void downloadEvidence(fileId, index)}>Tải minh chứng {index + 1}</PanelButton>)}
@@ -192,11 +192,6 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor, acto
     <Feedback error={readError || error || downloadError} />
     {loading && <Loading />}
     {view && <div className="space-y-2">
-      {isConfirmed && view.actions.filter(action => action.kind === 'ConfirmConstruction').map(action => (
-        <p key={action.id} className="text-xs text-[var(--text-secondary)]">
-          {actorNames.get(action.actorId) || 'Chưa có tên người xác nhận'} · {formatActionTime(action.at)}
-        </p>
-      ))}
       {historicalConfirmations.map(entry => <p key={entry.id} className="text-xs text-[var(--text-secondary)]">
         {actorNames.get(entry.actorId) || 'Chưa có tên người xác nhận'} · {formatActionTime(entry.recordedAtUtc)}
       </p>)}
@@ -260,7 +255,7 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor, acto
             {isSupervisor ? 'Minh chứng bổ sung (tùy chọn)' : <>Tệp minh chứng <span aria-hidden="true" className="text-[var(--danger)] font-bold">*</span></>}
           </legend>
           {!evidenceError && files.length === 0 && !loading && <Empty>Chưa có tệp dự án đã xác minh trong nguồn độ phủ tuyến.</Empty>}
-          {files.length > 0 && <div className="max-h-32 space-y-2 overflow-y-auto overscroll-contain">
+          {files.length > 0 && <div className="space-y-2">
           {files.map((file, idx) => <label className="flex items-start gap-2 text-xs" key={file.id}>
             <input type="checkbox" className="mt-0.5" checked={selected.includes(file.id)} disabled={selected.length >= 100 && !selected.includes(file.id)}
               onChange={e => {

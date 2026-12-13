@@ -1,4 +1,4 @@
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { PossibleReportMatches } from './PossibleReportMatches'
@@ -14,17 +14,7 @@ export function SpatialMergeModal({ onClose, selectedCase }: { onClose: () => vo
   if (role !== RoleCode.PROJECT_MANAGER) return null
 
   return (
-    <PageModalSlot
-      isOpen
-      onClose={onClose}
-      breadcrumbs={[
-        { label: 'Hộp thư tiếp nhận', onClick: onClose },
-        { label: selectedCase.code },
-      ]}
-      title="Phản ánh lân cận"
-      backLabel="Quay lại hồ sơ"
-    >
-      <div className="rg-holo-card max-w-4xl space-y-3 p-4 sm:p-6">
+    <AppDialog open onOpenChange={open => { if (!open) onClose() }} title="Phản ánh lân cận" size="lg">
         {selectedCase.project_id && selection && report ? (
           <PossibleReportMatches
             key={selection.evidence.evidenceId}
@@ -35,7 +25,6 @@ export function SpatialMergeModal({ onClose, selectedCase }: { onClose: () => vo
             evidenceId={selection.evidence.evidenceId}
           />
         ) : <p role="status" className="text-sm text-[var(--text-secondary)]">Chọn một ảnh thuộc hồ sơ đã phân dự án để tìm phản ánh lân cận.</p>}
-      </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

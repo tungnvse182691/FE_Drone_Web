@@ -123,7 +123,7 @@ export function GeometryImpactPanel() {
       />
       {!locked&&<button type="button" disabled={busy||!reason.trim()||(impactId?!detail||!task:!section||!validVersions)} onClick={()=>void execute(impactId?'decision':'create')} className="rg-btn">{impactId?'Ghi nhận quyết định':'Tạo đánh giá ảnh hưởng'}</button>}{locked&&held&&<><button type="button" disabled={busy||held.rejected} onClick={()=>void execute('retry')} className="rg-btn">{held.receipt?'Đọc lại kết quả':held.rejected?'Yêu cầu đã bị từ chối':'Gửi lại đúng yêu cầu chưa rõ kết quả'}</button>{held.rejected&&<button type="button" disabled={busy} onClick={()=>void execute('revise')} className="rg-btn">Đối chiếu và sửa yêu cầu bị từ chối</button>}</>}</>}
     {decision&&<p role="status">Đã ghi nhận: {actions[decision.action]}. Việc thực hiện thay đổi được xử lý riêng.</p>}
-    <details><summary>Chi tiết kỹ thuật</summary><pre className="max-h-48 overflow-auto whitespace-pre-wrap">{JSON.stringify({impactId,section,versions,missingVersions,detail,decision,pending:held},null,2)}</pre></details>
+    <details><summary>Chi tiết kỹ thuật</summary><pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{JSON.stringify({impactId,section,versions,missingVersions,detail,decision,pending:held},null,2)}</pre></details>
     {busy&&<p role="status">Đang đọc hoặc ghi nhận kết quả…</p>}
     {error&&<><p role="alert">Không thể hoàn tất yêu cầu; giữ bản nhập và kết quả để đối chiếu.</p><details><summary>Chi tiết kỹ thuật</summary><p>{error}</p></details></>}
   </section>

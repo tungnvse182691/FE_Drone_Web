@@ -86,22 +86,10 @@ export function MissionTriageList({
         const id = (entry.target as HTMLElement).dataset.detectionId
         if (entry.isIntersecting && id) onVisibleDetection(id)
       }
-    }, { root, threshold: 0.01 })
+    }, { threshold: 0.01 })
     root.querySelectorAll('[data-detection-id]').forEach(row => observer.observe(row))
     return () => observer.disconnect()
   }, [visibleIds, detectionScope, onVisibleDetection])
-
-  const selectedInRail = filtered.some(item => item.id === selectedDetectionId)
-  React.useEffect(() => {
-    const rail = railRef.current
-    const row = rail?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
-    if (!rail || !row) return
-    const bounds = rail.getBoundingClientRect()
-    const selectedBounds = row.getBoundingClientRect()
-    const above = selectedBounds.top - bounds.top
-    const below = selectedBounds.bottom - bounds.bottom
-    if (above < 0 || below > 0) rail.scrollTop += above < 0 ? above : below
-  }, [selectedDetectionId, selectedInRail, detectionScope])
 
   const counts = { ALL: totalCount, PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount }
   const hydration = summarizeDetectionHydration(detections, candidateLoadingId)
@@ -176,7 +164,7 @@ export function MissionTriageList({
           <strong>{pinned.code}</strong> · Phát hiện đang chọn chưa tới trang danh sách.
         </p>
       )}
-      <div ref={railRef} data-review-rail className="relative overflow-y-auto overscroll-contain pr-1">
+      <div ref={railRef} data-review-rail className="relative">
         {!filtered.length && !isLoadingDetections && (
           <p className="rg-empty text-xs">
             {statisticsComplete ? 'Không có phát hiện phù hợp.' : 'Chưa có phát hiện đã xác minh trong bộ lọc này.'}

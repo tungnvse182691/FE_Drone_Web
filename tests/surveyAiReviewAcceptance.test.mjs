@@ -24,12 +24,11 @@ test('Survey AI Review keeps video status and retry outside the media frame', ()
   assert.match(viewport, /data-video-detection=\{item.id\}/)
 })
 
-test('Survey AI Review stretches desktop panels without scrolling the decision pane', () => {
+test('Survey AI Review aligns desktop panels without nested scrolling', () => {
   const layout = source('drone-review/reviewWorkspace.css')
-  assert.match(layout, /align-items: stretch/)
+  assert.match(layout, /align-items: start/)
   assert.doesNotMatch(layout, /\.ai-review-decision\s*\{[^}]*\b(?:max-height|overflow)\s*:/)
-  assert.match(layout, /\[data-review-rail\]\s*\{[^}]*flex: 1 0 0px;[^}]*max-block-size: none/)
-  assert.match(layout, /\.ai-review-viewport\s*\{[^}]*flex-grow: 1/)
+  assert.doesNotMatch(layout, /\[data-review-rail\]/)
   assert.match(source('drone-review/MissionViewport.tsx'), /object-contain/)
 })
 

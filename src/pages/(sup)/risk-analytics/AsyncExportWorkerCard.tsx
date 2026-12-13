@@ -78,7 +78,7 @@ export const AsyncExportWorkerCard: React.FC<AsyncExportWorkerCardProps> = ({
             disabled={!latest}
             onClick={() => {if(latest)handleDownloadFile(latest.id)}}
             type="button"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] font-medium text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] font-medium text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5 shrink-0" />
             <span>Tải hồ sơ hoàn tất</span>

@@ -115,7 +115,7 @@ function ProjectReport({ projectId, projectName, epoch, pageHeading }: {
     <Suspense fallback={<Loading>Đang tải bản đồ báo cáo...</Loading>}>
       <ReportingGeometryMap projectName={projectName} geometry={geometry.data} filters={filters} loading={geometry.isLoading}
         error={geometry.error ? aiApiErrorText(geometry.error) : undefined}
-        renderLayout={(map, segmentTable) => <div className="grid min-w-0 gap-4 lg:h-[clamp(31.25rem,65vh,40rem)] lg:grid-cols-[minmax(0,1fr)_clamp(17rem,27vw,23rem)]">
+        renderLayout={(map, segmentTable) => <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(17rem,27vw,23rem)]">
           {map}
           {segmentTable}
         </div>} />

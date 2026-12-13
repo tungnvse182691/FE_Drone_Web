@@ -104,7 +104,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
 
   const map = (
       <div className={`relative overflow-hidden rounded-[20px] border border-[var(--rg-border)] shadow-2xs ${renderLayout
-        ? `h-[clamp(24rem,65vh,40rem)] min-w-0 lg:h-full ${hasMapGeometry ? 'bg-slate-900' : 'bg-[var(--surface-subtle)]'}`
+        ? `h-[clamp(24rem,65vh,40rem)] min-w-0 lg:h-[clamp(31.25rem,65vh,40rem)] ${hasMapGeometry ? 'bg-slate-900' : 'bg-[var(--surface-subtle)]'}`
         : 'h-[420px] bg-slate-900'}`}>
         <div ref={mapContainerRef} className={`w-full h-full ${hasMapGeometry ? '' : 'invisible'}`} />
 
@@ -184,11 +184,11 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
   ))
 
   const segmentTable = renderLayout ? (
-    <section aria-label="Danh sách phân đoạn kỹ thuật" className="rg-holo-card flex h-80 min-h-0 min-w-0 flex-col rounded-[20px] lg:h-full">
+    <section aria-label="Danh sách phân đoạn kỹ thuật" className="rg-holo-card min-w-0 rounded-[20px]">
       <h3 className="shrink-0 border-b border-[var(--border)] px-4 py-3 text-sm font-semibold">
         Danh sách phân đoạn kỹ thuật{!loading && !error && ` (${segments.length})`}
       </h3>
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain" tabIndex={0} role="region" aria-label="Phân đoạn đã công bố">
+      <div>
         {loading ? <div className="p-4" role="status"><SkeletonLayout variant="table" /></div>
           : error ? <p className="p-4 text-sm text-[var(--danger)]">Không tải được phân đoạn.</p>
           : !segments.length ? <div className="p-4"><EmptyState title="Chưa có phân đoạn đã công bố trong phạm vi này." icon="inbox" /></div>
@@ -224,11 +224,11 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
           </span>
         </div>
 
-        <div className="rg-table-wrap overflow-auto w-full">
-          <table className="rg-table w-full text-left text-xs">
+        <div className="rg-table-wrap !overflow-visible w-full">
+          <table className="rg-table w-full table-fixed text-left text-xs [overflow-wrap:anywhere] [&_th]:whitespace-normal">
             <thead>
               <tr>
-                <th className="w-12 text-center">STT</th>
+                <th className="w-[10%] text-center">STT</th>
                 <th>Tên đoạn</th>
                 <th>Lý trình</th>
                 <th>Chiều dài</th>
@@ -287,7 +287,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                           variant={isSelected ? 'primary' : 'secondary'}
                           disabled={s.coordinates.length < 2}
                           onClick={() => onFocusSegment(s)}
-                          className="gap-1"
+                          className="h-auto min-h-8 max-w-full flex-wrap gap-1 whitespace-normal"
                           title={
                             s.coordinates.length < 2
                               ? 'Chưa hỗ trợ hệ tọa độ của đoạn'

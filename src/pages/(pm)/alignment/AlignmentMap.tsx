@@ -142,7 +142,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         }
       />
 
-      <div className="relative isolate flex h-[clamp(22rem,65dvh,41.25rem)] flex-col justify-end overflow-hidden bg-slate-950 select-none xl:h-auto xl:min-h-0 xl:flex-1">
+      <div className="relative isolate flex h-[clamp(22rem,65dvh,41.25rem)] flex-col justify-end overflow-hidden bg-slate-950 select-none xl:h-[max(30rem,calc(100dvh_-_var(--rg-header-offset,4rem)_-_12.5rem))]">
         <div className="absolute left-3 top-3 z-20 flex flex-col gap-1">
           <MapToolButton onClick={() => mapRef.current?.zoomIn()} title="Phóng to" aria-label="Phóng to" className="size-8 justify-center !p-0">
             <Plus aria-hidden="true" className="size-4" />

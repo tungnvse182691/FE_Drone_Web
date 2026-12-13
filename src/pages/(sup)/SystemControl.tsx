@@ -33,7 +33,7 @@ const SystemControlWorkspace: React.FC = () => {
 
       {/* 2. Tabs Navigation */}
       {canSeeTabs && (
-        <div className="rg-holo-card px-4 py-3 rounded-xl flex items-center gap-2 overflow-x-auto select-none">
+        <div className="rg-holo-card px-4 py-3 rounded-xl flex flex-wrap items-center gap-2 select-none">
           <div className="inline-flex items-center gap-1.5 flex-wrap">
             <ArcButton
               type="button"

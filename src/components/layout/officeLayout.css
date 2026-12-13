@@ -24,6 +24,11 @@
   box-shadow: none;
 }
 
+.rg-project-selector-popover [role="listbox"] {
+  max-height: none;
+  overflow: visible;
+}
+
 .rg-project-selector-popover [role="option"] {
   padding-block: .375rem;
 }

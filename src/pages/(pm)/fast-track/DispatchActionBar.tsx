@@ -68,7 +68,7 @@ export const DispatchActionBar: React.FC<DispatchActionBarProps> = ({
                 className={`px-5 py-2 text-xs font-bold rounded-xl flex items-center gap-2 shadow-xs transition-all ${
                   selectedDefectIds.length === 0 || hasViolationItem
                     ? 'bg-[var(--surface-subtle)] text-[var(--text-muted)] border border-[var(--border)] cursor-not-allowed'
-                    : 'bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] cursor-pointer'
+                    : '[background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] cursor-pointer'
                 }`}
               >
                 <Send aria-hidden size={16} />
