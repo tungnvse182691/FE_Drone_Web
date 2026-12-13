@@ -47,7 +47,7 @@ export const AuthTopbar: React.FC<{ loginPage?: boolean }> = ({ loginPage = fals
   )
 }
 
-export const LoginHeader: React.FC<{ loginPage?: boolean }> = ({ loginPage = false }) => <AuthTopbar loginPage={loginPage} />
+export const LoginHeader: React.FC<{ loginPage?: boolean }> = ({ loginPage = true }) => <AuthTopbar loginPage={loginPage} />
 
 export const LoginFooter: React.FC = () => {
   return (

@@ -132,7 +132,7 @@ export const AcceptInvitation: React.FC = () => {
         <div className="rg-ambient-grid" />
       </div>
 
-      <LoginHeader />
+      <LoginHeader loginPage={false} />
 
       {/* Main Content */}
       <main className="relative z-10 w-full flex-1 flex flex-col items-center justify-center px-4 py-6">

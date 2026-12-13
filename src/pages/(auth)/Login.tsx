@@ -185,7 +185,7 @@ export const Login: React.FC = () => {
         <div className="login-drone-scrim absolute inset-0" />
       </div>
 
-      <LoginHeader loginPage />
+      <LoginHeader />
 
       {viewMode === 'login' ? (
         <main className="w-full flex-1 relative z-10 flex items-center justify-center px-5 py-8">

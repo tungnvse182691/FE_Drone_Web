@@ -74,7 +74,7 @@ export const ForceChangePassword: React.FC = () => {
         <div className="rg-ambient-grid" />
       </div>
 
-      <LoginHeader />
+      <LoginHeader loginPage={false} />
 
       <main className="w-full flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-10 z-10 my-2">
         <div className="w-full max-w-[540px] flex flex-col items-center">
