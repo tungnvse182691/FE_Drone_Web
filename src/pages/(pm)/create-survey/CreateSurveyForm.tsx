@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React from 'react'
 import { Button } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectRouteConfig, AvailablePilot } from './types'
@@ -112,21 +112,6 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
   onCancel
 }) => {
 
-  // State đóng / mở Menu dropdown chọn dự án
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
-
-  // Đóng menu khi click ra ngoài
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsDropdownOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
   const warranty = currentProject.warrantyWindow
   const dueWarrantyErr = usesSelectedWarranty ? '' : warrantyDueError(warranty, dueAt, 'Hạn hoàn thành nhiệm vụ')
   const surveyTypeErr = fieldErrors.surveyType || undefined
@@ -143,77 +128,18 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           title="Phạm vi khảo sát"
           subtitle="Chọn tuyến, dải khảo sát và mốc lý trình đoạn đã công bố."
         >
-        {/* 1.1 DỰ ÁN & TUYẾN ĐƯỜNG KHẢO SÁT (TẢI 100% TỪ CSDL BACKEND) */}
-        <div className="relative" ref={dropdownRef}>
-          <label className="block text-xs font-medium text-[var(--foreground)] mb-1.5">
-            Dự án / Tuyến đường khảo sát
-          </label>
-
-          {/* Trigger chọn dự án */}
-          <button
-            type="button"
-            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm bg-[var(--surface-raised)] border border-[var(--border)] rounded-[10px] hover:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] transition-all cursor-pointer text-left shadow-2xs"
-          >
-            <div className="flex items-center gap-2 truncate">
-              <Icon name="route" size={18} className="shrink-0 text-[var(--accent-ink)]" />
-              <span className="font-semibold text-[var(--foreground)] truncate">
-                [{currentProject.code}] {currentProject.name}
-              </span>
-            </div>
-            <Icon
-              name={isDropdownOpen ? 'expand_less' : 'expand_more'}
-              size={20}
-              className="text-[var(--text-muted)] shrink-0 transition-transform"
-            />
-          </button>
-
-          {/* Menu danh sách dự án thật từ CSDL */}
-          {isDropdownOpen && (
-            <div className="absolute top-full left-0 right-0 mt-1.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl shadow-2xl z-50 max-h-60 overflow-y-auto p-1.5 space-y-1 animate-in fade-in duration-150 ring-1 ring-black/5">
-              {projects.map((p) => {
-                const isSelected = p.id === projectId
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      onProjectChange(p.id)
-                      setIsDropdownOpen(false)
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition-all cursor-pointer text-left ${
-                      isSelected
-                        ? 'bg-[var(--selected-bg)] text-[var(--foreground)] font-bold border-l-4 border-[var(--accent)] shadow-2xs'
-                        : 'text-[var(--foreground)] hover:bg-[var(--hover-bg)] font-medium'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 truncate">
-                      <Icon
-                        name="route"
-                        size={16}
-                        className={isSelected ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'}
-                      />
-                      <div className="truncate">
-                        <span className="font-bold text-[var(--foreground)]">[{p.code}]</span> {p.name}
-                        {p.hasAlignment ? (
-                          <span className="text-[11px] text-[var(--text-muted)] ml-2 font-mono tabular-nums">
-                            (Km {formatKm2(p.startKm)} → Km {formatKm2(p.endKm)})
-                          </span>
-                        ) : (
-                          <span className="text-[10px] bg-[var(--accent-subtle)] text-[var(--accent-ink)] px-2 py-0.5 rounded-md ml-2 font-semibold">
-                            Chưa có tim tuyến
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {isSelected && (
-                      <Icon name="check" size={16} className="text-[var(--accent-ink)] shrink-0" />
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          )}
+        {/* Dự án lấy từ Project Selector chung; tại đây chỉ chọn tuyến thuộc dự án đó. */}
+        <div>
+          <RgSelect
+            label="Tuyến khảo sát"
+            required
+            value={projectId}
+            onValueChange={onProjectChange}
+            options={projects.map(route => ({
+              value: route.id,
+              label: `[${route.code}] ${route.name}${route.hasAlignment ? ` · Km ${formatKm2(route.startKm)} → Km ${formatKm2(route.endKm)}` : ' · Chưa có phân đoạn đã công bố'}`,
+            }))}
+          />
 
           {currentProject.serverSet && (
             <div className="mt-3">

@@ -5,7 +5,7 @@ import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React, { useState } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { BadgeCheck, Clock, History, Info, ListChecks, Map, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { BadgeCheck, Clock, History, Info, ListChecks, SlidersHorizontal } from 'lucide-react'
 import { policyRuleRange, policyRuleText, policyRuleSupported, policyRuleHasBounds } from '../../../api/services/fastTrackPolicyRules'
 import type { PolicyThresholdConfig, PolicyHistoryItem, RoadCoverageFact, AuditLogItem } from './types'
 
@@ -58,27 +58,31 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
       <div className="rg-holo-card rounded-2xl p-5 sm:p-6 space-y-5" data-testid="fasttrack-policy-section">
         {/* 1. HEADER SECTION: THÔNG TIN QUY CHUẨN KỸ THUẬT */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] shrink-0">
-              <ShieldCheck aria-hidden size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold text-[var(--foreground)] tracking-tight">
-                  Chính sách xử lý nhanh
-                </h2>
-                {currentPolicy ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
-                    {fastTrackPolicyVersion(currentPolicy.version)} ({currentPolicy.status==='DRAFT'?'DỰ THẢO':currentPolicy.status==='REVOKED'?'ĐÃ THU HỒI':'ĐÃ XUẤT BẢN'})
-                  </span>
-                ) : null}
-              </div>
-            </div>
+          <div className="flex min-w-0 items-center gap-3 flex-wrap">
+            <h2 className="text-base sm:text-lg font-bold text-[var(--foreground)] tracking-tight">
+              Chính sách xử lý nhanh
+            </h2>
+            {currentPolicy ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap shrink-0">
+                {fastTrackPolicyVersion(currentPolicy.version)} ({currentPolicy.status === 'DRAFT' ? 'DỰ THẢO' : currentPolicy.status === 'REVOKED' ? 'ĐÃ THU HỒI' : 'ĐÃ XUẤT BẢN'})
+              </span>
+            ) : null}
+            {roadCoverage && onSelectCoverageScope && roadCoverage.scopes?.length ? (
+              <select aria-label="Phạm vi độ phủ đang xem" value={roadCoverage.scopeObligationId} onChange={e=>onSelectCoverageScope(e.target.value)} className="min-w-0 max-w-full px-3 py-2 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-xs text-[var(--foreground)]">
+                <option value="">Chọn phạm vi</option>
+                {roadCoverage.scopes.map((scope, index) => <option key={scope.obligationId} value={scope.obligationId}>Phạm vi {index + 1}: {scope.from}–{scope.to} m · lệch {scope.offsetFrom}–{scope.offsetTo} m{roadCoverage.scopeModeLabels?.[scope.obligationId] ? ` · ${roadCoverage.scopeModeLabels[scope.obligationId]}` : ''}</option>)}
+              </select>
+            ) : null}
           </div>
 
           {/* Nút hành động trên Header */}
           <div className="flex items-center gap-2 flex-wrap self-start md:self-center">
+            {isSupervisor && roadCoverage && roadCoverage.status !== 'CONFIRMED' && onOpenRoadCoverageModal && (
+              <button onClick={onOpenRoadCoverageModal} type="button" className="inline-flex items-center gap-1.5 px-3.5 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg shadow-2xs shrink-0 cursor-pointer transition-colors">
+                <BadgeCheck aria-hidden size={14} />
+                <span>Phê duyệt độ phủ tuyến</span>
+              </button>
+            )}
             {!isSupervisor && onOpenPolicyModal && (
               <button
                 onClick={onOpenPolicyModal}
@@ -104,74 +108,26 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
           </div>
         </div>
 
-        {/* 2. SUB-CARD PHẠM VI TUYẾN ĐƯỜNG BẢO HÀNH */}
         {roadCoverage ? (
-          <div className="bg-[var(--surface-subtle)] rounded-xl p-3.5 sm:p-4 border border-[var(--border)] flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--accent-ink)] shrink-0 mt-0.5">
-                <Map aria-hidden size={18} />
-              </div>
-              <div className="space-y-1 text-xs">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-[var(--foreground)] text-xs sm:text-sm">
-                    Phạm vi nghĩa vụ
-                  </span>
-                  <span className="font-mono text-[11px] text-[var(--text-secondary)] font-semibold bg-[var(--surface-raised)] px-2 py-0.5 rounded border border-[var(--border)]">
-                    {roadCoverage.scopes?.length===1 ? `Lý trình: Km ${roadCoverage.fromKm} - Km ${roadCoverage.toKm}` : `${roadCoverage.scopes?.length || 0} phạm vi nghĩa vụ — chọn trong hồ sơ độ phủ`}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold ${
-                      roadCoverage.status === 'CONFIRMED'
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                        : 'bg-amber-100 text-amber-900 border border-amber-300'
-                    }`}
-                  >
-                    {roadCoverage.status === 'CONFIRMED' ? <BadgeCheck size={12} aria-hidden /> : <Clock size={12} aria-hidden />}
-                    {roadCoverage.coverageMessage || 'Chưa có kết quả xác nhận theo phạm vi'}
-                  </span>
-                </div>
-                {onSelectCoverageScope && <select aria-label="Phạm vi độ phủ đang xem" value={roadCoverage.scopeObligationId} onChange={e=>onSelectCoverageScope(e.target.value)} className="px-3 py-2 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-xs text-[var(--foreground)]"><option value="">Chọn phạm vi</option>{roadCoverage.scopes?.map((s,i)=><option key={s.obligationId} value={s.obligationId}>Phạm vi {i+1}: {s.from}–{s.to} m · lệch {s.offsetFrom}–{s.offsetTo} m{roadCoverage.scopeModeLabels?.[s.obligationId] ? ` · ${roadCoverage.scopeModeLabels[s.obligationId]}` : ''}</option>)}</select>}
-                <div className="text-[11px] text-slate-600 flex items-center gap-3 flex-wrap">
-                  <span>Căn cứ pháp lý: <strong className="text-slate-800">{roadCoverage.sourceId ? (roadCoverage.sourceKind === 'WARRANTY' ? 'Hợp đồng bảo hành' : 'Bảo dưỡng thường xuyên') : 'Chưa có căn cứ đã xác nhận'}</strong></span>
-                  {roadCoverage.documentNo?.trim() && <>
-                    <span>•</span>
-                    <span>Số hiệu văn bản: <strong className="font-mono text-slate-800">{roadCoverage.documentNo}</strong></span>
-                  </>}
-                  <span>•</span>
-                  <span>Hiệu lực áp dụng: <strong className="text-[var(--foreground)]">{!roadCoverage.applicableFromUtc || roadCoverage.applicableFromUtc === '—' ? (roadCoverage.scopes && roadCoverage.scopes.length > 1 && !roadCoverage.scopeObligationId ? 'Chọn phạm vi nghĩa vụ để xem hiệu lực' : 'Chưa xác lập ngày') : `${fastTrackTime(roadCoverage.applicableFromUtc)} → ${fastTrackTime(roadCoverage.applicableToUtc)}`}</strong></span>
-                  {(roadCoverage.confirmedBy || roadCoverage.confirmedAt) && (
-                    <>
-                      <span>•</span>
-                      <span>Người phê duyệt: <strong className="text-emerald-700">{roadCoverage.confirmedByDisplay?.trim() || 'Chưa có thông tin người thực hiện'}</strong>{roadCoverage.confirmedAt && ` (${fastTrackTime(roadCoverage.confirmedAt)})`}</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Nút phê duyệt độ phủ tuyến duy nhất dành cho Giám sát */}
-            {isSupervisor && roadCoverage.status !== 'CONFIRMED' && onOpenRoadCoverageModal && (
-              <button
-                onClick={onOpenRoadCoverageModal}
-                type="button"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg shadow-2xs shrink-0 cursor-pointer transition-colors"
-              >
-                <BadgeCheck aria-hidden size={14} />
-                <span>Phê duyệt độ phủ tuyến</span>
-              </button>
-            )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--border-subtle)] pb-3 text-xs text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--foreground)]">
+              {roadCoverage.status === 'CONFIRMED' ? <BadgeCheck aria-hidden size={14} /> : <Clock aria-hidden size={14} />}
+              {roadCoverage.coverageMessage || 'Chưa có kết quả xác nhận theo phạm vi'}
+            </span>
+            <span>Căn cứ pháp lý: <strong className="text-[var(--foreground)]">{roadCoverage.sourceId ? (roadCoverage.sourceKind === 'WARRANTY' ? 'Hợp đồng bảo hành' : 'Bảo dưỡng thường xuyên') : 'Chưa có căn cứ đã xác nhận'}</strong></span>
+            {roadCoverage.documentNo?.trim() && <span>Số hiệu văn bản: <strong className="font-mono text-[var(--foreground)]">{roadCoverage.documentNo}</strong></span>}
+            <span>Hiệu lực áp dụng: <strong className="text-[var(--foreground)]">{!roadCoverage.applicableFromUtc || roadCoverage.applicableFromUtc === '—' ? (roadCoverage.scopes && roadCoverage.scopes.length > 1 && !roadCoverage.scopeObligationId ? 'Chọn phạm vi nghĩa vụ để xem hiệu lực' : 'Chưa xác lập ngày') : `${fastTrackTime(roadCoverage.applicableFromUtc)} → ${fastTrackTime(roadCoverage.applicableToUtc)}`}</strong></span>
+            {(roadCoverage.confirmedBy || roadCoverage.confirmedAt) && <span>Người phê duyệt: <strong className="text-[var(--foreground)]">{roadCoverage.confirmedByDisplay?.trim() || 'Chưa có thông tin người thực hiện'}</strong>{roadCoverage.confirmedAt && ` (${fastTrackTime(roadCoverage.confirmedAt)})`}</span>}
           </div>
         ) : policyReadStatus === 'loading' ? (
-          <div className="p-3 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] text-xs text-[var(--text-muted)] text-center" role="status">
-            Đang tải thông tin độ phủ tuyến đường bảo hành…
-          </div>
-        ) : (
-          <div className="p-3 bg-[var(--surface-subtle)] rounded-xl border border-dashed border-[var(--border)] text-xs text-[var(--text-secondary)] text-center">
-            Chưa có thông tin độ phủ tuyến đường bảo hành cho dự án này.
-          </div>
-        )}
+          <div className="text-xs text-[var(--text-muted)]" role="status">Đang tải thông tin độ phủ tuyến đường bảo hành…</div>
+        ) : policyReadStatus === 'ready' ? (
+          <div className="text-xs text-[var(--text-secondary)]">Chưa có thông tin độ phủ tuyến đường bảo hành cho dự án này.</div>
+        ) : policyReadStatus === 'error' ? (
+          <div className="text-xs text-[var(--text-secondary)]" role="status">Không tải được thông tin độ phủ tuyến đường bảo hành.</div>
+        ) : null}
 
-        {/* 3. GRID CHỈ SỐ NGƯỠNG KỸ THUẬT (CHUẨN 100% TIẾNG VIỆT & SPEC 17_10) */}
+        {/* 2. GRID CHỈ SỐ NGƯỠNG KỸ THUẬT (CHUẨN 100% TIẾNG VIỆT & SPEC 17_10) */}
         {currentPolicy ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
             {/* Cột 1: Diện tích tối đa */}

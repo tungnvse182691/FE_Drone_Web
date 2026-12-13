@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { Sliders, Check, X, Undo2 } from 'lucide-react'
+import { Sliders, Check, X, Undo2, Info } from 'lucide-react'
 import { SegmentItem } from './types'
 import { formatQuantity } from '../../../utils/formatQuantity'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 import { stationKmLabel } from '../../../utils/proposalMapChainage'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/arc/popover/popover'
 import type { useInteractiveWidthEdit } from './useInteractiveWidthEdit'
 
 const widthField = 'h-8 min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2 text-sm tabular-nums focus-visible:ring-1 focus-visible:ring-[var(--accent)]'
@@ -238,22 +239,32 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
           )}
         </div>
 
-        <p className="text-xs text-[var(--text-secondary)]">
-          {geometryConfirmed ? 'Hình học đã xác nhận' : 'Hình học chưa xác nhận'}
-        </p>
-        <dl className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border-subtle)]">
-          {[
-            ['Chiều dài tuyến', routeLengthKm > 0 ? displayRouteDistance(routeLengthKm) : '—'],
-            ['Số khoảng bề rộng', segments.length],
-            ['Bề rộng nhỏ nhất', validWidths.length ? `${formatQuantity(Math.min(...validWidths))} m` : '—'],
-            ['Bề rộng lớn nhất', validWidths.length ? `${formatQuantity(Math.max(...validWidths))} m` : '—'],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-xs text-[var(--text-secondary)]">{label}</dt>
-              <dd className="text-sm font-semibold text-[var(--foreground)]">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+          <span className="text-xs text-[var(--text-secondary)]">
+            {geometryConfirmed ? 'Hình học đã xác nhận' : 'Hình học chưa xác nhận'}
+          </span>
+          <Popover>
+            <PopoverTrigger type="button" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] hover:text-[var(--foreground)]">
+              <Info aria-hidden size={14} />
+              <span>Thông tin hình học</span>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-[min(20rem,calc(100vw-20px))]">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                {[
+                  ['Chiều dài tuyến', routeLengthKm > 0 ? displayRouteDistance(routeLengthKm) : 'Chưa có dữ liệu'],
+                  ['Số khoảng bề rộng', segments.length],
+                  ['Bề rộng nhỏ nhất', validWidths.length ? `${formatQuantity(Math.min(...validWidths))} m` : 'Chưa có dữ liệu'],
+                  ['Bề rộng lớn nhất', validWidths.length ? `${formatQuantity(Math.max(...validWidths))} m` : 'Chưa có dữ liệu'],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-[var(--text-secondary)]">{label}</dt>
+                    <dd className="mt-0.5 font-semibold text-[var(--foreground)] tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </PopoverContent>
+          </Popover>
+        </div>
       </div>
 
       {/* Thanh chỉnh đồng loạt nhiều khoảng đã chọn */}

@@ -209,7 +209,7 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
   const readiness = model.readiness
   const confirmGate = hydrateReadError ? 'Hồ sơ đã lưu nhưng chưa tải lại được. Hãy thử đọc lại.' : user?.role !== RoleCode.SUPERVISOR ? 'Chỉ Giám sát được xác nhận.'
     : draft?.status === 'CONFIRMED' ? 'Hồ sơ đã được xác nhận từ máy chủ.'
-    : !draft || draft.id !== model.draftId || draft.projectId !== projectId || draft.status !== 'SUBMITTED' || !model.draft?.etag ? 'Cần hồ sơ SUBMITTED và phiên bản từ máy chủ.'
+    : !draft || draft.id !== model.draftId || draft.projectId !== projectId || draft.status !== 'SUBMITTED' || !model.draft?.etag ? 'Hồ sơ trình duyệt chưa được cập nhật từ máy chủ.'
     : model.submissionError || model.submissionLoading || model.submission?.draftId !== draft.id || model.submission?.status !== 'SUBMITTED' ? 'Cần lookup đúng hồ sơ SUBMITTED của dự án.'
     : contextReason ? contextReason
     : readinessBlocker(readiness) ? readinessBlocker(readiness)
@@ -288,7 +288,7 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
       const context = await alignmentService.readProjectContext(projectId)
       const routeVersion = confirmationVersion(projectId, draft, context)
       if (current()) { setPreviewRouteVersion(routeVersion); setPreviewSectionId(draft.roadSectionId) }
-      if (current() && selection.current.version === model.draft.etag) { setPreview(value); setPreviewVersion(model.draft.etag); model.setReadiness(ready); notify(`Đã đọc preview/readiness từ máy chủ. Preview chưa phải xác nhận tuyến. ${readinessBlocker(ready)}`) }
+      if (current() && selection.current.version === model.draft.etag) { setPreview(value); setPreviewVersion(model.draft.etag); model.setReadiness(ready); notify('Đã kiểm tra điều kiện hồ sơ.') }
     } catch (error: any) {
       if (current() && selection.current.version === draftVersion) {
         const text = geometryCommandErrorMessage(error, useAuthStore.getState().isAuthenticated, null)

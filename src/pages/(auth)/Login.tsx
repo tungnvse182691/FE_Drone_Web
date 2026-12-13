@@ -185,42 +185,12 @@ export const Login: React.FC = () => {
         <div className="login-drone-scrim absolute inset-0" />
       </div>
 
-      <LoginHeader />
+      <LoginHeader loginPage />
 
       {viewMode === 'login' ? (
-        <main className="w-full flex-1 relative z-10 flex items-center">
-          <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-8 lg:px-10 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-10 lg:gap-14 items-center">
-            <div className="flex flex-col justify-center items-center lg:items-start text-center lg:text-left">
-              <div className="w-full max-w-[540px] flex flex-col items-center lg:items-start mb-5">
-                <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full border-[3px] border-[#f97316]/75 shadow-[0_16px_44px_rgba(0,0,0,0.55)] overflow-hidden bg-white mb-4">
-                  <img
-                    src={brandLogoUrl}
-                    alt="Logo Hoàng Hải Warranty System"
-                    width={144}
-                    height={144}
-                    decoding="async"
-                    className="w-full h-full object-cover rounded-full"
-                  />
-                </div>
-
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#f97316]/40 bg-[#0d111a]/70 px-3.5 py-1 text-[11px] sm:text-xs font-extrabold tracking-[0.16em] uppercase text-[#fb923c] backdrop-blur-md max-w-full whitespace-nowrap">
-                  HOÀNG HẢI WARRANTY SYSTEM
-                </div>
-              </div>
-
-              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-white leading-[1.14] mb-4 drop-shadow-[0_2px_14px_rgba(0,0,0,0.6)]">
-                Nền tảng số quản lý{' '}
-                <span className="orange-gradient-text">bảo hành hạ tầng đường bộ</span>
-              </h1>
-
-              <p className="text-sm sm:text-[15px] text-slate-200/90 leading-relaxed mb-6 max-w-[520px] drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)]">
-                Từ khảo sát trên không bằng thiết bị bay, trí tuệ nhân tạo thẩm định hư hỏng đến điều phối thi công và nghiệm thu hiện trường — mọi nghiệp vụ bảo hành đường bộ trong một hệ thống duy nhất.
-              </p>
-            </div>
-
-            <div className="flex justify-center lg:justify-end">
-              <div className="w-full max-w-[450px] login-laser-frame">
-                <div className="login-glass-card">
+        <main className="w-full flex-1 relative z-10 flex items-center justify-center px-5 py-8">
+          <div className="w-full max-w-[440px] login-laser-frame">
+            <div className="login-glass-card">
                   <LoginForm
                     email={email}
                     setEmail={(val) => {
@@ -258,8 +228,6 @@ export const Login: React.FC = () => {
                     onSubmit={handleLoginSubmit}
                     onSwitchToForce={() => setViewMode('force')}
                   />
-                </div>
-              </div>
             </div>
           </div>
         </main>
