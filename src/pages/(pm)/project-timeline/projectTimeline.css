@@ -1,0 +1,860 @@
+/* ==========================================================================
+   HOÀNG HẢI PROJECT TIMELINE V2.7 — PRECISION TELEMETRY REDESIGN
+   Solar Orange / Mineral Stone Light / Obsidian Dark
+   ========================================================================== */
+
+:root,
+:root[data-theme="light"] {
+  --pt-wire-idle: #b8b0a7;
+  --pt-wire-done: #16a34a;
+  --pt-wire-active: #ea580c;
+  --pt-wire-blocked: #e11d48;
+  --pt-neon-done: #16a34a;
+  --pt-neon-done-glow: rgba(22, 163, 74, 0.55);
+  --pt-neon-active: #f59e0b;
+  --pt-neon-active-glow: rgba(245, 158, 11, 0.62);
+  --pt-neon-blocked: #e11d48;
+  --pt-neon-blocked-glow: rgba(225, 29, 72, 0.58);
+  --pt-neon-idle: #a8a29e;
+}
+
+:root[data-theme="dark"],
+.dark {
+  --pt-wire-idle: #524b47;
+  --pt-wire-done: #22c55e;
+  --pt-wire-active: #f97316;
+  --pt-wire-blocked: #fb7185;
+  --pt-neon-done: #4ade80;
+  --pt-neon-done-glow: rgba(74, 222, 128, 0.72);
+  --pt-neon-active: #fbbf24;
+  --pt-neon-active-glow: rgba(251, 191, 36, 0.78);
+  --pt-neon-blocked: #fb7185;
+  --pt-neon-blocked-glow: rgba(251, 113, 133, 0.75);
+  --pt-neon-idle: #78716c;
+}
+
+/* ==========================================================================
+   LUMINOUS NEON STATUS BEACON DOT
+   ========================================================================== */
+.pt-beacon {
+  display: inline-block;
+  border-radius: 999px;
+  flex: none;
+  position: relative;
+}
+
+.pt-beacon-sm {
+  width: 8px;
+  height: 8px;
+}
+
+.pt-beacon-md {
+  width: 10px;
+  height: 10px;
+}
+
+.pt-beacon-done {
+  background: var(--pt-neon-done);
+  box-shadow: 0 0 7px var(--pt-neon-done-glow), 0 0 14px color-mix(in srgb, var(--pt-neon-done-glow) 55%, transparent);
+}
+
+.pt-beacon-active {
+  background: var(--pt-neon-active);
+  box-shadow: 0 0 8px var(--pt-neon-active-glow), 0 0 16px color-mix(in srgb, var(--pt-neon-active-glow) 60%, transparent);
+  animation: pt-beacon-breathe 2.2s ease-in-out infinite;
+}
+
+.pt-beacon-blocked {
+  background: var(--pt-neon-blocked);
+  box-shadow: 0 0 8px var(--pt-neon-blocked-glow), 0 0 15px color-mix(in srgb, var(--pt-neon-blocked-glow) 55%, transparent);
+}
+
+.pt-beacon-idle {
+  background: transparent;
+  border: 1.5px solid var(--pt-neon-idle);
+}
+
+.pt-beacon-unknown {
+  background: transparent;
+  border: 1.5px dashed var(--pt-neon-idle);
+}
+
+@keyframes pt-beacon-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.82;
+  }
+}
+
+/* ==========================================================================
+   PROJECT TELEMETRY CONTEXT STRIP (Top of Timeline Page)
+   ========================================================================== */
+.pt-telemetry-strip {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-resting);
+  padding: 16px 20px;
+  overflow: hidden;
+}
+
+.pt-telemetry-strip::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 30%, transparent) 65%, transparent 100%);
+  pointer-events: none;
+}
+
+.pt-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.pt-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--pt-wire-done), var(--accent));
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ==========================================================================
+   MAIN TIMELINE PANEL & COMPACT ALTERNATING FLOW
+   ========================================================================== */
+.pt-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-resting);
+  overflow: hidden;
+}
+
+.pt-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 20px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.pt-legend {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.pt-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.pt-flow {
+  padding: 20px 5% 24px;
+  background:
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 58%),
+    radial-gradient(var(--canvas-grid, rgba(23, 19, 16, 0.045)) 0.85px, transparent 1px) 0 0 / 18px 18px;
+}
+
+.pt-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr);
+  align-items: center;
+  position: relative;
+  min-height: 88px;
+}
+
+.pt-step:nth-child(odd) .pt-card {
+  grid-column: 1;
+  justify-self: end;
+}
+
+.pt-step:nth-child(even) .pt-card {
+  grid-column: 3;
+  justify-self: start;
+}
+
+/* Precision engineering stage card (no icons inside card, clean hover like ProjectList) */
+.pt-card {
+  grid-row: 1;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  box-shadow: var(--shadow-resting);
+  padding: 12px 16px;
+  width: 100%;
+  max-width: 390px;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+  position: relative;
+  cursor: pointer;
+  color: var(--foreground);
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.pt-card:hover {
+  border-color: var(--accent-border);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+  transform: translateY(-1px);
+}
+
+.pt-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pt-card::after {
+  content: '';
+  width: 19px;
+  position: absolute;
+  top: 50%;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
+  transition: border-color 180ms ease;
+}
+
+.pt-card:hover::after {
+  border-color: var(--accent-border);
+}
+
+.pt-step:nth-child(odd) .pt-card::after {
+  left: 100%;
+}
+
+.pt-step:nth-child(even) .pt-card::after {
+  right: 100%;
+}
+
+.pt-step.pt-active .pt-card {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+}
+
+.pt-step.pt-blocked .pt-card {
+  border-color: var(--danger-border);
+}
+
+.pt-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pt-card-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--accent-ink);
+  line-height: 1.2;
+}
+
+.pt-card-title-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pt-card-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground);
+  transition: color 160ms ease;
+}
+
+.pt-card:hover .pt-card-title {
+  color: var(--accent);
+}
+
+.pt-card-arrow {
+  color: var(--text-muted);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 160ms ease, transform 160ms ease, color 160ms ease;
+  flex: none;
+}
+
+.pt-card:hover .pt-card-arrow,
+.pt-card:focus-visible .pt-card-arrow {
+  opacity: 1;
+  transform: translateX(0);
+  color: var(--accent);
+}
+
+.pt-card-summary {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   CENTER RAIL & REDESIGNED ACTIVE ORBITAL NODE
+   ========================================================================== */
+.pt-rail {
+  grid-area: 1 / 2;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+}
+
+.pt-node {
+  position: relative;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--pt-wire-idle);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  box-shadow: 0 0 0 4px var(--surface-raised), 0 0 0 5px var(--border);
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.pt-node:hover {
+  transform: scale(1.06);
+}
+
+.pt-node:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.pt-step.pt-done .pt-node {
+  background: var(--pt-wire-done);
+  border-color: var(--pt-wire-done);
+  color: #ffffff;
+  box-shadow: 0 0 0 4px var(--surface-raised), 0 0 12px color-mix(in srgb, var(--pt-neon-done-glow) 60%, transparent);
+}
+
+/* Redesigned High-Tech Active Node: Solar Core + Rotating Dashed Orbital Ring + Radar Wave */
+.pt-step.pt-active .pt-node {
+  background: linear-gradient(135deg, #f97316 0%, #fbbf24 100%);
+  border-color: #fbbf24;
+  color: #181411;
+  box-shadow:
+    0 0 0 3px var(--surface-raised),
+    0 0 14px var(--pt-neon-active-glow),
+    0 0 24px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.pt-step.pt-active .pt-node::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 999px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 82%, #fbbf24);
+  animation: pt-node-orbit 7.5s linear infinite;
+  pointer-events: none;
+}
+
+.pt-step.pt-active .pt-node::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 999px;
+  border: 1.5px solid var(--pt-neon-active);
+  animation: pt-node-radar 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  pointer-events: none;
+}
+
+.pt-step.pt-blocked .pt-node {
+  background: var(--danger-subtle);
+  border-color: var(--pt-wire-blocked);
+  color: var(--pt-wire-blocked);
+  box-shadow: 0 0 0 4px var(--surface-raised), 0 0 12px color-mix(in srgb, var(--pt-neon-blocked-glow) 65%, transparent);
+}
+
+.pt-step.pt-unknown .pt-node {
+  border-style: dashed;
+  border-color: var(--pt-wire-idle);
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   2PX FLOW CONNECTOR SYSTEM
+   ========================================================================== */
+.pt-wire {
+  position: absolute;
+  display: block;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 50%;
+  height: 100%;
+  width: 2px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: var(--pt-wire-idle);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 1;
+  visibility: visible;
+}
+
+.pt-wire.pt-wire-filled {
+  background: var(--pt-wire-done);
+}
+
+.pt-wire.pt-wire-moving {
+  background: var(--pt-wire-active);
+}
+
+.pt-wire.pt-wire-blocked {
+  background: var(--pt-wire-blocked);
+}
+
+.pt-wire.pt-wire-idle {
+  background: var(--pt-wire-idle);
+}
+
+.pt-wire.pt-wire-filled::before,
+.pt-wire.pt-wire-moving::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.14), transparent 50%, rgba(255, 255, 255, 0.28));
+  pointer-events: none;
+}
+
+.pt-wire.pt-wire-filled::after,
+.pt-wire.pt-wire-moving::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 20%, rgba(255, 255, 255, 0.75) 47%, #ffffff 50%, transparent 72%);
+  animation: pt-wireflow 2.5s linear infinite;
+  will-change: transform;
+}
+
+.pt-wire.pt-wire-filled::after {
+  animation-duration: 3.4s;
+}
+
+/* Branch Connectors (2px vertical stem + 2px horizontal elbow) */
+.pt-branch-list {
+  position: relative;
+  padding-left: 20px;
+}
+
+.pt-branch-item {
+  position: relative;
+  padding-bottom: 8px;
+}
+
+.pt-branch-item:last-child {
+  padding-bottom: 0;
+}
+
+.pt-branch-wire {
+  position: absolute;
+  left: -12px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--pt-wire-idle);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pt-branch-item:last-child > .pt-branch-wire {
+  bottom: auto;
+  height: 24px;
+}
+
+.pt-branch-elbow {
+  position: absolute;
+  left: -12px;
+  top: 24px;
+  width: 14px;
+  height: 2px;
+  background: var(--pt-wire-idle);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pt-branch-filled > .pt-branch-wire,
+.pt-branch-filled > .pt-branch-elbow {
+  background: var(--pt-wire-done);
+}
+
+.pt-branch-moving > .pt-branch-wire,
+.pt-branch-moving > .pt-branch-elbow {
+  background: var(--pt-wire-active);
+}
+
+.pt-branch-blocked > .pt-branch-wire,
+.pt-branch-blocked > .pt-branch-elbow {
+  background: var(--pt-wire-blocked);
+}
+
+.pt-branch-filled > .pt-branch-wire::after,
+.pt-branch-moving > .pt-branch-wire::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 20%, #ffffff 50%, transparent 80%);
+  animation: pt-wireflow 2.6s linear infinite;
+}
+
+.pt-branch-filled > .pt-branch-elbow::after,
+.pt-branch-moving > .pt-branch-elbow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #ffffff, transparent);
+  animation: pt-wireacross 1.9s linear infinite;
+}
+
+/* Event history chain */
+.pt-event-list {
+  padding: 6px 2px 4px 12px;
+}
+
+.pt-event {
+  position: relative;
+  padding: 0 0 12px 18px;
+}
+
+.pt-event:last-child {
+  padding-bottom: 2px;
+}
+
+.pt-event-wire {
+  left: 0;
+  transform: none;
+  top: 8px;
+  height: 100%;
+}
+
+.pt-event:last-child > .pt-event-wire {
+  display: none;
+}
+
+.pt-event-beacon {
+  position: absolute;
+  left: -3px;
+  top: 5px;
+  z-index: 2;
+}
+
+/* ==========================================================================
+   PROJECT-LIST STYLE NAVIGATION LINK (Clean Solar Orange Hover + Arrow Slide)
+   ========================================================================== */
+.pt-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  max-width: 100%;
+  transition: color 160ms ease;
+}
+
+.pt-nav-link-text {
+  overflow-wrap: anywhere;
+}
+
+.pt-nav-link-arrow {
+  flex: none;
+  color: var(--text-muted);
+  opacity: 0.65;
+  transform: translateX(0);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease, opacity 160ms ease;
+}
+
+.pt-nav-link:hover {
+  color: var(--accent);
+}
+
+.pt-nav-link:hover .pt-nav-link-arrow {
+  color: var(--accent);
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+.pt-nav-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ==========================================================================
+   CENTERED V2.7 DETAIL MODAL & CLEAN PROGRESSIVE DISCLOSURE
+   ========================================================================== */
+.pt-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(14, 11, 10, 0.68);
+  backdrop-filter: blur(4px);
+}
+
+.pt-modal-content {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 61;
+  width: min(920px, calc(100vw - 32px));
+  height: min(720px, calc(100dvh - 40px));
+  max-height: calc(100dvh - 40px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-raised);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+  outline: none;
+}
+
+.pt-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+  flex-shrink: 0;
+}
+
+.pt-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 24px 28px;
+}
+
+/* Primary goal card inside popup */
+.pt-primary-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  padding: 14px 16px;
+  transition: border-color 160ms ease;
+}
+
+.pt-primary-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+/* Task / Item row inside popup */
+.pt-task-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.pt-task-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.pt-task-row[data-expanded="true"] {
+  border-color: var(--accent-border);
+  background: var(--selected-bg);
+}
+
+.pt-disclosure-btn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.pt-disclosure-btn:hover {
+  border-color: var(--accent-border);
+  background: var(--hover-bg);
+  color: var(--accent);
+}
+
+.pt-disclosure-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pt-disclosure-btn svg {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pt-disclosure-btn[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* Clean native <details> disclosure for secondary details (Qiaomu UI Learn pattern) */
+.pt-details-disclosure {
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.pt-details-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.pt-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.pt-details-summary:hover {
+  color: var(--foreground);
+  background: var(--hover-bg);
+}
+
+.pt-details-chevron {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pt-details-disclosure[open] .pt-details-chevron {
+  transform: rotate(180deg);
+}
+
+/* ==========================================================================
+   KEYFRAMES & REDUCED MOTION
+   ========================================================================== */
+@keyframes pt-wireflow {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+
+@keyframes pt-wireacross {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes pt-node-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pt-node-radar {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.78;
+  }
+  85%, 100% {
+    transform: scale(1.62);
+    opacity: 0;
+  }
+}
+
+.pt-paused .pt-wire::after,
+.pt-paused .pt-branch-wire::after,
+.pt-paused .pt-branch-elbow::after,
+.pt-paused .pt-node::before,
+.pt-paused .pt-node::after,
+.pt-paused .pt-beacon-active {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-wire::after,
+  .pt-branch-wire::after,
+  .pt-branch-elbow::after,
+  .pt-node::before,
+  .pt-node::after,
+  .pt-beacon-active {
+    animation: none !important;
+  }
+}
+
+/* Responsive (768px & 390px) */
+@media (max-width: 767px) {
+  .pt-flow {
+    padding: 12px 12px 16px 6px;
+  }
+  .pt-step {
+    grid-template-columns: 52px minmax(0, 1fr);
+    min-height: 78px;
+  }
+  .pt-rail {
+    grid-area: 1 / 1;
+  }
+  .pt-step:nth-child(odd) .pt-card,
+  .pt-step:nth-child(even) .pt-card {
+    grid-column: 2;
+    justify-self: stretch;
+    max-width: none;
+    margin: 4px 0;
+  }
+  .pt-card::after {
+    display: none;
+  }
+  .pt-node {
+    width: 32px;
+    height: 32px;
+  }
+  .pt-modal-content {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 20px);
+    max-height: calc(100dvh - 20px);
+    border-radius: 14px;
+  }
+  .pt-modal-header {
+    padding: 13px 16px;
+  }
+  .pt-modal-body {
+    padding: 16px;
+  }
+}

@@ -2,6 +2,7 @@ const scopedLists = new Set([
   'alignment', 'surveys', 'drone-mission', 'ai-inbox', 'cases', 'field-tasks',
   'dispatch', 'fast-track', 'proposals', 'work-packages', 'repair-batches',
   'repair-batches/assign', 'acceptance', 'reports', 'risk-analytics',
+  'project-timeline', 'audit-trail', 'rpt-10',
 ])
 
 const recordParams = [

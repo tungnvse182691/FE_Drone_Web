@@ -8,6 +8,7 @@ import {
   RouterProvider,
   Route,
   Navigate,
+  useLocation,
 } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import { useToastStore } from './store/toastStore'
@@ -72,7 +73,7 @@ const RiskAnalytics = lazy(() => import('./pages/(sup)/RiskAnalytics').then(modu
 const ReportingMenu = lazy(() => import('./pages/(sup)/risk-analytics/ReportingMenu').then(module => ({ default: module.ReportingMenu })))
 const ResearchValidation = lazy(() => import('./pages/(sup)/ResearchValidation').then(module => ({ default: module.ResearchValidation })))
 const ResearchWorkspace = lazy(() => import('./pages/(sup)/research/ResearchWorkspace').then(module => ({ default: module.ResearchWorkspace })))
-const AuditTrail = lazy(() => import('./pages/(sup)/AuditTrail').then(module => ({ default: module.AuditTrail })))
+const ProjectTimelinePage = lazy(() => import('./pages/(pm)/project-timeline/ProjectTimelinePage').then(module => ({ default: module.ProjectTimelinePage })))
 const SystemControl = lazy(() => import('./pages/(sup)/SystemControl').then(module => ({ default: module.SystemControl })))
 const PersonnelManagement = lazy(() => import('./pages/(sup)/PersonnelManagement').then(module => ({ default: module.PersonnelManagement })))
 const ProfilePage = lazy(() => import('./pages/(pm)/ProfilePage').then(module => ({ default: module.ProfilePage })))
@@ -90,6 +91,11 @@ function OfficeRedirect({ destination }: { destination: 'dashboard' | 'notificat
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const basePath = user?.role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
   return <Navigate to={isAuthenticated ? `${basePath}/${destination}` : '/login'} replace />
+}
+
+function LegacyTimelineRedirect({ basePath }: { basePath: '/pm' | '/sup' }) {
+  const location = useLocation()
+  return <Navigate to={{ pathname: `${basePath}/project-timeline`, search: location.search, hash: location.hash }} state={location.state} replace />
 }
 
 const router = createBrowserRouter(createRoutesFromElements(
@@ -151,8 +157,9 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="acceptance/:batchId" element={<EvidenceCloseoutDetail />} />
         <Route path="research-validation" element={<ResearchWorkspace />} />
         <Route path="rpt-09" element={<ResearchValidation />} />
-        <Route path="audit-trail" element={<AuditTrail />} />
-        <Route path="rpt-10" element={<AuditTrail />} />
+        <Route path="project-timeline" element={<ProjectTimelinePage />} />
+        <Route path="audit-trail" element={<LegacyTimelineRedirect basePath="/pm" />} />
+        <Route path="rpt-10" element={<LegacyTimelineRedirect basePath="/pm" />} />
         <Route path="reports" element={<ReportingMenu />} />
         <Route path="risk-analytics" element={<RiskAnalytics />} />
         <Route path="retention" element={<SystemControl />} />
@@ -203,8 +210,9 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="field-acceptance" element={<Navigate to="/sup/acceptance" replace />} />
         <Route path="research-validation" element={<ResearchWorkspace />} />
         <Route path="rpt-09" element={<ResearchValidation />} />
-        <Route path="audit-trail" element={<AuditTrail />} />
-        <Route path="rpt-10" element={<AuditTrail />} />
+        <Route path="project-timeline" element={<ProjectTimelinePage />} />
+        <Route path="audit-trail" element={<LegacyTimelineRedirect basePath="/sup" />} />
+        <Route path="rpt-10" element={<LegacyTimelineRedirect basePath="/sup" />} />
         <Route path="evidence-closeout" element={<EvidenceCloseoutDetail />} />
         <Route path="evidence-closeout/:id" element={<EvidenceCloseoutDetail />} />
         <Route path="reports" element={<RiskAnalytics />} />
