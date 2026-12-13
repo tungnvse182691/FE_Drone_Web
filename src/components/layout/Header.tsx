@@ -258,7 +258,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-40 h-16 rg-topbar-holo px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-2 sm:gap-3 shrink-0"
+      className="rg-office-header sticky top-0 z-40 h-16 rg-topbar-holo px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-2 sm:gap-3 shrink-0"
     >
       {/* Left: Sidebar Toggle -> Home Icon -> Breadcrumb Navigation */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
@@ -275,29 +275,28 @@ export const Header: React.FC<HeaderProps> = ({
 
         <div
           aria-hidden="true"
-          className="h-5 w-px bg-[var(--border)] shrink-0"
+          className="rg-header-breadcrumb h-5 w-px bg-[var(--border)] shrink-0"
         />
 
-        <GlobalBreadcrumb
-          items={breadcrumbItems}
-          dashboardPath={routeMeta.dashboardPath}
-        />
+        <div className="rg-header-breadcrumb flex min-w-0 flex-1">
+          <GlobalBreadcrumb items={breadcrumbItems} dashboardPath={routeMeta.dashboardPath} />
+        </div>
       </div>
 
       {/* Right: Header Actions (Command Palette Ctrl+K, Theme Switch, Notifications & UserMenu) */}
-      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
         {projectSelector}
         {onOpenCommandPalette && (
-          <Tooltip content="Tìm nhanh màn hình & lệnh (Ctrl+K)" position="bottom">
+          <Tooltip content="Tìm nhanh màn hình & lệnh (Ctrl+K)" position="bottom" className="shrink-0">
             <button
               type="button"
               onClick={onOpenCommandPalette}
               aria-label="Tìm nhanh chức năng (Ctrl+K)"
-              className="hidden min-[430px]:inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 lg:px-3 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 lg:px-3 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
             >
               <Search className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-              <span className="hidden min-[1400px]:inline">Tìm nhanh...</span>
-              <kbd className="hidden md:inline-flex items-center rounded border border-[var(--border)] bg-[var(--surface-raised)] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text-muted)]">
+              <span className="rg-header-search-label">Tìm nhanh...</span>
+              <kbd className="rg-header-search-shortcut items-center rounded border border-[var(--border)] bg-[var(--surface-raised)] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text-muted)]">
                 Ctrl K
               </kbd>
             </button>
@@ -305,7 +304,7 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <div
-          className="hidden xl:flex items-center"
+          className="rg-header-theme-options items-center shrink-0"
           onPointerDownCapture={(e) => {
             lastThemeOriginRef.current = { x: e.clientX, y: e.clientY }
           }}
@@ -329,7 +328,7 @@ export const Header: React.FC<HeaderProps> = ({
           />
         </div>
 
-        <div className="xl:hidden">
+        <div className="rg-header-theme-toggle shrink-0">
           <Tooltip
             content={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
             position="bottom"
@@ -351,8 +350,9 @@ export const Header: React.FC<HeaderProps> = ({
           inboxPath={`${basePath}/notifications`}
         />
 
-        <div className="pl-1 sm:pl-1.5 border-l border-[var(--border-subtle)] flex items-center">
+        <div className="pl-1 sm:pl-1.5 border-l border-[var(--border-subtle)] flex items-center shrink-0">
           <UserMenu
+            className="rg-header-account-trigger"
             align="end"
             showName
             showTheme

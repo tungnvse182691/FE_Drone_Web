@@ -11,8 +11,7 @@ import { applyProjectOverviewToHub, projectCatalogQuery, projectOverviewsQuery }
 import { filterAndSortRecords } from './riskAnalyticsCalculations'
 import type { HubProject } from '../../../types/domain'
 
-export function useRiskAnalyticsState() {
-  const [selectedProject, setSelectedProject] = useState('ALL')
+export function useRiskAnalyticsState(selectedProject: string) {
   const [selectedTimeRange, setSelectedTimeRange] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'COMPLETED' | 'PROCESSING' | 'FAILED'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -536,7 +535,6 @@ export function useRiskAnalyticsState() {
   }
 
   const resetFilters = () => {
-    setSelectedProject('ALL')
     setSelectedTimeRange('ALL')
     setStatusFilter('ALL')
     setSearchQuery('')
@@ -547,10 +545,6 @@ export function useRiskAnalyticsState() {
 
   return {
     bindReportingGeometry,apiError:queryError,detailError,exportBusy,held,journalError,
-    projects,
-    projectsConfig,
-    selectedProject,
-    setSelectedProject,
     selectedTimeRange,
     setSelectedTimeRange,
     statusFilter,

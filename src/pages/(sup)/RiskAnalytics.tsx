@@ -14,15 +14,14 @@ import { BackgroundRefreshPill, EmptyState, ErrorState } from '../../components/
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
+import { useSearchParams } from 'react-router-dom'
 
 export const RiskAnalytics: React.FC = () => {
   const isPM = useAuthStore((s) => s.user?.role) === RoleCode.PROJECT_MANAGER
+  const [params] = useSearchParams()
+  const selectedProject = params.get('projectId') || 'ALL'
   const {
     bindReportingGeometry,apiError,detailError,exportBusy,held,journalError,
-    projects,
-    projectsConfig,
-    selectedProject,
-    setSelectedProject,
     selectedTimeRange,
     setSelectedTimeRange,
     statusFilter,
@@ -67,7 +66,7 @@ export const RiskAnalytics: React.FC = () => {
     handleDownloadFile,
     handleRefresh,
     resetFilters
-  } = useRiskAnalyticsState()
+  } = useRiskAnalyticsState(selectedProject)
   const reporting=useProjectReporting(selectedProject)
   React.useEffect(()=>{const g=reporting.geometry.value,f=reporting.filters;bindReportingGeometry(g?{...g,routes:g.routes.filter(r=>!f.routeVersionId||r.id===f.routeVersionId),segments:g.segments.filter(s=>(!f.routeVersionId||s.routeVersionId===f.routeVersionId)&&(!f.segmentSetId||s.segmentSetId===f.segmentSetId)&&(!f.segmentIds?.length||f.segmentIds.includes(s.id)))}:null)},[reporting.geometry.value,reporting.filters,bindReportingGeometry])
 
@@ -99,8 +98,6 @@ export const RiskAnalytics: React.FC = () => {
         handleRefresh={handleRefresh}
         setIsTimeRangeModalOpen={setIsTimeRangeModalOpen}
         setIsExportModalOpen={setIsExportModalOpen}
-        selectedProject={selectedProject}
-        setSelectedProject={setSelectedProject}
         selectedTimeRange={selectedTimeRange}
         setSelectedTimeRange={setSelectedTimeRange}
         sortField={sortField}
@@ -113,8 +110,6 @@ export const RiskAnalytics: React.FC = () => {
         setSearchQuery={setSearchQuery}
         resetFilters={resetFilters}
         showToast={showToast}
-        projects={projects}
-        projectsConfig={projectsConfig}
       />
 
       {/* KPI METRICS (BỘ 4 THẺ CÓ ĐIỂM NHẤN THEO SPEC B2) */}

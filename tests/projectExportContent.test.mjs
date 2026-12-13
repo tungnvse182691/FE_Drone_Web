@@ -114,10 +114,9 @@ test('leaving the risk analytics scope cancels its pending downloads', async () 
   new Function('module', 'require', code)(module, name => dependencies[name] ?? {})
   const render = () => {
     stateIndex = refIndex = effects.length = 0
-    return module.exports.useRiskAnalyticsState()
+    return module.exports.useRiskAnalyticsState('p')
   }
 
-  render().setSelectedProject('p')
   await render().handleRefresh()
   const risk = render()
   const cleanup = effects[0]()

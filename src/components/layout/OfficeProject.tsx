@@ -4,9 +4,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Combobox } from '@/components/arc/combobox/combobox'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/arc/popover/popover'
+import { ChevronDown } from 'lucide-react'
+import { Tooltip } from '@/components/arc/tooltip/tooltip'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { useAuthStore } from '../../store/authStore'
-import type { HubProject } from '../../types/domain'
 import { officeProjectDestination, officeProjectRoute } from './officeProjectRoute'
 
 const preferenceKey = 'roadguard.office.project'
@@ -111,35 +112,30 @@ function inboxScopeLabel(scope: string | null) {
 export function OfficeProjectSelect({ workspace }: { workspace: OfficeProject }) {
   const { route, selected, catalog, choose } = workspace
   const [open, setOpen] = useState(false)
-  const options = useMemo(() => {
-    const names = new Map<string, number>()
-    const projects = catalog.data ?? []
-    const nameKey = (project: HubProject) => project.name.trim().toLocaleLowerCase('vi')
-    for (const project of projects) names.set(nameKey(project), (names.get(nameKey(project)) ?? 0) + 1)
-    return projects.map(project => ({
-      value: project.id,
-      label: project.code && (names.get(nameKey(project)) ?? 0) > 1 ? `${project.name} · ${project.code}` : project.name,
-      keywords: [project.code],
-    }))
-  }, [catalog.data])
-  const label = options.find(option => option.value === selected?.id)?.label ?? (route?.triage ? inboxScopeLabel(route.scopeRef) : catalog.isPending ? 'Đang tải dự án…' :
+  const options = useMemo(() => (catalog.data ?? []).map(project => ({
+    value: project.id,
+    label: project.code ? `${project.name} · ${project.code}` : project.name,
+  })), [catalog.data])
+  const label = selected?.name || (route?.triage ? inboxScopeLabel(route.scopeRef) : catalog.isPending ? 'Đang tải dự án…' :
     !catalog.data && catalog.isError ? 'Lỗi tải dự án' :
     !options.length ? 'Chưa có dự án' : 'Chọn dự án')
 
   return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild>
-      <ArcButton variant="secondary" size="sm" className="min-w-0 max-w-[34vw] sm:max-w-[14rem] px-2"
-        aria-label={`Dự án đang làm việc · ${label}`} title={label}>
-        <span className="min-w-0 truncate">{label}</span>
-        <span className="material-symbols-outlined !text-base shrink-0" aria-hidden="true">expand_more</span>
-      </ArcButton>
-    </PopoverTrigger>
-    <PopoverContent align="end" className="w-[min(22rem,calc(100vw-20px))]" aria-label="Dự án đang làm việc">
+    <Tooltip side="bottom" content={<span className="block [overflow-wrap:anywhere]">{label}</span>}>
+      <PopoverTrigger type="button"
+        className="rg-project-selector flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-left text-sm font-medium text-[var(--foreground)] hover:border-[var(--border-strong)] hover:bg-[var(--hover-bg)] aria-expanded:border-[var(--accent-border)]"
+        aria-label={`Dự án đang làm việc · ${label}`}>
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+      </PopoverTrigger>
+    </Tooltip>
+    <PopoverContent align="end" className="rg-project-selector-popover w-[min(22rem,calc(100vw-20px))]" aria-label="Dự án đang làm việc">
       {catalog.isError && <div className="mb-2 flex items-center justify-between gap-2 text-xs" role="alert">
         <span>Không tải được danh mục dự án.</span>
         <ArcButton size="sm" variant="secondary" onClick={() => void catalog.refetch()}>Thử lại</ArcButton>
       </div>}
       {options.length ? <Combobox
+        className="rg-project-selector-search"
         label="Dự án đang làm việc"
         placeholder="Tìm theo tên hoặc mã dự án"
         emptyMessage="Không tìm thấy dự án phù hợp"

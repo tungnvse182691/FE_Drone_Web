@@ -3,7 +3,6 @@ import { PageHeader } from '../../../components/ui/PageHeader'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgSearchField, RgSelect } from '../../../components/ui/FormControls'
 import { ProjectConfig } from './types'
-import { HubProject } from '../../../api/services/projectService'
 
 interface RiskHeaderProps {
   currentProject: ProjectConfig
@@ -11,8 +10,6 @@ interface RiskHeaderProps {
   handleRefresh: () => void
   setIsTimeRangeModalOpen: (open: boolean) => void
   setIsExportModalOpen: (open: boolean) => void
-  selectedProject: string
-  setSelectedProject: (val: string) => void
   selectedTimeRange: string
   setSelectedTimeRange: (val: string) => void
   sortField: 'as_of_timestamp' | 'code' | 'scope_display' | 'file_size_mb' | 'status'
@@ -25,8 +22,6 @@ interface RiskHeaderProps {
   setSearchQuery: (val: string) => void
   resetFilters: () => void
   showToast: (msg: string) => void
-  projects: HubProject[]
-  projectsConfig: Record<string, ProjectConfig>
 }
 
 export const RiskHeader: React.FC<RiskHeaderProps> = ({
@@ -35,8 +30,6 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
   handleRefresh,
   setIsTimeRangeModalOpen,
   setIsExportModalOpen,
-  selectedProject,
-  setSelectedProject,
   selectedTimeRange,
   setSelectedTimeRange,
   sortField,
@@ -49,8 +42,6 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
   setSearchQuery,
   resetFilters,
   showToast,
-  projects,
-  projectsConfig
 }) => {
   return (
     <div className="space-y-4">
@@ -59,9 +50,6 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
         subtitle="Danh mục export đọc lại định kỳ từ máy chủ"
         badge={
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-700 dark:text-orange-400 font-mono text-xs font-semibold border border-orange-500/30">
-              {currentProject.code}
-            </span>
             <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] font-mono text-xs font-semibold border border-[var(--border)]">
               {currentProject.chainage}
             </span>
@@ -111,27 +99,6 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
         {/* Row 1: Primary Filters */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
-            {/* Project Selector */}
-            <div className="min-w-[260px]">
-              <RgSelect
-                hideLabel
-                label="Chọn dự án báo cáo"
-                value={selectedProject}
-                onValueChange={(value) => {
-                  setSelectedProject(value)
-                  const pName = projectsConfig[value]?.name || projects.find((p) => p.id === value)?.name || 'Dự án'
-                  showToast(`Đã chuyển bộ số liệu sang: ${pName}`)
-                }}
-                options={[
-                  { value: 'ALL', label: `Toàn bộ danh mục (${projects.length} Dự án)` },
-                  ...projects.map((p) => ({
-                    value: p.id,
-                    label: `${p.code} - ${p.name} (${p.stationing_text || (p.length_km ? `${p.length_km} km` : 'Chưa có tim tuyến')})`,
-                  })),
-                ]}
-              />
-            </div>
-
             {/* Time Period Selector */}
             <div className="min-w-[200px]">
               <RgSelect

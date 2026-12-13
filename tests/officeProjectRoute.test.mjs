@@ -56,3 +56,15 @@ test('inbox triage, global lists, and the SUP alignment queue retain their dedic
     assert.equal(officeProjectRoute(path, ''), null)
   }
 })
+
+test('PM and SUP report routes share the header project scope', () => {
+  for (const role of ['pm', 'sup']) {
+    for (const page of ['reports', 'risk-analytics']) {
+      const pathname = `/${role}/${page}`
+      const route = officeProjectRoute(pathname, '?projectId=old')
+      assert.equal(route.projectRef, 'old')
+      assert.equal(route.pinned, false)
+      assert.deepEqual(officeProjectDestination(route, 'next'), { pathname, search: 'projectId=next' })
+    }
+  }
+})

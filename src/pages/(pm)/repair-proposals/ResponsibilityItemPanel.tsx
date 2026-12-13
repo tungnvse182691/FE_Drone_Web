@@ -5,7 +5,7 @@ import { defectTypeLabel, useDefectTypeNames } from '../../../api/services/defec
 import { Empty, KV, Loading, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
-import { useProjectChoice, type ProjectChoice } from './ProjectSelect'
+import type { ProjectChoice } from './ProjectSelect'
 import { RepairExportPanel } from './RepairExportPanel'
 
 type Section<T> = { status: 'loading' | 'ready' | 'error'; data?: T; error?: string }
@@ -22,7 +22,7 @@ const NONE = 'Chưa có dữ liệu'
  * Dự án gốc (origin) ≠ dự án chịu trách nhiệm hiện hành; không đổi projectId, lỗi đọc báo "Không đọc được …", không thay bằng dữ liệu rỗng.
  */
 export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; initialProjectId?: string }> = ({ projects, initialProjectId }) => {
-  const { projectId, select } = useProjectChoice(projects, initialProjectId)
+  const projectId = projects.find(project => project.id === initialProjectId)?.id ?? ''
   const user = useAuthStore((s) => s.user)
   const epoch = useAuthStore((s) => s.authEpoch)
   const { names: typeNames } = useDefectTypeNames()
@@ -116,7 +116,6 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   const it = item.data, sc = it?.sourceContext, sd = source.data, pl = planning.data
   return (
     <div className="space-y-3" data-testid="responsibility-item-panel">
-      {select}
       {projectId && rows.status === 'loading' && <Loading>Đang đọc vòng đời dự án…</Loading>}
       {rows.status === 'error' && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">Không đọc được vòng đời dự án: {rows.error}</p><PanelButton onClick={() => { void loadRows() }}>Thử lại</PanelButton></div>}
       {projectId && rows.status === 'ready' && !rows.data?.length && <Empty icon="inbox">Dự án này chưa nhận nghĩa vụ chuyển từ dự án khác.</Empty>}

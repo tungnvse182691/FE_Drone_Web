@@ -1,7 +1,7 @@
 const scopedLists = new Set([
   'alignment', 'surveys', 'drone-mission', 'ai-inbox', 'cases', 'field-tasks',
   'dispatch', 'fast-track', 'proposals', 'work-packages', 'repair-batches',
-  'repair-batches/assign', 'acceptance',
+  'repair-batches/assign', 'acceptance', 'reports', 'risk-analytics',
 ])
 
 const recordParams = [
@@ -16,9 +16,8 @@ export function officeProjectRoute(pathname: string, search: string) {
   const [, role, path] = match
   const params = new URLSearchParams(search)
   const alignmentId = path.match(/^projects\/([^/]+)\/alignment$/)?.[1]
-  const report = role === 'pm' ? 'reports' : 'risk-analytics'
   if (role === 'sup' && path === 'alignment') return null
-  const list = scopedLists.has(path) || path === report || path === 'surveys/create'
+  const list = scopedLists.has(path) || path === 'surveys/create'
   const detail = path.match(/^(surveys|drone-mission|proposals|work-packages|repair-batches|approvals|acceptance|evidence-closeout|work-orders|ai-inbox|defects)\/.+/)?.[1]
   const listPath = list ? path : alignmentId ? 'alignment' :
     detail === 'defects' ? 'ai-inbox' :
