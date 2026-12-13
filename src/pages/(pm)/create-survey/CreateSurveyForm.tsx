@@ -135,9 +135,9 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             required
             value={projectId}
             onValueChange={onProjectChange}
-            options={projects.map(route => ({
-              value: route.id,
-              label: `[${route.code}] ${route.name}${route.hasAlignment ? ` · Km ${formatKm2(route.startKm)} → Km ${formatKm2(route.endKm)}` : ' · Chưa có phân đoạn đã công bố'}`,
+            options={projects.map(p => ({
+              value: p.id,
+              label: `[${p.code}] ${p.name}${p.hasAlignment ? ` · Km ${formatKm2(p.startKm)} → Km ${formatKm2(p.endKm)}` : ' · Chưa có phân đoạn đã công bố'}`,
             }))}
           />
 
