@@ -222,8 +222,11 @@ export const Header: React.FC<HeaderProps> = ({
       })
     }
 
+    if (projectSelector && ['pm-alignment', 'sup-alignment'].includes(routeMeta.sidebarItemId ?? '')) {
+      return items.filter(item => !['pm-project-detail', 'sup-project-detail'].includes(item.id))
+    }
     return items
-  }, [routeMeta, routeOverride, subviews, basePath, pathname])
+  }, [routeMeta, routeOverride, subviews, basePath, pathname, projectSelector])
 
   const expandedState = isMobile ? openMobile : open
 
@@ -284,7 +287,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Right: Header Actions (Command Palette Ctrl+K, Theme Switch, Notifications & UserMenu) */}
-      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         {projectSelector}
         {onOpenCommandPalette && (
           <Tooltip content="Tìm nhanh màn hình & lệnh (Ctrl+K)" position="bottom" className="shrink-0">

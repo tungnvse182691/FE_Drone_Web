@@ -8,7 +8,7 @@
 }
 
 .rg-project-selector {
-  width: clamp(7rem, 34cqw, 17rem);
+  width: clamp(7rem, 29cqw, 17rem);
   min-width: 7rem;
   max-width: 17rem;
 }

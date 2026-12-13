@@ -8,7 +8,7 @@ const controlSize =
   'inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
 export const alignmentControl = `${controlSize} border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--foreground)] hover:border-[var(--accent)] hover:bg-[var(--hover-bg)]`
 export const alignmentPrimary = `${controlSize} border-transparent [background:var(--cta-bg)] text-[var(--cta-fg)] hover:[background:var(--cta-hover-bg)]`
-const actionGroup = 'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden'
+const actionGroup = 'contents'
 
 export interface AlignmentHeaderProps {
   routeAction?: React.ReactNode
@@ -79,7 +79,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   )]
 
   return (
-    <section className="rg-holo-surface px-4 py-3 flex flex-col gap-2">
+    <section className="rg-holo-surface px-3 py-2 flex flex-col gap-1.5">
       {/* Row 1: Title + Status Badge + Project Selector + Length KPIs + Compact Notices */}
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -166,7 +166,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             )}
 
             {!isSupervisor &&
-              ['DRAFT', 'REJECTED'].includes(alignmentStatus) &&
               onDiscardImport && (
                 <ArcButton variant="secondary" onClick={() => setDiscardOpen(true)}>
                   <Trash2 className="w-4 h-4" />
@@ -231,7 +230,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           </div>
         )}
 
-        <div role="group" aria-label="Tải lại và đối chiếu" className={`${actionGroup} ml-auto`}>
+        <div role="group" aria-label="Tải lại và đối chiếu" className={actionGroup}>
           {recoveryActions}
         </div>
       </div>

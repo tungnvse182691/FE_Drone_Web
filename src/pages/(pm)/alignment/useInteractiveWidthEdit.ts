@@ -146,6 +146,7 @@ export function useInteractiveWidthEdit({
   showToast,
 }: UseInteractiveWidthEditParams) {
   const [active, setActive] = useState(false)
+  const [method, setMethod] = useState<'map' | 'manual'>('map')
   const [step, setStep] = useState<WidthEditStep>('PICK_START')
   const [fromOffsetMeters, setFromOffsetMeters] = useState<number | null>(null)
   const [toOffsetMeters, setToOffsetMeters] = useState<number | null>(null)
@@ -287,6 +288,7 @@ export function useInteractiveWidthEdit({
 
   const resetWidthEdit = useCallback(() => {
     exitWidthEdit()
+    setMethod('map')
     setUndoStack([])
     setSelectedIntervalIndices([])
   }, [exitWidthEdit])
@@ -362,19 +364,15 @@ export function useInteractiveWidthEdit({
   const updateRangeFromInput = useCallback(
     (which: 'from' | 'to', rawValue: number) => {
       if (!canEditWidth || !active) return
-      if (!Number.isFinite(rawValue)) return
-      const offsetM =
-        unit === 'km'
-          ? rawValue * 1000 - (Number.isFinite(stationOriginMeters) ? stationOriginMeters : 0)
-          : rawValue
-      const clamped = Math.max(0, Math.min(totalLengthMeters, Math.round(offsetM * 1000) / 1000))
-      if (which === 'from') {
-        setFromOffsetMeters(clamped)
-        if (toOffsetMeters !== null && Math.abs(clamped - toOffsetMeters) > 1e-3) setStep('ADJUST')
-      } else {
-        setToOffsetMeters(clamped)
-        if (fromOffsetMeters !== null && Math.abs(clamped - fromOffsetMeters) > 1e-3) setStep('ADJUST')
-      }
+      const offsetM = unit === 'km'
+        ? rawValue * 1000 - (Number.isFinite(stationOriginMeters) ? stationOriginMeters : 0)
+        : rawValue
+      const clamped = Number.isFinite(offsetM) ? Math.max(0, Math.min(totalLengthMeters, Math.round(offsetM * 1000) / 1000)) : null
+      const from = which === 'from' ? clamped : fromOffsetMeters
+      const to = which === 'to' ? clamped : toOffsetMeters
+      setFromOffsetMeters(from)
+      setToOffsetMeters(to)
+      setStep(from === null ? 'PICK_START' : to === null ? 'PICK_END' : 'ADJUST')
       setActiveIntervalIndex(null)
       setValidationError('')
     },
@@ -565,7 +563,7 @@ export function useInteractiveWidthEdit({
   // Map click handler for snapping start/end points onto the centerline
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !active || !canEditWidth) return
+    if (!map || !active || !canEditWidth || method !== 'map') return
 
     try {
       map.getCanvas().style.cursor = step === 'ADJUST' ? '' : 'crosshair'
@@ -587,9 +585,8 @@ export function useInteractiveWidthEdit({
 
       if (cur.step === 'PICK_START') {
         setFromOffsetMeters(snapped.offsetMeters)
-        setToOffsetMeters(null)
         setActiveIntervalIndex(null)
-        setStep('PICK_END')
+        setStep(cur.toOffsetMeters === null ? 'PICK_END' : 'ADJUST')
         setValidationError('')
       } else if (cur.step === 'PICK_END') {
         const startOff = cur.fromOffsetMeters ?? 0
@@ -621,7 +618,7 @@ export function useInteractiveWidthEdit({
         // ignore
       }
     }
-  }, [mapRef, active, canEditWidth, step, currentIntervals])
+  }, [mapRef, active, canEditWidth, method, step, currentIntervals])
 
   // EFFECT A: Mount stable preview layers, snap pins, and pointer-draggable symmetric edge handles.
   // CRITICAL: Does NOT depend on `previewWidthMeters` so dragging NEVER destroys/recreates handles!
@@ -709,6 +706,8 @@ export function useInteractiveWidthEdit({
     src?.setData(
       buildWidthEditPreviewGeoJSON(fromOffsetMeters, toOffsetMeters, initW, coords, kmPoints, stationOriginMeters),
     )
+
+    if (method !== 'map') return
 
     const leftPos = computeEdgeHandlePosition(fromOffsetMeters, toOffsetMeters, initW / 2, coords, kmPoints, stationOriginMeters, 1)
     const rightPos = computeEdgeHandlePosition(fromOffsetMeters, toOffsetMeters, initW / 2, coords, kmPoints, stationOriginMeters, -1)
@@ -877,23 +876,25 @@ export function useInteractiveWidthEdit({
         // ignore
       }
     }
-  }, [mapRef, active, canEditWidth, fromOffsetMeters, toOffsetMeters, coords, kmPoints, stationOriginMeters, cleanupMapArtifacts])
+  }, [mapRef, active, canEditWidth, method, fromOffsetMeters, toOffsetMeters, coords, kmPoints, stationOriginMeters, cleanupMapArtifacts])
 
   // EFFECT B: Sync polygon & handle positions when width changes from numeric input (skipped during active drag)
   useEffect(() => {
     if (isDraggingRef.current) return
     const map = mapRef.current
     if (!map || !active || !canEditWidth || !hasMapBaseStyle(map)) return
+    const src = map.getSource(PREVIEW_SOURCE_ID) as maplibregl.GeoJSONSource | undefined
     if (
       fromOffsetMeters === null ||
       toOffsetMeters === null ||
       Math.abs(toOffsetMeters - fromOffsetMeters) <= 1e-3 ||
       !Number.isFinite(previewWidthMeters) ||
-      previewWidthMeters <= 0
+      previewWidthMeters <= 0 ||
+      (surveyWidthMeters !== null && previewWidthMeters > surveyWidthMeters + 1e-6)
     ) {
+      src?.setData({ type: 'FeatureCollection', features: [] })
       return
     }
-    const src = map.getSource(PREVIEW_SOURCE_ID) as maplibregl.GeoJSONSource | undefined
     src?.setData(
       buildWidthEditPreviewGeoJSON(fromOffsetMeters, toOffsetMeters, previewWidthMeters, coords, kmPoints, stationOriginMeters),
     )
@@ -907,12 +908,14 @@ export function useInteractiveWidthEdit({
       edgeMarkersRef.current.right.setLngLat(rightPos)
       updateHandleBadge(edgeMarkersRef.current.right, previewWidthMeters)
     }
-  }, [mapRef, active, canEditWidth, fromOffsetMeters, toOffsetMeters, previewWidthMeters, coords, kmPoints, stationOriginMeters])
+  }, [mapRef, active, canEditWidth, fromOffsetMeters, toOffsetMeters, previewWidthMeters, coords, kmPoints, stationOriginMeters, surveyWidthMeters])
 
   useEffect(() => cleanupMapArtifacts, [cleanupMapArtifacts])
 
   return {
     active,
+    method,
+    setMethod,
     canEditWidth,
     step,
     fromOffsetMeters,

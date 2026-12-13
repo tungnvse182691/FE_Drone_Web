@@ -1,5 +1,4 @@
 import React from 'react'
-import { Button as ArcButton } from '@/components/arc/button/button'
 import { AppDialog } from '../../../components/ui/OverlayKit'
 import { AssignedProjectOption } from './types'
 import { ImportPanel } from './ImportPanel'
@@ -7,12 +6,13 @@ import { ImportPanel } from './ImportPanel'
 export interface AlignmentImportModalProps {
   importDisabled?: boolean
   importStatus?: string
+  readingFile?: boolean
   isOpen: boolean
   onClose: () => void
   importTab: 'FILE' | 'MANUAL'
   onSetImportTab: (tab: 'FILE' | 'MANUAL') => void
   onLoadPreset: (name: string, dist: number) => void
-  onProcessGeoJsonFile: (file: File) => void
+  onProcessGeoJsonFile: (file: File | null) => void
   manualCoordsText: string
   onSetManualCoordsText: (text: string) => void
   onProcessManualCoordinates: (text: string) => void
@@ -22,6 +22,7 @@ export interface AlignmentImportModalProps {
 export const AlignmentImportModal: React.FC<AlignmentImportModalProps> = ({
   isOpen,
   importStatus = '',
+  readingFile = false,
   importDisabled = false,
   onClose,
   importTab,
@@ -38,7 +39,8 @@ export const AlignmentImportModal: React.FC<AlignmentImportModalProps> = ({
       open={isOpen}
       onOpenChange={open => { if (!open) onClose() }}
       title="Nhập tuyến"
-      footer={<ArcButton type="button" variant="secondary" onClick={onClose}>Hủy</ArcButton>}
+      size="sm"
+      className="overflow-x-hidden"
     >
       <div className="space-y-3">
         <fieldset disabled={importDisabled} className="border-0 p-0 m-0 min-w-0">
@@ -53,8 +55,9 @@ export const AlignmentImportModal: React.FC<AlignmentImportModalProps> = ({
             activeProject={activeProject}
           />
         </fieldset>
+        {readingFile && <p role="status" className="text-xs text-[var(--text-secondary)]">Đang đọc tệp…</p>}
         {importStatus && (
-          <p role="status" className="text-xs font-medium text-[var(--text-secondary)]">
+          <p role="alert" className="break-words text-xs font-medium text-[var(--danger)]">
             {importStatus}
           </p>
         )}

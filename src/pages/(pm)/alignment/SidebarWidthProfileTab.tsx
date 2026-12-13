@@ -1,10 +1,13 @@
 import React, { useState } from 'react'
-import { Sliders, SlidersHorizontal, Check, X, Undo2 } from 'lucide-react'
+import { Sliders, Check, X, Undo2 } from 'lucide-react'
 import { SegmentItem } from './types'
 import { formatQuantity } from '../../../utils/formatQuantity'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 import { stationKmLabel } from '../../../utils/proposalMapChainage'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import type { useInteractiveWidthEdit } from './useInteractiveWidthEdit'
+
+const widthField = 'h-8 min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2 text-sm tabular-nums focus-visible:ring-1 focus-visible:ring-[var(--accent)]'
 
 export interface SidebarWidthProfileTabProps {
   segments: SegmentItem[]
@@ -20,6 +23,7 @@ export interface SidebarWidthProfileTabProps {
   surveyWidthInput?: string
   surveyWidthError?: string
   onUpdateSurveyWidth?: (value: string) => void
+  stationOriginMeters: number
   widthEdit?: ReturnType<typeof useInteractiveWidthEdit>
 }
 
@@ -38,6 +42,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
   surveyWidthError = '',
   onUpdateSurveyWidth,
   widthEdit,
+  stationOriginMeters,
 }) => {
   const [batchWidth, setBatchWidth] = useState<string>('')
   const [batchError, setBatchError] = useState<string>('')
@@ -48,6 +53,17 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
   const maxWidth = hasSurveyLimit ? surveyWidthMeters! : 60
   const canEdit = !isReadOnly && (widthEdit ? widthEdit.canEditWidth : true)
 
+  const originMeters = Number.isFinite(stationOriginMeters) ? stationOriginMeters : 0
+  const rangeInput = (offset: number | null) => {
+    if (offset === null) return ''
+    return widthEdit?.unit === 'km'
+      ? Number(((originMeters + offset) / 1000).toFixed(3))
+      : Number(offset.toFixed(1))
+  }
+  const displayStation = (offset: number | null) => offset === null ? '—' : stationKmLabel(originMeters + offset)
+
+  const incompleteRange = widthEdit?.fromOffsetMeters == null || widthEdit.toOffsetMeters == null
+  const equalEndpoints = !incompleteRange && Math.abs(widthEdit!.toOffsetMeters! - widthEdit!.fromOffsetMeters!) <= 1e-3
   const ordered = [...segments].sort((a, b) => a.startKm - b.startKm)
   const validWidths = ordered.map(s => s.roadWidthM).filter(width => Number.isFinite(width) && width > 0)
 
@@ -91,6 +107,72 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
 
   return (
     <div className="flex flex-col gap-3">
+      {canEdit && widthEdit && (
+        <div className="space-y-2">
+          <div role="group" aria-label="Phương thức chỉnh bề rộng" className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-1">
+            {([{ id: 'map', label: 'Chỉnh trên bản đồ' }, { id: 'manual', label: 'Nhập thủ công' }] as const).map(({ id, label }) => (
+              <button key={id} type="button" data-testid={id === 'map' ? 'sidebar-interactive-width-btn' : undefined}
+                aria-pressed={widthEdit.active && widthEdit.method === id}
+                className={`rounded-md px-2 py-1.5 text-xs font-semibold ${widthEdit.active && widthEdit.method === id ? 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'hover:bg-[var(--hover-bg)]'}`}
+                onClick={() => { if (!widthEdit.active) widthEdit.startWidthEdit(); widthEdit.setMethod(id) }}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {widthEdit.active && (
+            <div data-testid="interactive-width-panel" className="space-y-2">
+              {widthEdit.method === 'map' ? (
+                <div className="space-y-1 text-xs">
+                  <p className="text-[var(--text-secondary)]">
+                    {widthEdit.step === 'PICK_START' ? 'Chọn điểm đầu trên tuyến' : widthEdit.step === 'PICK_END' ? 'Chọn điểm cuối trên tuyến' : 'Kéo tay nắm ở mép đường'}
+                  </p>
+                  <p className="font-semibold tabular-nums">
+                    {displayStation(widthEdit.fromOffsetMeters)} – {displayStation(widthEdit.toOffsetMeters)}
+                    {' · '}{Number.isFinite(widthEdit.previewWidthMeters) ? `${formatQuantity(widthEdit.previewWidthMeters)} m` : 'Chưa nhập bề rộng'}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium">Đơn vị lý trình</span>
+                    <div role="group" aria-label="Đơn vị lý trình" className="flex gap-1">
+                      {(['m', 'km'] as const).map(unit => <button type="button" key={unit}
+                        aria-pressed={widthEdit.unit === unit}
+                        className={`rounded-md px-2 py-1 text-xs ${widthEdit.unit === unit ? 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'hover:bg-[var(--hover-bg)]'}`}
+                        onClick={() => widthEdit.setUnit(unit)}>{unit === 'km' ? 'Km' : 'm'}</button>)}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([{ id: 'from', label: 'Lý trình bắt đầu', offset: widthEdit.fromOffsetMeters }, { id: 'to', label: 'Lý trình kết thúc', offset: widthEdit.toOffsetMeters }] as const).map(({ id, label, offset }) => (
+                      <label key={id} className="grid min-w-0 gap-1 text-xs">
+                        {label}
+                        <input type="number" step={widthEdit.unit === 'km' ? '0.001' : '0.1'}
+                          className={widthField} value={rangeInput(offset)}
+                          onChange={event => widthEdit.updateRangeFromInput(id, event.currentTarget.valueAsNumber)} />
+                      </label>
+                    ))}
+                  </div>
+                  <label className="grid gap-1 text-xs">
+                    Bề rộng mặt đường (m)
+                    <input type="number" step="0.1" min="0.1" max={maxWidth}
+                      className={widthField} value={Number.isFinite(widthEdit.previewWidthMeters) ? widthEdit.previewWidthMeters : ''}
+                      onChange={event => widthEdit.updatePreviewWidth(event.currentTarget.valueAsNumber)} />
+                  </label>
+                </>
+              )}
+              {(widthEdit.validationError || equalEndpoints) && <p role="alert" className="text-xs text-[var(--danger)]">{widthEdit.validationError || 'Lý trình bắt đầu và kết thúc phải khác nhau.'}</p>}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <ArcButton size="sm" variant="secondary" data-testid="cancel-interactive-width-btn" onClick={widthEdit.cancelWidthEdit}>Hủy</ArcButton>
+                <ArcButton size="sm" variant="primary" data-testid="confirm-interactive-width-btn"
+                  disabled={incompleteRange || equalEndpoints || Boolean(widthEdit.validationError) || !Number.isFinite(widthEdit.previewWidthMeters) || widthEdit.previewWidthMeters <= 0}
+                  onClick={widthEdit.confirmWidthEdit}>Áp dụng</ArcButton>
+                <ArcButton size="sm" variant="ghost" data-testid="finish-interactive-width-btn" onClick={widthEdit.requestFinishWidthEdit}>Kết thúc</ArcButton>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {/* Khối thông số bề rộng khảo sát + tóm tắt diện tích */}
       <div className="bg-[var(--surface-raised)] p-3 rounded-xl border border-[var(--border)] flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -108,21 +190,6 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
               >
                 <Undo2 className="w-3 h-3" />
                 <span>Hoàn tác</span>
-              </button>
-            )}
-            {canEdit && widthEdit?.canEditWidth && (
-              <button
-                type="button"
-                data-testid="sidebar-interactive-width-btn"
-                onClick={() => (widthEdit.active ? widthEdit.requestFinishWidthEdit() : widthEdit.startWidthEdit())}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                  widthEdit.active
-                    ? 'border border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
-                    : '[background:var(--cta-bg)] text-[var(--cta-fg)]'
-                }`}
-              >
-                <SlidersHorizontal className="w-3 h-3" />
-                <span>{widthEdit.active ? 'Xong' : 'Chỉnh trên bản đồ'}</span>
               </button>
             )}
           </div>

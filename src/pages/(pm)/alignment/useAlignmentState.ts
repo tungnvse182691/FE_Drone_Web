@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import * as maplibregl from 'maplibre-gl'
+import { alignmentService } from '../../../api/services/alignmentService'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { RoleCode } from '../../../types/enums'
@@ -70,6 +71,7 @@ export function useAlignmentState() {
   const currentScope = useRef(scopeKey); currentScope.current = scopeKey
   const branchGeneration = useRef(0), branchVersion = branchGeneration.current
   const editorDraft = useRef('')
+  const nativePreviewGeneration = useRef(0)
   const confirmedGeometryScope = useRef('')
   const lastFocusedRoute = useRef('')
   const [fileDraft, setFileDraft] = useState<CoordinateDraftSource | null>(null)
@@ -79,10 +81,14 @@ export function useAlignmentState() {
     setAssignedProjects(geometryRead.projects.map(project => ({id:project.projectId,code:project.projectCode,name:project.name,defaultCoords:[],defaultKmPoints:[],defaultSegments:[],stationOriginKm:Number.NaN,stationOriginText:'Chưa cập nhật',endKm:Number.NaN,lengthKm:Number.NaN,crs:'Chưa xác định',defaultManualText:''})))
     if (geometryRead.error) showToast(geometryRead.error)
   }, [geometryRead.projects, geometryRead.error])
-  const resetEditor = () => {
-    setCurrentCoords([]); setCurrentKmPoints([]); setImportedLengthKm(0)
+  const resetEditor = (keepLine = false) => {
+    if (!keepLine) {
+      setCurrentCoords([]); setCurrentKmPoints([])
+    }
+    setImportedLengthKm(0)
     segmentsState.setSegments([]); setBranches([])
     segmentsState.setSelectedSegmentId(null); segmentsState.setSplitDistance(Number.NaN)
+    segmentsState.setIsAddSegmentModalOpen(false)
     segmentsState.setNewSegForm(old => ({ ...old, code: '', startKm: Number.NaN, endKm: Number.NaN, roadWidthM: Number.NaN, laneCount: Number.NaN, surfaceMaterial: '' }))
     setSelectedTargetType('MAINLINE'); setIsAddBranchModalOpen(false)
     setAlignmentStatus('DRAFT')
@@ -148,8 +154,11 @@ export function useAlignmentState() {
   // Hai lớp thông tin độc lập: phân đoạn quản lý và bề rộng.
   const [localDraftDirty, setLocalDraftDirty] = useState(false)
   const [localWidthsDirty, setLocalWidthsDirty] = useState(false)
-  const markLocalDraft = () => setLocalDraftDirty(true)
-  const markWidthDraft = () => { setLocalDraftDirty(true); if (selectedTargetType === 'MAINLINE') setLocalWidthsDirty(true) }
+  const markLocalDraft = () => {
+    nativePreviewGeneration.current++
+    setLocalDraftDirty(true)
+  }
+  const markWidthDraft = () => { markLocalDraft(); if (selectedTargetType === 'MAINLINE') setLocalWidthsDirty(true) }
   const [rightTab, setRightTab] = useState<'SEGMENTS' | 'WIDTH_PROFILE'>('SEGMENTS')
 
   // Quản lý Tuyến nhánh (Branch Alignment)
@@ -351,7 +360,7 @@ export function useAlignmentState() {
     showToast,
     initialCoords: activeProject.defaultCoords,
     initialStationText: activeProject.stationOriginText,
-    fitOnStyleLoad: !geometryRead.geometry,
+    fitOnStyleLoad: !geometryRead.geometry && !filePreviewCoords,
     branches,
     onSelectSegmentRef
   })
@@ -359,20 +368,20 @@ export function useAlignmentState() {
 
   // Hook 3: Import State
   const importState = useAlignmentImportState({
-    inputScope: `${authEpoch}@${user?.id || ''}:${selectedProjectId}:${geometryRead.draftId}`,
+    inputScope: `${scopeKey}:${geometryRead.draft?.data.status ?? ''}`,
     onDraftInput: markLocalDraft,
     contextReady: geometryRead.context?.projectId === selectedProjectId,
     roadSectionCount: geometryRead.context?.projectId === selectedProjectId ? geometryRead.context.roadSections.length : undefined,
     engineeringCrs: geometryRead.context?.projectId === selectedProjectId ? geometryRead.context.engineeringUtmSrid : null,
     onRoadGuardDraft: (draft, preview) => {
       // Applying a checked file is independent of project prerequisites for saving.
-      resetEditor()
+      if (!preview || preview.length < 2) return false
+      resetEditor(true)
       setFileDraft(draft)
-      setFilePreviewCoords(preview || [])
+      setFilePreviewCoords(preview)
       draftWorkflow.setForm(old => ({ ...old, profileId: '', origin: '', reason: '', surveyWidth: '', widths: '' }))
-      if (draft) setRightTab('WIDTH_PROFILE')
-      else setImportedLengthKm(Number.NaN)
-      return !!preview && preview.length >= 2
+      if (!draft) setImportedLengthKm(Number.NaN)
+      return true
     },
     stationOriginKm: activeProject.stationOriginKm,
     splitDistance: segmentsState.splitDistance,
@@ -409,6 +418,31 @@ export function useAlignmentState() {
 
   let draftContentSaved = false
   const savedDraft = geometryRead.draft?.data
+  const nativeDraftEtag = geometryRead.draft?.etag
+  useEffect(() => {
+    if (localDraftDirty || geometryRead.geometry || geometryRead.draftLoading ||
+      savedDraft?.sourceKind !== 'NATIVE_ALIGNMENT' || savedDraft.id !== geometryRead.draftId ||
+      savedDraft.projectId !== selectedProjectId || !savedDraft.version || nativeDraftEtag !== `"${savedDraft.version}"` ||
+      !['DRAFT', 'REJECTED'].includes(savedDraft.status || '')) return
+    const generation = ++nativePreviewGeneration.current
+    const current = () => currentScope.current === scopeKey && nativePreviewGeneration.current === generation
+    void alignmentService.previewGeometryDraft(selectedProjectId, savedDraft.id, nativeDraftEtag, savedDraft.roadSectionId)
+      .then(preview => {
+        if (!current()) return
+        const line = preview.wgs84Centerline
+        if (line?.type !== 'LineString' || !line.coordinates || line.coordinates.length < 2 ||
+          !line.coordinates.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)) ||
+          !Number.isFinite(preview.lengthMeters) || preview.lengthMeters <= 0) {
+          throw new Error('Bản nháp chưa có tim tuyến hợp lệ để hiển thị.')
+        }
+        const coordinates = previewCenterlineCoordinates(line.coordinates, 4326)
+        setCurrentCoords(coordinates)
+        setCurrentKmPoints([])
+        setImportedLengthKm(preview.lengthMeters / 1000)
+      })
+      .catch(() => { if (current()) showToast('Chưa đọc được tim tuyến của bản nháp đã lưu.') })
+    return () => { if (current()) nativePreviewGeneration.current++ }
+  }, [scopeKey, selectedProjectId, savedDraft, nativeDraftEtag, geometryRead.draftId, geometryRead.draftLoading, geometryRead.geometry, localDraftDirty])
   if (['DRAFT','REJECTED'].includes(savedDraft?.status || '') && savedDraft?.id === geometryRead.draftId && savedDraft?.projectId === selectedProjectId && geometryRead.draft?.etag === `"${savedDraft.version}"` && editorScope === scopeKey) {
     try { draftContentSaved = sameCoordinateDraftContent(coordinateDraftInput(draftWorkflow.form, importState.manualCoordsText, geometryRead, editedFileDraft, false), savedDraft) }
     catch { /* Invalid or unverified local input is never marked saved. */ }
@@ -452,19 +486,30 @@ export function useAlignmentState() {
     })))
   }, [fileDraft, geometryRead.draft, geometryRead.geometry])
 
-  // Display coordinates only; engineering coordinates/length/profile remain authoritative.
   useEffect(() => {
     if (!filePreviewCoords || editorScope !== scopeKey) return
     let offset = 0
     const kmPoints = fileDraft?.coordinates.map((point, index) => {
-      if (index) { const previous = fileDraft.coordinates[index - 1]; offset += Math.sqrt((point.x - previous.x) ** 2 + (point.y - previous.y) ** 2) }
+      if (index) {
+        const previous = fileDraft.coordinates[index - 1]
+        offset += Math.hypot(point.x - previous.x, point.y - previous.y)
+      }
       return (fileDraft.stationOriginMeters + offset) / 1000
     }) || []
-    setCurrentCoords(filePreviewCoords); setCurrentKmPoints(filePreviewCoords.length ? kmPoints : [])
-    if (!segmentsState.selectedSegmentId || segmentsState.selectedSegmentId === 'ALL') {
-      mapState.handleFitBounds(filePreviewCoords)
+    setCurrentCoords(filePreviewCoords)
+    setCurrentKmPoints(filePreviewCoords.length ? kmPoints : [])
+  }, [filePreviewCoords, fileDraft, scopeKey, editorScope])
+
+  useEffect(() => {
+    const map = mapState.mapRef.current
+    if (!filePreviewCoords || editorScope !== scopeKey || !map) return
+    const fit = () => { if (currentScope.current === scopeKey) mapState.handleFitBounds(filePreviewCoords) }
+    if (hasMapBaseStyle(mapState.mapRef.current)) fit()
+    else {
+      map.once('style.load', fit)
+      return () => { map.off('style.load', fit) }
     }
-  }, [filePreviewCoords, fileDraft, scopeKey])
+  }, [filePreviewCoords, scopeKey, editorScope])
 
   // Reset this hook before children can render the new draft with the previous draft's edits.
   if (editorScope !== scopeKey) {
@@ -687,7 +732,8 @@ export function useAlignmentState() {
 
   const basePath = isSupervisor ? '/sup' : '/pm'
   const canRestoreDraft = savedDraft?.id === geometryRead.draftId && savedDraft?.projectId === selectedProjectId &&
-    savedDraft?.sourceKind === 'COORDINATES' && ['DRAFT', 'REJECTED'].includes(savedDraft.status || '') &&
+    (savedDraft?.sourceKind === 'COORDINATES' || savedDraft?.sourceKind === 'NATIVE_ALIGNMENT') &&
+    ['DRAFT', 'REJECTED'].includes(savedDraft.status || '') &&
     !!savedDraft.version && geometryRead.draft?.etag === `"${savedDraft.version}"`
   const canDiscardImport = !isSupervisor && !geometryRead.geometry &&
     (!geometryRead.draftId || canRestoreDraft) && localDraftDirty &&
@@ -695,7 +741,7 @@ export function useAlignmentState() {
   const handleDiscardImport = () => {
     if (!canDiscardImport) return false
     let restored: typeof fileDraft = null
-    if (canRestoreDraft && savedDraft) {
+    if (canRestoreDraft && savedDraft?.sourceKind === 'COORDINATES') {
       try { restored = restoreCoordinateDraft(savedDraft) }
       catch (error) {
         showToast(error instanceof Error ? error.message : 'Không khôi phục được bản nháp đã lưu.')
@@ -703,11 +749,13 @@ export function useAlignmentState() {
       }
     }
     branchGeneration.current++
+    nativePreviewGeneration.current++
     if (mapState.isPickingOnMap) mapState.cancelPickingCoords()
     resetEditor()
     setLocalDraftDirty(false)
     setLocalWidthsDirty(false)
     importState.discardImport()
+    appliedFileDraft.current = null
     if (restored && savedDraft) {
       const source = restored
       editorDraft.current = `${savedDraft.id}:${savedDraft.status}`
@@ -719,6 +767,18 @@ export function useAlignmentState() {
         origin: String(source.stationOriginMeters), surveyWidth: String(source.surveyWidthMeters),
         widths: source.widthProfile.map(w => `${w.fromOffsetMeters}, ${w.toOffsetMeters}, ${w.widthMeters}`).join('\n'),
         reason: source.changeReason || '',
+      })
+      showToast('Đã khôi phục bản nháp đã lưu.')
+    } else if (canRestoreDraft && savedDraft) {
+      // Rehydrate the saved native draft through its existing read-only display path.
+      editorDraft.current = ''
+      setFileDraft(null)
+      setFilePreviewCoords(null)
+      draftWorkflow.setForm({
+        sectionId: savedDraft.roadSectionId || '', profileId: '', reason: '',
+        origin: Number.isFinite(savedDraft.stationOriginMeters) ? String(savedDraft.stationOriginMeters) : '',
+        surveyWidth: Number.isFinite(savedDraft.surveyWidthMeters) ? String(savedDraft.surveyWidthMeters) : '',
+        widths: (savedDraft.widthProfile || []).map(w => `${w.fromOffsetMeters}, ${w.toOffsetMeters}, ${w.widthMeters}`).join('\n'),
       })
       showToast('Đã khôi phục bản nháp đã lưu.')
     } else {

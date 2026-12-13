@@ -25,6 +25,13 @@ Skill này cung cấp toàn bộ đặc tả chức năng của 18 màn hình tr
 - Dùng thông báo nghiệp vụ thay cho mã kỹ thuật. Tách trạng thái đang tải, chưa có dữ liệu, lỗi và thiếu quyền. Khi tải lại hoặc gửi thao tác nhỏ, giữ dữ liệu hiện có và chỉ hiển thị trạng thái chờ ở vùng thao tác.
 - Giữ tiêu điểm, giá trị nhập và vị trí cuộn khi cập nhật form. Chỉ đọc lại khi phạm vi dữ liệu đổi hoặc cần đối chiếu kết quả từ máy chủ.
 
+## Bố cục toolbar và form
+
+- Ưu tiên đặt các thao tác cùng nhóm trên một hàng. Chỉ xuống dòng khi không đủ chiều ngang.
+- Dùng `min-width: 0`, flex hoặc grid để chia không gian. Giữ icon cố định, rút gọn nhãn dài kèm tooltip và ưu tiên các điều khiển cần thiết khi màn hình hẹp.
+- Căn khoảng cách theo semantic tokens. Gỡ wrapper rỗng, hàng riêng chỉ chứa một nút và chiều cao cố định không cần thiết.
+- Trình bày thông tin nghiệp vụ bằng bố cục tĩnh, tránh Accordion, Collapse và details/summary.
+
 ## 1. Bản Đồ 18 Màn Hình Chi Tiết
 
 ### Giai Đoạn 1: Tiếp Cận & Khởi Tạo Dự Án (Access & Initiation)

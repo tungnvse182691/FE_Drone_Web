@@ -228,7 +228,7 @@ test('consecutive multi-interval edits (0-200:4m, 200-400:8m, 400-800:6m, 800-10
   assert.equal(validateWidthProfile(r2.intervals, 1313, 20).valid, true)
 })
 
-test('source lock guards, pointer-drag stability, compact bottom bar, and unified surveyWidth validation', async () => {
+test('source lock guards, pointer-drag stability, sidebar width editor, and unified surveyWidth validation', async () => {
   const [segmentsSrc, hookSrc, mapSrc, sidebarTabSrc, draftWfSrc, mapInterSrc] = await Promise.all([
     readFile(new URL('../src/pages/(pm)/AlignmentSegments.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/(pm)/alignment/useInteractiveWidthEdit.ts', import.meta.url), 'utf8'),
@@ -252,15 +252,17 @@ test('source lock guards, pointer-drag stability, compact bottom bar, and unifie
   assert.match(hookSrc, /undoLastWidthChange/)
   assert.match(hookSrc, /selectIntervalForEdit/)
 
-  // Compact bottom bar with Áp dụng / Hủy / Hoàn tác / Xong + unapplied confirmation
-  assert.match(mapSrc, /data-testid="toggle-interactive-width-btn"/)
-  assert.match(mapSrc, /data-testid="interactive-width-hud"[\s\S]*?bottom-3/)
-  assert.match(mapSrc, /data-testid="confirm-interactive-width-btn"/)
-  assert.match(mapSrc, /data-testid="cancel-interactive-width-btn"/)
-  assert.match(mapSrc, /data-testid="finish-interactive-width-btn"/)
-  assert.match(mapSrc, /<AppDialog\s+open=\{widthEdit\.confirmExitOpen\}/)
-  assert.match(mapSrc, /onClick=\{widthEdit\.confirmApplyAndFinish\}/)
-  assert.match(mapSrc, /onClick=\{widthEdit\.confirmDiscardAndFinish\}/)
+  // The two methods share the sidebar editor; the exit confirmation remains an overlay.
+  assert.doesNotMatch(mapSrc, /interactive-width-hud|interactive-width-panel/)
+  assert.match(sidebarTabSrc, /Chỉnh trên bản đồ/)
+  assert.match(sidebarTabSrc, /Nhập thủ công/)
+  assert.match(sidebarTabSrc, /data-testid="interactive-width-panel"/)
+  assert.match(sidebarTabSrc, /data-testid="confirm-interactive-width-btn"/)
+  assert.match(sidebarTabSrc, /data-testid="cancel-interactive-width-btn"/)
+  assert.match(sidebarTabSrc, /data-testid="finish-interactive-width-btn"/)
+  assert.match(segmentsSrc, /<AppDialog open=\{widthEdit\.confirmExitOpen\}/)
+  assert.match(segmentsSrc, /onClick=\{widthEdit\.confirmApplyAndFinish\}/)
+  assert.match(segmentsSrc, /onClick=\{widthEdit\.confirmDiscardAndFinish\}/)
 
   // Draft save payload uses edited form.widths rather than stale fileDraft.widthProfile
   assert.match(draftWfSrc, /form\.widths\.trim\(\)\s*\?\s*rows\(form\.widths,\s*3\)/)
@@ -275,7 +277,7 @@ test('source lock guards, pointer-drag stability, compact bottom bar, and unifie
 
   // Sidebar width profile tab exposes surveyWidth input, batch edit, and disables quick buttons exceeding surveyWidth
   assert.match(sidebarTabSrc, /data-testid="survey-width-input"/)
-  assert.match(sidebarTabSrc, /data-testid="sidebar-interactive-width-btn"/)
+  assert.match(sidebarTabSrc, /sidebar-interactive-width-btn/)
   assert.match(sidebarTabSrc, /data-testid="width-batch-edit-bar"/)
   assert.match(sidebarTabSrc, /const exceeds = hasSurveyLimit && wVal > surveyWidthMeters! \+ 1e-6/)
 

@@ -19,13 +19,14 @@ export const SEGMENT_COLORS = [
 export interface AlignmentModalsProps {
   importDisabled?: boolean
   importStatus?: string
+  readingFile?: boolean
   // Import Modal
   isImportModalOpen: boolean
   onCloseImportModal: () => void
   importTab: 'FILE' | 'MANUAL'
   onSetImportTab: (tab: 'FILE' | 'MANUAL') => void
   onLoadPreset: (name: string, dist: number) => void
-  onProcessGeoJsonFile: (file: File) => void
+  onProcessGeoJsonFile: (file: File | null) => void
   manualCoordsText: string
   onSetManualCoordsText: (text: string) => void
   onProcessManualCoordinates: (text: string) => void
@@ -58,6 +59,7 @@ export interface AlignmentModalsProps {
 export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
   isImportModalOpen,
   importStatus = '',
+  readingFile,
   importDisabled = false,
   onCloseImportModal,
   importTab,
@@ -87,6 +89,7 @@ export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
       <AlignmentImportModal
         isOpen={isImportModalOpen}
         importStatus={importStatus}
+        readingFile={readingFile}
         importDisabled={importDisabled}
         onClose={onCloseImportModal}
         importTab={importTab}

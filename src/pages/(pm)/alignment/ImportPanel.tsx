@@ -10,7 +10,7 @@ export interface ImportPanelProps {
   importTab: 'FILE' | 'MANUAL'
   onSetImportTab: (tab: 'FILE' | 'MANUAL') => void
   onLoadPreset: (name: string, dist: number) => void
-  onProcessGeoJsonFile: (file: File) => void
+  onProcessGeoJsonFile: (file: File | null) => void
   manualCoordsText: string
   onSetManualCoordsText: (text: string) => void
   onProcessManualCoordinates: (text: string) => void
@@ -31,7 +31,10 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
   return (
     <div className="flex flex-col gap-4">
       <div className="border-b border-[var(--border-subtle)] pb-3">
-        <Tabs value={importTab} onValueChange={(v) => onSetImportTab(v as 'FILE' | 'MANUAL')}>
+        <Tabs value={importTab} onValueChange={value => {
+          setFile(null)
+          onSetImportTab(value as 'FILE' | 'MANUAL')
+        }}>
           <TabsList>
             <TabsTrigger value="FILE">
               <span className="inline-flex items-center gap-1.5">
@@ -58,13 +61,8 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
             inputAriaLabel="Tệp trắc địa tim tuyến"
             accept=".geojson,.json"
             file={file}
-            onFileSelect={setFile}
+            onFileSelect={next => { setFile(next); onProcessGeoJsonFile(next) }}
           />
-          <div className="flex justify-end">
-            <ArcButton type="button" disabled={!file} onClick={() => { if (file) onProcessGeoJsonFile(file) }}>
-              Xác nhận nhập tuyến
-            </ArcButton>
-          </div>
         </div>
       )}
 
@@ -102,7 +100,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
               className="gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Giữ bản nhập tọa độ</span>
+              <span>Áp dụng</span>
             </ArcButton>
           </div>
         </div>

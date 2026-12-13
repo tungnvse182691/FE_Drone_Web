@@ -4,7 +4,6 @@ import React, { useState } from 'react'
 import {
   SplitSquareVertical,
   Sparkles,
-  GitBranch,
   Plus,
   Trash2,
   Upload,
@@ -94,16 +93,9 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
 
   return (
     <>
-      {/* KHỐI THIẾT LẬP GỌN (Gộp Đối tượng Tuyến + Chia đoạn theo cự ly Km thành 1 thẻ liền mạch có divider) */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/75 divide-y divide-[var(--border-subtle)]">
-        {/* Phần 1: Đối tượng Tuyến */}
-        <div className="px-3 py-2.5 flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
-              <GitBranch className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
-              <span>Đối tượng Tuyến</span>
-            </span>
-            <div className="flex items-center gap-1.5">
+      <div className="space-y-2">
+        {(branches.length > 0 || canEdit && onOpenAddBranchModal) && <div className="space-y-2">
+            <div className="flex items-center gap-1.5 empty:hidden">
               {canEdit && selectedTargetType !== 'MAINLINE' && onDeleteBranch && (
                 <button
                   type="button"
@@ -133,7 +125,6 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 </button>
               )}
             </div>
-          </div>
 
           {!isMain && (
             <p
@@ -145,7 +136,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             </p>
           )}
 
-          <RgSelect
+          {branches.length > 0 && <RgSelect
             hideLabel
             label="Đối tượng tuyến"
             value={selectedTargetType}
@@ -160,27 +151,16 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 label: `${b.name} (${displayRouteDistance(b.lengthKm)} · rẽ tại ${b.branchStationText})`,
               })),
             ]}
-          />
-        </div>
-
-        {/* Phần 2: Chia đoạn theo cự ly Km */}
-        <div className="px-3 py-2.5 flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
-              <SplitSquareVertical className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
-              <span>Chia đoạn theo cự ly Km</span>
-            </span>
-            <span className="text-[11px] tabular-nums text-[var(--text-muted)] font-semibold whitespace-nowrap">
-              Dài: {displayRouteDistance(importedLengthKm)}
-            </span>
-          </div>
+          />}
+        </div>}
+        <div className="space-y-2">
 
           {isMain && !segmentPlanning && !isSupervisor || isLocked && !segmentPlanning ? (
             <div className="px-2.5 py-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
               <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>
                 {isConfirmed
-                  ? 'Chọn tuyến đã xác nhận đang có hiệu lực để chia phân đoạn.'
+                  ? 'Chọn tuyến để chia phân đoạn'
                   : 'Cần Giám sát xác nhận hình học trước khi chia phân đoạn.'}
               </span>
             </div>

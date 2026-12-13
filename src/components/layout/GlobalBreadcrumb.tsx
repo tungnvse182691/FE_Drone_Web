@@ -226,7 +226,7 @@ export const GlobalBreadcrumb: React.FC<GlobalBreadcrumbProps> = React.memo(({
               key={item.id}
               className={
                 isLast
-                  ? 'inline-flex items-center gap-1 sm:gap-1.5 min-w-[72px] flex-1'
+                  ? 'inline-flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1'
                   : 'inline-flex items-center gap-1 sm:gap-1.5 shrink min-w-0'
               }
             >
@@ -253,7 +253,7 @@ export const GlobalBreadcrumb: React.FC<GlobalBreadcrumbProps> = React.memo(({
                   onMouseEnter={() => handlePrefetch(item.href)}
                   onFocus={() => handlePrefetch(item.href)}
                   onClick={(e) => handleLinkClick(e, item)}
-                  className={`inline-flex items-center max-w-[140px] sm:max-w-[180px] xl:max-w-[230px] rounded-md px-1.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--accent-ink)] hover:bg-[var(--hover-bg)] hover:underline underline-offset-4 decoration-[var(--accent)]/45 transition-colors duration-150 ${focusRing}`}
+                  className={`inline-flex min-w-0 items-center max-w-[140px] sm:max-w-[180px] xl:max-w-[230px] rounded-md px-1.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--accent-ink)] hover:bg-[var(--hover-bg)] hover:underline underline-offset-4 decoration-[var(--accent)]/45 transition-colors duration-150 ${focusRing}`}
                 >
                   <span className="truncate">{item.label}</span>
                 </Link>
@@ -263,7 +263,7 @@ export const GlobalBreadcrumb: React.FC<GlobalBreadcrumbProps> = React.memo(({
                   title={item.label}
                   data-testid={`breadcrumb-btn-${item.id}`}
                   onClick={() => item.onClick?.()}
-                  className={`inline-flex items-center max-w-[140px] sm:max-w-[180px] xl:max-w-[230px] rounded-md px-1.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--accent-ink)] hover:bg-[var(--hover-bg)] hover:underline underline-offset-4 decoration-[var(--accent)]/45 transition-colors duration-150 cursor-pointer ${focusRing}`}
+                  className={`inline-flex min-w-0 items-center max-w-[140px] sm:max-w-[180px] xl:max-w-[230px] rounded-md px-1.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--accent-ink)] hover:bg-[var(--hover-bg)] hover:underline underline-offset-4 decoration-[var(--accent)]/45 transition-colors duration-150 cursor-pointer ${focusRing}`}
                 >
                   <span className="truncate">{item.label}</span>
                 </button>
