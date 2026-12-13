@@ -13,6 +13,8 @@ interface AddProjectMemberModalProps {
   projectId: string
   projectName: string
   activeMemberIds: ReadonlySet<string>
+  submitting: boolean
+  onSubmittingChange: (submitting: boolean) => void
   onMemberAdded: () => Promise<boolean>
   showToast: (msg: string) => void
 }
@@ -28,6 +30,8 @@ export function AddProjectMemberModal({
   projectId,
   projectName,
   activeMemberIds,
+  submitting,
+  onSubmittingChange,
   onMemberAdded,
   showToast,
 }: AddProjectMemberModalProps) {
@@ -39,9 +43,9 @@ export function AddProjectMemberModal({
   const [loading, setLoading] = useState(true)
   const [readError, setReadError] = useState('')
   const [reload, setReload] = useState(0)
-  const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<BatchResult | null>(null)
   const [submitError, setSubmitError] = useState('')
+  const [refreshFailed, setRefreshFailed] = useState(false)
   const lifetime = useRef<AbortController | null>(null)
   const { acquire, release } = useSubmitGuard()
   const epoch = useAuthStore((state) => state.authEpoch)
@@ -97,28 +101,29 @@ export function AddProjectMemberModal({
     const signal = lifetime.current?.signal
     if (!signal || signal.aborted || !readyCount || journalError || !acquire()) return
     const current = () => !signal.aborted && useAuthStore.getState().authEpoch === epoch
-    setSubmitting(true)
+    onSubmittingChange(true)
     setResult(null)
     setSubmitError('')
+    setRefreshFailed(false)
     try {
       const batch = await personnelService.addProjectMembers(projectId, ready, signal)
       if (!current()) return
       setConfirmed((ids) => [...ids, ...batch.added])
       setSelected((items) => items.filter((item) => !batch.added.includes(item.userId)))
-      setResult(batch)
-      const refreshed = await onMemberAdded()
+      const refreshed = batch.added.length || batch.pending ? await onMemberAdded() : true
       if (!current()) return
-      if (!refreshed) setSubmitError('Chưa tải lại được cơ cấu nhân sự. Vui lòng đọc lại danh sách.')
       if (refreshed && !batch.failed.length && !batch.pending && !batch.unsent) {
         showToast(`Đã thêm ${batch.added.length} thành viên.`)
         onClose()
       } else {
+        setResult(batch)
+        setRefreshFailed(!refreshed)
         setReload((value) => value + 1)
       }
     } catch (error) {
       if (current()) setSubmitError(exportError(error))
     } finally {
-      if (current()) setSubmitting(false)
+      if (current()) onSubmittingChange(false)
       release()
     }
   }
@@ -175,6 +180,7 @@ export function AddProjectMemberModal({
         )}
         {journalError && <ErrorState title="Lỗi nhật ký thao tác" message={journalError} />}
         {submitError && <ErrorState title="Không thêm được thành viên" message={submitError} />}
+        {refreshFailed && <ErrorState title="Chưa cập nhật được danh sách thành viên" message="Vui lòng quay lại dự án và thử tải lại danh sách." />}
 
         {result && (
           <div
@@ -231,7 +237,7 @@ export function AddProjectMemberModal({
             message={readError}
             onRetry={() => setReload((value) => value + 1)}
           />
-        ) : visible.length === 0 ? (
+        ) : visible.length === 0 && submitting ? null : visible.length === 0 ? (
           <EmptyState
             embedded
             title="Không có nhân sự phù hợp"
@@ -292,7 +298,7 @@ export function AddProjectMemberModal({
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>
-                {readyCount === 1 && held ? 'Đối chiếu phân công' : `Thêm ${readyCount} thành viên`}
+                {submitting ? 'Đang thêm...' : readyCount === 1 && held ? 'Đối chiếu phân công' : `Thêm ${readyCount} thành viên`}
               </span>
             </ArcButton>
           </div>

@@ -3,8 +3,8 @@ import { RoleCode } from '../../../types/enums'
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { UserPlus, Users } from 'lucide-react'
-import { Icon } from '../../../components/ui/Icon'
 import { Pill } from '../../../components/ui/PanelKit'
+import { BackgroundRefreshPill, SkeletonBlock } from '../../../components/ui/StateBlocks'
 import { ProjectMember } from './types'
 
 const MEMBERSHIP_STATUS_LABEL: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'neutral' }> = {
@@ -25,6 +25,9 @@ import { AddProjectMemberModal } from './AddProjectMemberModal'
 
 interface ProjectPersonnelCardProps {
   loading: boolean
+  refreshing: boolean
+  membersLoaded: boolean
+  hasMemberData: boolean
   memberError?: string | null
   primaryError?: string | null
   primaryPm?: PrimaryProjectManagerReadDto | null
@@ -37,7 +40,7 @@ interface ProjectPersonnelCardProps {
 }
 
 export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
-  members, loading,
+  members, loading, refreshing, membersLoaded, hasMemberData,
   project,
   memberError, primaryError, primaryPm, includeHistory = false, onChangeHistory,
   onReloadMembers,
@@ -50,6 +53,8 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
   const count=new Set(currentMembers.map(m=>m.user_id||m.id)).size
   const primaryListed=!!primaryPm&&members.some(m=>m.user_id===primaryPm.userId)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const showEmpty = membersLoaded && !refreshing && !adding && members.length === 0
 
   return (
     <>
@@ -68,12 +73,14 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
           
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border)]">
-              {memberError || currentMembers.some(m=>!m.user_id) ? 'Chưa tải đầy đủ số nhân sự' : `Số nhân sự: ${count}`}
+              {currentMembers.some(m=>!m.user_id) || (!hasMemberData && memberError) ? 'Chưa tải đầy đủ số nhân sự'
+                : hasMemberData ? `Số nhân sự: ${count}` : 'Đang tải số nhân sự…'}
             </span>
             {canAdd && <button
               type="button"
+              disabled={!hasMemberData || adding}
               onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition shadow-2xs cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               title="Thêm Drone Operator hoặc Repair Crew vào dự án"
             >
               <UserPlus className="w-3.5 h-3.5" />
@@ -82,23 +89,28 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
           </div>
         </div>
 
-        {loading ? <p role="status" className="text-xs text-[var(--text-muted)]">Đang tải nhân sự dự án…</p> : <div className="text-xs text-[var(--text-secondary)] space-y-2">
+        <div className="text-xs text-[var(--text-secondary)] space-y-2">
           {primaryError ? <p role="alert" className="text-[var(--danger)]">{primaryError}</p> : primaryListed ? null : <p>PM chính: {primaryPm ? primaryPm.displayName || 'Chưa cập nhật tên' : 'Chưa có phân công PM chính'}</p>}
           {primaryPm && !primaryError && <p>Hiệu lực phân công từ <span className="tabular-nums font-medium text-[var(--foreground)]">{formatViDate(primaryPm.validFrom)}</span>{primaryPm.validTo ? <> đến <span className="tabular-nums font-medium text-[var(--foreground)]">{formatViDate(primaryPm.validTo)}</span></> : ''}</p>}
           {isSupervisor && <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={includeHistory} onChange={e => onChangeHistory?.(e.target.checked)} />Xem lịch sử thành viên</label>}
           {isSupervisor && <Link to="/sup/personnel" className="inline-block underline text-[var(--accent-ink)]">Đổi PM chính tại Nhân sự &amp; Phân quyền</Link>}
           {memberError && <p role="alert" className="text-[var(--danger)]">{memberError}</p>}
-          {(memberError || primaryError) && <button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={() => { void onReloadMembers() }}>Thử lại phân công</button>}
-        </div>}
+          {(memberError || primaryError) && <button type="button" disabled={loading || refreshing || adding} className="underline text-[var(--accent-ink)] cursor-pointer disabled:opacity-50" onClick={() => { void onReloadMembers() }}>Thử lại phân công</button>}
+        </div>
         {/* Personnel List */}
-        {!loading && (members.length === 0 && !memberError ? (
-          <div className="py-8 px-4 text-center border border-dashed border-[var(--border)] rounded-xl bg-[var(--surface-subtle)] flex flex-col items-center gap-2.5">
+        {loading ? (
+          <div role="status" aria-label="Đang tải nhân sự dự án" className="space-y-1.5">
+            <SkeletonBlock className="h-[54px] rounded-xl" />
+            <SkeletonBlock className="h-[54px] rounded-xl" />
+          </div>
+        ) : showEmpty ? (
+          <div className="min-h-[114px] p-4 text-center border border-dashed border-[var(--border)] rounded-xl bg-[var(--surface-subtle)] flex flex-col items-center justify-center gap-2.5">
             <Users className="w-8 h-8 text-[var(--text-muted)]" />
             <div className="text-xs font-semibold text-[var(--text-secondary)]">
               Không có thành viên trong phạm vi truy vấn hiện tại
             </div>
           </div>
-        ) : (
+        ) : members.length > 0 ? (
           <div role="region" aria-label="Danh sách thành viên" tabIndex={members.length > 3 ? 0 : undefined}
             className="max-h-[174px] space-y-1.5 overflow-y-auto overscroll-contain rounded-xl">
             {members.map((mem) => {
@@ -143,7 +155,11 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
               )
             })}
           </div>
-        ))}
+        ) : adding || refreshing ? (
+          <div className="min-h-[114px] flex items-center justify-center">
+            {refreshing && <BackgroundRefreshPill label="Đang cập nhật danh sách thành viên…" />}
+          </div>
+        ) : null}
       </div>
 
       {/* Modal Thêm Nhân Sự Vào Dự Án */}
@@ -151,6 +167,8 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
         onClose={() => setIsAddModalOpen(false)}
         projectId={project.id}
         projectName={project.name || project.code || 'Dự án'}
+        submitting={adding}
+        onSubmittingChange={setAdding}
         activeMemberIds={new Set(currentMembers.flatMap(member => member.user_id ? [member.user_id] : []))}
         onMemberAdded={onReloadMembers}
         showToast={showToast}

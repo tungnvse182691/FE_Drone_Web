@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
@@ -8,7 +8,7 @@ import { useToastStore } from '../../store/toastStore'
 import { ErrorState, PartialFailureBanner, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { Segment, ProjectMember } from './project-overview/types'
-import { projectListKey, refreshProjectFacts } from '../../api/services/projectQueries'
+import { projectListKey, projectMembersQuery, refreshProjectFacts } from '../../api/services/projectQueries'
 import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
 import { ProjectPersonnelCard } from './project-overview/ProjectPersonnelCard'
@@ -35,8 +35,9 @@ export const ProjectOverview: React.FC = () => {
   const actor = [authEpoch, user?.id, user?.role] as const
   const [includeHistory, setIncludeHistory] = useState(false)
   const [closureModalScope, setClosureModalScope] = useState('')
+  const detailKey = ['project-detail', ...actor, projectId] as const
   const detail = useQuery({
-    queryKey: ['project-detail', ...actor, projectId],
+    queryKey: detailKey,
     queryFn: async ({ signal }) => (await projectService.fetchProjectById(projectId, signal)) ?? null,
     enabled: !!user && !!projectId,
   })
@@ -61,13 +62,14 @@ export const ProjectOverview: React.FC = () => {
         ? 'Không tìm thấy dự án'
         : undefined
   useRouteBreadcrumb(dynamicProjectLabel ? { currentLabel: dynamicProjectLabel } : null)
+  const membersQuery = projectMembersQuery(actor, projectId, includeHistory)
   const memberRead = useQuery({
-    queryKey: ['project-members', ...actor, projectId, includeHistory],
-    queryFn: ({ signal }) => projectService.fetchProjectMembers(projectId, includeHistory, signal),
+    ...membersQuery,
     enabled: !!project,
   })
+  const primaryKey = ['project-primary-pm', ...actor, projectId] as const
   const primaryRead = useQuery({
-    queryKey: ['project-primary-pm', ...actor, projectId],
+    queryKey: primaryKey,
     queryFn: ({ signal }) => personnelService.getPrimaryProjectManager(projectId, signal),
     enabled: !!project && (!facts || !!facts.primaryError),
   })
@@ -79,7 +81,6 @@ export const ProjectOverview: React.FC = () => {
     avatar: '', authority: '', contact: '', unit: '',
     valid_from: m.validFrom, valid_to: m.validTo, membership_status: m.status
   }))
-  const membersLoading = memberRead.isLoading
   const memberError = memberRead.isError ? 'Chưa tải được thành viên dự án. Vui lòng thử lại.' : null
   const primaryError = facts?.primaryError && primaryRead.isError ? 'Chưa tải được phân công PM chính. Vui lòng thử lại.' : null
   const closure = useQuery({
@@ -101,11 +102,17 @@ export const ProjectOverview: React.FC = () => {
   }, [queryClient, authEpoch, user?.id, user?.role])
 
   const refreshMembers = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['project-members', ...actor, projectId], refetchType: 'none' })
-    const [result, detailResult] = await Promise.all([memberRead.refetch(), loadProjectData()])
-    if (detailResult.data?.server_facts?.primaryError) await primaryRead.refetch()
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['project-members', ...actor, projectId] }),
+      queryClient.invalidateQueries({ queryKey: detailKey, exact: true }),
+    ])
+    const refreshedProject = queryClient.getQueryData<typeof project>(detailKey)
+    if (refreshedProject?.server_facts?.primaryError) {
+      await queryClient.invalidateQueries({ queryKey: primaryKey, exact: true })
+    }
     refreshProjectList()
-    return result.isSuccess
+    const state = queryClient.getQueryState(membersQuery.queryKey)
+    return state?.status === 'success' && !state.isInvalidated
   }
 
   if (projectError && !project) {
@@ -188,7 +195,10 @@ export const ProjectOverview: React.FC = () => {
           <ProjectPersonnelCard
             key={`personnel:${submissionScope}`}
             members={members}
-            loading={membersLoading}
+            loading={memberRead.isPending}
+            refreshing={memberRead.isRefetching}
+            membersLoaded={memberRead.isSuccess}
+            hasMemberData={memberRead.data !== undefined}
             project={project}
             memberError={memberError}
             primaryError={primaryError}
