@@ -1,6 +1,6 @@
 import { formatQuantity } from '../../../utils/formatQuantity'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   SplitSquareVertical,
   Sparkles,
@@ -87,6 +87,11 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
   const isLocked = isConfirmed || isPending || alignmentStatus === 'SUBMITTED'
   const canEdit = !isLocked && !isSupervisor && ['DRAFT','REJECTED'].includes(alignmentStatus)
   const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null)
+  const [segmentPage, setSegmentPage] = useState(1)
+  const segmentPageSize = 4
+  const segmentPageCount = Math.max(1, Math.ceil(segments.length / segmentPageSize))
+  const visibleSegments = segments.slice((segmentPage - 1) * segmentPageSize, segmentPage * segmentPageSize)
+  useEffect(() => { setSegmentPage(page => Math.min(page, segmentPageCount)) }, [segmentPageCount])
 
   return (
     <>
@@ -333,7 +338,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             </p>
           </div>
         ) : (
-          segments.map((seg) => (
+          visibleSegments.map((seg) => (
             <SidebarSegmentCard
               widthProfile={widthProfile}
               key={seg.id}
@@ -347,6 +352,11 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             />
           ))
         )}
+        {segments.length > segmentPageSize && <div className="flex items-center justify-between gap-2 pt-2 text-xs">
+          <button type="button" disabled={segmentPage === 1} onClick={() => setSegmentPage(page => Math.max(1, page - 1))} className="rounded-md border border-[var(--border)] px-2 py-1 disabled:opacity-40">Trang trước</button>
+          <span className="tabular-nums text-[var(--text-secondary)]">Trang {segmentPage}/{segmentPageCount}</span>
+          <button type="button" disabled={segmentPage === segmentPageCount} onClick={() => setSegmentPage(page => Math.min(segmentPageCount, page + 1))} className="rounded-md border border-[var(--border)] px-2 py-1 disabled:opacity-40">Trang sau</button>
+        </div>}
       </div>
 
       <AppDialog
