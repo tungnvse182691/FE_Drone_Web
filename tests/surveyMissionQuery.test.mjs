@@ -111,7 +111,7 @@ test('locking a baseline makes the derived count stale for every dataset in the 
   const { code } = await transform(action, { loader: 'ts' })
   const createLock = new Function('bindings', `const {
     run, dataset, assessment, surveyDatasetService, record, baselineReason, pickedItems,
-    setBaselineId, notify, setAssessment, useAuthStore, authEpoch, queryClient, surveyBaselineKey
+    setBaselineId, setMessage, notify, setAssessment, useAuthStore, authEpoch, queryClient, surveyBaselineKey
   } = bindings; ${code}; return lock`)
   const client = new QueryClient()
   const epoch = inputs.authEpoch
@@ -128,7 +128,7 @@ test('locking a baseline makes the derived count stale for every dataset in the 
     const lock = createLock({
       run: (_name, fn) => fn(), dataset: {}, assessment: { id: 'assessment' },
       surveyDatasetService: { lockBaseline: async () => ({ id: 'selection' }) },
-      record: { projectId: 'project' }, setBaselineId() {}, notify() {}, setAssessment() {},
+      record: { projectId: 'project' }, setBaselineId() {}, setMessage() {}, notify() {}, setAssessment() {},
       useAuthStore: fixture.useAuthStore, authEpoch: epoch, queryClient: client, surveyBaselineKey,
     })
     await lock()

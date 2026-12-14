@@ -104,12 +104,13 @@ test('PERF-01: live UI concurrency=8 hydrates in bounded parallel batches and re
 test('UX-01 / UX-02 / UX-03: static guardrails for Alignment theme contrast, AI Review fallback, and AI Filter RgSelect', async () => {
   const alignmentMap = await readFile(new URL('../src/pages/(pm)/alignment/AlignmentMap.tsx', import.meta.url), 'utf8')
   const alignmentHeader = await readFile(new URL('../src/pages/(pm)/alignment/AlignmentHeader.tsx', import.meta.url), 'utf8')
+  const officeProject = await readFile(new URL('../src/components/layout/OfficeProject.tsx', import.meta.url), 'utf8')
   const triageList = await readFile(new URL('../src/pages/(pm)/drone-review/MissionTriageList.tsx', import.meta.url), 'utf8')
   const aiReview = await readFile(new URL('../src/pages/(pm)/DroneMissionAIReview.tsx', import.meta.url), 'utf8')
 
   assert.ok(!alignmentMap.includes('text-slate-100 text-xs tracking-wide uppercase'), 'HUD header must not hardcode light-mode-invisible text-slate-100')
   assert.ok(alignmentMap.includes('alignment-route-type-badge'), 'HUD must render structured TRỤC CHÍNH / TUYẾN NHÁNH badge')
-  assert.ok(alignmentHeader.includes('<RgSelect') && !alignmentHeader.includes('<select'), 'AlignmentHeader must use RgSelect instead of raw native select')
+  assert.ok(!alignmentHeader.includes('<select') && officeProject.includes('<Combobox') && !officeProject.includes('<select'), 'AlignmentHeader and unified OfficeProject selector must not use raw native select')
   assert.ok(triageList.includes('<RgSelect') && triageList.includes('ai-triage-status-summary'), 'MissionTriageList must use RgSelect and structured status summary')
   assert.ok(aiReview.includes('ai-review-missing-survey'), 'DroneMissionAIReview must render explicit fallback ErrorState instead of blank page')
 })

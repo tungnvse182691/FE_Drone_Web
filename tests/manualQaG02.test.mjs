@@ -19,14 +19,20 @@ test('MANUAL-QA-02: SurveyCalendar removes hourly 00:00-23:59 grid and stacks ca
   assert.equal(src.includes('#A94109'), false, 'Mini calendar dots must use semantic CSS variables')
 })
 
-test('MANUAL-QA-04: SurveyTable project filter displays only project name (no [CODE] prefix) and uses UIArc RgSelect', async () => {
+test('MANUAL-QA-04: SurveyTable delegates project filtering to unified OfficeProject selector without [CODE] prefix or raw select', async () => {
   const src = await readFile(
     new URL('../src/pages/(pm)/surveys/SurveyTable.tsx', import.meta.url),
     'utf8',
   )
-  assert.equal(src.includes('[${p.code}]'), false, 'SurveyTable project filter must not prefix [CODE] to project name')
-  assert.ok(src.includes('RgSelect'), 'SurveyTable project filter must use UIArc RgSelect')
-  assert.ok(src.includes("value: 'ALL', label: 'Toàn bộ tuyến đường'"), 'SurveyTable must preserve Toàn bộ tuyến đường default option')
+  const officeProjectSrc = await readFile(
+    new URL('../src/components/layout/OfficeProject.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.equal(src.includes('[${p.code}]'), false, 'SurveyTable must not prefix [CODE] to project name')
+  assert.equal(src.includes('<select'), false, 'SurveyTable must not render a raw native project select')
+  assert.ok(officeProjectSrc.includes('<Combobox'), 'Unified project selector must use UIArc Combobox')
+  assert.ok(officeProjectSrc.includes('value: project.id'), 'Unified project selector must use project.id as option value')
+  assert.ok(officeProjectSrc.includes('selected?.name'), 'Unified project selector trigger must display clean project name')
 })
 
 test('MANUAL-QA-05 & MANUAL-QA-06: SurveyDatasetPanel is placed right before SurveyRecordActions and related plan card is clarified', async () => {
