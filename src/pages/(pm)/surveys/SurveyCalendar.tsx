@@ -79,13 +79,18 @@ export function SurveyCalendar({
   const title = view === 'MONTH' ? monthDate.format(anchor) : view === 'DAY' ? fullDate.format(anchor)
     : `${fullDate.format(days[0])} – ${fullDate.format(days[6])}`
 
+  const isTaskRecord = (mission: SurveyMissionItem) => mission.serverRecordKind === 'TASK'
+  const kindTextClass = (mission: SurveyMissionItem) =>
+    isTaskRecord(mission) ? 'text-[var(--info)]' : 'text-[var(--accent-ink)]'
+
   const buttonClass = (mission: SurveyMissionItem) => {
     const selected = (mission.id === selectedId && mission.serverRecordKind === selectedKind) ||
       (selectedKind === 'TASK' && relations.tasksByPlan.get(mission)?.some(task => task.id === selectedId))
+    const leftBar = isTaskRecord(mission) ? 'border-l-[var(--info)]' : 'border-l-[var(--accent)]'
     return `w-full min-w-0 overflow-hidden rounded-lg border border-l-2 px-2 py-1.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${
       selected
         ? 'border-[var(--accent-border)] border-l-[var(--accent-ink)] bg-[var(--active-bg)] text-[var(--foreground)] ring-1 ring-[var(--accent-border)]'
-        : 'border-[var(--border)] border-l-[var(--accent)] bg-[var(--surface-subtle)] text-[var(--foreground)] hover:border-[var(--border-strong)] hover:bg-[var(--hover-bg)]'
+        : `border-[var(--border)] ${leftBar} bg-[var(--surface-subtle)] text-[var(--foreground)] hover:border-[var(--border-strong)] hover:bg-[var(--hover-bg)]`
     }`
   }
 
@@ -116,7 +121,7 @@ export function SurveyCalendar({
         className={`${buttonClass(mission)} space-y-0.5`}
         title={[recordLabel, primaryName(mission), subMeta].filter(Boolean).join(' · ')}
       >
-        <span className="block truncate text-[11px] font-semibold tabular-nums text-[var(--accent-ink)]">{recordLabel}</span>
+        <span className={`block truncate text-[11px] font-semibold tabular-nums ${kindTextClass(mission)}`}>{recordLabel}</span>
         {effectiveShowProjectName && (
           <span className="block truncate text-[11px] font-medium text-[var(--foreground)]">{primaryName(mission)}</span>
         )}
@@ -137,8 +142,8 @@ export function SurveyCalendar({
         <h2 aria-live="polite" className="text-sm font-bold text-[var(--foreground)]">{title}</h2>
       </div>
 
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[11rem_minmax(0,1fr)] xl:grid-cols-[11.5rem_minmax(0,1fr)]">
-        <aside className="min-w-0 self-start rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5">
+      <div className="grid min-w-0 gap-3 xl:grid-cols-[11.5rem_minmax(0,1fr)]">
+        <aside className="min-w-0 w-full max-w-[16rem] self-start rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 xl:max-w-none">
           <h3 className="mb-2 text-xs font-bold text-[var(--foreground)]">{monthDate.format(anchor)}</h3>
           <div className="grid grid-cols-7 place-items-center gap-y-1">
             {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(label => (
@@ -171,7 +176,7 @@ export function SurveyCalendar({
                   {(hasPlan || hasTask) && (
                     <span aria-hidden="true" className="absolute inset-x-0 bottom-0.5 flex justify-center gap-0.5">
                       {hasPlan && <span className="size-1 rounded-full bg-[var(--accent)]" />}
-                      {hasTask && <span className={`size-1 rounded-full bg-[var(--accent-ink)] ${day === anchor ? 'ring-1 ring-[var(--cta-fg)]' : ''}`} />}
+                      {hasTask && <span className={`size-1 rounded-full bg-[var(--info)] ${day === anchor ? 'ring-1 ring-[var(--cta-fg)]' : ''}`} />}
                     </span>
                   )}
                 </button>
@@ -203,7 +208,7 @@ export function SurveyCalendar({
                       className={`${buttonClass(mission)} space-y-0.5`}
                       title={eventLabel(mission, start, end)}
                     >
-                      <span className="block truncate text-[11px] font-semibold tabular-nums text-[var(--accent-ink)]">
+                      <span className={`block truncate text-[11px] font-semibold tabular-nums ${kindTextClass(mission)}`}>
                         {clockLabel(start)} · {missionKind(mission)}
                       </span>
                       {effectiveShowProjectName && (
@@ -273,7 +278,7 @@ export function SurveyCalendar({
                             aria-label={eventLabel(mission, start, end)}
                             className={`${buttonClass(mission)} space-y-0.5`}
                           >
-                            <span className="block truncate text-[11px] font-semibold tabular-nums text-[var(--accent-ink)]">
+                            <span className={`block truncate text-[11px] font-semibold tabular-nums ${kindTextClass(mission)}`}>
                               {clockLabel(start)}–{clockLabel(end)}
                             </span>
                             <span className="block truncate text-xs font-semibold text-[var(--foreground)]">
