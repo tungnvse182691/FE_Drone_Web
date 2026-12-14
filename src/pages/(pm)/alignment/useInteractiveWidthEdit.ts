@@ -4,6 +4,7 @@ import { hasMapBaseStyle } from '../../../utils/maplibre'
 import { formatQuantity } from '../../../utils/formatQuantity'
 import { clearAlignmentFocusPin } from './alignmentMapInteractions'
 import {
+  applyDefaultRoadWidthToRoute,
   applyWidthRangeEdit,
   applyWidthToSelectedIntervals,
   buildWidthEditPreviewGeoJSON,
@@ -12,7 +13,7 @@ import {
   formatWidthProfileText,
   parseWidthProfileText,
   snapLngLatToCenterline,
-  validateWidthProfile,
+  SURVEY_CORRIDOR_EXCEEDED_ERROR,
   type WidthInterval,
 } from './widthProfileEditorHelpers'
 
@@ -386,9 +387,7 @@ export function useInteractiveWidthEdit({
       if (!Number.isFinite(rawWidth) || rawWidth <= 0) {
         setValidationError('Bề rộng mặt đường phải lớn hơn 0 m.')
       } else if (surveyWidthMeters && rawWidth > surveyWidthMeters + 1e-6) {
-        setValidationError(
-          `Bề rộng (${formatQuantity(rawWidth)} m) vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters)} m).`,
-        )
+        setValidationError(SURVEY_CORRIDOR_EXCEEDED_ERROR)
       } else {
         setValidationError('')
       }
@@ -491,27 +490,15 @@ export function useInteractiveWidthEdit({
     ],
   )
 
-  /** Unified validation & update for all intervals (Đồng loạt toàn tuyến) */
+  /** Unified validation & update for all intervals (Áp dụng toàn tuyến) */
   const updateAllIntervalsWidth = useCallback(
     (rawWidth: number): { ok: boolean; error?: string } => {
       if (!canEditWidth) return { ok: false, error: 'Hình học đã khóa, không thể chỉnh bề rộng.' }
-      if (!Number.isFinite(rawWidth) || rawWidth <= 0) {
-        return { ok: false, error: 'Bề rộng mặt đường phải lớn hơn 0 m.' }
-      }
-      if (surveyWidthMeters && rawWidth > surveyWidthMeters + 1e-6) {
-        return {
-          ok: false,
-          error: `Bề rộng (${formatQuantity(rawWidth)} m) không được vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters)} m).`,
-        }
-      }
-      const next: WidthInterval[] = currentIntervals.length
-        ? currentIntervals.map((w) => ({ ...w, widthMeters: Math.round(rawWidth * 100) / 100 }))
-        : [{ fromOffsetMeters: 0, toOffsetMeters: totalLengthMeters, widthMeters: Math.round(rawWidth * 100) / 100 }]
-      const check = validateWidthProfile(next, totalLengthMeters, surveyWidthMeters)
-      if (!check.valid) return { ok: false, error: check.error || 'Hồ sơ bề rộng không hợp lệ.' }
+      const result = applyDefaultRoadWidthToRoute(totalLengthMeters, rawWidth, surveyWidthMeters)
+      if (!result.ok) return { ok: false, error: result.error }
       pushUndoSnapshot(currentIntervals)
-      onApplyWidthProfile(next, formatWidthProfileText(next))
-      showToast(`Đã đặt bề rộng toàn tuyến là ${formatQuantity(rawWidth)} m.`)
+      onApplyWidthProfile(result.intervals, formatWidthProfileText(result.intervals))
+      showToast(`Đã áp dụng bề rộng toàn tuyến ${formatQuantity(rawWidth)} m.`)
       return { ok: true }
     },
     [canEditWidth, currentIntervals, totalLengthMeters, surveyWidthMeters, pushUndoSnapshot, onApplyWidthProfile, showToast],

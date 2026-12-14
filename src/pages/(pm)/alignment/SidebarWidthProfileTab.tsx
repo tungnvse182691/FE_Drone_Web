@@ -1,12 +1,18 @@
-import React, { useEffect, useState } from 'react'
-import { Sliders, Check, X, Undo2, Info } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { Check, X, Undo2, Info } from 'lucide-react'
 import { SegmentItem } from './types'
 import { formatQuantity } from '../../../utils/formatQuantity'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 import { stationKmLabel } from '../../../utils/proposalMapChainage'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/arc/popover/popover'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import type { useInteractiveWidthEdit } from './useInteractiveWidthEdit'
+import {
+  deriveInitialDefaultRoadWidth,
+  needsReplaceAllConfirmation,
+  SURVEY_CORRIDOR_EXCEEDED_ERROR,
+} from './widthProfileEditorHelpers'
 
 const widthField = 'h-8 min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2 text-sm tabular-nums focus-visible:ring-1 focus-visible:ring-[var(--accent)]'
 
@@ -24,6 +30,7 @@ export interface SidebarWidthProfileTabProps {
   surveyWidthInput?: string
   surveyWidthError?: string
   onUpdateSurveyWidth?: (value: string) => void
+  widthResetKey?: string
   stationOriginMeters: number
   widthEdit?: ReturnType<typeof useInteractiveWidthEdit>
 }
@@ -42,17 +49,23 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
   surveyWidthInput = '',
   surveyWidthError = '',
   onUpdateSurveyWidth,
+  widthResetKey = '',
   widthEdit,
   stationOriginMeters,
 }) => {
+  const [defaultRoadWidthInput, setDefaultRoadWidthInput] = useState<string>('')
+  const [defaultWidthError, setDefaultWidthError] = useState<string>('')
+  const [confirmApplyAllOpen, setConfirmApplyAllOpen] = useState(false)
+  const [pendingApplyWidth, setPendingApplyWidth] = useState<number | null>(null)
   const [batchWidth, setBatchWidth] = useState<string>('')
   const [batchError, setBatchError] = useState<string>('')
+  const [rowDrafts, setRowDrafts] = useState<Record<string, string>>({})
   const [rowError, setRowError] = useState<{ index: number; message: string } | null>(null)
   const [widthPage, setWidthPage] = useState(1)
+  const hydratedResetKeyRef = useRef<string | null>(null)
 
   const hasSurveyLimit =
     typeof surveyWidthMeters === 'number' && Number.isFinite(surveyWidthMeters) && surveyWidthMeters > 0
-  const maxWidth = hasSurveyLimit ? surveyWidthMeters! : 60
   const canEdit = !isReadOnly && (widthEdit ? widthEdit.canEditWidth : true)
 
   const originMeters = Number.isFinite(stationOriginMeters) ? stationOriginMeters : 0
@@ -71,14 +84,38 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
   const widthPageCount = Math.max(1, Math.ceil(ordered.length / widthPageSize))
   const visibleWidths = ordered.slice((widthPage - 1) * widthPageSize, widthPage * widthPageSize)
   const validWidths = ordered.map(s => s.roadWidthM).filter(width => Number.isFinite(width) && width > 0)
+  const activeIntervals = widthEdit?.currentIntervals ?? ordered.map((seg) => ({
+    fromOffsetMeters: seg.fromOffsetMeters ?? Math.round(seg.startKm * 1000 - originMeters),
+    toOffsetMeters: seg.toOffsetMeters ?? Math.round(seg.endKm * 1000 - originMeters),
+    widthMeters: seg.roadWidthM,
+  }))
 
   useEffect(() => {
     setWidthPage(page => Math.min(page, widthPageCount))
   }, [widthPageCount])
 
+  // Sync FE default road width input only when opening a new draft/project or after Discard (never mutating widthProfile).
+  useEffect(() => {
+    const scopeSignature = `${widthResetKey}:${activeIntervals.length > 0 ? 'loaded' : 'empty'}`
+    if (hydratedResetKeyRef.current === scopeSignature) return
+    hydratedResetKeyRef.current = scopeSignature
+    setDefaultRoadWidthInput(deriveInitialDefaultRoadWidth(activeIntervals))
+    setDefaultWidthError('')
+    setConfirmApplyAllOpen(false)
+    setPendingApplyWidth(null)
+    setRowDrafts({})
+    setRowError(null)
+  }, [widthResetKey, activeIntervals])
 
-  const applyRowWidth = (idx: number, segId: string, rawVal: number) => {
+  const applyRowWidth = (idx: number, segId: string, rawText: string) => {
     if (!canEdit) return
+    setRowDrafts((prev) => ({ ...prev, [segId]: rawText }))
+    const trimmed = rawText.trim()
+    if (!trimmed) {
+      setRowError({ index: idx, message: 'Bề rộng phải lớn hơn 0 m.' })
+      return
+    }
+    const rawVal = Number(trimmed)
     if (!Number.isFinite(rawVal) || rawVal <= 0) {
       setRowError({ index: idx, message: 'Bề rộng phải lớn hơn 0 m.' })
       return
@@ -86,7 +123,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
     if (hasSurveyLimit && rawVal > surveyWidthMeters! + 1e-6) {
       setRowError({
         index: idx,
-        message: `Vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters!)} m).`,
+        message: SURVEY_CORRIDOR_EXCEEDED_ERROR,
       })
       return
     }
@@ -99,19 +136,56 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
     } else {
       onUpdateSegmentWidth(segId, rawVal)
     }
+    setRowDrafts((prev) => {
+      if (!(segId in prev)) return prev
+      const next = { ...prev }
+      delete next[segId]
+      return next
+    })
     setRowError(null)
   }
 
-  const applyAllWidth = (wVal: number) => {
+  const executeApplyDefaultWidth = (wVal: number) => {
     if (!canEdit) return
-    if (hasSurveyLimit && wVal > surveyWidthMeters! + 1e-6) return
     if (widthEdit) {
       const res = widthEdit.updateAllIntervalsWidth(wVal)
-      if (!res.ok) setBatchError(res.error || 'Bề rộng không hợp lệ.')
-      else setBatchError('')
+      if (!res.ok) setDefaultWidthError(res.error || 'Bề rộng không hợp lệ.')
+      else {
+        setDefaultWidthError('')
+        setRowDrafts({})
+        setRowError(null)
+      }
       return
     }
     onUpdateAllWidths(wVal)
+    setDefaultWidthError('')
+    setRowDrafts({})
+    setRowError(null)
+  }
+
+  const handleRequestApplyDefaultWidth = () => {
+    if (!canEdit) return
+    const trimmed = defaultRoadWidthInput.trim()
+    if (!trimmed) {
+      setDefaultWidthError('Vui lòng nhập bề rộng mặc định (> 0 m).')
+      return
+    }
+    const wVal = Number(trimmed)
+    if (!Number.isFinite(wVal) || wVal <= 0) {
+      setDefaultWidthError('Bề rộng mặt đường phải lớn hơn 0 m.')
+      return
+    }
+    if (hasSurveyLimit && wVal > surveyWidthMeters! + 1e-6) {
+      setDefaultWidthError(SURVEY_CORRIDOR_EXCEEDED_ERROR)
+      return
+    }
+    setDefaultWidthError('')
+    if (needsReplaceAllConfirmation(activeIntervals)) {
+      setPendingApplyWidth(wVal)
+      setConfirmApplyAllOpen(true)
+      return
+    }
+    executeApplyDefaultWidth(wVal)
   }
 
   return (
@@ -164,7 +238,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
                   </div>
                   <label className="grid gap-1 text-xs">
                     Bề rộng mặt đường (m)
-                    <input type="number" step="0.1" min="0.1" max={maxWidth}
+                    <input type="number" step="0.1" min="0.1"
                       className={widthField} value={Number.isFinite(widthEdit.previewWidthMeters) ? widthEdit.previewWidthMeters : ''}
                       onChange={event => widthEdit.updatePreviewWidth(event.currentTarget.valueAsNumber)} />
                   </label>
@@ -182,13 +256,10 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
           )}
         </div>
       )}
-      {/* Khối thông số bề rộng khảo sát + tóm tắt diện tích */}
+      {/* Khối thông số bề rộng khảo sát & bề rộng mặc định mặt đường */}
       <div className="bg-[var(--surface-raised)] p-3 rounded-xl border border-[var(--border)] flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
-            <Sliders className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            <span>Hồ sơ bề rộng</span>
-          </span>
+          <h3 className="text-xs font-bold text-[var(--foreground)]">Hồ sơ bề rộng</h3>
           <div className="flex items-center gap-1.5">
             {canEdit && widthEdit?.canUndo && (
               <button
@@ -204,40 +275,89 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
           </div>
         </div>
 
-        {/* Bề rộng khảo sát — phân biệt rõ với bề rộng mặt đường từng khoảng */}
-        <div className="flex flex-col gap-1 pt-1 border-t border-[var(--border-subtle)]">
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="rg-survey-width-input" className="text-[11px] font-semibold text-[var(--text-secondary)]">
+        <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-2 sm:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-1">
+            <label
+              htmlFor="rg-survey-width-input"
+              title="Bề rộng hành lang khảo sát theo hồ sơ kỹ thuật; là giới hạn tối đa cho từng khoảng mặt đường."
+              className="text-[11px] font-semibold text-[var(--text-secondary)]"
+            >
               Bề rộng khảo sát (m)
             </label>
             {onUpdateSurveyWidth ? (
-              <div className="flex items-center gap-1">
-                <input
-                  id="rg-survey-width-input"
-                  data-testid="survey-width-input"
-                  type="number"
-                  step="0.5"
-                  min="0.5"
-                  disabled={!canEdit}
-                  value={surveyWidthInput}
-                  onChange={(e) => onUpdateSurveyWidth(e.target.value)}
-                  placeholder="VD: 20"
-                  className="w-20 h-7 px-2 rounded-md bg-[var(--surface-subtle)] disabled:opacity-60 border border-[var(--border)] text-xs tabular-nums font-medium text-[var(--foreground)] text-right focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
-                />
-                <span className="text-[11px] text-[var(--text-muted)]">m</span>
-              </div>
+              <input
+                id="rg-survey-width-input"
+                data-testid="survey-width-input"
+                type="number"
+                step="0.5"
+                min="0.5"
+                disabled={!canEdit}
+                value={surveyWidthInput}
+                onChange={(e) => onUpdateSurveyWidth(e.target.value)}
+                placeholder="Nhập số mét"
+                className="h-8 w-full min-w-0 rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] px-2 text-right font-mono text-xs font-medium tabular-nums text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] disabled:opacity-60"
+              />
             ) : (
-              <span className="text-xs tabular-nums font-medium text-[var(--foreground)]">
+              <span className="flex h-8 items-center font-mono text-xs font-medium tabular-nums text-[var(--foreground)]">
                 {hasSurveyLimit ? `${formatQuantity(surveyWidthMeters!)} m` : 'Chưa có dữ liệu'}
               </span>
             )}
           </div>
-          {surveyWidthError && (
-            <p role="alert" data-testid="survey-width-error" className="text-[11px] font-medium text-[var(--danger)]">
-              {surveyWidthError}
-            </p>
-          )}
+
+          <div className="flex min-w-0 flex-col gap-1">
+            <label
+              htmlFor="rg-default-road-width-input"
+              title="Bề rộng mặt đường khởi tạo toàn tuyến; không giới hạn việc chỉnh riêng từng khoảng trong hành lang khảo sát."
+              className="text-[11px] font-semibold text-[var(--text-secondary)]"
+            >
+              Bề rộng mặc định (m)
+            </label>
+            {canEdit ? (
+              <input
+                id="rg-default-road-width-input"
+                data-testid="default-road-width-input"
+                type="number"
+                step="0.1"
+                min="0.1"
+                value={defaultRoadWidthInput}
+                onChange={(e) => {
+                  setDefaultRoadWidthInput(e.target.value)
+                  if (defaultWidthError) setDefaultWidthError('')
+                }}
+                placeholder="Nhập số mét"
+                className="h-8 w-full min-w-0 rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] px-2 text-right font-mono text-xs font-medium tabular-nums text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+              />
+            ) : (
+              <span className="flex h-8 items-center font-mono text-xs font-medium tabular-nums text-[var(--foreground)]">
+                {defaultRoadWidthInput ? `${formatQuantity(Number(defaultRoadWidthInput))} m` : 'Theo từng khoảng'}
+              </span>
+            )}
+          </div>
         </div>
+
+        {canEdit && (
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              data-testid="apply-default-width-btn"
+              onClick={handleRequestApplyDefaultWidth}
+              className="inline-flex h-8 w-full items-center justify-center rounded-lg px-3 text-xs font-semibold [background:var(--cta-bg)] text-[var(--cta-fg)] transition-colors hover:[background:var(--cta-hover-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+            >
+              Áp dụng toàn tuyến
+            </button>
+          </div>
+        )}
+
+        {surveyWidthError && (
+          <p role="alert" data-testid="survey-width-error" className="text-[11px] font-medium text-[var(--danger)]">
+            {surveyWidthError}
+          </p>
+        )}
+        {defaultWidthError && (
+          <p role="alert" data-testid="default-road-width-error" className="text-[11px] font-medium text-[var(--danger)]">
+            {defaultWidthError}
+          </p>
+        )}
 
         <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
           <span className="text-xs text-[var(--text-secondary)]">
@@ -294,14 +414,13 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
               type="number"
               step="0.1"
               min="0.1"
-              max={maxWidth}
               aria-label="Bề rộng áp dụng cho các khoảng đã chọn (m)"
               value={batchWidth}
               onChange={(e) => {
                 setBatchWidth(e.target.value)
                 setBatchError('')
               }}
-              placeholder={`Bề rộng (≤ ${formatQuantity(maxWidth)} m)`}
+              placeholder={hasSurveyLimit ? `Bề rộng (≤ ${formatQuantity(surveyWidthMeters!)} m)` : 'Nhập bề rộng (m)'}
               className="flex-1 h-7 px-2 rounded-md bg-[var(--surface-raised)] border border-[var(--border)] text-xs tabular-nums font-medium text-[var(--foreground)]"
             />
             <button
@@ -314,7 +433,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
                   setBatchError('')
                 }
               }}
-              className="inline-flex items-center gap-1 px-2.5 h-7 rounded-md [background:var(--cta-bg)] text-[var(--cta-fg)] font-semibold text-xs cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 h-7 rounded-md [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] font-semibold text-xs cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
               <span>Áp dụng</span>
@@ -384,11 +503,10 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
                         type="number"
                         step="0.1"
                         min="0.1"
-                        max={maxWidth}
                         aria-label={`Bề rộng ${seg.code} (m)`}
-                        value={Number.isFinite(width) ? width : ''}
-                        onChange={(e) => applyRowWidth(idx, seg.id, parseFloat(e.target.value))}
-                        className="w-16 h-7 px-2 rounded-md bg-[var(--surface-subtle)] border border-[var(--border)] text-xs tabular-nums font-medium text-[var(--foreground)] text-right focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+                        value={seg.id in rowDrafts ? rowDrafts[seg.id] : (Number.isFinite(width) ? String(width) : '')}
+                        onChange={(e) => applyRowWidth(idx, seg.id, e.target.value)}
+                        className="w-16 h-7 px-2 rounded-md bg-[var(--surface-subtle)] border border-[var(--border)] font-mono text-xs tabular-nums font-medium text-[var(--foreground)] text-right focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                       />
                       <span className="text-[11px] text-[var(--text-muted)]">m</span>
                     </div>
@@ -419,36 +537,50 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
         )}
       </section>
 
-      {/* Đặt nhanh toàn tuyến — ẩn/khóa nút vượt surveyWidthMeters */}
-      {canEdit && (
-        <div className="bg-[var(--surface-subtle)] p-2.5 rounded-xl border border-[var(--border)] flex flex-col gap-1.5 text-xs">
-          <span className="text-[11px] font-medium text-[var(--text-secondary)]">Đặt nhanh toàn tuyến:</span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[3.0, 4.0, 6.0, 8.0, 10.0].map((wVal) => {
-              const exceeds = hasSurveyLimit && wVal > surveyWidthMeters! + 1e-6
-              return (
-                <button
-                  key={wVal}
-                  type="button"
-                  disabled={exceeds}
-                  onClick={() => applyAllWidth(wVal)}
-                  title={
-                    exceeds
-                      ? `Vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters!)} m)`
-                      : `Đặt toàn tuyến rộng ${wVal} m`
-                  }
-                  className="px-2.5 py-1 rounded-md bg-[var(--surface-raised)] border border-[var(--border)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed text-[var(--foreground)] text-[11px] tabular-nums font-semibold transition-colors cursor-pointer"
-                >
-                  {wVal}m
-                </button>
-              )
-            })}
-          </div>
-          {batchError && !widthEdit?.selectedIntervalIndices.length && (
-            <p role="alert" className="text-[11px] font-medium text-[var(--danger)]">{batchError}</p>
-          )}
-        </div>
-      )}
+      <AppDialog
+        open={confirmApplyAllOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmApplyAllOpen(false)
+            setPendingApplyWidth(null)
+          }
+        }}
+        title="Áp dụng bề rộng mặc định toàn tuyến?"
+        size="sm"
+        footer={
+          <>
+            <ArcButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              data-testid="cancel-apply-default-width-btn"
+              onClick={() => {
+                setConfirmApplyAllOpen(false)
+                setPendingApplyWidth(null)
+              }}
+            >
+              Hủy
+            </ArcButton>
+            <button
+              type="button"
+              data-testid="confirm-apply-default-width-btn"
+              onClick={() => {
+                const targetWidth = pendingApplyWidth
+                setConfirmApplyAllOpen(false)
+                setPendingApplyWidth(null)
+                if (targetWidth !== null) executeApplyDefaultWidth(targetWidth)
+              }}
+              className="inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-semibold [background:var(--cta-bg)] text-[var(--cta-fg)] transition-colors hover:[background:var(--cta-hover-bg)] cursor-pointer"
+            >
+              Áp dụng toàn tuyến
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--text-secondary)]">
+          Áp dụng bề rộng mới cho toàn tuyến sẽ thay thế các khoảng bề rộng đã chỉnh.
+        </p>
+      </AppDialog>
     </div>
   )
 }

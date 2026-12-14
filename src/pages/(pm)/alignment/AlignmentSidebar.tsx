@@ -48,6 +48,7 @@ export interface AlignmentSidebarProps {
   surveyWidthInput?: string
   surveyWidthError?: string
   onUpdateSurveyWidth?: (value: string) => void
+  widthResetKey?: string
   stationOriginMeters: number
   widthEdit?: ReturnType<typeof useInteractiveWidthEdit>
 }
@@ -91,6 +92,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   surveyWidthInput = '',
   surveyWidthError = '',
   onUpdateSurveyWidth,
+  widthResetKey = '',
   widthEdit,
   stationOriginMeters,
 }) => {
@@ -181,6 +183,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
             surveyWidthInput={surveyWidthInput}
             surveyWidthError={surveyWidthError}
             onUpdateSurveyWidth={onUpdateSurveyWidth}
+            widthResetKey={widthResetKey}
             widthEdit={widthEdit}
             stationOriginMeters={stationOriginMeters}
           />

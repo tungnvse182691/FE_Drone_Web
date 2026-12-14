@@ -16,6 +16,7 @@ export interface SnapToCenterlineResult {
 }
 
 const EPS = 1e-6
+export const SURVEY_CORRIDOR_EXCEEDED_ERROR = 'Bề rộng mặt đường vượt hành lang khảo sát.'
 
 function roundMeters(val: number): number {
   return Math.round(val * 1000) / 1000
@@ -93,7 +94,7 @@ export function validateWidthProfile(
     if (hasSurveyLimit && item.widthMeters > surveyWidthMeters! + EPS) {
       return {
         valid: false,
-        error: `Bề rộng (${formatQuantity(item.widthMeters)} m) không được vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters!)} m).`,
+        error: SURVEY_CORRIDOR_EXCEEDED_ERROR,
       }
     }
     cursor = item.toOffsetMeters
@@ -161,7 +162,7 @@ export function applyWidthRangeEdit(
   ) {
     return {
       ok: false,
-      error: `Bề rộng (${formatQuantity(widthMeters)} m) không được vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters)} m).`,
+      error: SURVEY_CORRIDOR_EXCEEDED_ERROR,
     }
   }
 
@@ -238,13 +239,93 @@ export function applyWidthToSelectedIntervals(
   ) {
     return {
       ok: false,
-      error: `Bề rộng (${formatQuantity(widthMeters)} m) không được vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters)} m).`,
+      error: SURVEY_CORRIDOR_EXCEEDED_ERROR,
     }
   }
   const updated = existing.map((w, idx) => (picked.has(idx) ? { ...w, widthMeters } : { ...w }))
   const check = validateWidthProfile(updated, totalLengthMeters, surveyWidthMeters)
   if (!check.valid) return { ok: false, error: check.error || 'Hồ sơ bề rộng không hợp lệ.' }
   return { ok: true, intervals: updated }
+}
+
+/**
+ * Derive initial FE-only default road width input from a loaded widthProfile:
+ * - Single uniform interval covering the route -> prefill that width.
+ * - Multiple distinct intervals or empty -> return '' (never infer first/avg/min/max).
+ */
+export function deriveInitialDefaultRoadWidth(intervals: ReadonlyArray<WidthInterval>): string {
+  if (intervals.length !== 1) return ''
+  const width = intervals[0]?.widthMeters
+  return Number.isFinite(width) && width > 0 ? String(width) : ''
+}
+
+/**
+ * Applying a uniform default road width across the whole route requires confirmation
+ * whenever the current widthProfile already contains multiple custom intervals.
+ */
+export function needsReplaceAllConfirmation(intervals: ReadonlyArray<WidthInterval>): boolean {
+  return intervals.length > 1
+}
+
+/**
+ * Build a single continuous widthProfile covering [0, totalLengthMeters] with the given default road width.
+ * Pure FE editing-state operation — never mutates surveyWidthMeters or calls APIs.
+ */
+export function applyDefaultRoadWidthToRoute(
+  totalLengthMeters: number,
+  rawWidthMeters: number,
+  surveyWidthMeters?: number | null,
+): { ok: true; intervals: WidthInterval[] } | { ok: false; error: string } {
+  if (!Number.isFinite(totalLengthMeters) || totalLengthMeters <= 0) {
+    return { ok: false, error: 'Chiều dài tim tuyến chưa xác định.' }
+  }
+  if (!Number.isFinite(rawWidthMeters) || !(rawWidthMeters > 0)) {
+    return { ok: false, error: 'Bề rộng mặt đường phải lớn hơn 0 m.' }
+  }
+  const widthMeters = roundWidth(rawWidthMeters)
+  if (
+    typeof surveyWidthMeters === 'number' &&
+    Number.isFinite(surveyWidthMeters) &&
+    surveyWidthMeters > 0 &&
+    widthMeters > surveyWidthMeters + EPS
+  ) {
+    return { ok: false, error: SURVEY_CORRIDOR_EXCEEDED_ERROR }
+  }
+  const intervals: WidthInterval[] = [
+    { fromOffsetMeters: 0, toOffsetMeters: totalLengthMeters, widthMeters },
+  ]
+  const check = validateWidthProfile(intervals, totalLengthMeters, surveyWidthMeters)
+  if (!check.valid) return { ok: false, error: check.error || 'Hồ sơ bề rộng không hợp lệ.' }
+  return { ok: true, intervals }
+}
+
+/**
+ * Validate a proposed surveyWidthMeters change against the existing widthProfile.
+ * Never auto-shrinks intervals; blocks lowering below the widest existing interval.
+ */
+export function validateSurveyWidthChange(
+  rawValue: string,
+  intervals: ReadonlyArray<WidthInterval>,
+): { ok: true; value: number } | { ok: false; error: string } {
+  const trimmed = rawValue.trim()
+  if (!trimmed) {
+    return { ok: false, error: 'Vui lòng nhập bề rộng khảo sát (> 0 m).' }
+  }
+  const val = Number(trimmed)
+  if (!Number.isFinite(val) || val <= 0) {
+    return { ok: false, error: 'Bề rộng khảo sát phải là số lớn hơn 0 m.' }
+  }
+  const maxRoadWidth = intervals.reduce(
+    (max, item) => (Number.isFinite(item.widthMeters) && item.widthMeters > max ? item.widthMeters : max),
+    0,
+  )
+  if (maxRoadWidth > 0 && val < maxRoadWidth - EPS) {
+    return {
+      ok: false,
+      error: `Bề rộng khảo sát (${formatQuantity(val)} m) không được nhỏ hơn bề rộng mặt đường lớn nhất hiện tại (${formatQuantity(maxRoadWidth)} m).`,
+    }
+  }
+  return { ok: true, value: val }
 }
 
 /**

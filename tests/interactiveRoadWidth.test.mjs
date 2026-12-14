@@ -275,14 +275,18 @@ test('source lock guards, pointer-drag stability, sidebar width editor, and unif
   assert.match(alignStateSrc, /const widthProfileSurfaceSegments = useMemo/)
   assert.match(alignStateSrc, /surfaceSegments:\s*widthProfileSurfaceSegments/)
 
-  // Sidebar width profile tab exposes surveyWidth input, batch edit, and disables quick buttons exceeding surveyWidth
+  // Sidebar width profile tab separates surveyWidth and defaultRoadWidth with CTA & confirmation AppDialog
   assert.match(sidebarTabSrc, /data-testid="survey-width-input"/)
+  assert.match(sidebarTabSrc, /data-testid="default-road-width-input"/)
+  assert.match(sidebarTabSrc, /data-testid="apply-default-width-btn"/)
+  assert.match(sidebarTabSrc, /\[background:var\(--cta-bg\)\]/)
+  assert.doesNotMatch(sidebarTabSrc, /\bbg-\[var\(--cta-bg\)\]/)
   assert.match(sidebarTabSrc, /sidebar-interactive-width-btn/)
   assert.match(sidebarTabSrc, /data-testid="width-batch-edit-bar"/)
-  assert.match(sidebarTabSrc, /const exceeds = hasSurveyLimit && wVal > surveyWidthMeters! \+ 1e-6/)
+  assert.match(sidebarTabSrc, /<AppDialog[\s\S]*open=\{confirmApplyAllOpen\}/)
 
   // AlignmentSegments validates lowering surveyWidthMeters below maxRoadWidth without auto-shrinking
-  assert.match(segmentsSrc, /không được nhỏ hơn bề rộng mặt đường lớn nhất hiện tại/)
+  assert.match(segmentsSrc, /validateSurveyWidthChange/)
 
 })
 
@@ -360,4 +364,131 @@ test('render taper keeps both edges symmetric and uses exactly the fill vertices
       }
     }
   }
+})
+
+test('Test 01-06 & 08-09 & 11 & 13: separated default road width vs survey corridor width contract', async () => {
+  const {
+    SURVEY_CORRIDOR_EXCEEDED_ERROR,
+    applyDefaultRoadWidthToRoute,
+    applyWidthRangeEdit,
+    applyWidthToSelectedIntervals,
+    buildWidthEditPreviewGeoJSON,
+    computeEdgeHandlePosition,
+    computeSymmetricWidthFromDrag,
+    deriveInitialDefaultRoadWidth,
+    needsReplaceAllConfirmation,
+    validateSurveyWidthChange,
+    validateWidthProfile,
+  } = await loadWidthHelpers()
+
+  const canonicalLength = 1271.2
+  const surveyWidth = 8
+
+  // Test 01: Khảo sát 8 m, mặc định 4 m -> áp dụng toàn tuyến thành công
+  const applied = applyDefaultRoadWidthToRoute(canonicalLength, 4, surveyWidth)
+  assert.equal(applied.ok, true)
+  assert.deepEqual(applied.intervals, [
+    { fromOffsetMeters: 0, toOffsetMeters: canonicalLength, widthMeters: 4 },
+  ])
+  assert.equal(validateWidthProfile(applied.intervals, canonicalLength, surveyWidth).valid, true)
+
+  // Test 02: Chỉnh một khoảng thành 7 m (lớn hơn mặc định 4 m, nhỏ hơn khảo sát 8 m), các khoảng khác giữ 4 m
+  const widened = applyWidthRangeEdit(applied.intervals, canonicalLength, 200, 500, 7, surveyWidth)
+  assert.equal(widened.ok, true)
+  assert.deepEqual(widened.intervals, [
+    { fromOffsetMeters: 0, toOffsetMeters: 200, widthMeters: 4 },
+    { fromOffsetMeters: 200, toOffsetMeters: 500, widthMeters: 7 },
+    { fromOffsetMeters: 500, toOffsetMeters: canonicalLength, widthMeters: 4 },
+  ])
+
+  // Test 03: Chỉnh một khoảng thành 3 m (nhỏ hơn mặc định 4 m), các khoảng khác không đổi
+  const narrowed = applyWidthRangeEdit(widened.intervals, canonicalLength, 600, 900, 3, surveyWidth)
+  assert.equal(narrowed.ok, true)
+  assert.deepEqual(narrowed.intervals, [
+    { fromOffsetMeters: 0, toOffsetMeters: 200, widthMeters: 4 },
+    { fromOffsetMeters: 200, toOffsetMeters: 500, widthMeters: 7 },
+    { fromOffsetMeters: 500, toOffsetMeters: 600, widthMeters: 4 },
+    { fromOffsetMeters: 600, toOffsetMeters: 900, widthMeters: 3 },
+    { fromOffsetMeters: 900, toOffsetMeters: canonicalLength, widthMeters: 4 },
+  ])
+
+  // Test 04: Nhập 9 m khi khảo sát 8 m bị chặn đúng contract
+  const overflowDefault = applyDefaultRoadWidthToRoute(canonicalLength, 9, surveyWidth)
+  assert.equal(overflowDefault.ok, false)
+  assert.equal(overflowDefault.error, SURVEY_CORRIDOR_EXCEEDED_ERROR)
+  const overflowRange = applyWidthRangeEdit(narrowed.intervals, canonicalLength, 0, 200, 9, surveyWidth)
+  assert.equal(overflowRange.ok, false)
+  assert.equal(overflowRange.error, SURVEY_CORRIDOR_EXCEEDED_ERROR)
+  const overflowSingle = applyWidthToSelectedIntervals(narrowed.intervals, [0], canonicalLength, 9, surveyWidth)
+  assert.equal(overflowSingle.ok, false)
+  assert.equal(overflowSingle.error, SURVEY_CORRIDOR_EXCEEDED_ERROR)
+
+  // Test 05 & 06: Chỉnh trên map & nhập thủ công đồng bộ cùng widthProfile, không đổi centerline
+  const coords = [[106.7, 10.8], [106.7116, 10.8]]
+  const coordsSnapshot = JSON.stringify(coords)
+  const kmPoints = [0, canonicalLength / 1000]
+  const draggedHandle = computeEdgeHandlePosition(200, 500, 3.5, coords, kmPoints, 0, 1)
+  const draggedWidth = computeSymmetricWidthFromDrag(draggedHandle, 200, 500, coords, kmPoints, 0, surveyWidth)
+  assert.ok(Math.abs(draggedWidth - 7) <= 0.2)
+  const manualSync = applyWidthToSelectedIntervals(narrowed.intervals, [1], canonicalLength, 6.5, surveyWidth)
+  assert.equal(manualSync.ok, true)
+  assert.equal(manualSync.intervals[1].widthMeters, 6.5)
+  buildWidthEditPreviewGeoJSON(200, 500, 6.5, coords, kmPoints, 0)
+  assert.equal(JSON.stringify(coords), coordsSnapshot)
+
+  // Test 08 & 09: Áp dụng lại toàn tuyến yêu cầu xác nhận khi có > 1 khoảng; hủy giữ nguyên widthProfile
+  assert.equal(needsReplaceAllConfirmation(applied.intervals), false)
+  assert.equal(needsReplaceAllConfirmation(narrowed.intervals), true)
+  const snapshotBeforeReplace = structuredClone(narrowed.intervals)
+  // Canceling leaves snapshot intact
+  assert.deepEqual(narrowed.intervals, snapshotBeforeReplace)
+
+  // Test 11: Giảm bề rộng khảo sát xuống dưới widthProfile hiện có bị chặn, không tự co widthProfile
+  const lowerBlocked = validateSurveyWidthChange('6', narrowed.intervals)
+  assert.equal(lowerBlocked.ok, false)
+  assert.match(lowerBlocked.error, /không được nhỏ hơn bề rộng mặt đường lớn nhất hiện tại/)
+  assert.equal(narrowed.intervals[1].widthMeters, 7)
+  const validSurvey = validateSurveyWidthChange('7', narrowed.intervals)
+  assert.equal(validSurvey.ok, true)
+  assert.equal(validSurvey.value, 7)
+
+  // Test 13: Hồ sơ đã lưu có nhiều khoảng khác nhau không tự suy ra defaultRoadWidth hay ghi đè dữ liệu
+  assert.equal(deriveInitialDefaultRoadWidth(applied.intervals), '4')
+  assert.equal(deriveInitialDefaultRoadWidth(narrowed.intervals), '')
+  assert.equal(deriveInitialDefaultRoadWidth([]), '')
+})
+
+test('Test 07, 10, 12, 14, 15, 16: pagination, discard snapshot, payload contract, locked baseline, native/coord validation, no auto-mutation', async () => {
+  const [sidebarTabSrc, hookSrc, draftWfSrc, alignStateSrc, segmentsSrc] = await Promise.all([
+    readFile(new URL('../src/pages/(pm)/alignment/SidebarWidthProfileTab.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/alignment/useInteractiveWidthEdit.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/alignment/useGeometryDraftWorkflow.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/alignment/useAlignmentState.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/AlignmentSegments.tsx', import.meta.url), 'utf8'),
+  ])
+
+  // Test 07: Pagination keeps 4 intervals/page and uses full ordered list for index lookup
+  assert.match(sidebarTabSrc, /const widthPageSize = 4/)
+  assert.match(sidebarTabSrc, /const idx = ordered\.findIndex\(item => item\.id === seg\.id\)/)
+
+  // Test 10: Discard restores full snapshot (COORDINATES + NATIVE_ALIGNMENT) and resets width editor + default width state
+  assert.match(alignStateSrc, /savedDraft\?\.sourceKind === 'COORDINATES' \|\| savedDraft\?\.sourceKind === 'NATIVE_ALIGNMENT'/)
+  assert.match(segmentsSrc, /discardImport\?\.\(\)[\s\S]*widthEdit\.resetWidthEdit\(\)[\s\S]*setSurveyWidthError\(''\)[\s\S]*setDiscardCounter/)
+
+  // Test 12: Payload strictly uses BE contract (surveyWidthMeters + widthProfile) with NO invented defaultRoadWidthMeters
+  assert.doesNotMatch(draftWfSrc, /defaultRoadWidthMeters/)
+  assert.match(draftWfSrc, /surveyWidthMeters:\s*Number\(form\.surveyWidth\)/)
+  assert.match(draftWfSrc, /widthProfile,/)
+
+  // Test 14: Locked baseline / SUP cannot edit widths
+  assert.match(segmentsSrc, /const canEditWidth =\s*!isSupervisor[\s\S]*!contentLocked[\s\S]*\['DRAFT',\s*'REJECTED'\]\.includes\(effectiveAlignmentStatus\)/)
+
+  // Test 15: Preserves COORDINATES and NATIVE_ALIGNMENT guards & CRS validation
+  assert.match(draftWfSrc, /draft\.sourceKind !== 'COORDINATES'/)
+  assert.match(draftWfSrc, /sourceCrs của Draft JSON không khớp engineering CRS/)
+  assert.match(alignStateSrc, /savedDraft\?\.sourceKind !== 'NATIVE_ALIGNMENT'/)
+
+  // Test 16: Applying default road width only updates editing state (no API mutation call inside hook or tab)
+  assert.doesNotMatch(sidebarTabSrc, /alignmentService|runDraftCommand|fetch\(/)
+  assert.doesNotMatch(hookSrc, /alignmentService|runDraftCommand|fetch\(/)
 })

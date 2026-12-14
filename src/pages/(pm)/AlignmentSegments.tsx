@@ -24,8 +24,11 @@ import { getBranchLineCoords, SEGMENT_COLORS, segmentLine } from './alignment/da
 import { AlignmentApprovalList } from './alignment/AlignmentApprovalList'
 import { useGeometrySubmission } from './alignment/useGeometrySubmission'
 import { useInteractiveWidthEdit } from './alignment/useInteractiveWidthEdit'
-import type { WidthInterval } from './alignment/widthProfileEditorHelpers'
-import { formatQuantity } from '../../utils/formatQuantity'
+import {
+  SURVEY_CORRIDOR_EXCEEDED_ERROR,
+  validateSurveyWidthChange,
+  type WidthInterval,
+} from './alignment/widthProfileEditorHelpers'
 import { CaseNavigationGuard, useCaseNavigationState } from './ai-review/CaseNavigationGuard'
 
 export type { SegmentItem, AssignedProjectOption } from './alignment/types'
@@ -156,6 +159,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
   }
 
   const [surveyWidthError, setSurveyWidthError] = React.useState('')
+  const [discardCounter, setDiscardCounter] = React.useState(0)
 
   const widthEdit = useInteractiveWidthEdit({
     mapRef: mapState.mapRef,
@@ -173,24 +177,9 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
   const handleUpdateSurveyWidth = (rawValue: string) => {
     if (!canEditWidth) return
     draftWorkflow.setForm((old) => ({ ...old, surveyWidth: rawValue }))
-    const trimmed = rawValue.trim()
-    if (!trimmed) {
-      setSurveyWidthError('Vui lòng nhập bề rộng khảo sát (> 0 m).')
-      return
-    }
-    const val = Number(trimmed)
-    if (!Number.isFinite(val) || val <= 0) {
-      setSurveyWidthError('Bề rộng khảo sát phải là số lớn hơn 0 m.')
-      return
-    }
-    const maxRoadWidth = widthEdit.currentIntervals.reduce(
-      (max, item) => (Number.isFinite(item.widthMeters) && item.widthMeters > max ? item.widthMeters : max),
-      0,
-    )
-    if (maxRoadWidth > 0 && val < maxRoadWidth - 1e-6) {
-      setSurveyWidthError(
-        `Bề rộng khảo sát (${formatQuantity(val)} m) không được nhỏ hơn bề rộng mặt đường lớn nhất hiện tại (${formatQuantity(maxRoadWidth)} m).`,
-      )
+    const check = validateSurveyWidthChange(rawValue, widthEdit.currentIntervals)
+    if (!check.ok) {
+      setSurveyWidthError(check.error)
       return
     }
     setSurveyWidthError('')
@@ -467,6 +456,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
             discardImport?.()
             widthEdit.resetWidthEdit()
             setSurveyWidthError('')
+            setDiscardCounter((c) => c + 1)
           }
           segmentsState.setSelectedSegmentId(null)
         } : undefined}
@@ -549,7 +539,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           onUpdateSegmentWidth={(id, width) => {
             if (!canEditWidth) return
             if (surveyWidthMeters && width > surveyWidthMeters + 1e-6) {
-              showToast(`Bề rộng (${formatQuantity(width)} m) vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters)} m).`)
+              showToast(SURVEY_CORRIDOR_EXCEEDED_ERROR)
               return
             }
             handleUpdateSegmentWidth(id, width)
@@ -558,7 +548,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           onUpdateAllWidths={width => {
             if (!canEditWidth) return
             if (surveyWidthMeters && width > surveyWidthMeters + 1e-6) {
-              showToast(`Bề rộng (${formatQuantity(width)} m) vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters)} m).`)
+              showToast(SURVEY_CORRIDOR_EXCEEDED_ERROR)
               return
             }
             handleUpdateAllWidths(width)
@@ -578,6 +568,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           surveyWidthInput={draftWorkflow.form.surveyWidth}
           surveyWidthError={surveyWidthError}
           onUpdateSurveyWidth={handleUpdateSurveyWidth}
+          widthResetKey={`${selectedProjectId}:${geometryRead.draftId}:${geometryRead.versionReference}:${discardCounter}`}
           widthEdit={widthEdit}
           stationOriginMeters={stationOriginMeters}
         />}
