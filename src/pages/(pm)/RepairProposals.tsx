@@ -47,7 +47,7 @@ function RepairTransferSection({ projects, initialProjectId }: { projects: Proje
     if (open) setTabProjects(previous => previous[tab] === projects ? previous : { ...previous, [tab]: projects })
   }, [open, projects, tab])
 
-  return <PanelShell icon="swap_horiz" title="Chuyển giao nghĩa vụ sửa chữa"
+  return <PanelShell title="Chuyển giao nghĩa vụ sửa chữa"
     className={open ? '' : '[&>.rg-panel-head]:border-b-0 [&>.rg-panel-head]:pb-0'}
     actions={<PanelButton aria-expanded={open} aria-controls={sectionId} onClick={() => setOpen(current => !current)}>
       {open ? 'Thu gọn' : 'Mở rộng'}

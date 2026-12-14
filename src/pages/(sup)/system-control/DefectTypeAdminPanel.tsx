@@ -88,7 +88,7 @@ export const DefectTypeAdminPanel: React.FC = () => {
   return (
     <div className="space-y-3" data-testid="defect-type-admin">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionTitle icon="category">Quản trị loại hư hỏng mặt đường (Giám sát)</SectionTitle>
+        <SectionTitle>Quản trị loại hư hỏng mặt đường (Giám sát)</SectionTitle>
         <PanelButton variant="primary" disabled={busy || editing !== ''} onClick={() => begin()}>Thêm loại hư hỏng</PanelButton>
       </div>
       <p className="text-xs text-[var(--text-muted)]">

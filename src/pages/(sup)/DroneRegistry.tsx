@@ -211,7 +211,7 @@ export function DroneRegistry() {
 
   return (
     <div className="space-y-4">
-      <PanelShell title="Quản lý thiết bị Drone" icon="flight"
+      <PanelShell title="Quản lý thiết bị Drone"
         actions={<PanelButton variant="primary" onClick={() => open({ mode: 'create' })} disabled={busy || !!pending}>Đăng ký Drone</PanelButton>}>
         {!isOpen && <Feedback {...feedback} />}
         {pending && (

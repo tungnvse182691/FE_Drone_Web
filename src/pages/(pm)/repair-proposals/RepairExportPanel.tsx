@@ -45,7 +45,7 @@ export const RepairExportPanel: React.FC<{ projectId: string; items: RepairItem[
   }
 
   return (
-    <PanelShell as="div" icon="folder_zip" title="Xuất hồ sơ sửa chữa theo hạng mục" subtitle={packageDetail ? undefined : 'Chọn đúng hạng mục đang thuộc trách nhiệm của dự án này; máy chủ kiểm quyền từng hạng mục và không xuất thiếu âm thầm.'} data-testid="repair-export-panel">
+    <PanelShell as="div" title="Xuất hồ sơ sửa chữa theo hạng mục" subtitle={packageDetail ? undefined : 'Chọn đúng hạng mục đang thuộc trách nhiệm của dự án này; máy chủ kiểm quyền từng hạng mục và không xuất thiếu âm thầm.'} data-testid="repair-export-panel">
       <ul className="space-y-1">
         {items.map((i) => <li key={i.id}><label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={busy} checked={selected.includes(i.id)} onChange={(e) => setSelected((cur) => e.target.checked ? [...cur, i.id] : cur.filter((x) => x !== i.id))} />{itemLabel?.(i) ?? `Hạng mục ${short(i.id)}`} · {packageDetail ? proposalModeLabel(i.mode) : i.mode} · {packageDetail ? proposalStateLabel(i.state) : i.state}</label></li>)}
       </ul>

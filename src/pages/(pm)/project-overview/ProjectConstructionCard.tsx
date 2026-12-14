@@ -187,7 +187,7 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor, acto
     }
   }
 
-  return <PanelShell icon="construction" title="Hoàn thành thi công" className="min-w-0 !p-4 !rounded-[16px]"
+  return <PanelShell title="Hoàn thành thi công" className="min-w-0 !p-4 !rounded-[16px]"
     actions={<>{view && <Pill tone={statusPill.tone}>{statusPill.text}</Pill>}<PanelButton disabled={locked} onClick={() => { if (controller.current) void load(controller.current.signal) }}>Tải lại</PanelButton></>}>
     <Feedback error={readError || error || downloadError} />
     {loading && <Loading />}

@@ -22,7 +22,7 @@ export const DefectPublicationPanel: React.FC<{ projectId: string; defectId: str
   const cls = 'rg-field'
 
   return (
-    <PanelShell icon="public" title="Xuất bản công khai" className="!rounded-[16px]" data-testid="defect-publication-panel"
+    <PanelShell title="Xuất bản công khai" className="!rounded-[16px]" data-testid="defect-publication-panel"
       actions={<PanelButton variant="primary" disabled={!!busy} loading={busy === 'publish'} onClick={() => { void run('publish', () => publicPublicationService.publish(projectId, defectId), 'Đã xuất bản khiếm khuyết.') }}>{busy === 'publish' ? 'Đang gửi…' : 'Xuất bản khiếm khuyết'}</PanelButton>}>
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-[14rem] flex-1"><span className="rg-label">Mã công khai</span><input aria-label="Mã công khai" value={publicId} disabled={!!busy} onChange={(e) => setPublicId(e.target.value)} placeholder="Mã công khai (publicId)" className={`${cls} w-full font-mono`} /></div>

@@ -141,14 +141,14 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
             { k: 'Khiếm khuyết (ngữ cảnh nguồn)', v: sc?.defectId ? `${short(sc.defectId)} · ${defectTypeLabel(sc.defectType ?? sc.defectTypeCode, typeNames)} · ${sc.defectStatus ?? NONE}` : NONE },
             { k: 'Nguồn → trách nhiệm', v: sc ? `${proj(sc.originProjectId)} → ${proj(sc.responsibilityProjectId)}` : NONE, mono: true },
           ]} />}
-          <SectionTitle icon="event_note">Kế hoạch</SectionTitle>
+          <SectionTitle>Kế hoạch</SectionTitle>
           {planning.status === 'loading' && <Loading>Đang đọc kế hoạch…</Loading>}
           {err('kế hoạch', planning)}
           {pl && <KV items={[
             { k: 'Khối lượng dự kiến', v: pl.plannedQuantity != null ? `${pl.plannedQuantity} ${pl.plannedUnit || ''}`.trim() : 'Chưa nhập kế hoạch' },
             { k: 'Vật tư dự kiến', v: pl.plannedMaterials || 'Chưa nhập kế hoạch' },
           ]} />}
-          <SectionTitle icon="troubleshoot">Khiếm khuyết gốc</SectionTitle>
+          <SectionTitle>Khiếm khuyết gốc</SectionTitle>
           {source.status === 'loading' && <Loading>Đang đọc khiếm khuyết gốc…</Loading>}
           {err('khiếm khuyết gốc', source)}
           {sd && <>
@@ -166,7 +166,7 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
             )}
             {imgError && <p role="alert" className="text-rose-700">{imgError}</p>}
           </>}
-          <SectionTitle icon="history">Lịch sử</SectionTitle>
+          <SectionTitle>Lịch sử</SectionTitle>
           {history.status === 'loading' && <Loading>Đang đọc lịch sử…</Loading>}
           {err('lịch sử', history)}
           {it && user?.role === RoleCode.PROJECT_MANAGER && <RepairExportPanel key={`export:${projectId}:${it.id}`} projectId={projectId} items={[it]} />}

@@ -87,7 +87,7 @@ export function DossierMenuPanel({ projectId, epoch, geometry }: { projectId: st
     }
   }
 
-  return <PanelShell icon="folder_zip" title="Hồ sơ kỹ thuật PDF / ZIP" className="!p-5 !rounded-[20px]"
+  return <PanelShell title="Hồ sơ kỹ thuật PDF / ZIP" className="!p-5 !rounded-[20px]"
     actions={<>
       {!opened && <PanelButton onClick={() => setOpened(true)}>Mở danh sách hồ sơ</PanelButton>}
       {opened && <PanelButton disabled={jobs.isFetching || busy} onClick={() => { void jobs.refetch() }}>Tải lại hồ sơ</PanelButton>}

@@ -200,7 +200,7 @@ export const ProjectRenewScopeCard: React.FC<{
       )}
       {view && view.history.length > 0 && (
         <div data-testid="lifecycle-history" className="space-y-2">
-          <SectionTitle icon="history">Lịch sử vòng đời</SectionTitle>
+          <SectionTitle>Lịch sử vòng đời</SectionTitle>
           <div className="space-y-1.5">
             {view.history.map((h) => (<p key={h.id} className="rg-row !py-2">{LIFECYCLE_KIND_LABEL[String(h.kind)] ?? String(h.kind)} · {h.recordedAtUtc ? new Date(h.recordedAtUtc).toLocaleString('vi-VN') : '—'}{h.reason ? ` — ${h.reason}` : ''}{h.handlingScope ? ` · phạm vi: ${h.handlingScope}` : ''}</p>))}
           </div>

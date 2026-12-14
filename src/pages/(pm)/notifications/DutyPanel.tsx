@@ -113,7 +113,7 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
   const cls = 'rg-field'
 
   return (
-    <PanelShell icon="assignment_ind" title="Yêu cầu tiếp nhận và phân công nghiệp vụ" className="!p-5 space-y-5" data-testid="duty-panel"
+    <PanelShell title="Yêu cầu tiếp nhận và phân công nghiệp vụ" className="!p-5 space-y-5" data-testid="duty-panel"
       actions={<>
         <div className="min-w-[12rem] max-w-full">
           <RgSelect
@@ -141,7 +141,7 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
       <Feedback error={error} />
 
       <div data-testid="duty-requests" className="space-y-2">
-        <SectionTitle icon="inbox">Yêu cầu tiếp nhận ({requests.length})</SectionTitle>
+        <SectionTitle>Yêu cầu tiếp nhận ({requests.length})</SectionTitle>
         {loading && requests.length === 0 && <Loading />}
         {readSucceeded && !loading && requests.length === 0 && <Empty icon="inbox">Chưa có yêu cầu tiếp nhận trong dự án này.</Empty>}
         {requests.map((r) => {
@@ -195,7 +195,7 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
 
       {(isSupervisor || linkedClock) && (
         <div id="duty-clocks" data-testid="duty-clocks" className="space-y-2">
-          <SectionTitle icon="timer">Thời hạn xử lý</SectionTitle>
+          <SectionTitle>Thời hạn xử lý</SectionTitle>
           {readSucceeded && !loading && clocks.length === 0 && <Empty icon="timer_off">Chưa có thời hạn xử lý trong dự án này.</Empty>}
           {readSucceeded && linkedClock && !clocks.some(clock=>clock.id===linkedClock) && <Empty>Chưa đọc được thời hạn trong thông báo.</Empty>}
           {clocks.filter(c => linkedClock ? c.id===linkedClock : !c.completedAt).map((c) => {

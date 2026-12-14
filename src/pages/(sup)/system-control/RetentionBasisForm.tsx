@@ -117,7 +117,7 @@ export const RetentionBasisForm: React.FC<{
   }
 
   return (
-    <PanelShell as="div" icon="verified_user" title="Xác nhận căn cứ lưu trữ" className="mt-3" data-testid="retention-basis-form">
+    <PanelShell as="div" title="Xác nhận căn cứ lưu trữ" className="mt-3" data-testid="retention-basis-form">
       <p className="text-[11px] text-[var(--text-secondary)]">
         Thao tác này xác nhận toàn bộ nghĩa vụ bảo hành hiện hành liên quan đến tệp làm căn cứ đánh giá thời hạn lưu trữ; không phải nghiệm thu sửa chữa và không tự động xóa tệp.
       </p>
