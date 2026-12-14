@@ -115,22 +115,22 @@ function ProjectReport({ projectId, projectName, epoch, pageHeading }: {
     <Suspense fallback={<Loading>Đang tải bản đồ báo cáo...</Loading>}>
       <ReportingGeometryMap projectName={projectName} geometry={geometry.data} filters={filters} loading={geometry.isLoading}
         error={geometry.error ? aiApiErrorText(geometry.error) : undefined}
-        renderLayout={(map, segmentTable) => <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(17rem,27vw,23rem)]">
+        renderLayout={(map, segmentTable) => <div data-testid="kpi-map-segments-grid" className="grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(17rem,27vw,23rem)]">
           {map}
           {segmentTable}
         </div>} />
     </Suspense>
     {summary.isSuccess && !!metrics.length && <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
       {([
-        { title: 'Trạng thái hồ sơ', icon: 'assignment', codes: caseCodes },
-        { title: 'Khảo sát và độ phủ mốc tham chiếu', icon: 'map', codes: surveyCodes },
+        { title: 'Trạng thái hồ sơ', codes: caseCodes },
+        { title: 'Khảo sát và độ phủ mốc tham chiếu', codes: surveyCodes },
       ]).map(group => {
         const sections = group.codes.map(code => ({
           code, rows: metrics.filter(row => row.code === code && row.availability !== 'UNAVAILABLE' && (
             row.value != null || row.numerator != null || row.denominator != null
           )),
         })).filter(section => section.rows.length > 0)
-        return !!sections.length && <PanelShell key={group.title} icon={group.icon} title={group.title} className={`${card} min-w-0`}>
+        return !!sections.length && <PanelShell key={group.title} title={group.title} className={`${card} min-w-0`}>
           {sections.map(({ code, rows }) => rows.length === 1 ? <div key={code} className={listClass}>{renderMetrics(rows)}</div> :
             <section key={code}>
               <h5 className="mb-1.5 text-xs font-semibold text-[var(--accent-ink)]">{metricTitle(code)}</h5>

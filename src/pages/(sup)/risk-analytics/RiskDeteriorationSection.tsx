@@ -1,9 +1,11 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { formatQuantity } from '../../../utils/formatQuantity'
 import type { Rpt06RiskSegment } from './types'
 type SegmentRow = Pick<Rpt06RiskSegment, 'id' | 'section_name' | 'chainage_display' | 'start_km_num' | 'end_km_num' | 'coordinates'> & { length?: number }
+
+const KPI_SEGMENTS_PAGE_SIZE = 4
 
 export interface RiskDeteriorationSectionProps<T extends SegmentRow = Rpt06RiskSegment> {
   loading?: boolean
@@ -45,6 +47,16 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
   wrapLayerControls,
   renderLayout
 }: RiskDeteriorationSectionProps<T>) => {
+  const [segmentPage, setSegmentPage] = useState(1)
+  const pageCount = Math.max(1, Math.ceil(segments.length / KPI_SEGMENTS_PAGE_SIZE))
+  const safePage = Math.min(segmentPage, pageCount)
+  const pageStartIdx = (safePage - 1) * KPI_SEGMENTS_PAGE_SIZE
+  const visibleSegments = segments.slice(pageStartIdx, pageStartIdx + KPI_SEGMENTS_PAGE_SIZE)
+
+  useEffect(() => {
+    setSegmentPage((page) => Math.min(page, pageCount))
+  }, [pageCount])
+
   const mapHeader = (
     <>
       <div className="relative rg-holo-card rounded-[20px] overflow-hidden">
@@ -103,9 +115,12 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
   )
 
   const map = (
-      <div className={`relative overflow-hidden rounded-[20px] border border-[var(--rg-border)] shadow-2xs ${renderLayout
-        ? `h-[clamp(24rem,65vh,40rem)] min-w-0 lg:h-[clamp(31.25rem,65vh,40rem)] ${hasMapGeometry ? 'bg-slate-900' : 'bg-[var(--surface-subtle)]'}`
-        : 'h-[420px] bg-slate-900'}`}>
+      <div
+        data-testid="kpi-geometry-map"
+        className={`relative overflow-hidden rounded-[20px] border border-[var(--rg-border)] shadow-2xs ${renderLayout
+        ? `h-[clamp(24rem,62vh,36rem)] min-w-0 lg:h-[clamp(28rem,62vh,36rem)] ${hasMapGeometry ? 'bg-slate-900' : 'bg-[var(--surface-subtle)]'}`
+        : 'h-[420px] bg-slate-900'}`}
+      >
         <div ref={mapContainerRef} className={`w-full h-full ${hasMapGeometry ? '' : 'invisible'}`} />
 
         {!hasMapGeometry && (
@@ -184,42 +199,119 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
   ))
 
   const segmentTable = renderLayout ? (
-    <section aria-label="Danh sách phân đoạn kỹ thuật" className="rg-holo-card min-w-0 rounded-[20px]">
-      <h3 className="shrink-0 border-b border-[var(--border)] px-4 py-3 text-sm font-semibold">
+    <section
+      aria-label="Danh sách phân đoạn kỹ thuật"
+      data-testid="kpi-technical-segments-panel"
+      className="rg-holo-card flex h-full min-h-0 min-w-0 flex-col rounded-[20px]"
+    >
+      <h3 className="shrink-0 border-b border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--foreground)]">
         Danh sách phân đoạn kỹ thuật{!loading && !error && ` (${segments.length})`}
       </h3>
-      <div>
-        {loading ? <div className="p-4" role="status"><SkeletonLayout variant="table" /></div>
-          : error ? <p className="p-4 text-sm text-[var(--danger)]">Không tải được phân đoạn.</p>
-          : !segments.length ? <div className="p-4"><EmptyState title="Chưa có phân đoạn đã công bố trong phạm vi này." icon="inbox" /></div>
-          : <ol className="divide-y divide-[var(--border-subtle)]">
-            {segments.map((segment, index) => (
-              <li key={segment.id} className={`flex items-center gap-3 px-4 py-3 ${activeSegmentId === segment.id ? 'bg-[var(--accent-subtle)]' : ''}`}>
-                <span className="shrink-0 font-semibold tabular-nums text-[var(--foreground)]" aria-label={`STT ${index + 1}`}>{index + 1}</span>
-                <dl className="min-w-0 flex-1 space-y-1 text-xs tabular-nums text-[var(--text-secondary)]">
-                  <div className="break-words"><dt className="inline">Lý trình </dt><dd className="inline font-medium">{segment.chainage_display}</dd></div>
-                  <div className="break-words"><dt className="inline">Chiều dài </dt><dd className="inline">{formatQuantity(segment.length ?? (segment.end_km_num - segment.start_km_num) * 1000)} m</dd></div>
-                </dl>
-                <ArcButton type="button" size="sm" variant={activeSegmentId === segment.id ? 'primary' : 'secondary'}
-                  className="shrink-0" disabled={segment.coordinates.length < 2} onClick={() => onFocusSegment(segment)}
-                  aria-pressed={activeSegmentId === segment.id} aria-label={`Xem đoạn ${index + 1}`} title="Định vị phân đoạn">
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">my_location</span>
-                </ArcButton>
-              </li>
-            ))}
-          </ol>}
+      <div className="flex flex-1 min-h-0 flex-col">
+        {loading ? (
+          <div className="p-4" role="status"><SkeletonLayout variant="table" /></div>
+        ) : error ? (
+          <p className="p-4 text-sm text-[var(--danger)]">Không tải được phân đoạn.</p>
+        ) : !segments.length ? (
+          <div className="flex flex-1 items-center justify-center p-4">
+            <EmptyState title="Chưa có phân đoạn đã công bố trong phạm vi này." icon="inbox" />
+          </div>
+        ) : (
+          <ol className="divide-y divide-[var(--border-subtle)]" data-testid="kpi-technical-segments-list">
+            {visibleSegments.map((segment, localIdx) => {
+              const globalIndex = pageStartIdx + localIdx
+              const isSelected = activeSegmentId === segment.id
+              return (
+                <li
+                  key={segment.id}
+                  data-testid="kpi-technical-segment-row"
+                  data-segment-id={segment.id}
+                  className={`flex items-center gap-3 px-4 py-2.5 transition-colors ${isSelected ? 'bg-[var(--selected-bg)]' : ''}`}
+                >
+                  <span
+                    className="w-6 shrink-0 text-right font-mono text-xs font-semibold tabular-nums text-[var(--foreground)]"
+                    aria-label={`STT ${globalIndex + 1}`}
+                  >
+                    {globalIndex + 1}
+                  </span>
+                  <dl className="min-w-0 flex-1 space-y-0.5 text-xs tabular-nums text-[var(--text-secondary)]">
+                    <div className="truncate">
+                      <dt className="inline">Lý trình </dt>
+                      <dd className="inline font-mono font-medium text-[var(--foreground)]">{segment.chainage_display}</dd>
+                    </div>
+                    <div className="truncate">
+                      <dt className="inline">Chiều dài </dt>
+                      <dd className="inline font-mono">{formatQuantity(segment.length ?? (segment.end_km_num - segment.start_km_num) * 1000)} m</dd>
+                    </div>
+                  </dl>
+                  <ArcButton
+                    type="button"
+                    size="sm"
+                    variant={isSelected ? 'primary' : 'secondary'}
+                    className="shrink-0"
+                    disabled={segment.coordinates.length < 2}
+                    onClick={() => onFocusSegment(segment)}
+                    aria-pressed={isSelected}
+                    aria-label={`Xem đoạn ${globalIndex + 1}`}
+                    title="Định vị phân đoạn"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">my_location</span>
+                  </ArcButton>
+                </li>
+              )
+            })}
+          </ol>
+        )}
       </div>
+      {!loading && !error && segments.length > 0 && (
+        <footer
+          data-testid="kpi-segments-pagination"
+          className="mt-auto shrink-0 border-t border-[var(--border)] px-4 py-2.5 text-xs"
+        >
+          {pageCount > 1 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="tabular-nums text-[var(--text-secondary)]">
+                {pageStartIdx + 1}–{Math.min(pageStartIdx + KPI_SEGMENTS_PAGE_SIZE, segments.length)} / {segments.length}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="kpi-segments-prev-btn"
+                  disabled={safePage === 1}
+                  onClick={() => setSegmentPage((p) => Math.max(1, p - 1))}
+                  className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-1 font-medium text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  Trang trước
+                </button>
+                <span data-testid="kpi-segments-page-indicator" className="tabular-nums font-medium text-[var(--text-secondary)]">
+                  Trang {safePage}/{pageCount}
+                </span>
+                <button
+                  type="button"
+                  data-testid="kpi-segments-next-btn"
+                  disabled={safePage === pageCount}
+                  onClick={() => setSegmentPage((p) => Math.min(pageCount, p + 1))}
+                  className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-1 font-medium text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  Trang sau
+                </button>
+              </div>
+            </div>
+          ) : (
+            <span className="tabular-nums text-[var(--text-secondary)]">
+              Hiển thị {segments.length}/{segments.length} phân đoạn
+            </span>
+          )}
+        </footer>
+      )}
     </section>
   ) : (
       <div className="rg-holo-card min-w-0 rounded-[20px] overflow-hidden flex flex-col">
-        <div className="p-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] text-orange-400">segment</span>
-            <h3 className="font-sansation font-bold text-sm">
-              Danh sách phân đoạn kỹ thuật {loading ? '' : `(${segments.length})`}
-            </h3>
-          </div>
-          <span className="text-xs opacity-70">
+        <div className="p-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-sansation font-bold text-sm text-[var(--foreground)]">
+            Danh sách phân đoạn kỹ thuật {loading ? '' : `(${segments.length})`}
+          </h3>
+          <span className="text-xs text-[var(--text-secondary)]">
             Số liệu lý trình từ gói hình học công bố
           </span>
         </div>
