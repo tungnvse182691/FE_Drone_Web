@@ -24,7 +24,8 @@ import {
   ForcePasswordRoute,
 } from './components/layout/ProtectedRoute'
 
-// Auth Pages
+// Public Landing & Auth Pages
+import { LandingPage } from './pages/LandingPage'
 import { Login } from './pages/(auth)/Login'
 const ForceChangePassword = lazy(() => import('./pages/(auth)/ForceChangePassword').then(module => ({ default: module.ForceChangePassword })))
 const AcceptInvitation = lazy(() => import('./pages/(auth)/AcceptInvitation').then(module => ({ default: module.AcceptInvitation })))
@@ -230,8 +231,9 @@ const router = createBrowserRouter(createRoutesFromElements(
       </Route>
     </Route>
 
-    {/* Default route */}
-    <Route path="/" element={<OfficeRedirect destination="dashboard" />} />
+    {/* Public Landing Page at root */}
+    <Route path="/" element={<LandingPage />} />
+    <Route path="/landing" element={<LandingPage />} />
 
     {/* Top-level Notifications route */}
     <Route path="/notifications" element={<OfficeRedirect destination="notifications" />} />
