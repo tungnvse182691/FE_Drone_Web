@@ -30,6 +30,12 @@ test('P0 regression: FastTrackHeader does not duplicate PolicySection action but
   assert.doesNotMatch(headerSrc, /Điều chỉnh chính sách/)
   assert.match(policySrc, /data-testid="fasttrack-policy-section"/)
   assert.match(policySrc, /policyReadStatus === 'loading'[\s\S]*Đang tải thông tin độ phủ/)
-  assert.match(policySrc, /Chọn phạm vi nghĩa vụ để xem hiệu lực/)
+  // Scope dropdown binds to selected scope and suppresses status icon when multi-scope has no selection
+  assert.match(policySrc, /data-testid="fasttrack-scope-select"[\s\S]*value=\{roadCoverage\.scopeObligationId\}/)
+  assert.match(policySrc, /if \(hasScopes && !roadCoverage\.scopeObligationId\) return null/)
+  // SUP confirmation icon distinguishes valid confirmation, expiry, and unapproved states
+  assert.match(policySrc, /rawState === 'CONFIRMED' && roadCoverage\.status === 'CONFIRMED'[\s\S]*Đã xác nhận và còn hiệu lực/)
+  assert.match(policySrc, /rawState === 'OUTSIDE_PERIOD' \|\| rawState === 'EXPIRED'[\s\S]*Xác nhận đã hết hiệu lực/)
+  assert.match(policySrc, /rawState === 'UNCONFIRMED' \|\| roadCoverage\.status === 'PENDING'[\s\S]*Chưa được SUP phê duyệt/)
   assert.match(hookSrc, /if\(!selectedProjectId\)\{setPolicyRead\(\{project:'',epoch,status:'ready'\}\)/)
 })
