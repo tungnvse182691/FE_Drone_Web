@@ -189,9 +189,9 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2.5">
       {canEdit && widthEdit && (
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <div role="group" aria-label="Phương thức chỉnh bề rộng" className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-1">
             {([{ id: 'map', label: 'Chỉnh trên bản đồ' }, { id: 'manual', label: 'Nhập thủ công' }] as const).map(({ id, label }) => (
               <button key={id} type="button" data-testid={id === 'map' ? 'sidebar-interactive-width-btn' : undefined}
@@ -204,7 +204,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
           </div>
 
           {widthEdit.active && (
-            <div data-testid="interactive-width-panel" className="space-y-2">
+            <div data-testid="interactive-width-panel" className="space-y-1.5">
               {widthEdit.method === 'map' ? (
                 <div className="space-y-1 text-xs">
                   <p className="text-[var(--text-secondary)]">
@@ -257,7 +257,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
         </div>
       )}
       {/* Khối thông số bề rộng khảo sát & bề rộng mặc định mặt đường */}
-      <div className="bg-[var(--surface-raised)] p-3 rounded-xl border border-[var(--border)] flex flex-col gap-2.5">
+      <div className="bg-[var(--surface-raised)] p-2.5 rounded-xl border border-[var(--border)] flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-bold text-[var(--foreground)]">Hồ sơ bề rộng</h3>
           <div className="flex items-center gap-1.5">
@@ -356,6 +356,11 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
         {defaultWidthError && (
           <p role="alert" data-testid="default-road-width-error" className="text-[11px] font-medium text-[var(--danger)]">
             {defaultWidthError}
+          </p>
+        )}
+        {widthEdit?.statusMessage && !defaultWidthError && !surveyWidthError && (
+          <p role="status" data-testid="width-edit-status" className="text-[11px] font-medium text-[var(--success)]">
+            {widthEdit.statusMessage}
           </p>
         )}
 

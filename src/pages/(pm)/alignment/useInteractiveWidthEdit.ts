@@ -154,6 +154,7 @@ export function useInteractiveWidthEdit({
   const [previewWidthMeters, setPreviewWidthMeters] = useState<number>(6)
   const [unit, setUnit] = useState<WidthRangeUnit>('m')
   const [validationError, setValidationError] = useState<string>('')
+  const [statusMessage, setStatusMessage] = useState<string>('')
   const [selectedIntervalIndices, setSelectedIntervalIndices] = useState<number[]>([])
   const [activeIntervalIndex, setActiveIntervalIndex] = useState<number | null>(null)
   const [undoStack, setUndoStack] = useState<WidthInterval[][]>([])
@@ -274,6 +275,7 @@ export function useInteractiveWidthEdit({
     setActiveIntervalIndex(null)
     setPreviewWidthMeters(defaultW)
     setValidationError('')
+    setStatusMessage('')
   }, [canEditWidth, coords.length, totalLengthMeters, currentIntervals, surveyWidthMeters, showToast])
 
   const exitWidthEdit = useCallback(() => {
@@ -284,6 +286,7 @@ export function useInteractiveWidthEdit({
     setActiveIntervalIndex(null)
     setConfirmExitOpen(false)
     setValidationError('')
+    setStatusMessage('')
     cleanupMapArtifacts()
   }, [cleanupMapArtifacts])
 
@@ -427,7 +430,7 @@ export function useInteractiveWidthEdit({
     setConfirmExitOpen(false)
     setValidationError('')
     cleanupMapArtifacts()
-    showToast(`Đã áp dụng bề rộng ${formatQuantity(previewWidthMeters)} m — có thể chấm tiếp khoảng kế tiếp.`)
+    setStatusMessage(`Đã áp dụng bề rộng ${formatQuantity(previewWidthMeters)} m.`)
     return true
   }, [
     canEditWidth,
@@ -441,7 +444,6 @@ export function useInteractiveWidthEdit({
     pushUndoSnapshot,
     onApplyWidthProfile,
     cleanupMapArtifacts,
-    showToast,
   ])
 
   const confirmApplyAndFinish = useCallback(() => {
@@ -455,8 +457,8 @@ export function useInteractiveWidthEdit({
     setUndoStack((prev) => prev.slice(0, -1))
     onApplyWidthProfile(previous, formatWidthProfileText(previous))
     setValidationError('')
-    showToast('Đã hoàn tác thao tác chỉnh bề rộng gần nhất.')
-  }, [canEditWidth, undoStack, onApplyWidthProfile, showToast])
+    setStatusMessage('Đã hoàn tác thao tác gần nhất.')
+  }, [canEditWidth, undoStack, onApplyWidthProfile])
 
   /** Unified validation & update for a single interval edited from Sidebar */
   const updateSingleIntervalWidth = useCallback(
@@ -498,10 +500,10 @@ export function useInteractiveWidthEdit({
       if (!result.ok) return { ok: false, error: result.error }
       pushUndoSnapshot(currentIntervals)
       onApplyWidthProfile(result.intervals, formatWidthProfileText(result.intervals))
-      showToast(`Đã áp dụng bề rộng toàn tuyến ${formatQuantity(rawWidth)} m.`)
+      setStatusMessage(`Đã áp dụng toàn tuyến ${formatQuantity(rawWidth)} m.`)
       return { ok: true }
     },
-    [canEditWidth, currentIntervals, totalLengthMeters, surveyWidthMeters, pushUndoSnapshot, onApplyWidthProfile, showToast],
+    [canEditWidth, currentIntervals, totalLengthMeters, surveyWidthMeters, pushUndoSnapshot, onApplyWidthProfile],
   )
 
   const toggleIntervalSelection = useCallback(
@@ -532,7 +534,7 @@ export function useInteractiveWidthEdit({
       pushUndoSnapshot(currentIntervals)
       onApplyWidthProfile(result.intervals, formatWidthProfileText(result.intervals))
       setSelectedIntervalIndices([])
-      showToast(`Đã áp dụng bề rộng ${formatQuantity(rawWidth)} m cho ${selectedIntervalIndices.length} khoảng đã chọn.`)
+      setStatusMessage(`Đã áp dụng ${formatQuantity(rawWidth)} m cho ${selectedIntervalIndices.length} khoảng.`)
       return { ok: true }
     },
     [
@@ -543,7 +545,6 @@ export function useInteractiveWidthEdit({
       surveyWidthMeters,
       pushUndoSnapshot,
       onApplyWidthProfile,
-      showToast,
     ],
   )
 
@@ -911,6 +912,7 @@ export function useInteractiveWidthEdit({
     unit,
     setUnit,
     validationError,
+    statusMessage,
     currentIntervals,
     selectedIntervalIndices,
     activeIntervalIndex,

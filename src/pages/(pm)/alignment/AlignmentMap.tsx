@@ -122,13 +122,17 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         }
         right={
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex min-w-0 items-center gap-1.5 text-xs tabular-nums">
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-emerald-500" />
-              <span className="truncate text-[var(--text-secondary)]">
-                {Number.isFinite(cursorPos.lat) && Number.isFinite(cursorPos.lng) ? `${cursorPos.lat}° N, ${cursorPos.lng}° E` : 'Chưa có vị trí con trỏ'}
-              </span>
-              <span className="shrink-0 font-semibold">{cursorPos.station}</span>
-            </div>
+            {Number.isFinite(cursorPos.lat) && Number.isFinite(cursorPos.lng) && (
+              <div className="flex min-w-0 items-center gap-1.5 font-mono text-xs tabular-nums">
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[var(--success)]" />
+                <span className="truncate text-[var(--text-secondary)]">
+                  {cursorPos.lat}° N, {cursorPos.lng}° E
+                </span>
+                {cursorPos.station && !/^Chưa/i.test(cursorPos.station.trim()) && (
+                  <span className="shrink-0 font-semibold text-[var(--foreground)]">{cursorPos.station}</span>
+                )}
+              </div>
+            )}
             {onToggleInspector && (
               <MapToolButton onClick={onToggleInspector} aria-expanded={inspectorOpen}
                 title={inspectorOpen ? 'Ẩn bảng điều khiển' : 'Hiện bảng điều khiển'}
@@ -235,7 +239,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         {/* MAP FLOATING BOTTOM OVERLAYS (Collapsed by default so map canvas stays unobstructed) */}
         <div className="relative z-30 px-3 pt-3 pb-7 flex flex-col md:flex-row items-end justify-between gap-3 pointer-events-none">
             {/* Bottom Left: Engineering Cross-Section */}
-            <div className={`pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_62%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-md flex flex-col gap-2 border border-[color-mix(in_oklab,var(--border)_72%,transparent)] text-xs transition-all ${isCrossSectionMinimized ? 'w-auto max-w-xs' : 'max-w-sm md:max-w-md w-full'}`}>
+            <div className={`pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_62%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-md flex flex-col gap-2 border border-[var(--border)] text-xs transition-all ${isCrossSectionMinimized ? 'w-auto max-w-xs' : 'max-w-sm md:max-w-md w-full'}`}>
               {(() => {
                 const isAll = selectedSegmentId === 'ALL' || !selectedSegmentId
                 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0

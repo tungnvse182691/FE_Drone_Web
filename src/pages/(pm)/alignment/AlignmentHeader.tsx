@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react'
-import { Lock, Send, Trash2, Upload, Verified, AlertCircle } from 'lucide-react'
+import { Lock, Send, Trash2, Upload, Verified } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { AppDialog } from '../../../components/ui/OverlayKit'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
@@ -42,10 +42,10 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   alignmentActions,
   segmentActions,
   recoveryActions,
-  notices = [],
+  notices: _notices = [],
   submitBlocker,
   serverDraftStatus,
-  loading = false,
+  loading: _loading = false,
   commandBusy = false,
   saveDisabledReason = '',
   confirmDisabledReason = 'Chưa đọc điều kiện xác nhận.',
@@ -69,14 +69,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
     totalProjectLengthKm !== undefined ? totalProjectLengthKm : importedLengthKm
   const showMainlineLength =
     displayRouteDistance(displayTotalKm) !== displayRouteDistance(importedLengthKm)
-
-  const uniqueNotices = [...new Set(
-    [
-      loading ? 'Đang tải hồ sơ tuyến...' : '',
-      isSupervisor && confirmDisabledReason && alignmentStatus !== 'CONFIRMED' ? confirmDisabledReason : '',
-      ...notices,
-    ].filter((n): n is string => Boolean(n && typeof n === 'string' && n.trim())),
-  )]
 
   return (
     <section className="rg-holo-surface px-3 py-2 flex flex-col gap-1.5">
@@ -235,17 +227,10 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         </div>
       </div>
 
-      {submitBlocker && <p id={submitBlocker.id} role="status" className="text-xs text-[var(--text-secondary)]">{submitBlocker.message}</p>}
-
-      {uniqueNotices.length > 0 && (
-        <ul className="space-y-1 text-xs text-[var(--text-secondary)]" role="status">
-          {uniqueNotices.map(notice => (
-            <li key={notice} className="flex items-start gap-1.5">
-              <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--accent-ink)]" />
-              <span className="min-w-0 break-words">{notice}</span>
-            </li>
-          ))}
-        </ul>
+      {submitBlocker && (
+        <span id={submitBlocker.id} className="sr-only">
+          {submitBlocker.message}
+        </span>
       )}
       <AppDialog open={discardOpen && !!onDiscardImport} onOpenChange={setDiscardOpen} title="Bỏ thay đổi tim tuyến?" size="sm"
         footer={<>
