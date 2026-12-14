@@ -1,11 +1,11 @@
 import { useFastTrackPeople } from './useFastTrackPeople'
-import { fastTrackTime, fastTrackTrialLabel, fastTrackPolicyVersion } from './defectPresentation'
+import { fastTrackTime, fastTrackTrialLabel } from './defectPresentation'
 import { fastTrackTypeName } from './defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React, { useState } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { BadgeCheck, Clock, History, Info, ListChecks, SlidersHorizontal } from 'lucide-react'
+import { BadgeCheck, CircleCheck, Clock, History, Info, ListChecks, SlidersHorizontal, TriangleAlert, XCircle } from 'lucide-react'
 import { policyRuleRange, policyRuleText, policyRuleSupported, policyRuleHasBounds } from '../../../api/services/fastTrackPolicyRules'
 import type { PolicyThresholdConfig, PolicyHistoryItem, RoadCoverageFact, AuditLogItem } from './types'
 
@@ -53,32 +53,104 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
     : 'Chưa có chính sách.'
   const totalLogs = auditLogs.length + policyHistory.length
 
+  const coverageIndicator = (() => {
+    if (!roadCoverage) return null
+    const hasScopes = Boolean(roadCoverage.scopes?.length)
+    if (hasScopes && !roadCoverage.scopeObligationId) return null
+    const rawState = (roadCoverage.coverageStatus || '').toUpperCase()
+    if (rawState === 'CONFIRMED' && roadCoverage.status === 'CONFIRMED') {
+      return {
+        kind: 'confirmed' as const,
+        label: 'Đã xác nhận và còn hiệu lực',
+        className: 'text-[var(--success)]',
+        Icon: CircleCheck,
+      }
+    }
+    if (rawState === 'OUTSIDE_PERIOD' || rawState === 'EXPIRED') {
+      return {
+        kind: 'expired' as const,
+        label: 'Xác nhận đã hết hiệu lực',
+        className: 'text-[var(--warning)]',
+        Icon: TriangleAlert,
+      }
+    }
+    if (rawState === 'REJECTED') {
+      return {
+        kind: 'rejected' as const,
+        label: 'Phạm vi đã bị SUP từ chối',
+        className: 'text-[var(--danger)]',
+        Icon: XCircle,
+      }
+    }
+    if (rawState === 'UNCONFIRMED' || roadCoverage.status === 'PENDING') {
+      return {
+        kind: 'unapproved' as const,
+        label: 'Chưa được SUP phê duyệt',
+        className: 'text-[var(--warning)]',
+        Icon: TriangleAlert,
+      }
+    }
+    return null
+  })()
+
   return (
     <>
-      <div className="rg-holo-card rounded-2xl p-5 sm:p-6 space-y-5" data-testid="fasttrack-policy-section">
-        {/* 1. HEADER SECTION: THÔNG TIN QUY CHUẨN KỸ THUẬT */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
-          <div className="flex min-w-0 items-center gap-3 flex-wrap">
-            <h2 className="text-base sm:text-lg font-bold text-[var(--foreground)] tracking-tight">
+      <div className="rg-holo-card rounded-2xl p-5 sm:p-6 space-y-4" data-testid="fasttrack-policy-section">
+        {/* 1. HEADER SECTION: TIÊU ĐỀ + DROPDOWN PHẠM VI + ICON TRẠNG THÁI SUP + TOOLBAR CÙNG HÀNG */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[var(--border-subtle)]">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+            <h2 className="shrink-0 text-base sm:text-lg font-bold text-[var(--foreground)] tracking-tight">
               Chính sách xử lý nhanh
             </h2>
-            {currentPolicy ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap shrink-0">
-                {fastTrackPolicyVersion(currentPolicy.version)} ({currentPolicy.status === 'DRAFT' ? 'DỰ THẢO' : currentPolicy.status === 'REVOKED' ? 'ĐÃ THU HỒI' : 'ĐÃ XUẤT BẢN'})
-              </span>
-            ) : null}
             {roadCoverage && onSelectCoverageScope && roadCoverage.scopes?.length ? (
-              <select aria-label="Phạm vi độ phủ đang xem" value={roadCoverage.scopeObligationId} onChange={e=>onSelectCoverageScope(e.target.value)} className="min-w-0 max-w-full px-3 py-2 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-xs text-[var(--foreground)]">
-                <option value="">Chọn phạm vi</option>
-                {roadCoverage.scopes.map((scope, index) => <option key={scope.obligationId} value={scope.obligationId}>Phạm vi {index + 1}: {scope.from}–{scope.to} m · lệch {scope.offsetFrom}–{scope.offsetTo} m{roadCoverage.scopeModeLabels?.[scope.obligationId] ? ` · ${roadCoverage.scopeModeLabels[scope.obligationId]}` : ''}</option>)}
-              </select>
+              <div className="flex min-w-0 items-center gap-1.5 max-w-full">
+                <select
+                  aria-label="Phạm vi độ phủ đang xem"
+                  data-testid="fasttrack-scope-select"
+                  value={roadCoverage.scopeObligationId}
+                  onChange={e => onSelectCoverageScope(e.target.value)}
+                  className="h-8 min-w-0 max-w-full rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 text-xs font-medium text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+                >
+                  <option value="">Chọn phạm vi</option>
+                  {roadCoverage.scopes.map((scope, index) => (
+                    <option key={scope.obligationId} value={scope.obligationId}>
+                      Phạm vi {index + 1}: {scope.from}–{scope.to} m · lệch {scope.offsetFrom}–{scope.offsetTo} m{roadCoverage.scopeModeLabels?.[scope.obligationId] ? ` · ${roadCoverage.scopeModeLabels[scope.obligationId]}` : ''}
+                    </option>
+                  ))}
+                </select>
+                {coverageIndicator && (
+                  <span
+                    role="img"
+                    tabIndex={0}
+                    data-testid="fasttrack-coverage-status-icon"
+                    data-status={coverageIndicator.kind}
+                    title={coverageIndicator.label}
+                    aria-label={coverageIndicator.label}
+                    className={`inline-flex shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${coverageIndicator.className}`}
+                  >
+                    <coverageIndicator.Icon aria-hidden="true" size={16} />
+                  </span>
+                )}
+              </div>
+            ) : coverageIndicator ? (
+              <span
+                role="img"
+                tabIndex={0}
+                data-testid="fasttrack-coverage-status-icon"
+                data-status={coverageIndicator.kind}
+                title={coverageIndicator.label}
+                aria-label={coverageIndicator.label}
+                className={`inline-flex shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${coverageIndicator.className}`}
+              >
+                <coverageIndicator.Icon aria-hidden="true" size={16} />
+              </span>
             ) : null}
           </div>
 
-          {/* Nút hành động trên Header */}
-          <div className="flex items-center gap-2 flex-wrap self-start md:self-center">
+          {/* Nút hành động trên Header — cùng hàng khi đủ diện tích */}
+          <div className="flex shrink-0 flex-wrap items-center gap-2" data-testid="fasttrack-policy-toolbar">
             {isSupervisor && roadCoverage && roadCoverage.status !== 'CONFIRMED' && onOpenRoadCoverageModal && (
-              <button onClick={onOpenRoadCoverageModal} type="button" className="inline-flex items-center gap-1.5 px-3.5 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg shadow-2xs shrink-0 cursor-pointer transition-colors">
+              <button onClick={onOpenRoadCoverageModal} type="button" className="inline-flex h-8 items-center gap-1.5 px-3 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg shadow-2xs whitespace-nowrap shrink-0 cursor-pointer transition-colors">
                 <BadgeCheck aria-hidden size={14} />
                 <span>Phê duyệt độ phủ tuyến</span>
               </button>
@@ -87,7 +159,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
               <button
                 onClick={onOpenPolicyModal}
                 type="button"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-xl shadow-2xs cursor-pointer transition-colors"
+                className="inline-flex h-8 items-center gap-1.5 px-3 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg shadow-2xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 title="Chỉnh sửa hoặc lập dự thảo quy chuẩn kỹ thuật xử lý nhanh mới"
               >
                 <SlidersHorizontal aria-hidden size={14} />
@@ -95,82 +167,68 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
               </button>
             )}
 
-            {/* GỘP DUY NHẤT 1 NÚT: NHẬT KÝ & LỊCH SỬ THAY ĐỔI */}
             <button
               onClick={() => setIsActivityModalOpen(true)}
               type="button"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] text-xs font-medium rounded-xl border border-[var(--border)] cursor-pointer transition-colors shadow-2xs"
+              className="inline-flex h-8 items-center gap-1.5 px-3 bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] text-xs font-medium rounded-lg border border-[var(--border)] whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-2xs"
               title="Xem nhật ký xác nhận độ phủ và lịch sử chính sách của dự án"
             >
-              <History aria-hidden size={15} className="text-[var(--accent-ink)]" />
+              <History aria-hidden size={14} className="text-[var(--accent-ink)]" />
               <span>Nhật ký &amp; Lịch sử ({totalLogs})</span>
             </button>
           </div>
         </div>
 
-        {roadCoverage ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--border-subtle)] pb-3 text-xs text-[var(--text-secondary)]">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--foreground)]">
-              {roadCoverage.status === 'CONFIRMED' ? <BadgeCheck aria-hidden size={14} /> : <Clock aria-hidden size={14} />}
-              {roadCoverage.coverageMessage || 'Chưa có kết quả xác nhận theo phạm vi'}
-            </span>
-            <span>Căn cứ pháp lý: <strong className="text-[var(--foreground)]">{roadCoverage.sourceId ? (roadCoverage.sourceKind === 'WARRANTY' ? 'Hợp đồng bảo hành' : 'Bảo dưỡng thường xuyên') : 'Chưa có căn cứ đã xác nhận'}</strong></span>
-            {roadCoverage.documentNo?.trim() && <span>Số hiệu văn bản: <strong className="font-mono text-[var(--foreground)]">{roadCoverage.documentNo}</strong></span>}
-            <span>Hiệu lực áp dụng: <strong className="text-[var(--foreground)]">{!roadCoverage.applicableFromUtc || roadCoverage.applicableFromUtc === '—' ? (roadCoverage.scopes && roadCoverage.scopes.length > 1 && !roadCoverage.scopeObligationId ? 'Chọn phạm vi nghĩa vụ để xem hiệu lực' : 'Chưa xác lập ngày') : `${fastTrackTime(roadCoverage.applicableFromUtc)} → ${fastTrackTime(roadCoverage.applicableToUtc)}`}</strong></span>
-            {(roadCoverage.confirmedBy || roadCoverage.confirmedAt) && <span>Người phê duyệt: <strong className="text-[var(--foreground)]">{roadCoverage.confirmedByDisplay?.trim() || 'Chưa có thông tin người thực hiện'}</strong>{roadCoverage.confirmedAt && ` (${fastTrackTime(roadCoverage.confirmedAt)})`}</span>}
-          </div>
-        ) : policyReadStatus === 'loading' ? (
+        {!roadCoverage && policyReadStatus === 'loading' ? (
           <div className="text-xs text-[var(--text-muted)]" role="status">Đang tải thông tin độ phủ tuyến đường bảo hành…</div>
-        ) : policyReadStatus === 'ready' ? (
-          <div className="text-xs text-[var(--text-secondary)]">Chưa có thông tin độ phủ tuyến đường bảo hành cho dự án này.</div>
-        ) : policyReadStatus === 'error' ? (
+        ) : !roadCoverage && policyReadStatus === 'error' ? (
           <div className="text-xs text-[var(--text-secondary)]" role="status">Không tải được thông tin độ phủ tuyến đường bảo hành.</div>
         ) : null}
 
-        {/* 2. GRID CHỈ SỐ NGƯỠNG KỸ THUẬT (CHUẨN 100% TIẾNG VIỆT & SPEC 17_10) */}
+        {/* 2. GRID CHỈ SỐ NGƯỠNG KỸ THUẬT */}
         {currentPolicy ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
             {/* Cột 1: Diện tích tối đa */}
-            <div className="bg-slate-50/70 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-1">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+            <div className="bg-[var(--surface-subtle)] p-3 sm:p-4 rounded-xl border border-[var(--border)] space-y-1">
+              <span className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block">
                 Diện tích mặt đường tối đa
               </span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-xl sm:text-2xl font-black text-brand-dark">
+                <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-[var(--foreground)]">
                   {policyRuleRange(areaRule)}
                 </span>
-                <span className="text-xs font-bold text-slate-500">{policyRuleHasBounds(areaRule) ? areaRule.unit : ''}</span>
+                <span className="text-xs font-bold text-[var(--text-secondary)]">{policyRuleHasBounds(areaRule) ? areaRule.unit : ''}</span>
               </div>
-              {areaRule && !policyRuleSupported(areaRule) ? <p className="text-[10px] text-slate-500">Đơn vị đang lưu không khớp số đo diện tích (m²).</p>
-                : !policyRuleHasBounds(areaRule) && <p className="text-[10px] text-slate-500">Chưa cấu hình quy tắc diện tích.</p>}
+              {areaRule && !policyRuleSupported(areaRule) ? <p className="text-[10px] text-[var(--text-muted)]">Đơn vị đang lưu không khớp số đo diện tích (m²).</p>
+                : !policyRuleHasBounds(areaRule) && <p className="text-[10px] text-[var(--text-muted)]">Chưa cấu hình quy tắc diện tích.</p>}
             </div>
 
             {/* Cột 2: Độ sâu tối đa */}
-            <div className="bg-slate-50/70 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-1">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+            <div className="bg-[var(--surface-subtle)] p-3 sm:p-4 rounded-xl border border-[var(--border)] space-y-1">
+              <span className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block">
                 Độ sâu hư hỏng tối đa
               </span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-xl sm:text-2xl font-black text-brand-dark">
+                <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-[var(--foreground)]">
                   {policyRuleRange(depthRule)}
                 </span>
-                <span className="text-xs font-bold text-slate-500">{policyRuleHasBounds(depthRule) ? depthRule.unit : ''}</span>
+                <span className="text-xs font-bold text-[var(--text-secondary)]">{policyRuleHasBounds(depthRule) ? depthRule.unit : ''}</span>
               </div>
-              {depthRule && !policyRuleSupported(depthRule) ? <p className="text-[10px] text-slate-500">Đơn vị đang lưu không khớp số đo độ dài. Cần kiểm tra lại đơn vị.</p>
-                : !policyRuleHasBounds(depthRule) && <p className="text-[10px] text-slate-500">Chưa cấu hình quy tắc độ sâu.</p>}
+              {depthRule && !policyRuleSupported(depthRule) ? <p className="text-[10px] text-[var(--text-muted)]">Đơn vị đang lưu không khớp số đo độ dài. Cần kiểm tra lại đơn vị.</p>
+                : !policyRuleHasBounds(depthRule) && <p className="text-[10px] text-[var(--text-muted)]">Chưa cấu hình quy tắc độ sâu.</p>}
             </div>
 
             {/* Cột 3: Loại hư hỏng áp dụng & Điều kiện dừng */}
-            <div className="bg-slate-50/70 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-1">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+            <div className="bg-[var(--surface-subtle)] p-3 sm:p-4 rounded-xl border border-[var(--border)] space-y-1">
+              <span className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block">
                 Hư hỏng áp dụng
               </span>
               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                <span className="px-2 py-0.5 bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold rounded">
+                <span className="px-2 py-0.5 bg-[var(--info-subtle)] text-[var(--info)] border border-[var(--info-border)] text-xs font-bold rounded">
                   {fastTrackTypeName(currentPolicy.defectTypeCode, typeNames)}
                 </span>
               </div>
-              {!!currentPolicy.stopConditions?.length && <p className="text-[10px] text-slate-500">
+              {!!currentPolicy.stopConditions?.length && <p className="text-[10px] text-[var(--text-muted)]">
                 Điều kiện dừng: {currentPolicy.stopConditions.map(formatStopConditionVi).join(', ')}
               </p>}
             </div>
@@ -224,6 +282,38 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
           {/* NỘI DUNG TAB 1: NHẬT KÝ THAO TÁC (AUDIT TRAIL) */}
           {activeTab === 'audit' && (
             <div className="space-y-3">
+              {roadCoverage && (
+                <dl className="grid grid-cols-1 gap-x-4 gap-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 text-xs sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[var(--text-secondary)]">Trạng thái xác nhận phạm vi</dt>
+                    <dd className="mt-0.5 font-semibold text-[var(--foreground)]">{roadCoverage.coverageMessage || 'Chưa có kết quả xác nhận theo phạm vi'}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[var(--text-secondary)]">Căn cứ pháp lý</dt>
+                    <dd className="mt-0.5 font-semibold text-[var(--foreground)]">
+                      {roadCoverage.sourceId ? (roadCoverage.sourceKind === 'WARRANTY' ? 'Hợp đồng bảo hành' : 'Bảo dưỡng thường xuyên') : 'Chưa có căn cứ đã xác nhận'}
+                      {roadCoverage.documentNo?.trim() ? ` · ${roadCoverage.documentNo}` : ''}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[var(--text-secondary)]">Hiệu lực áp dụng</dt>
+                    <dd className="mt-0.5 font-semibold text-[var(--foreground)]">
+                      {!roadCoverage.applicableFromUtc || roadCoverage.applicableFromUtc === '—'
+                        ? 'Chưa xác lập ngày'
+                        : `${fastTrackTime(roadCoverage.applicableFromUtc)} → ${fastTrackTime(roadCoverage.applicableToUtc)}`}
+                    </dd>
+                  </div>
+                  {(roadCoverage.confirmedBy || roadCoverage.confirmedAt) && (
+                    <div>
+                      <dt className="text-[var(--text-secondary)]">Người phê duyệt</dt>
+                      <dd className="mt-0.5 font-semibold text-[var(--foreground)]">
+                        {roadCoverage.confirmedByDisplay?.trim() || 'Chưa có thông tin người thực hiện'}
+                        {roadCoverage.confirmedAt ? ` (${fastTrackTime(roadCoverage.confirmedAt)})` : ''}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              )}
               {auditLogs.length > 0 ? (
                 auditLogs.map((log, idx) => (
                   <div key={idx} className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] space-y-1 text-xs">
