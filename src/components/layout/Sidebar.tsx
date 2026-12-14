@@ -157,6 +157,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ onCloseMobile }) =>
                         >
                           <NavLink
                             to={group.directPath}
+                            aria-label={group.title}
                             onPointerDown={() => handlePrefetch(group.directPath!)}
                             onMouseEnter={() => handlePrefetch(group.directPath!)}
                             onFocus={() => handlePrefetch(group.directPath!)}
@@ -166,7 +167,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({ onCloseMobile }) =>
                             }}
                           >
                             <GroupIcon className="size-4 shrink-0" />
-                            <span>{group.title}</span>
+                            <span className="truncate group-data-[collapsible=icon]:hidden">{group.title}</span>
                           </NavLink>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

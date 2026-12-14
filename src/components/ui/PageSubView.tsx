@@ -49,12 +49,14 @@ export const PageSubView: React.FC<PageSubViewProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        const activeTag = document.activeElement?.tagName
-        if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && activeTag !== 'SELECT') {
-          onBackRef.current()
-        }
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const activeTag = document.activeElement?.tagName
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return
+      // Do not close the subview if a modal dialog, alertdialog, or Radix popper owns Escape
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]')) {
+        return
       }
+      onBackRef.current()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

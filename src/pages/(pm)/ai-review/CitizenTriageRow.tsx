@@ -257,7 +257,7 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
             <button
               type="button"
               onClick={handleOpenDetail}
-              className="px-2.5 py-1 rounded-lg bg-[var(--surface-muted)] hover:bg-[var(--cta-bg)] hover:text-[var(--cta-fg)] text-[var(--foreground)] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1 rounded-lg bg-[var(--surface-muted)] hover:[background:var(--cta-bg)] hover:text-[var(--cta-fg)] text-[var(--foreground)] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
             >
               <span>{isSupervisor || item.conclusion || linkedReport || (item.report_ids?.length===1&&item.decision_recorded&&item.decision_kind==='LINK_EXISTING') ? 'Xem chi tiết' : 'Thẩm định'}</span>
               <Icon name="arrow_forward" size={13} />

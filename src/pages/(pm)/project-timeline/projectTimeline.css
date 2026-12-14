@@ -1,46 +1,37 @@
 /* ==========================================================================
-   HOÀNG HẢI PROJECT TIMELINE V2.7 — PRECISION TELEMETRY REDESIGN
-   Solar Orange / Mineral Stone Light / Obsidian Dark
+   HOÀNG HẢI LIVING PROJECT TIMELINE V3 — MINIMAL ENGINEERING UI
+   Zero neon glow, zero radar pulse, zero progress bar, container-query adaptive
    ========================================================================== */
 
 :root,
 :root[data-theme="light"] {
   --pt-wire-idle: #b8b0a7;
-  --pt-wire-done: #16a34a;
-  --pt-wire-active: #ea580c;
-  --pt-wire-blocked: #e11d48;
-  --pt-neon-done: #16a34a;
-  --pt-neon-done-glow: rgba(22, 163, 74, 0.55);
-  --pt-neon-active: #f59e0b;
-  --pt-neon-active-glow: rgba(245, 158, 11, 0.62);
-  --pt-neon-blocked: #e11d48;
-  --pt-neon-blocked-glow: rgba(225, 29, 72, 0.58);
-  --pt-neon-idle: #a8a29e;
+  --pt-wire-done: #146c35;
+  --pt-wire-active: #c27803;
+  --pt-wire-blocked: #b41538;
+  --pt-dot-done: #146c35;
+  --pt-dot-active: #d97706;
+  --pt-dot-blocked: #b41538;
+  --pt-dot-idle: #a8a29e;
 }
 
 :root[data-theme="dark"],
 .dark {
-  --pt-wire-idle: #524b47;
-  --pt-wire-done: #22c55e;
-  --pt-wire-active: #f97316;
+  --pt-wire-idle: #5a534f;
+  --pt-wire-done: #34d399;
+  --pt-wire-active: #f59e0b;
   --pt-wire-blocked: #fb7185;
-  --pt-neon-done: #4ade80;
-  --pt-neon-done-glow: rgba(74, 222, 128, 0.72);
-  --pt-neon-active: #fbbf24;
-  --pt-neon-active-glow: rgba(251, 191, 36, 0.78);
-  --pt-neon-blocked: #fb7185;
-  --pt-neon-blocked-glow: rgba(251, 113, 133, 0.75);
-  --pt-neon-idle: #78716c;
+  --pt-dot-done: #4ade80;
+  --pt-dot-active: #fbbf24;
+  --pt-dot-blocked: #fb7185;
+  --pt-dot-idle: #78716c;
 }
 
-/* ==========================================================================
-   LUMINOUS NEON STATUS BEACON DOT
-   ========================================================================== */
+/* Crisp semantic status dot (no neon glow, no decorative pulse) */
 .pt-beacon {
   display: inline-block;
   border-radius: 999px;
   flex: none;
-  position: relative;
 }
 
 .pt-beacon-sm {
@@ -49,92 +40,37 @@
 }
 
 .pt-beacon-md {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
 }
 
 .pt-beacon-done {
-  background: var(--pt-neon-done);
-  box-shadow: 0 0 7px var(--pt-neon-done-glow), 0 0 14px color-mix(in srgb, var(--pt-neon-done-glow) 55%, transparent);
+  background: var(--pt-dot-done);
 }
 
 .pt-beacon-active {
-  background: var(--pt-neon-active);
-  box-shadow: 0 0 8px var(--pt-neon-active-glow), 0 0 16px color-mix(in srgb, var(--pt-neon-active-glow) 60%, transparent);
-  animation: pt-beacon-breathe 2.2s ease-in-out infinite;
+  background: var(--pt-dot-active);
 }
 
 .pt-beacon-blocked {
-  background: var(--pt-neon-blocked);
-  box-shadow: 0 0 8px var(--pt-neon-blocked-glow), 0 0 15px color-mix(in srgb, var(--pt-neon-blocked-glow) 55%, transparent);
+  background: var(--pt-dot-blocked);
 }
 
 .pt-beacon-idle {
   background: transparent;
-  border: 1.5px solid var(--pt-neon-idle);
+  border: 1.5px solid var(--pt-dot-idle);
 }
 
 .pt-beacon-unknown {
   background: transparent;
-  border: 1.5px dashed var(--pt-neon-idle);
+  border: 1.5px dashed var(--pt-dot-idle);
 }
 
-@keyframes pt-beacon-breathe {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.16);
-    opacity: 0.82;
-  }
-}
-
-/* ==========================================================================
-   PROJECT TELEMETRY CONTEXT STRIP (Top of Timeline Page)
-   ========================================================================== */
-.pt-telemetry-strip {
-  position: relative;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow-resting);
-  padding: 16px 20px;
-  overflow: hidden;
-}
-
-.pt-telemetry-strip::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 30%, transparent) 65%, transparent 100%);
-  pointer-events: none;
-}
-
-.pt-progress-track {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--surface-muted);
-  overflow: hidden;
-}
-
-.pt-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--pt-wire-done), var(--accent));
-  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* ==========================================================================
-   MAIN TIMELINE PANEL & COMPACT ALTERNATING FLOW
-   ========================================================================== */
+/* Main timeline panel */
 .pt-panel {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 14px;
   box-shadow: var(--shadow-resting);
   overflow: hidden;
 }
@@ -145,7 +81,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 11px 20px;
+  padding: 10px 18px;
   background: var(--surface-subtle);
   border-bottom: 1px solid var(--border);
 }
@@ -153,7 +89,7 @@
 .pt-legend {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   flex-wrap: wrap;
   font-size: 12px;
   color: var(--text-secondary);
@@ -162,23 +98,20 @@
 .pt-legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   white-space: nowrap;
 }
 
 .pt-flow {
-  padding: 20px 5% 24px;
-  background:
-    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 58%),
-    radial-gradient(var(--canvas-grid, rgba(23, 19, 16, 0.045)) 0.85px, transparent 1px) 0 0 / 18px 18px;
+  padding: 18px 4% 20px;
 }
 
 .pt-step {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr);
   align-items: center;
   position: relative;
-  min-height: 88px;
+  min-height: 82px;
 }
 
 .pt-step:nth-child(odd) .pt-card {
@@ -191,33 +124,30 @@
   justify-self: start;
 }
 
-/* Precision engineering stage card (no icons inside card, clean hover like ProjectList) */
+/* Compact, light engineering card (no icon inside card, no hover arrow, no scale/glow) */
 .pt-card {
   grid-row: 1;
   background: var(--surface-raised);
   border: 1px solid var(--border);
-  border-radius: 13px;
-  box-shadow: var(--shadow-resting);
-  padding: 12px 16px;
+  border-radius: 11px;
+  padding: 11px 14px;
   width: 100%;
-  max-width: 390px;
-  min-height: 64px;
+  max-width: 360px;
+  min-height: 56px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
-  gap: 3px;
+  gap: 2px;
   position: relative;
   cursor: pointer;
   color: var(--foreground);
-  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .pt-card:hover {
   border-color: var(--accent-border);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-raised);
-  transform: translateY(-1px);
+  background: var(--hover-bg);
 }
 
 .pt-card:focus-visible {
@@ -227,16 +157,11 @@
 
 .pt-card::after {
   content: '';
-  width: 19px;
+  width: 17px;
   position: absolute;
   top: 50%;
   border-top: 1px solid var(--border);
   pointer-events: none;
-  transition: border-color 180ms ease;
-}
-
-.pt-card:hover::after {
-  border-color: var(--accent-border);
 }
 
 .pt-step:nth-child(odd) .pt-card::after {
@@ -247,65 +172,29 @@
   right: 100%;
 }
 
-.pt-step.pt-active .pt-card {
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
-}
-
 .pt-step.pt-blocked .pt-card {
   border-color: var(--danger-border);
-}
-
-.pt-card-top {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 
 .pt-card-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.16em;
   color: var(--accent-ink);
   line-height: 1.2;
 }
 
-.pt-card-title-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .pt-card-title {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.35;
   color: var(--foreground);
-  transition: color 160ms ease;
 }
 
 .pt-card:hover .pt-card-title {
-  color: var(--accent);
-}
-
-.pt-card-arrow {
-  color: var(--text-muted);
-  opacity: 0;
-  transform: translateX(-4px);
-  transition: opacity 160ms ease, transform 160ms ease, color 160ms ease;
-  flex: none;
-}
-
-.pt-card:hover .pt-card-arrow,
-.pt-card:focus-visible .pt-card-arrow {
-  opacity: 1;
-  transform: translateX(0);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .pt-card-summary {
@@ -315,9 +204,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ==========================================================================
-   CENTER RAIL & REDESIGNED ACTIVE ORBITAL NODE
-   ========================================================================== */
+/* Center rail & 34px node (no swelling, no radar pulse, no neon glow) */
 .pt-rail {
   grid-area: 1 / 2;
   align-self: stretch;
@@ -331,8 +218,8 @@
 .pt-node {
   position: relative;
   z-index: 3;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border-radius: 999px;
   display: grid;
@@ -340,13 +227,9 @@
   border: 2px solid var(--pt-wire-idle);
   background: var(--surface-raised);
   color: var(--text-secondary);
-  box-shadow: 0 0 0 4px var(--surface-raised), 0 0 0 5px var(--border);
+  box-shadow: 0 0 0 3px var(--surface-raised);
   cursor: pointer;
-  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-}
-
-.pt-node:hover {
-  transform: scale(1.06);
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .pt-node:focus-visible {
@@ -358,45 +241,18 @@
   background: var(--pt-wire-done);
   border-color: var(--pt-wire-done);
   color: #ffffff;
-  box-shadow: 0 0 0 4px var(--surface-raised), 0 0 12px color-mix(in srgb, var(--pt-neon-done-glow) 60%, transparent);
 }
 
-/* Redesigned High-Tech Active Node: Solar Core + Rotating Dashed Orbital Ring + Radar Wave */
 .pt-step.pt-active .pt-node {
-  background: linear-gradient(135deg, #f97316 0%, #fbbf24 100%);
-  border-color: #fbbf24;
-  color: #181411;
-  box-shadow:
-    0 0 0 3px var(--surface-raised),
-    0 0 14px var(--pt-neon-active-glow),
-    0 0 24px color-mix(in srgb, var(--accent) 42%, transparent);
-}
-
-.pt-step.pt-active .pt-node::before {
-  content: '';
-  position: absolute;
-  inset: -7px;
-  border-radius: 999px;
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 82%, #fbbf24);
-  animation: pt-node-orbit 7.5s linear infinite;
-  pointer-events: none;
-}
-
-.pt-step.pt-active .pt-node::after {
-  content: '';
-  position: absolute;
-  inset: -5px;
-  border-radius: 999px;
-  border: 1.5px solid var(--pt-neon-active);
-  animation: pt-node-radar 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-  pointer-events: none;
+  background: var(--warning-subtle);
+  border-color: var(--pt-wire-active);
+  color: var(--warning);
 }
 
 .pt-step.pt-blocked .pt-node {
   background: var(--danger-subtle);
   border-color: var(--pt-wire-blocked);
-  color: var(--pt-wire-blocked);
-  box-shadow: 0 0 0 4px var(--surface-raised), 0 0 12px color-mix(in srgb, var(--pt-neon-blocked-glow) 65%, transparent);
+  color: var(--danger);
 }
 
 .pt-step.pt-unknown .pt-node {
@@ -406,7 +262,7 @@
 }
 
 /* ==========================================================================
-   2PX FLOW CONNECTOR SYSTEM
+   2PX THIN FLOW CONNECTOR SYSTEM (Zero glow overflow, always visible)
    ========================================================================== */
 .pt-wire {
   position: absolute;
@@ -441,38 +297,29 @@
   background: var(--pt-wire-idle);
 }
 
-.pt-wire.pt-wire-filled::before,
-.pt-wire.pt-wire-moving::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.14), transparent 50%, rgba(255, 255, 255, 0.28));
-  pointer-events: none;
-}
-
 .pt-wire.pt-wire-filled::after,
 .pt-wire.pt-wire-moving::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 20%, rgba(255, 255, 255, 0.75) 47%, #ffffff 50%, transparent 72%);
-  animation: pt-wireflow 2.5s linear infinite;
+  background: linear-gradient(180deg, transparent 22%, rgba(255, 255, 255, 0.72) 48%, #ffffff 50%, transparent 72%);
+  animation: pt-wireflow 2.8s linear infinite;
   will-change: transform;
 }
 
 .pt-wire.pt-wire-filled::after {
-  animation-duration: 3.4s;
+  animation-duration: 3.6s;
 }
 
 /* Branch Connectors (2px vertical stem + 2px horizontal elbow) */
 .pt-branch-list {
   position: relative;
-  padding-left: 20px;
+  padding-left: 18px;
 }
 
 .pt-branch-item {
   position: relative;
-  padding-bottom: 8px;
+  padding-bottom: 4px;
 }
 
 .pt-branch-item:last-child {
@@ -481,7 +328,7 @@
 
 .pt-branch-wire {
   position: absolute;
-  left: -12px;
+  left: -11px;
   top: 0;
   bottom: 0;
   width: 2px;
@@ -492,14 +339,14 @@
 
 .pt-branch-item:last-child > .pt-branch-wire {
   bottom: auto;
-  height: 24px;
+  height: 22px;
 }
 
 .pt-branch-elbow {
   position: absolute;
-  left: -12px;
-  top: 24px;
-  width: 14px;
+  left: -11px;
+  top: 22px;
+  width: 13px;
   height: 2px;
   background: var(--pt-wire-idle);
   overflow: hidden;
@@ -527,7 +374,7 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, transparent 20%, #ffffff 50%, transparent 80%);
-  animation: pt-wireflow 2.6s linear infinite;
+  animation: pt-wireflow 2.8s linear infinite;
 }
 
 .pt-branch-filled > .pt-branch-elbow::after,
@@ -536,7 +383,7 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, transparent, #ffffff, transparent);
-  animation: pt-wireacross 1.9s linear infinite;
+  animation: pt-wireacross 2s linear infinite;
 }
 
 /* Event history chain */
@@ -571,58 +418,49 @@
   z-index: 2;
 }
 
-/* ==========================================================================
-   PROJECT-LIST STYLE NAVIGATION LINK (Clean Solar Orange Hover + Arrow Slide)
-   ========================================================================== */
+/* Title-based deep link (clean, no decorative arrow, no Copy URL) */
 .pt-nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   color: var(--foreground);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-  max-width: 100%;
-  transition: color 160ms ease;
-}
-
-.pt-nav-link-text {
   overflow-wrap: anywhere;
-}
-
-.pt-nav-link-arrow {
-  flex: none;
-  color: var(--text-muted);
-  opacity: 0.65;
-  transform: translateX(0);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease, opacity 160ms ease;
+  transition: color 150ms ease;
 }
 
 .pt-nav-link:hover {
-  color: var(--accent);
-}
-
-.pt-nav-link:hover .pt-nav-link-arrow {
-  color: var(--accent);
-  opacity: 1;
-  transform: translateX(3px);
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent-border);
 }
 
 .pt-nav-link:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: 6px;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
-/* ==========================================================================
-   CENTERED V2.7 DETAIL MODAL & CLEAN PROGRESSIVE DISCLOSURE
-   ========================================================================== */
+/* Warranty & Operational Closure strip (separate from 6-stage chain) */
+.pt-lifecycle-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+  font-size: 12.5px;
+}
+
+/* Centered Modal (max 960x740px, 1 body scroll, light dividers instead of nested cards) */
 .pt-modal-overlay {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(14, 11, 10, 0.68);
-  backdrop-filter: blur(4px);
+  background: rgba(14, 11, 10, 0.58);
+  backdrop-filter: blur(2px);
 }
 
 .pt-modal-content {
@@ -630,16 +468,16 @@
   inset: 0;
   margin: auto;
   z-index: 61;
-  width: min(920px, calc(100vw - 32px));
-  height: min(720px, calc(100dvh - 40px));
-  max-height: calc(100dvh - 40px);
+  width: min(960px, calc(100vw - 28px));
+  height: min(740px, calc(100dvh - 36px));
+  max-height: calc(100dvh - 36px);
   display: flex;
   flex-direction: column;
   background: var(--surface-raised);
   color: var(--foreground);
   border: 1px solid var(--border);
-  border-radius: 18px;
-  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.42);
+  border-radius: 16px;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.32);
   overflow: hidden;
   outline: none;
 }
@@ -649,9 +487,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 24px;
+  padding: 14px 22px;
   border-bottom: 1px solid var(--border);
-  background: var(--surface-subtle);
+  background: var(--surface-raised);
   flex-shrink: 0;
 }
 
@@ -660,36 +498,34 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px 24px 28px;
+  padding: 18px 22px 24px;
 }
 
-/* Primary goal card inside popup */
-.pt-primary-card {
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface-subtle);
-  padding: 14px 16px;
-  transition: border-color 160ms ease;
+/* Light divider sections inside popup (replaces heavy nested card-in-card) */
+.pt-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
 }
 
-.pt-primary-card:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+.pt-section:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
-/* Task / Item row inside popup */
 .pt-task-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 11px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
   background: var(--surface-raised);
-  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .pt-task-row:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-color: var(--border);
+  background: var(--surface-subtle);
 }
 
 .pt-task-row[data-expanded="true"] {
@@ -699,22 +535,21 @@
 
 .pt-disclosure-btn {
   flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-subtle);
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text-secondary);
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .pt-disclosure-btn:hover {
-  border-color: var(--accent-border);
   background: var(--hover-bg);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .pt-disclosure-btn:focus-visible {
@@ -723,19 +558,16 @@
 }
 
 .pt-disclosure-btn svg {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 160ms ease;
 }
 
 .pt-disclosure-btn[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
 
-/* Clean native <details> disclosure for secondary details (Qiaomu UI Learn pattern) */
+/* Clean native <details> disclosure */
 .pt-details-disclosure {
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  background: var(--surface-subtle);
-  overflow: hidden;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .pt-details-summary {
@@ -744,13 +576,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 14px;
-  font-size: 12px;
+  padding: 10px 4px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-secondary);
   cursor: pointer;
   user-select: none;
-  transition: color 150ms ease, background-color 150ms ease;
 }
 
 .pt-details-summary::-webkit-details-marker {
@@ -759,20 +590,16 @@
 
 .pt-details-summary:hover {
   color: var(--foreground);
-  background: var(--hover-bg);
 }
 
 .pt-details-chevron {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 160ms ease;
 }
 
 .pt-details-disclosure[open] .pt-details-chevron {
   transform: rotate(180deg);
 }
 
-/* ==========================================================================
-   KEYFRAMES & REDUCED MOTION
-   ========================================================================== */
 @keyframes pt-wireflow {
   from { transform: translateY(-100%); }
   to { transform: translateY(100%); }
@@ -783,50 +610,28 @@
   to { transform: translateX(100%); }
 }
 
-@keyframes pt-node-orbit {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes pt-node-radar {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.78;
-  }
-  85%, 100% {
-    transform: scale(1.62);
-    opacity: 0;
-  }
-}
-
 .pt-paused .pt-wire::after,
 .pt-paused .pt-branch-wire::after,
-.pt-paused .pt-branch-elbow::after,
-.pt-paused .pt-node::before,
-.pt-paused .pt-node::after,
-.pt-paused .pt-beacon-active {
+.pt-paused .pt-branch-elbow::after {
   animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pt-wire::after,
   .pt-branch-wire::after,
-  .pt-branch-elbow::after,
-  .pt-node::before,
-  .pt-node::after,
-  .pt-beacon-active {
+  .pt-branch-elbow::after {
     animation: none !important;
   }
 }
 
-/* Responsive (768px & 390px) */
-@media (max-width: 767px) {
+/* Container-query adaptive single-rail layout (responds to Sidebar open/close & narrow split screens) */
+@container main-workspace (max-width: 720px) {
   .pt-flow {
     padding: 12px 12px 16px 6px;
   }
   .pt-step {
-    grid-template-columns: 52px minmax(0, 1fr);
-    min-height: 78px;
+    grid-template-columns: 48px minmax(0, 1fr);
+    min-height: 74px;
   }
   .pt-rail {
     grid-area: 1 / 1;
@@ -845,6 +650,9 @@
     width: 32px;
     height: 32px;
   }
+}
+
+@media (max-width: 767px) {
   .pt-modal-content {
     width: calc(100vw - 16px);
     height: calc(100dvh - 20px);
@@ -852,9 +660,9 @@
     border-radius: 14px;
   }
   .pt-modal-header {
-    padding: 13px 16px;
+    padding: 12px 16px;
   }
   .pt-modal-body {
-    padding: 16px;
+    padding: 14px 16px 20px;
   }
 }

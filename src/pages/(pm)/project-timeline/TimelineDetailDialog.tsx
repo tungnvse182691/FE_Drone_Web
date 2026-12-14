@@ -220,23 +220,22 @@ export const TimelineDetailDialog: React.FC<TimelineDetailDialogProps> = ({
               />
             )}
 
-            {/* Collapsible secondary audit history (tucked away cleanly to avoid visual clutter) */}
-            {stage && stage.id !== 'drone' && (
-              <details className="pt-details-disclosure">
+            {/* Section 15: Only render event history when real events exist or an error/loading state requires attention */}
+            {stage && stage.id !== 'drone' && (auditLoading || !!auditError || stageAuditEvents.length > 0) && (
+              <details className="pt-details-disclosure" open={!!auditError}>
                 <summary className="pt-details-summary">
                   <span>
-                    Lịch sử sự kiện đã ghi nhận
-                    {!auditLoading && ` (${stageAuditEvents.length})`}
+                    Lịch sử sự kiện
+                    {!auditLoading && stageAuditEvents.length > 0 ? ` (${stageAuditEvents.length})` : ''}
                   </span>
                   <ChevronDown size={15} className="pt-details-chevron" aria-hidden="true" />
                 </summary>
-                <div className="px-4 pb-3 pt-1">
+                <div className="px-1 pb-2 pt-1">
                   <TimelineEventHistory
                     events={stageAuditEvents}
                     loading={auditLoading}
                     error={auditError}
                     onRetry={onRetryAudit}
-                    availabilityWarning={auditWarning}
                   />
                 </div>
               </details>

@@ -1,6 +1,5 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
 
 interface TimelineRecordLinkProps {
   to: string | null | undefined
@@ -11,8 +10,7 @@ interface TimelineRecordLinkProps {
 }
 
 /**
- * Title-based deep link styled to match ProjectList ("Các dự án của hệ thống"):
- * Clean bold title with zero ugly underline; smoothly shifts to Solar Orange with a sliding ArrowRight on hover.
+ * Title-based deep link (V3: clean title is the link, no decorative navigate arrow, no Copy URL).
  * Falls back to non-interactive text when unauthorized or missing record ID.
  */
 export const TimelineRecordLink: React.FC<TimelineRecordLinkProps> = ({
@@ -35,15 +33,9 @@ export const TimelineRecordLink: React.FC<TimelineRecordLinkProps> = ({
       to={to}
       state={state}
       title={title}
-      className={`pt-nav-link group/nav ${className}`.trim()}
+      className={`pt-nav-link ${className}`.trim()}
     >
-      <span className="pt-nav-link-text">{children}</span>
-      <ArrowRight
-        size={14}
-        strokeWidth={2.2}
-        aria-hidden="true"
-        className="pt-nav-link-arrow"
-      />
+      {children}
     </Link>
   )
 }

@@ -253,7 +253,7 @@ export const AnalysisStageDetail: React.FC<OperationsStageProps> = ({
             <p className="text-xs text-[var(--text-secondary)] py-1">Chưa có lượt xử lý AI nào.</p>
           ) : (
             <div className="pt-branch-list">
-              {jobs.slice(0, 12).map((job) => {
+              {jobs.slice(0, 12).map((job, idx) => {
                 const st = String(job.status || '').toUpperCase()
                 const tone: BeaconTone =
                   st === 'SUCCEEDED' || st === 'COMPLETED'
@@ -262,14 +262,15 @@ export const AnalysisStageDetail: React.FC<OperationsStageProps> = ({
                       ? 'blocked'
                       : 'active'
                 const wire: WireState = tone === 'done' ? 'filled' : tone === 'blocked' ? 'blocked' : 'moving'
-                const label = st === 'SUCCEEDED' ? 'AI đã chạy xong · Chờ PM thẩm định' : job.status
+                const label = st === 'SUCCEEDED' ? 'AI đã xử lý xong · Chờ PM thẩm định' : job.status
                 return (
                   <WorkflowBranch key={job.id} state={wire}>
                     <div className="pt-task-row">
                       <StatusBeacon tone={tone} label={label} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="text-[13.5px] font-semibold text-[var(--foreground)]">
-                          Job #{job.id.slice(0, 8)} {job.jobType ? `· ${job.jobType}` : ''}
+                          Lượt phân tích AI {String(idx + 1).padStart(2, '0')}
+                          {job.jobType ? ` · ${job.jobType}` : ''}
                         </div>
                         <div className="text-[11.5px] text-[var(--text-secondary)]">{label}</div>
                       </div>

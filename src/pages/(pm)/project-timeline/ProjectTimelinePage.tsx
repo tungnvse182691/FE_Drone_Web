@@ -1,31 +1,31 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, MapPin, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useAuthStore } from '../../../store/authStore'
 import { projectService } from '../../../api/services/projectService'
 import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { projectSummaryOptions } from '../../../api/services/projectSummaryQuery'
 import { projectReportingService } from '../../../api/services/projectReportingService'
 import { surveyPlanningService } from '../../../api/services/surveyPlanningService'
-import { projectClosureQuery } from '../projects/projectClosureQuery'
+import { projectClosureLabel, projectClosureQuery } from '../projects/projectClosureQuery'
 import { useRecordProject } from '../../../components/layout/OfficeProject'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { ErrorState, PartialFailureBanner, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { hasWarrantyData } from '../../../utils/projectWarranty'
-import { displayKm } from '../../../utils/projectDistanceDisplay'
 import { FlowConnector } from './FlowConnector'
 import { TimelineNodeIcon } from './TimelineNodeIcon'
 import { TimelineDetailDialog } from './TimelineDetailDialog'
 import { StatusBeacon, type BeaconTone } from './StatusBeacon'
 import {
+  deriveClosureStatus,
   deriveConnectorState,
   deriveTimelineStages,
   formatViDateOnly,
   statusCssClass,
   statusLabelVi,
 } from './timelineStatusAdapter'
-import type { TimelineStageId, TimelineStatus } from './types'
+import type { TimelineStageId, TimelineStageViewModel, TimelineStatus } from './types'
 import './projectTimeline.css'
 
 const VALID_STAGES = new Set<TimelineStageId>([
@@ -37,11 +37,6 @@ const VALID_STAGES = new Set<TimelineStageId>([
   'acceptance',
   'closure',
 ])
-
-const AUDIT_LIMIT_LABELS: Record<string, string> = {
-  CASE_CANDIDATE_HISTORY_NOT_INCLUDED: 'Nguồn lịch sử báo cáo chưa bao gồm lịch sử phản ánh và ứng viên AI.',
-  REAL_AI_NONTERMINAL_HISTORY_NOT_RECORDED: 'Nguồn AI thực chỉ ghi nhận kết quả kết thúc lượt xử lý.',
-}
 
 function statusToBeaconTone(status: TimelineStatus): BeaconTone {
   if (status === 'completed') return 'done'
@@ -70,7 +65,6 @@ export const ProjectTimelinePage: React.FC = () => {
   const projectId = selectedProject?.id || ''
   useRecordProject(projectId || null)
 
-  // Sync open stage & branch in URL so Browser Back restores exact state
   const rawStage = searchParams.get('stage') as TimelineStageId | null
   const activeStageId: TimelineStageId | null = rawStage && VALID_STAGES.has(rawStage) ? rawStage : null
   const expandedBranchId = searchParams.get('branch') || null
@@ -109,7 +103,6 @@ export const ProjectTimelinePage: React.FC = () => {
     [setSearchParams],
   )
 
-  // Automatic silent pause when tab/viewport is hidden (respects prefers-reduced-motion via CSS)
   const [isVisible, setIsVisible] = useState(true)
   const panelRef = useRef<HTMLDivElement | null>(null)
 
@@ -135,7 +128,6 @@ export const ProjectTimelinePage: React.FC = () => {
 
   const actorScope = [authEpoch, user?.id, user?.role] as const
 
-  // Tier 1 Queries: scoped by session/actor/role/projectId; reuse shared cache keys
   const detailQuery = useQuery({
     queryKey: ['project-detail', ...actorScope, projectId] as const,
     queryFn: async ({ signal }) => (await projectService.fetchProjectById(projectId, signal)) ?? null,
@@ -169,7 +161,6 @@ export const ProjectTimelinePage: React.FC = () => {
     retry: false,
   })
 
-  // Tier 2 Lazy Query: real audit timeline fetched ONLY when a stage popup is opened
   const auditQuery = useQuery({
     queryKey: ['project-timeline-audit', ...actorScope, projectId] as const,
     queryFn: ({ signal }) => projectReportingService.timeline(projectId, {}, signal),
@@ -196,9 +187,6 @@ export const ProjectTimelinePage: React.FC = () => {
         summary: summaryQuery.data,
         summaryLoading: summaryQuery.isPending,
         summaryError: summaryQuery.isError,
-        closure: closureQuery.data?.data ?? null,
-        closureLoading: closureQuery.isPending,
-        closureError: closureQuery.isError,
       }),
     [
       project,
@@ -211,27 +199,38 @@ export const ProjectTimelinePage: React.FC = () => {
       summaryQuery.data,
       summaryQuery.isPending,
       summaryQuery.isError,
-      closureQuery.data,
-      closureQuery.isPending,
-      closureQuery.isError,
     ],
   )
 
-  const activeStage = useMemo(
-    () => (activeStageId ? stages.find((s) => s.id === activeStageId) ?? null : null),
-    [activeStageId, stages],
+  const closureStatus = useMemo(
+    () =>
+      deriveClosureStatus({
+        project,
+        closure: closureQuery.data?.data ?? null,
+        closureLoading: closureQuery.isPending,
+        closureError: closureQuery.isError,
+      }),
+    [project, closureQuery.data, closureQuery.isPending, closureQuery.isError],
   )
 
-  const auditWarning = useMemo(() => {
-    const avail = auditQuery.data?.availability
-    if (!avail || avail.availability === 'AVAILABLE') return undefined
-    const reasons = avail.reasonCodes
-      .map((code) => AUDIT_LIMIT_LABELS[code] || code)
-      .filter(Boolean)
-    return reasons.length > 0
-      ? reasons.join(' ')
-      : `Nguồn lịch sử ở trạng thái ${avail.availability}.`
-  }, [auditQuery.data])
+  const closureStageModel: TimelineStageViewModel = useMemo(
+    () => ({
+      id: 'closure',
+      index: 6,
+      numberLabel: 'VH',
+      title: 'Đóng vận hành',
+      icon: 'flag',
+      status: closureStatus,
+      hasError: closureQuery.isError,
+    }),
+    [closureStatus, closureQuery.isError],
+  )
+
+  const activeStage = useMemo(() => {
+    if (!activeStageId) return null
+    if (activeStageId === 'closure') return closureStageModel
+    return stages.find((s) => s.id === activeStageId) ?? null
+  }, [activeStageId, stages, closureStageModel])
 
   const handleRefreshAll = () => {
     void detailQuery.refetch()
@@ -289,18 +288,15 @@ export const ProjectTimelinePage: React.FC = () => {
   if (summaryQuery.isError) partialErrors.push('tổng hợp xử lý/sửa chữa')
   if (closureQuery.isError) partialErrors.push('trạng thái đóng vận hành')
 
-  const completedStagesCount = stages.filter((s) => s.status === 'completed').length
-  const activeStagesCount = stages.filter((s) => s.status === 'in_progress' || s.status === 'waiting').length
-  const blockedStagesCount = stages.filter((s) => s.status === 'blocked' || s.status === 'supplement_required' || s.status === 'rejected').length
-  const progressPercent = Math.round((completedStagesCount / stages.length) * 100)
   const warrantyReady = project ? hasWarrantyData(project) : false
+  const closureText =
+    projectClosureLabel(closureQuery.data?.data?.operationalClosure ?? project?.operationalClosure) ||
+    'Chưa đóng vận hành'
 
-  // Factual 1-line real micro-cue per stage (zero invented data)
   const stageMicroCue = (id: TimelineStageId, fallback?: string): string | undefined => {
     if (fallback) return fallback
-    if (id === 'handover' && project?.handover_date) return `Bàn giao ${formatViDateOnly(project.handover_date)}`
-    if (id === 'alignment' && submission?.confirmedRouteVersionId) return 'Tim tuyến đã xác nhận'
-    if (id === 'closure' && project?.closed_at) return `Đóng ngày ${formatViDateOnly(project.closed_at)}`
+    if (id === 'handover' && project?.handover_date) return formatViDateOnly(project.handover_date)
+    if (id === 'alignment' && submission?.confirmedRouteVersionId) return 'Đã xác nhận'
     return undefined
   }
 
@@ -319,7 +315,7 @@ export const ProjectTimelinePage: React.FC = () => {
             type="button"
             onClick={handleRefreshAll}
             disabled={isRefreshing}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-xs font-semibold text-[var(--foreground)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50 transition-colors"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-xs font-semibold text-[var(--foreground)] hover:border-[var(--accent)] hover:text-[var(--accent-ink)] disabled:opacity-50 transition-colors"
           >
             <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} aria-hidden="true" />
             <span>Tải lại</span>
@@ -330,75 +326,9 @@ export const ProjectTimelinePage: React.FC = () => {
       {partialErrors.length > 0 && (
         <PartialFailureBanner
           title="Chưa xác minh đầy đủ một phần dữ liệu"
-          message={`Không tải được nguồn: ${partialErrors.join(', ')}. Các mốc chưa xác minh được giữ ở trạng thái chưa xác minh.`}
+          message={`Không tải được nguồn: ${partialErrors.join(', ')}.`}
           onRetry={handleRefreshAll}
         />
-      )}
-
-      {/* Real-data Project Telemetry Context Strip (eliminates barren empty look, 0 extra API calls) */}
-      {project && (
-        <section className="pt-telemetry-strip" aria-label="Tóm tắt dự án">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                {project.code && (
-                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]">
-                    {project.code}
-                  </span>
-                )}
-                <h2 className="text-base font-bold text-[var(--foreground)] truncate">
-                  {project.name}
-                </h2>
-              </div>
-              {project.region && (
-                <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                  <MapPin size={13} className="text-[var(--accent)] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{project.region}</span>
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-3 gap-3 sm:gap-5 shrink-0">
-              <div className="min-w-0">
-                <div className="text-[11px] text-[var(--text-muted)]">Chiều dài tuyến</div>
-                <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--foreground)]">
-                  {Number.isFinite(project.length_km) ? displayKm(project.length_km!) : '—'}
-                </div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-[var(--text-muted)]">Bảo hành</div>
-                <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--foreground)]">
-                  {warrantyReady ? `Còn ${project.days_remaining} ngày` : '—'}
-                </div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-[var(--text-muted)]">Tiến độ mốc</div>
-                <div className="mt-0.5 flex items-center gap-2">
-                  <span className="font-mono text-sm font-bold tabular-nums text-[var(--foreground)]">
-                    {completedStagesCount}/{stages.length}
-                  </span>
-                  {activeStagesCount > 0 && (
-                    <StatusBeacon tone="active" label={`${activeStagesCount} mốc đang thực hiện`} size="sm" />
-                  )}
-                  {blockedStagesCount > 0 && (
-                    <StatusBeacon tone="blocked" label={`${blockedStagesCount} mốc cần chú ý`} size="sm" />
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div
-            className="pt-progress-track mt-3.5"
-            role="progressbar"
-            aria-label="Tỷ lệ hoàn tất các mốc dự án"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progressPercent}
-          >
-            <div className="pt-progress-fill" style={{ width: `${progressPercent}%` }} />
-          </div>
-        </section>
       )}
 
       <div ref={panelRef} className="pt-panel">
@@ -423,7 +353,8 @@ export const ProjectTimelinePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="pt-flow" role="list" aria-label="Bảy mốc tiến trình dự án">
+        {/* 6-Stage Living Project Timeline V3 */}
+        <div className="pt-flow" role="list" aria-label="Sáu mốc tiến trình dự án">
           {stages.map((stage, index) => {
             const nextStage = stages[index + 1]
             const wireState = nextStage ? deriveConnectorState(stage.status, nextStage.status) : null
@@ -445,17 +376,9 @@ export const ProjectTimelinePage: React.FC = () => {
                   onClick={() => setActiveStage(stage.id)}
                   aria-label={`${stage.numberLabel} ${stage.title}, ${statusText}`}
                 >
-                  <div className="pt-card-top">
-                    <span className="pt-card-num">{stage.numberLabel}</span>
-                    <StatusBeacon tone={statusToBeaconTone(stage.status)} label={statusText} size="sm" />
-                  </div>
-                  <div className="pt-card-title-row">
-                    <span className="pt-card-title">{stage.title}</span>
-                    <ArrowRight size={14} strokeWidth={2.2} className="pt-card-arrow" aria-hidden="true" />
-                  </div>
-                  {microCue && (
-                    <span className="pt-card-summary">{microCue}</span>
-                  )}
+                  <span className="pt-card-num">{stage.numberLabel}</span>
+                  <span className="pt-card-title">{stage.title}</span>
+                  {microCue && <span className="pt-card-summary">{microCue}</span>}
                 </button>
 
                 <div className="pt-rail">
@@ -473,6 +396,30 @@ export const ProjectTimelinePage: React.FC = () => {
             )
           })}
         </div>
+
+        {/* Warranty & Operational Closure — outside the 6-stage chain (Section 13.3) */}
+        {project && (
+          <div className="pt-lifecycle-strip" aria-label="Theo dõi bảo hành và đóng vận hành">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--text-secondary)]">
+              <span>
+                Bảo hành:{' '}
+                <strong className="font-mono tabular-nums text-[var(--foreground)]">
+                  {warrantyReady
+                    ? `Còn ${project.days_remaining} ngày (đến ${formatViDateOnly(project.warranty_end_date)})`
+                    : 'Chưa có hồ sơ'}
+                </strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveStage('closure')}
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--foreground)] hover:text-[var(--accent-ink)] cursor-pointer transition-colors"
+            >
+              <StatusBeacon tone={statusToBeaconTone(closureStatus)} label={closureText} size="sm" />
+              <span>Đóng vận hành: {closureText}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {project && (
@@ -501,7 +448,6 @@ export const ProjectTimelinePage: React.FC = () => {
           auditEvents={auditQuery.data?.items ?? []}
           auditLoading={auditQuery.isPending}
           auditError={auditQuery.isError ? 'Không tải được lịch sử sự kiện từ máy chủ.' : undefined}
-          auditWarning={auditWarning}
           onRetryAudit={() => void auditQuery.refetch()}
           expandedBranchId={expandedBranchId}
           onToggleBranch={toggleBranch}

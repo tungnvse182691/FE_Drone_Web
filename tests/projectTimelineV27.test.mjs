@@ -64,7 +64,7 @@ test('deriveTimelineStages supports parallel active workflows without single cur
     },
   })
 
-  assert.equal(stages.length, 7)
+  assert.equal(stages.length, 6)
   assert.equal(stages[0].status, 'completed')
   assert.equal(stages[1].status, 'completed')
   assert.equal(stages[2].status, 'in_progress')
@@ -72,7 +72,20 @@ test('deriveTimelineStages supports parallel active workflows without single cur
   assert.equal(stages[3].status, 'in_progress')
   assert.equal(stages[4].status, 'in_progress')
   assert.equal(stages[5].status, 'waiting')
-  assert.equal(stages[6].status, 'not_started')
+
+  const closureStatus = adapter.deriveClosureStatus({
+    project: { id: 'p1', status: 'ACTIVE' },
+    closure: {
+      operationalClosure: 'UNKNOWN',
+      operationalClosureEligibility: 'NOT_ELIGIBLE',
+      obligationInventory: 'INCOMPLETE',
+      missingReasons: ['Chưa hoàn tất nghĩa vụ sửa chữa'],
+      outstandingMandatoryObligationIds: ['ob-1'],
+      warrantyRecorded: true,
+      acceptsNewReports: true,
+    },
+  })
+  assert.equal(closureStatus, 'not_started')
 })
 
 test('supplement task linked via parentTaskId completes plan only when supplement is COMPLETED', () => {

@@ -10,8 +10,7 @@ interface StatusBeaconProps {
 }
 
 /**
- * Luminous neon status indicator dot (replaces bulky text status pills inside popups & cards).
- * Always carries tooltip `title` and `aria-label` so status remains 100% accessible without visual clutter.
+ * Crisp semantic status dot (no neon glow, no decorative pulse).
  */
 export const StatusBeacon: React.FC<StatusBeaconProps> = ({
   tone,

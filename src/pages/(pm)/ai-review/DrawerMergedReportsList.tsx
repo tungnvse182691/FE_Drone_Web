@@ -126,7 +126,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                     onClick={() => setComparingReportCode(isComparing ? null : code)}
                     className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                       isComparing
-                        ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] border-[var(--accent)] shadow-2xs'
+                        ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-[var(--accent)] shadow-2xs'
                         : 'bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] border-[var(--border)]'
                     }`}
                     title={isComparing ? 'Đóng so sánh' : 'Xem ảnh và đối chiếu lỗi cũ'}

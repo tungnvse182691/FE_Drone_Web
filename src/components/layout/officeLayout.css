@@ -7,6 +7,10 @@
   container: office-header / inline-size;
 }
 
+#main-content {
+  container: main-workspace / inline-size;
+}
+
 .rg-project-selector {
   width: clamp(7rem, 29cqw, 17rem);
   min-width: 7rem;

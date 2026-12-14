@@ -337,21 +337,6 @@ export function deriveTimelineStages(input: TimelineAggregationInput): TimelineS
     }
   }
 
-  // 07. Đóng vận hành (Authoritative from Backend only)
-  let closureStatus: TimelineStatus = 'unknown'
-  if (closureError && !project) {
-    closureStatus = 'unknown'
-  } else if (!closureLoading) {
-    const opClosure = closure?.operationalClosure ?? project?.operationalClosure
-    if (opClosure === 'CONFIRMED' || project?.status === 'CLOSED') {
-      closureStatus = 'completed'
-    } else if (opClosure === 'BASIS_INVALIDATED') {
-      closureStatus = 'blocked'
-    } else if (closure || project) {
-      closureStatus = 'not_started'
-    }
-  }
-
   return [
     {
       id: 'handover',
@@ -408,16 +393,21 @@ export function deriveTimelineStages(input: TimelineAggregationInput): TimelineS
       status: acceptanceStatus,
       hasError: summaryError,
     },
-    {
-      id: 'closure',
-      index: 6,
-      numberLabel: '07',
-      title: 'Đóng vận hành',
-      icon: 'flag',
-      status: closureStatus,
-      hasError: closureError,
-    },
   ]
+}
+
+/**
+ * Authoritative operational closure status (kept outside the 6-stage chain per Living Timeline V3).
+ */
+export function deriveClosureStatus(input: Pick<TimelineAggregationInput, 'project' | 'closure' | 'closureLoading' | 'closureError'>): TimelineStatus {
+  const { project, closure, closureLoading, closureError } = input
+  if (closureError && !project) return 'unknown'
+  if (closureLoading) return 'unknown'
+  const opClosure = closure?.operationalClosure ?? project?.operationalClosure
+  if (opClosure === 'CONFIRMED' || project?.status === 'CLOSED') return 'completed'
+  if (opClosure === 'BASIS_INVALIDATED') return 'blocked'
+  if (closure || project) return 'not_started'
+  return 'unknown'
 }
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
