@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ClipboardCheck, FileSearch, ImageOff, Images, Maximize2, Ruler, Wrench, X } from 'lucide-react'
+import { ClipboardCheck, ImageOff, Maximize2, X } from 'lucide-react'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
@@ -127,12 +127,20 @@ export const SourceDefectPanel: React.FC<{
   projectId: string
   packageId: string
   items: RepairItem[]
+  selectedItemId?: string
   autoLoad?: boolean
   showProposalSummary?: boolean
-}> = ({ projectId, packageId, items, autoLoad = false, showProposalSummary = false }) => {
+}> = ({ projectId, packageId, items, selectedItemId, autoLoad = false, showProposalSummary = false }) => {
   const { names: typeNames } = useDefectTypeNames()
-  const [itemId, setItemId] = useState(items[0]?.id || '')
-  useEffect(() => { if (!items.some((i) => i.id === itemId)) setItemId(items[0]?.id || '') }, [items, itemId])
+  const [internalItemId, setInternalItemId] = useState(selectedItemId || items[0]?.id || '')
+  const itemId = selectedItemId && items.some((i) => i.id === selectedItemId) ? selectedItemId : internalItemId
+  useEffect(() => {
+    if (selectedItemId && items.some((i) => i.id === selectedItemId)) {
+      setInternalItemId(selectedItemId)
+      return
+    }
+    if (!items.some((i) => i.id === internalItemId)) setInternalItemId(items[0]?.id || '')
+  }, [items, internalItemId, selectedItemId])
 
   const [data, setData] = useState<SourceDefect | null>(null)
   const [itemDetail, setItemDetail] = useState<ItemDetailSnapshot | null>(null)
@@ -374,14 +382,15 @@ export const SourceDefectPanel: React.FC<{
   const scope = itemDetail?.sourceContext?.scope
   const sources = data?.sources ?? []
 
+  const selectedIndex = items.findIndex((i) => i.id === itemId)
+
   return (
     <PanelShell
-      icon={<FileSearch size={18} aria-hidden="true" />}
       title="Khiếm khuyết gốc & Minh chứng nguồn"
       data-testid="source-defect-panel"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {items.length > 1 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
+        {!selectedItemId && items.length > 1 ? (
           <select
             aria-label="Chọn hạng mục"
             className="rg-field !w-auto text-sm"
@@ -389,7 +398,7 @@ export const SourceDefectPanel: React.FC<{
             onChange={(e) => {
               request.current?.abort()
               ++itemSeq.current
-              setItemId(e.target.value)
+              setInternalItemId(e.target.value)
               setData(null)
               setItemDetail(null)
               setFieldTasks([])
@@ -404,7 +413,11 @@ export const SourceDefectPanel: React.FC<{
             ))}
           </select>
         ) : (
-          <span className="text-xs text-[var(--rg-text-muted)]">Dữ liệu nguồn theo hạng mục hiện hành</span>
+          <span className="text-xs text-[var(--rg-text-muted)]">
+            {items.length > 1 && selectedIndex >= 0
+              ? `Đang xem dữ liệu nguồn của Hạng mục ${selectedIndex + 1}`
+              : 'Dữ liệu nguồn theo hạng mục hiện hành'}
+          </span>
         )}
         <PanelButton variant="secondary" loading={loading} disabled={loading || !itemId} onClick={() => { void load() }}>
           {data ? 'Tải lại hồ sơ nguồn' : 'Xem khiếm khuyết gốc'}
@@ -413,111 +426,152 @@ export const SourceDefectPanel: React.FC<{
 
       <Feedback error={error || imgError} />
       {errorDetails && (
-        <details className="text-xs break-words">
-          <summary className="cursor-pointer">Thông tin lỗi để đối soát</summary>
-          <p className="mt-1 text-[var(--rg-text-muted)]">{errorDetails}</p>
-        </details>
+        <p className="text-xs break-words text-[var(--rg-text-muted)]">{errorDetails}</p>
       )}
       {loading && <Loading>Đang đọc hồ sơ nguồn, kết quả đo đạc và minh chứng…</Loading>}
 
       {(data || itemDetail || fieldTasks.length > 0) && (
-        <div className="space-y-4">
-          {/* 1. Khiếm khuyết gốc & Nguồn phát hiện */}
-          {data && (
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 space-y-3">
-              <SectionTitle icon={<FileSearch size={15} className="text-[var(--accent-ink)]" aria-hidden="true" />}>
-                Khiếm khuyết gốc &amp; Nguồn phát hiện
-              </SectionTitle>
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5">
-                <InfoPair
-                  label="Loại hư hỏng"
-                  value={DEFECT_TYPE_LABELS[data.defectTypeCode?.toUpperCase() || ''] || fastTrackTypeName(data.defectTypeCode, typeNames)}
-                />
-                <InfoPair label="Mức độ" value={defectSeverity(data.severity ?? undefined)} />
-                <InfoPair label="Trạng thái" value={defectStatus(data.status)} />
-                <InfoPair label="Vị trí hình học" value={data.geometryWkt ? 'Có dữ liệu hình học' : 'Chưa có hình học'} />
-              </dl>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {/* Cột 1: Khiếm khuyết gốc, Đối soát & Ảnh nguồn AI / Phản ánh */}
+          <div className="min-w-0 space-y-5">
+            {data && (
+              <section className="space-y-3">
+                <SectionTitle>Khiếm khuyết gốc &amp; Nguồn phát hiện</SectionTitle>
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5">
+                  <InfoPair
+                    label="Loại hư hỏng"
+                    value={DEFECT_TYPE_LABELS[data.defectTypeCode?.toUpperCase() || ''] || fastTrackTypeName(data.defectTypeCode, typeNames)}
+                  />
+                  <InfoPair label="Mức độ" value={defectSeverity(data.severity ?? undefined)} />
+                  <InfoPair label="Trạng thái" value={defectStatus(data.status)} />
+                  <InfoPair label="Vị trí hình học" value={data.geometryWkt ? 'Có dữ liệu hình học' : 'Chưa có hình học'} />
+                </dl>
 
-              {sources.length > 0 && (
-                <div className="space-y-1.5 pt-2.5 border-t border-[var(--border)]">
-                  <p className="text-xs font-medium text-[var(--rg-text-muted)]">Nguồn phát hiện liên kết</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {sources.map((src, idx) => {
-                      const fmt = formatSourceOrigin(src)
+                {sources.length > 0 && (
+                  <div className="space-y-1.5 pt-2.5 border-t border-[var(--border-subtle)]">
+                    <p className="text-xs font-medium text-[var(--rg-text-muted)]">Nguồn phát hiện liên kết</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {sources.map((src, idx) => {
+                        const fmt = formatSourceOrigin(src)
+                        return (
+                          <span
+                            key={`${src.kind || 'src'}-${src.id || idx}`}
+                            data-testid="source-origin-chip"
+                            title={src.id || undefined}
+                            className="inline-flex items-center gap-2 px-3 py-1 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-subtle)] text-sm font-medium text-[var(--rg-text)]"
+                          >
+                            <span>{fmt.label}</span>
+                            <span className="font-mono font-bold text-[var(--accent-ink)]">{fmt.code}</span>
+                            {src.id && <CopyButton value={src.id} label="" variant="plain" />}
+                          </span>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2 pt-2.5 border-t border-[var(--border-subtle)]">
+                  <p className="text-xs font-semibold text-[var(--rg-text-secondary)]">Thông tin đối soát</p>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                    <InfoPair label="Mã khiếm khuyết" value={data.defectId} mono />
+                    <InfoPair label="Nguồn dữ liệu" value={data.dataKind === 'CURRENT_SOURCE' ? 'Khiếm khuyết hiện tại' : 'Chưa xác định'} />
+                    {data.geometryWkt && (
+                      <InfoPair full label="Hình học WKT" value={`${data.geometryWkt}${data.srid ? ` (SRID ${data.srid})` : ''}`} mono />
+                    )}
+                  </dl>
+                </div>
+              </section>
+            )}
+
+            {showProposalSummary && itemDetail && (
+              <section className="space-y-3 pt-4 border-t border-[var(--border-subtle)]" data-testid="proposal-plan-scope-card">
+                <SectionTitle>Phương án kỹ thuật &amp; Phạm vi đề xuất</SectionTitle>
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5">
+                  <InfoPair label="Chế độ xử lý" value={itemDetail.mode === 'Normal' ? 'Sửa chữa thông thường (NORMAL)' : itemDetail.mode || '—'} />
+                  {scope?.routeLabel && <InfoPair label="Tuyến đường" value={scope.routeLabel} />}
+                  {scope && (scope.fromMeters != null || scope.toMeters != null) && (
+                    <InfoPair label="Phạm vi lý trình" value={`${scope.fromMeters ?? '—'} → ${scope.toMeters ?? '—'} m`} mono />
+                  )}
+                  {scope && (scope.offsetFromMeters != null || scope.offsetToMeters != null) && (
+                    <InfoPair label="Độ lệch ngang" value={`${scope.offsetFromMeters ?? '—'} → ${scope.offsetToMeters ?? '—'} m`} mono />
+                  )}
+                  {itemDetail.checklistVersion && <InfoPair label="Phiên bản checklist" value={itemDetail.checklistVersion} />}
+                </dl>
+                {itemDetail.repairPlan && (
+                  <div className="pt-2 border-t border-[var(--border-subtle)] text-sm text-[var(--rg-text)] leading-relaxed">
+                    <p className="text-xs font-medium text-[var(--rg-text-muted)] mb-1">Phương án kỹ thuật đề xuất</p>
+                    <p>{itemDetail.repairPlan}</p>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {data && (
+              <section className="space-y-2.5 pt-4 border-t border-[var(--border-subtle)]">
+                <SectionTitle>Ảnh nguồn AI / Phản ánh</SectionTitle>
+                {!data.evidence?.length ? (
+                  <div className="space-y-2">
+                    <Empty icon={<ImageOff size={16} className="text-[var(--accent-ink)] shrink-0" aria-hidden="true" />}>
+                      Chưa có ảnh nguồn được cấp quyền từ máy chủ.
+                    </Empty>
+                    {!!data.missingSections?.length && (
+                      <ul className="list-disc pl-5 text-xs text-[var(--rg-text-muted)] space-y-0.5">
+                        {[...new Set(data.missingSections.map((code) => MISSING_SECTION_LABELS[code] || `Thiếu phần dữ liệu nguồn (${code}).`))].map((label) => (
+                          <li key={label}>{label}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : (
+                  <ul className="space-y-2.5">
+                    {data.evidence.map((ev) => {
+                      const imgSrc = images[ev.evidenceId]
                       return (
-                        <span
-                          key={`${src.kind || 'src'}-${src.id || idx}`}
-                          data-testid="source-origin-chip"
-                          title={src.id || undefined}
-                          className="inline-flex items-center gap-2 px-3 py-1 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-subtle)] text-sm font-medium text-[var(--rg-text)]"
-                        >
-                          <span>{fmt.label}</span>
-                          <span className="font-mono font-bold text-[var(--accent-ink)]">{fmt.code}</span>
-                          {src.id && <CopyButton value={src.id} label="" variant="plain" />}
-                        </span>
+                        <li key={ev.evidenceId} className="pt-2 border-t border-[var(--border-subtle)] first:border-t-0 first:pt-0 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono">{ev.evidenceId.slice(0, 8)}</span>
+                              <Pill tone="neutral">{ev.sourceKind || 'Nguồn chưa rõ'}</Pill>
+                              <span className="text-[var(--rg-text-muted)] whitespace-nowrap">
+                                {ev.capturedAt ? new Date(ev.capturedAt).toLocaleString('vi-VN') : 'Chưa có thời điểm chụp'}
+                              </span>
+                            </div>
+                            {imgSrc ? (
+                              <button
+                                type="button"
+                                onClick={() => setLightbox({ src: imgSrc, alt: `Bằng chứng ${ev.evidenceId.slice(0, 8)}` })}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                              >
+                                <Maximize2 className="w-3.5 h-3.5" />
+                                <span>Phóng lớn</span>
+                              </button>
+                            ) : (
+                              <PanelButton onClick={() => { void openSourceImage(ev) }}>Mở ảnh</PanelButton>
+                            )}
+                          </div>
+                          {imgSrc && (
+                            <img
+                              alt={`Bằng chứng ${ev.evidenceId.slice(0, 8)}`}
+                              src={imgSrc}
+                              onClick={() => setLightbox({ src: imgSrc, alt: `Bằng chứng ${ev.evidenceId.slice(0, 8)}` })}
+                              className="w-full h-56 object-contain rounded-lg border border-[var(--border)] bg-black/5 cursor-zoom-in"
+                            />
+                          )}
+                        </li>
                       )
                     })}
-                  </div>
-                </div>
-              )}
-
-              <details className="text-xs pt-1">
-                <summary className="cursor-pointer text-[var(--rg-text-muted)] hover:text-[var(--rg-text)]">
-                  Thông tin đối soát
-                </summary>
-                <div className="mt-2 space-y-1.5 text-xs text-[var(--rg-text-secondary)]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[var(--rg-text-muted)]">Mã khiếm khuyết:</span>
-                    <span className="font-mono truncate max-w-[220px]" title={data.defectId}>{data.defectId}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[var(--rg-text-muted)]">Nguồn dữ liệu:</span>
-                    <span>{data.dataKind === 'CURRENT_SOURCE' ? 'Khiếm khuyết hiện tại' : 'Chưa xác định'}</span>
-                  </div>
-                  {data.geometryWkt && (
-                    <div className="font-mono text-[11px] break-words text-[var(--rg-text-muted)]">
-                      {data.geometryWkt}{data.srid ? ` (SRID ${data.srid})` : ''}
-                    </div>
-                  )}
-                </div>
-              </details>
-            </section>
-          )}
-
-          {/* Phương án & phạm vi (chỉ hiển thị khi mở ở modal độc lập DefectPhotoModal, không lặp trong ProposalDetailModal) */}
-          {showProposalSummary && itemDetail && (
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 space-y-3" data-testid="proposal-plan-scope-card">
-              <SectionTitle icon={<Wrench size={15} className="text-[var(--accent-ink)]" aria-hidden="true" />}>
-                Phương án kỹ thuật &amp; Phạm vi đề xuất
-              </SectionTitle>
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5">
-                <InfoPair label="Chế độ xử lý" value={itemDetail.mode === 'Normal' ? 'Sửa chữa thông thường (NORMAL)' : itemDetail.mode || '—'} />
-                {scope?.routeLabel && <InfoPair label="Tuyến đường" value={scope.routeLabel} />}
-                {scope && (scope.fromMeters != null || scope.toMeters != null) && (
-                  <InfoPair label="Phạm vi lý trình" value={`${scope.fromMeters ?? '—'} → ${scope.toMeters ?? '—'} m`} mono />
+                  </ul>
                 )}
-                {scope && (scope.offsetFromMeters != null || scope.offsetToMeters != null) && (
-                  <InfoPair label="Độ lệch ngang" value={`${scope.offsetFromMeters ?? '—'} → ${scope.offsetToMeters ?? '—'} m`} mono />
-                )}
-                {itemDetail.checklistVersion && <InfoPair label="Phiên bản checklist" value={itemDetail.checklistVersion} />}
-              </dl>
-              {itemDetail.repairPlan && (
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--rg-surface)] p-3 text-sm text-[var(--rg-text)] leading-relaxed">
-                  <p className="text-xs font-medium text-[var(--rg-text-muted)] mb-1">Phương án kỹ thuật đề xuất</p>
-                  <p>{itemDetail.repairPlan}</p>
-                </div>
-              )}
-            </section>
-          )}
+              </section>
+            )}
+          </div>
 
-          {/* 2. Kết quả đo đạc hiện trường & Thẩm định PM */}
-          <section className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 space-y-3" data-testid="source-field-measurements">
-            <SectionTitle icon={<Ruler size={15} className="text-[var(--accent-ink)]" aria-hidden="true" />}>
-              Kết quả đo đạc hiện trường &amp; Thẩm định PM
-            </SectionTitle>
+          {/* Cột 2: Kết quả đo đạc hiện trường & Thẩm định PM */}
+          <section className="min-w-0 space-y-3 lg:border-l lg:border-[var(--border-subtle)] lg:pl-6" data-testid="source-field-measurements">
+            <SectionTitle>Kết quả đo đạc hiện trường &amp; Thẩm định PM</SectionTitle>
 
             {fieldTasksError && (
-              <p role="alert" className="text-sm text-rose-500">
+              <p role="alert" className="text-sm text-[var(--danger)]">
                 Không đọc được nhiệm vụ đo đạc hiện trường: {fieldTasksError}
               </p>
             )}
@@ -528,211 +582,148 @@ export const SourceDefectPanel: React.FC<{
               </Empty>
             )}
 
-            {fieldTasks.map((t) => {
-              const instructions = parseTaskLocation(t.instructions ?? '', t.mode)
-              const location = instructions.location
-              const hasLocationBlock = /^\[(?:Vị trí PM đề xuất|Phạm vi sửa chữa PM giao) v1\]/.test(t.instructions ?? '')
-              const humanInstructions = location || !hasLocationBlock ? instructions.human : ''
-              const knownMeasurements = (t.submission?.measurements ?? []).filter((m) => m.state === 'KNOWN' && m.value != null)
-              const reqTypeLabel =
-                typeof t.requiredMeasurementType === 'number'
-                  ? FIELD_MEASUREMENT_TYPES.find((m) => m.code === t.requiredMeasurementType)?.label || `Loại #${t.requiredMeasurementType}`
-                  : '—'
-              return (
-                <div key={t.id} className="rounded-xl border border-[var(--border)] bg-[var(--rg-surface)] p-3.5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-bold text-[var(--accent-ink)]" title={t.taskCode || t.id}>
-                      {fieldTaskCodeLabel(t.taskCode)}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Pill tone="neutral">{fieldTaskStatusLabel(t.status)}</Pill>
-                      {t.pmReview && (
-                        <Pill tone={t.pmReview.decision === 'CONFIRM' ? 'ok' : 'warn'}>
-                          {reviewDecisionLabel(t.pmReview.decision)}
-                        </Pill>
+            <div className="divide-y divide-[var(--border-subtle)]">
+              {fieldTasks.map((t) => {
+                const instructions = parseTaskLocation(t.instructions ?? '', t.mode)
+                const location = instructions.location
+                const hasLocationBlock = /^\[(?:Vị trí PM đề xuất|Phạm vi sửa chữa PM giao) v1\]/.test(t.instructions ?? '')
+                const humanInstructions = location || !hasLocationBlock ? instructions.human : ''
+                const knownMeasurements = (t.submission?.measurements ?? []).filter((m) => m.state === 'KNOWN' && m.value != null)
+                const reqTypeLabel =
+                  typeof t.requiredMeasurementType === 'number'
+                    ? FIELD_MEASUREMENT_TYPES.find((m) => m.code === t.requiredMeasurementType)?.label || `Loại #${t.requiredMeasurementType}`
+                    : '—'
+                return (
+                  <div key={t.id} className="py-3 first:pt-0 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-bold text-[var(--accent-ink)]" title={t.taskCode || t.id}>
+                        {fieldTaskCodeLabel(t.taskCode)}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Pill tone="neutral">{fieldTaskStatusLabel(t.status)}</Pill>
+                        {t.pmReview && (
+                          <Pill tone={t.pmReview.decision === 'CONFIRM' ? 'ok' : 'warn'}>
+                            {reviewDecisionLabel(t.pmReview.decision)}
+                          </Pill>
+                        )}
+                      </div>
+                    </div>
+
+                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+                      <InfoPair label="Hạng mục đo yêu cầu" value={reqTypeLabel} />
+                      {t.submission && (
+                        <InfoPair label="Bản nộp đo đạc" value={`Phiên bản ${t.submission.revision} · ${defectStatus(t.submission.readiness)}`} />
                       )}
-                    </div>
-                  </div>
-
-                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
-                    <InfoPair label="Hạng mục đo yêu cầu" value={reqTypeLabel} />
-                    {t.submission && (
-                      <InfoPair label="Bản nộp đo đạc" value={`Phiên bản ${t.submission.revision} · ${defectStatus(t.submission.readiness)}`} />
-                    )}
-                    {typeof t.submission?.observedChainageMeters === 'number' && (
-                      <InfoPair label="Khoảng cách quan sát từ đầu tuyến" value={`${t.submission.observedChainageMeters} m`} mono />
-                    )}
-                    {location?.kind === 'repair' && <>
-                      <InfoPair label={location.frame === 'STATION' ? 'Phạm vi sửa chữa · lý trình' : location.frame === 'OFFSET' ? 'Phạm vi sửa chữa · khoảng cách từ đầu tuyến' : 'Phạm vi sửa chữa · chưa xác định hệ tham chiếu'} value={`${location.fromMeters} → ${location.toMeters} m`} />
-                      <InfoPair label="Độ lệch ngang" value={`${location.offsetFromMeters} → ${location.offsetToMeters} m`} />
-                    </>}
-                    {location?.kind === 'measure' && <InfoPair label="Lý trình PM đề xuất" value={`${location.stationMeters} m`} />}
-                    {humanInstructions && <InfoPair full label="Yêu cầu của PM" value={<span className="whitespace-pre-wrap break-words">{humanInstructions}</span>} />}
-                    {t.pmReview && (
-                      <InfoPair
-                        full
-                        label="Thẩm định của PM"
-                        value={
-                          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span>
-                              {reviewDecisionLabel(t.pmReview.decision)}
-                              {t.pmReview.reason ? ` — ${t.pmReview.reason}` : ''}
+                      {typeof t.submission?.observedChainageMeters === 'number' && (
+                        <InfoPair label="Khoảng cách quan sát từ đầu tuyến" value={`${t.submission.observedChainageMeters} m`} mono />
+                      )}
+                      {location?.kind === 'repair' && <>
+                        <InfoPair label={location.frame === 'STATION' ? 'Phạm vi sửa chữa · lý trình' : location.frame === 'OFFSET' ? 'Phạm vi sửa chữa · khoảng cách từ đầu tuyến' : 'Phạm vi sửa chữa · chưa xác định hệ tham chiếu'} value={`${location.fromMeters} → ${location.toMeters} m`} />
+                        <InfoPair label="Độ lệch ngang" value={`${location.offsetFromMeters} → ${location.offsetToMeters} m`} />
+                      </>}
+                      {location?.kind === 'measure' && <InfoPair label="Lý trình PM đề xuất" value={`${location.stationMeters} m`} />}
+                      {humanInstructions && <InfoPair full label="Yêu cầu của PM" value={<span className="whitespace-pre-wrap break-words">{humanInstructions}</span>} />}
+                      {t.pmReview && (
+                        <InfoPair
+                          full
+                          label="Thẩm định của PM"
+                          value={
+                            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <span>
+                                {reviewDecisionLabel(t.pmReview.decision)}
+                                {t.pmReview.reason ? ` — ${t.pmReview.reason}` : ''}
+                              </span>
+                              <span className="text-xs font-normal text-[var(--rg-text-muted)] whitespace-nowrap">
+                                ({fastTrackTime(t.pmReview.occurredAt)})
+                              </span>
                             </span>
-                            <span className="text-xs font-normal text-[var(--rg-text-muted)] whitespace-nowrap">
-                              ({fastTrackTime(t.pmReview.occurredAt)})
-                            </span>
-                          </span>
-                        }
-                      />
+                          }
+                        />
+                      )}
+                    </dl>
+
+                    {t.instructions && (
+                      <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1 text-xs">
+                        <p className="font-semibold text-[var(--rg-text-secondary)]">Thông tin kỹ thuật</p>
+                        <p className="whitespace-pre-wrap break-words text-[var(--rg-text-muted)]">{t.instructions}</p>
+                      </div>
                     )}
-                  </dl>
 
-                  {t.instructions && <details className="text-xs text-[var(--rg-text-muted)]">
-                    <summary className="cursor-pointer">Thông tin kỹ thuật</summary>
-                    <p className="mt-2 whitespace-pre-wrap break-words">{t.instructions}</p>
-                  </details>}
-
-                  {knownMeasurements.length > 0 && (
-                    <div className="space-y-2 pt-2 border-t border-[var(--border)]">
-                      {knownMeasurements.map((m, idx) => {
-                        const typeLabel = FIELD_MEASUREMENT_TYPES.find((x) => x.enumName === m.type)?.label || m.type || 'Thông số đo'
-                        const extra = [m.instrument && `Thiết bị: ${m.instrument}`, m.method && `Phương pháp: ${m.method}`].filter(Boolean).join(' · ')
-                        return (
-                          <div
-                            key={`${t.id}-m-${idx}`}
-                            data-testid="field-measurement-value"
-                            className="rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-3.5 py-2.5 flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-[var(--rg-text)]">{typeLabel}</p>
-                              {extra && <p className="text-xs text-[var(--rg-text-muted)]">{extra}</p>}
-                            </div>
-                            <span className="font-mono text-base font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
-                              {m.value} {m.unit || ''}
-                            </span>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-
-                  {t.submission && t.submission.evidence.length > 0 && (
-                    <div className="space-y-2 pt-2 border-t border-[var(--border)]">
-                      <p className="text-xs font-semibold text-[var(--rg-text-secondary)]">
-                        Ảnh minh chứng đo đạc ({t.submission.evidence.length})
-                      </p>
-                      <div className="space-y-2.5">
-                        {t.submission.evidence.map((ev) => {
-                          const key = `field:${t.id}:${ev.fileId}`
-                          const imgSrc = images[key]
+                    {knownMeasurements.length > 0 && (
+                      <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                        {knownMeasurements.map((m, idx) => {
+                          const typeLabel = FIELD_MEASUREMENT_TYPES.find((x) => x.enumName === m.type)?.label || m.type || 'Thông số đo'
+                          const extra = [m.instrument && `Thiết bị: ${m.instrument}`, m.method && `Phương pháp: ${m.method}`].filter(Boolean).join(' · ')
                           return (
-                            <div key={ev.fileId} className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 space-y-2">
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <Pill tone="neutral">{ev.purpose || 'MEASUREMENT'}</Pill>
-                                  <span className="text-[var(--rg-text-muted)] whitespace-nowrap">
-                                    {ev.capturedAt ? new Date(ev.capturedAt).toLocaleString('vi-VN') : 'Chưa có thời điểm chụp'}
-                                  </span>
-                                </div>
-                                {imgSrc ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => setLightbox({ src: imgSrc, alt: `Ảnh minh chứng đo đạc ${fieldTaskCodeLabel(t.taskCode)}` })}
-                                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
-                                  >
-                                    <Maximize2 className="w-3.5 h-3.5" />
-                                    <span>Phóng lớn</span>
-                                  </button>
-                                ) : (
-                                  <PanelButton onClick={() => { void openFieldImage(t.id, ev.fileId) }}>Mở ảnh đo đạc</PanelButton>
-                                )}
+                            <div
+                              key={`${t.id}-m-${idx}`}
+                              data-testid="field-measurement-value"
+                              className="rounded-lg border border-[var(--success-border)] bg-[var(--success-subtle)] px-3.5 py-2 flex items-center justify-between gap-3"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-[var(--rg-text)]">{typeLabel}</p>
+                                {extra && <p className="text-xs text-[var(--rg-text-muted)]">{extra}</p>}
                               </div>
-                              {imgSrc && (
-                                <img
-                                  data-testid="field-evidence-photo"
-                                  alt={`Ảnh minh chứng đo đạc ${fieldTaskCodeLabel(t.taskCode)}`}
-                                  src={imgSrc}
-                                  onClick={() => setLightbox({ src: imgSrc, alt: `Ảnh minh chứng đo đạc ${fieldTaskCodeLabel(t.taskCode)}` })}
-                                  className="w-full h-56 object-contain rounded-lg border border-[var(--border)] bg-black/5 cursor-zoom-in"
-                                />
-                              )}
+                              <span className="font-mono text-base font-bold tabular-nums text-[var(--success)] whitespace-nowrap shrink-0">
+                                {m.value} {m.unit || ''}
+                              </span>
                             </div>
                           )
                         })}
                       </div>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </section>
+                    )}
 
-          {/* 3. Ảnh nguồn AI / Phản ánh */}
-          {data && (
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 space-y-2.5">
-              <SectionTitle icon={<Images size={15} className="text-[var(--accent-ink)]" aria-hidden="true" />}>
-                Ảnh nguồn AI / Phản ánh
-              </SectionTitle>
-              {!data.evidence?.length ? (
-                <div className="space-y-2">
-                  <Empty icon={<ImageOff size={16} className="text-[var(--accent-ink)] shrink-0" aria-hidden="true" />}>
-                    Chưa có ảnh nguồn được cấp quyền từ máy chủ.
-                  </Empty>
-                  {!!data.missingSections?.length && (
-                    <details className="text-xs">
-                      <summary className="cursor-pointer text-[var(--rg-text-muted)] hover:text-[var(--rg-text)]">
-                        Xem chi tiết kỹ thuật
-                      </summary>
-                      <ul className="mt-1.5 list-disc pl-5 text-xs text-[var(--rg-text-muted)] space-y-0.5">
-                        {[...new Set(data.missingSections.map((code) => MISSING_SECTION_LABELS[code] || `Thiếu phần dữ liệu nguồn (${code}).`))].map((label) => (
-                          <li key={label}>{label}</li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                </div>
-              ) : (
-                <ul className="space-y-2.5">
-                  {data.evidence.map((ev) => {
-                    const imgSrc = images[ev.evidenceId]
-                    return (
-                      <li key={ev.evidenceId} className="rounded-lg border border-[var(--border)] bg-[var(--rg-surface)] p-2.5 space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono">{ev.evidenceId.slice(0, 8)}</span>
-                            <Pill tone="neutral">{ev.sourceKind || 'Nguồn chưa rõ'}</Pill>
-                            <span className="text-[var(--rg-text-muted)] whitespace-nowrap">
-                              {ev.capturedAt ? new Date(ev.capturedAt).toLocaleString('vi-VN') : 'Chưa có thời điểm chụp'}
-                            </span>
-                          </div>
-                          {imgSrc ? (
-                            <button
-                              type="button"
-                              onClick={() => setLightbox({ src: imgSrc, alt: `Bằng chứng ${ev.evidenceId.slice(0, 8)}` })}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
-                            >
-                              <Maximize2 className="w-3.5 h-3.5" />
-                              <span>Phóng lớn</span>
-                            </button>
-                          ) : (
-                            <PanelButton onClick={() => { void openSourceImage(ev) }}>Mở ảnh</PanelButton>
-                          )}
+                    {t.submission && t.submission.evidence.length > 0 && (
+                      <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                        <p className="text-xs font-semibold text-[var(--rg-text-secondary)]">
+                          Ảnh minh chứng đo đạc ({t.submission.evidence.length})
+                        </p>
+                        <div className="space-y-2.5">
+                          {t.submission.evidence.map((ev) => {
+                            const key = `field:${t.id}:${ev.fileId}`
+                            const imgSrc = images[key]
+                            return (
+                              <div key={ev.fileId} className="space-y-2 pt-2 border-t border-[var(--border-subtle)] first:border-t-0 first:pt-0">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <Pill tone="neutral">{ev.purpose || 'MEASUREMENT'}</Pill>
+                                    <span className="text-[var(--rg-text-muted)] whitespace-nowrap">
+                                      {ev.capturedAt ? new Date(ev.capturedAt).toLocaleString('vi-VN') : 'Chưa có thời điểm chụp'}
+                                    </span>
+                                  </div>
+                                  {imgSrc ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setLightbox({ src: imgSrc, alt: `Ảnh minh chứng đo đạc ${fieldTaskCodeLabel(t.taskCode)}` })}
+                                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                                    >
+                                      <Maximize2 className="w-3.5 h-3.5" />
+                                      <span>Phóng lớn</span>
+                                    </button>
+                                  ) : (
+                                    <PanelButton onClick={() => { void openFieldImage(t.id, ev.fileId) }}>Mở ảnh đo đạc</PanelButton>
+                                  )}
+                                </div>
+                                {imgSrc && (
+                                  <img
+                                    data-testid="field-evidence-photo"
+                                    alt={`Ảnh minh chứng đo đạc ${fieldTaskCodeLabel(t.taskCode)}`}
+                                    src={imgSrc}
+                                    onClick={() => setLightbox({ src: imgSrc, alt: `Ảnh minh chứng đo đạc ${fieldTaskCodeLabel(t.taskCode)}` })}
+                                    className="w-full h-56 object-contain rounded-lg border border-[var(--border)] bg-black/5 cursor-zoom-in"
+                                  />
+                                )}
+                              </div>
+                            )
+                          })}
                         </div>
-                        {imgSrc && (
-                          <img
-                            alt={`Bằng chứng ${ev.evidenceId.slice(0, 8)}`}
-                            src={imgSrc}
-                            onClick={() => setLightbox({ src: imgSrc, alt: `Bằng chứng ${ev.evidenceId.slice(0, 8)}` })}
-                            className="w-full h-56 object-contain rounded-lg border border-[var(--border)] bg-black/5 cursor-zoom-in"
-                          />
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </section>
-          )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </section>
         </div>
       )}
 
