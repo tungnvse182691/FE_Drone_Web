@@ -28,6 +28,7 @@ interface SurveyTableProps {
   onAnchorChange: (day: number) => void
   selectedRecord?: string
   selectedKind?: string
+  showProjectName?: boolean
 }
 
 export const SurveyTable: React.FC<SurveyTableProps> = ({
@@ -50,7 +51,8 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   anchor,
   onAnchorChange,
   selectedRecord,
-  selectedKind
+  selectedKind,
+  showProjectName
 }) => {
   const pendingCount = missions.filter((m) => m.status === 'PENDING_AI_REVIEW').length
   const scheduledCount = missions.filter((m) => m.status === 'SCHEDULED').length
@@ -187,6 +189,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             missions={filteredMissions}
             relations={relations}
             view={calendarView}
+            showProjectName={showProjectName}
             onOpen={onOpenSimulator}
             onList={() => setCalendarView(null)}
             selectedId={selectedRecord}

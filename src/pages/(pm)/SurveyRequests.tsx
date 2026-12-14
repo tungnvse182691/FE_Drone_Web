@@ -322,6 +322,7 @@ const SurveyRequestsContent: React.FC = () => {
               onAnchorChange={day => updateFilter('flightDate', new Date(day).toISOString().slice(0, 10))}
               selectedRecord={selectedRecord}
               selectedKind={selectedKind}
+              showProjectName={requestedProject === 'ALL'}
             />
           )}
         </div>

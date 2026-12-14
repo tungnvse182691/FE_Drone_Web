@@ -13,6 +13,10 @@ test('MANUAL-QA-02: SurveyCalendar removes hourly 00:00-23:59 grid and stacks ca
   assert.ok(src.includes('data-testid="survey-calendar-week-grid"'), 'Week calendar must render stacked day grid')
   assert.ok(src.includes('.sort((a, b) => a.start - b.start || a.end - b.end)'), 'Day cards must be sorted by start time')
   assert.ok(src.includes('{clockLabel(start)}–{clockLabel(end)}'), 'Cards must display start-end clock time')
+  assert.equal(src.includes('lg:grid-cols-4'), false, 'Week calendar must NEVER split 7 days into 4+3 on desktop')
+  assert.ok(src.includes('lg:grid-cols-7'), 'Week calendar must render all 7 days on a single row at lg (1024px+)')
+  assert.equal(src.includes('#F47C20'), false, 'Mini calendar dots must use semantic CSS variables')
+  assert.equal(src.includes('#A94109'), false, 'Mini calendar dots must use semantic CSS variables')
 })
 
 test('MANUAL-QA-04: SurveyTable project filter displays only project name (no [CODE] prefix) and uses UIArc RgSelect', async () => {
