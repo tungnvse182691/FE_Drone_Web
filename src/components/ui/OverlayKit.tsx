@@ -6,10 +6,10 @@ import { BottomSheet } from '@/components/arc/bottom-sheet/bottom-sheet'
 export type OverlaySize = 'sm' | 'md' | 'lg' | 'xl'
 
 const dialogWidths: Record<OverlaySize, string> = {
-  sm: '440px',
+  sm: '420px',
   md: '640px',
-  lg: '840px',
-  xl: '1040px',
+  lg: '980px',
+  xl: '1280px',
 }
 
 const drawerWidths: Record<OverlaySize, string> = {
@@ -67,7 +67,7 @@ export const AppDialog: React.FC<AppDialogProps> = ({
           }
         }}
         className={className}
-        style={{ width: `min(calc(100vw - var(--space-8)), ${dialogWidths[size]})` }}
+        style={{ width: `min(calc(100vw - 24px), ${dialogWidths[size]})` }}
         onEscapeKeyDown={(event) => {
           if (preventClose) event.preventDefault()
         }}

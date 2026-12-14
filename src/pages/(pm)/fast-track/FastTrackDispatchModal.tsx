@@ -143,22 +143,28 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
   const hasViolation = selectedItems.some((item) => !item.canAssign)
 
   return (
-    <div ref={overlayRef} className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-[calc(1rem+max(env(safe-area-inset-bottom),var(--dispatch-toast-inset,0px)))] xl:pb-4 bg-slate-900/60 backdrop-blur-xs">
+    <div
+      ref={overlayRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Phát lệnh xử lý nhanh hiện trường"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-[calc(1rem+max(env(safe-area-inset-bottom),var(--dispatch-toast-inset,0px)))] xl:pb-4 bg-black/60 backdrop-blur-xs"
+    >
       <div className="bg-[var(--surface-raised)] text-[var(--foreground)] rounded-2xl max-w-lg min-w-0 w-full max-h-full flex flex-col overflow-hidden p-6 shadow-2xl border border-[var(--border)] gap-5 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex shrink-0 items-center justify-between pb-3 border-b border-[var(--border)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-brand-gold">
-              <Send aria-hidden size={18} className="text-[#C9A227]" />
+            <div className="w-8 h-8 rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)]">
+              <Send aria-hidden size={18} />
             </div>
             <div>
               <h3 className="text-base font-bold text-[var(--foreground)]">Phát Lệnh Xử Lý Nhanh Hiện Trường</h3>
-              <span className="text-[10px] text-[var(--text-secondary)]">Chỉ huy trưởng (PM) điều phối nhân sự thi công</span>
+              <span className="text-[11px] text-[var(--text-secondary)]">Chỉ huy trưởng (PM) điều phối nhân sự thi công</span>
             </div>
           </div>
           <button
             type="button" aria-label="Đóng" disabled={submitting}
             onClick={onClose}
-            className="text-slate-400 hover:text-[var(--foreground)] cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
+            className="text-[var(--text-muted)] hover:text-[var(--foreground)] cursor-pointer p-1.5 rounded-lg hover:bg-[var(--hover-bg)] transition-colors"
           >
             <X aria-hidden size={18} />
           </button>

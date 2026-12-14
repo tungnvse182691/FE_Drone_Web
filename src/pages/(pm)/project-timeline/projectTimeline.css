@@ -1,0 +1,668 @@
+/* ==========================================================================
+   HOÀNG HẢI LIVING PROJECT TIMELINE V3 — MINIMAL ENGINEERING UI
+   Zero neon glow, zero radar pulse, zero progress bar, container-query adaptive
+   ========================================================================== */
+
+:root,
+:root[data-theme="light"] {
+  --pt-wire-idle: #b8b0a7;
+  --pt-wire-done: #146c35;
+  --pt-wire-active: #c27803;
+  --pt-wire-blocked: #b41538;
+  --pt-dot-done: #146c35;
+  --pt-dot-active: #d97706;
+  --pt-dot-blocked: #b41538;
+  --pt-dot-idle: #a8a29e;
+}
+
+:root[data-theme="dark"],
+.dark {
+  --pt-wire-idle: #5a534f;
+  --pt-wire-done: #34d399;
+  --pt-wire-active: #f59e0b;
+  --pt-wire-blocked: #fb7185;
+  --pt-dot-done: #4ade80;
+  --pt-dot-active: #fbbf24;
+  --pt-dot-blocked: #fb7185;
+  --pt-dot-idle: #78716c;
+}
+
+/* Crisp semantic status dot (no neon glow, no decorative pulse) */
+.pt-beacon {
+  display: inline-block;
+  border-radius: 999px;
+  flex: none;
+}
+
+.pt-beacon-sm {
+  width: 8px;
+  height: 8px;
+}
+
+.pt-beacon-md {
+  width: 9px;
+  height: 9px;
+}
+
+.pt-beacon-done {
+  background: var(--pt-dot-done);
+}
+
+.pt-beacon-active {
+  background: var(--pt-dot-active);
+}
+
+.pt-beacon-blocked {
+  background: var(--pt-dot-blocked);
+}
+
+.pt-beacon-idle {
+  background: transparent;
+  border: 1.5px solid var(--pt-dot-idle);
+}
+
+.pt-beacon-unknown {
+  background: transparent;
+  border: 1.5px dashed var(--pt-dot-idle);
+}
+
+/* Main timeline panel */
+.pt-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-resting);
+  overflow: hidden;
+}
+
+.pt-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 18px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.pt-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.pt-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pt-flow {
+  padding: 18px 4% 20px;
+}
+
+.pt-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr);
+  align-items: center;
+  position: relative;
+  min-height: 82px;
+}
+
+.pt-step:nth-child(odd) .pt-card {
+  grid-column: 1;
+  justify-self: end;
+}
+
+.pt-step:nth-child(even) .pt-card {
+  grid-column: 3;
+  justify-self: start;
+}
+
+/* Compact, light engineering card (no icon inside card, no hover arrow, no scale/glow) */
+.pt-card {
+  grid-row: 1;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 11px 14px;
+  width: 100%;
+  max-width: 360px;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  position: relative;
+  cursor: pointer;
+  color: var(--foreground);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.pt-card:hover {
+  border-color: var(--accent-border);
+  background: var(--hover-bg);
+}
+
+.pt-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pt-card::after {
+  content: '';
+  width: 17px;
+  position: absolute;
+  top: 50%;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
+}
+
+.pt-step:nth-child(odd) .pt-card::after {
+  left: 100%;
+}
+
+.pt-step:nth-child(even) .pt-card::after {
+  right: 100%;
+}
+
+.pt-step.pt-blocked .pt-card {
+  border-color: var(--danger-border);
+}
+
+.pt-card-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--accent-ink);
+  line-height: 1.2;
+}
+
+.pt-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground);
+}
+
+.pt-card:hover .pt-card-title {
+  color: var(--accent-ink);
+}
+
+.pt-card-summary {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Center rail & 34px node (no swelling, no radar pulse, no neon glow) */
+.pt-rail {
+  grid-area: 1 / 2;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+}
+
+.pt-node {
+  position: relative;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--pt-wire-idle);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  box-shadow: 0 0 0 3px var(--surface-raised);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.pt-node:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.pt-step.pt-done .pt-node {
+  background: var(--pt-wire-done);
+  border-color: var(--pt-wire-done);
+  color: #ffffff;
+}
+
+.pt-step.pt-active .pt-node {
+  background: var(--warning-subtle);
+  border-color: var(--pt-wire-active);
+  color: var(--warning);
+}
+
+.pt-step.pt-blocked .pt-node {
+  background: var(--danger-subtle);
+  border-color: var(--pt-wire-blocked);
+  color: var(--danger);
+}
+
+.pt-step.pt-unknown .pt-node {
+  border-style: dashed;
+  border-color: var(--pt-wire-idle);
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   2PX THIN FLOW CONNECTOR SYSTEM (Zero glow overflow, always visible)
+   ========================================================================== */
+.pt-wire {
+  position: absolute;
+  display: block;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 50%;
+  height: 100%;
+  width: 2px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: var(--pt-wire-idle);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 1;
+  visibility: visible;
+}
+
+.pt-wire.pt-wire-filled {
+  background: var(--pt-wire-done);
+}
+
+.pt-wire.pt-wire-moving {
+  background: var(--pt-wire-active);
+}
+
+.pt-wire.pt-wire-blocked {
+  background: var(--pt-wire-blocked);
+}
+
+.pt-wire.pt-wire-idle {
+  background: var(--pt-wire-idle);
+}
+
+.pt-wire.pt-wire-filled::after,
+.pt-wire.pt-wire-moving::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 22%, rgba(255, 255, 255, 0.72) 48%, #ffffff 50%, transparent 72%);
+  animation: pt-wireflow 2.8s linear infinite;
+  will-change: transform;
+}
+
+.pt-wire.pt-wire-filled::after {
+  animation-duration: 3.6s;
+}
+
+/* Branch Connectors (2px vertical stem + 2px horizontal elbow) */
+.pt-branch-list {
+  position: relative;
+  padding-left: 18px;
+}
+
+.pt-branch-item {
+  position: relative;
+  padding-bottom: 4px;
+}
+
+.pt-branch-item:last-child {
+  padding-bottom: 0;
+}
+
+.pt-branch-wire {
+  position: absolute;
+  left: -11px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--pt-wire-idle);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pt-branch-item:last-child > .pt-branch-wire {
+  bottom: auto;
+  height: 22px;
+}
+
+.pt-branch-elbow {
+  position: absolute;
+  left: -11px;
+  top: 22px;
+  width: 13px;
+  height: 2px;
+  background: var(--pt-wire-idle);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pt-branch-filled > .pt-branch-wire,
+.pt-branch-filled > .pt-branch-elbow {
+  background: var(--pt-wire-done);
+}
+
+.pt-branch-moving > .pt-branch-wire,
+.pt-branch-moving > .pt-branch-elbow {
+  background: var(--pt-wire-active);
+}
+
+.pt-branch-blocked > .pt-branch-wire,
+.pt-branch-blocked > .pt-branch-elbow {
+  background: var(--pt-wire-blocked);
+}
+
+.pt-branch-filled > .pt-branch-wire::after,
+.pt-branch-moving > .pt-branch-wire::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 20%, #ffffff 50%, transparent 80%);
+  animation: pt-wireflow 2.8s linear infinite;
+}
+
+.pt-branch-filled > .pt-branch-elbow::after,
+.pt-branch-moving > .pt-branch-elbow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #ffffff, transparent);
+  animation: pt-wireacross 2s linear infinite;
+}
+
+/* Event history chain */
+.pt-event-list {
+  padding: 6px 2px 4px 12px;
+}
+
+.pt-event {
+  position: relative;
+  padding: 0 0 12px 18px;
+}
+
+.pt-event:last-child {
+  padding-bottom: 2px;
+}
+
+.pt-event-wire {
+  left: 0;
+  transform: none;
+  top: 8px;
+  height: 100%;
+}
+
+.pt-event:last-child > .pt-event-wire {
+  display: none;
+}
+
+.pt-event-beacon {
+  position: absolute;
+  left: -3px;
+  top: 5px;
+  z-index: 2;
+}
+
+/* Title-based deep link (clean, no decorative arrow, no Copy URL) */
+.pt-nav-link {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: color 150ms ease;
+}
+
+.pt-nav-link:hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent-border);
+}
+
+.pt-nav-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Warranty & Operational Closure strip (separate from 6-stage chain) */
+.pt-lifecycle-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+  font-size: 12.5px;
+}
+
+/* Centered Modal (max 960x740px, 1 body scroll, light dividers instead of nested cards) */
+.pt-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(14, 11, 10, 0.58);
+  backdrop-filter: blur(2px);
+}
+
+.pt-modal-content {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 61;
+  width: min(960px, calc(100vw - 28px));
+  height: min(740px, calc(100dvh - 36px));
+  max-height: calc(100dvh - 36px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-raised);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.32);
+  overflow: hidden;
+  outline: none;
+}
+
+.pt-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+  flex-shrink: 0;
+}
+
+.pt-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 22px 24px;
+}
+
+/* Light divider sections inside popup (replaces heavy nested card-in-card) */
+.pt-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pt-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pt-task-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.pt-task-row:hover {
+  border-color: var(--border);
+  background: var(--surface-subtle);
+}
+
+.pt-task-row[data-expanded="true"] {
+  border-color: var(--accent-border);
+  background: var(--selected-bg);
+}
+
+.pt-disclosure-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.pt-disclosure-btn:hover {
+  background: var(--hover-bg);
+  color: var(--accent-ink);
+}
+
+.pt-disclosure-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pt-disclosure-btn svg {
+  transition: transform 160ms ease;
+}
+
+.pt-disclosure-btn[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* Clean native <details> disclosure */
+.pt-details-disclosure {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pt-details-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.pt-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.pt-details-summary:hover {
+  color: var(--foreground);
+}
+
+.pt-details-chevron {
+  transition: transform 160ms ease;
+}
+
+.pt-details-disclosure[open] .pt-details-chevron {
+  transform: rotate(180deg);
+}
+
+@keyframes pt-wireflow {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+
+@keyframes pt-wireacross {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.pt-paused .pt-wire::after,
+.pt-paused .pt-branch-wire::after,
+.pt-paused .pt-branch-elbow::after {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-wire::after,
+  .pt-branch-wire::after,
+  .pt-branch-elbow::after {
+    animation: none !important;
+  }
+}
+
+/* Container-query adaptive single-rail layout (responds to Sidebar open/close & narrow split screens) */
+@container main-workspace (max-width: 720px) {
+  .pt-flow {
+    padding: 12px 12px 16px 6px;
+  }
+  .pt-step {
+    grid-template-columns: 48px minmax(0, 1fr);
+    min-height: 74px;
+  }
+  .pt-rail {
+    grid-area: 1 / 1;
+  }
+  .pt-step:nth-child(odd) .pt-card,
+  .pt-step:nth-child(even) .pt-card {
+    grid-column: 2;
+    justify-self: stretch;
+    max-width: none;
+    margin: 4px 0;
+  }
+  .pt-card::after {
+    display: none;
+  }
+  .pt-node {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 767px) {
+  .pt-modal-content {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 20px);
+    max-height: calc(100dvh - 20px);
+    border-radius: 14px;
+  }
+  .pt-modal-header {
+    padding: 12px 16px;
+  }
+  .pt-modal-body {
+    padding: 14px 16px 20px;
+  }
+}

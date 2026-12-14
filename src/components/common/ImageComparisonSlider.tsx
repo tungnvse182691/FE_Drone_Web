@@ -209,7 +209,7 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
                 onClick={() => setSliderPos(25)}
                 className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
                   sliderPos === 25
-                    ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] font-bold'
+                    ? '[background:var(--cta-bg)] text-[var(--cta-fg)] font-bold'
                     : 'bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)]'
                 }`}
               >
@@ -220,7 +220,7 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
                 onClick={() => setSliderPos(50)}
                 className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
                   sliderPos === 50
-                    ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] font-bold'
+                    ? '[background:var(--cta-bg)] text-[var(--cta-fg)] font-bold'
                     : 'bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)]'
                 }`}
               >
@@ -231,7 +231,7 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
                 onClick={() => setSliderPos(75)}
                 className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
                   sliderPos === 75
-                    ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] font-bold'
+                    ? '[background:var(--cta-bg)] text-[var(--cta-fg)] font-bold'
                     : 'bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)]'
                 }`}
               >

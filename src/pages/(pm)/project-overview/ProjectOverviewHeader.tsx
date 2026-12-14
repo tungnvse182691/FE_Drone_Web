@@ -112,12 +112,22 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
           </div>
         }
         actions={
-          closeAction ? (
-            <ArcButton variant="danger" size="sm" onClick={onCloseProject}>
-              <Lock className="w-3.5 h-3.5" />
-              <span>{closeAction}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <ArcButton
+              variant="secondary"
+              size="sm"
+              onClick={() => onNavigate(`${basePath}/project-timeline?projectId=${encodeURIComponent(project.id)}`)}
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              <span>Tiến trình dự án</span>
             </ArcButton>
-          ) : undefined
+            {closeAction && (
+              <ArcButton variant="danger" size="sm" onClick={onCloseProject}>
+                <Lock className="w-3.5 h-3.5" />
+                <span>{closeAction}</span>
+              </ArcButton>
+            )}
+          </div>
         }
       />
 
