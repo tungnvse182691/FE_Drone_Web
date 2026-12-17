@@ -1,11 +1,12 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArcProvider, type ArcLinkProps } from '@/components/arc/lib/arc-provider'
 import { useAuthStore } from '../../store/authStore'
 import { scheduleAuthenticatedPreload } from '../../utils/appPreloader'
 import { NavigationIntentContext } from './navigationIntent'
-import { SidebarInset, SidebarProvider } from '../ui/sidebar'
+import * as Dialog from '@radix-ui/react-dialog'
+import { useIsMobile } from '../../hooks/use-mobile'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
 import { OfficeProjectPicker } from './OfficeProjectPicker'
@@ -68,7 +69,7 @@ export function OfficeLayout() {
 }
 
 function OfficeSession() {
-  const { pathname, search } = useLocation()
+  const { pathname, search, hash, key: locationKey } = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const authStatus = useAuthStore((s) => s.status)
@@ -76,7 +77,10 @@ function OfficeSession() {
   const userId = useAuthStore((s) => s.user?.id)
   const userRole = useAuthStore((s) => s.user?.role)
   const mustChangePassword = useAuthStore((s) => s.mustChangePassword)
+  const isMobile = useIsMobile()
   const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const sidebarToggle = useRef<HTMLButtonElement>(null)
   const [commandOpen, setCommandOpen] = useState(false)
   const [commandMounted, setCommandMounted] = useState(false)
   const commandOrigin = useRef<HTMLElement | null>(null)
@@ -140,18 +144,6 @@ function OfficeSession() {
     return scheduleAuthenticatedPreload(queryClient)
   }, [queryClient, authStatus, authEpoch, userId, userRole, mustChangePassword])
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        event.stopPropagation()
-        handleCommandOpenChange(!commandOpen)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [commandOpen, handleCommandOpenChange])
-
   // Settle top route progress bar & clear pending navigation state once route settles
   useEffect(() => {
     setPendingPath(null)
@@ -167,100 +159,130 @@ function OfficeSession() {
     }
   }, [])
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((!event.metaKey && !event.ctrlKey) || event.repeat || event.isComposing) return
+      const key = event.key.toLowerCase()
+      if (key === 'k' && !drawerOpen) {
+        event.preventDefault()
+        event.stopPropagation()
+        handleCommandOpenChange(!commandOpen)
+      }
+      if (key === 'b' && !commandOpen) {
+        event.preventDefault()
+        if (isMobile) setDrawerOpen((open) => !open)
+        else handleSidebarOpenChange(!sidebarOpen)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [commandOpen, drawerOpen, handleCommandOpenChange, handleSidebarOpenChange, isMobile, sidebarOpen])
+
+  useEffect(() => {
+    setDrawerOpen(false)
+  }, [isMobile, locationKey])
+
   const skeletonVariant = inferSkeletonVariant(pathname)
   const isFullBleed = isFullBleedWorkspace(pathname)
+
+  const closeDrawer = () => setDrawerOpen(false)
+  const restoreSidebarFocus = () => sidebarToggle.current?.focus({ preventScroll: true })
 
   return (
     <NavigationIntentContext.Provider value={navIntentValue}>
       <ArcProvider link={ArcRouterLink}>
-      <div className="rg-office-layout min-h-svh relative">
-        <SidebarProvider
-          open={sidebarOpen}
-          onOpenChange={handleSidebarOpenChange}
-          className="relative z-10 min-h-svh w-full"
-          style={
-            {
-              '--sidebar-width': '15.25rem',
-              '--sidebar-width-icon': '4.25rem',
-            } as React.CSSProperties
-          }
-        >
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-lg focus:px-3 focus:py-2 focus:text-xs focus:font-semibold"
-            style={{ background: 'var(--cta-bg)', color: 'var(--cta-fg)' }}
-          >
-            Chuyển đến nội dung chính
-          </a>
+        <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
+          <div className="rg-office-layout roadguard-reference" data-rail={!sidebarOpen || undefined}>
+            <a href="#main-content" className="rg-office-skip">Đến nội dung chính</a>
 
-          <Sidebar />
-
-          <SidebarInset>
-            <Header
-              onOpenCommandPalette={() => handleCommandOpenChange(true)}
-              projectPicker={
-                <OfficeProjectPicker
-                  projects={projects}
-                  selectedId={projectId}
-                  effectiveDay={catalogDay(serverTime)}
-                  loading={catalogLoading}
-                  error={catalogError}
-                  onRetry={retryCatalog}
-                  onSelect={(id) => navigate(projectSwitchPath(pathname, search, id))}
-                />
-              }
+            <Sidebar
+              collapsed={!isMobile && !sidebarOpen}
+              isMobile={isMobile}
+              onCloseMobile={closeDrawer}
+              restoreToggleFocus={restoreSidebarFocus}
             />
 
-            <main
-              id="main-content"
-              tabIndex={-1}
-              className={
-                isFullBleed
-                  ? 'flex-1 min-w-0 w-full px-3 py-3 sm:px-4 sm:py-4'
-                  : 'rg-office-main flex-1 min-w-0 w-full max-w-[1640px] mx-auto'
-              }
-            >
-              <div id="rg-main-stage" className="min-w-0 space-y-5">
-                <div id="rg-main-subview" className="min-w-0" />
-                <div id="rg-main-content" className="min-w-0">
-                  <RouteErrorBoundary resetKeys={[pathname, search]}>
-                    <Suspense fallback={<RouteSuspenseFallback variant={skeletonVariant} />}>
-                      {projectId && catalogLoading ? (
-                        <RouteSuspenseFallback variant={skeletonVariant} />
-                      ) : projectId && catalogError ? (
-                        <ErrorState message={catalogError} onRetry={retryCatalog} />
-                      ) : projectId && projectDenied ? (
-                        <ErrorState
-                          title="403 — Không có quyền xem dự án"
-                          message="Dự án không thuộc phạm vi tài khoản hiện tại."
-                          retryLabel="Về danh sách dự án"
-                          onRetry={() => navigate(`/${pathname.split('/')[1]}/projects`, { replace: true })}
-                        />
-                      ) : (
-                        <Outlet key={JSON.stringify(projectIds)} />
-                      )}
-                    </Suspense>
-                  </RouteErrorBoundary>
-                </div>
-              </div>
-            </main>
-          </SidebarInset>
-
-          {commandMounted && (
-            <Suspense fallback={null}>
-              <CommandPaletteDialog
-                open={commandOpen}
-                onOpenChange={handleCommandOpenChange}
-                restoreFocus={() => {
-                  if (commandOrigin.current?.isConnected) commandOrigin.current.focus()
-                  commandOrigin.current = null
-                }}
+            <div className="rg-office-workspace" inert={drawerOpen}>
+              <Header
+                isMobile={isMobile}
+                sidebarOpen={sidebarOpen}
+                drawerOpen={drawerOpen}
+                toggleRef={sidebarToggle}
+                inert={drawerOpen || commandOpen}
+                onToggleSidebar={() => handleSidebarOpenChange(!sidebarOpen)}
+                onOpenCommandPalette={() => handleCommandOpenChange(true)}
+                projectPicker={
+                  <OfficeProjectPicker
+                    projects={projects}
+                    selectedId={projectId}
+                    effectiveDay={catalogDay(serverTime)}
+                    loading={catalogLoading}
+                    error={catalogError}
+                    onRetry={retryCatalog}
+                    onSelect={(id) => {
+                      const next = projectSwitchPath(pathname, search, id)
+                      navigate(pathname.endsWith('/dashboard') && hash === '#work-calendar' ? next + hash : next)
+                    }}
+                  />
+                }
               />
-            </Suspense>
-          )}
-        </SidebarProvider>
-      </div>
-    </ArcProvider>
+
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className={
+                  isFullBleed
+                    ? 'flex-1 min-w-0 w-full px-3 py-3 sm:px-4 sm:py-4'
+                    : 'rg-office-main'
+                }
+              >
+                <div id="rg-main-stage" className="min-w-0">
+                  <div id="rg-main-subview" className="min-w-0" />
+                  <div id="rg-main-content" className="min-w-0">
+                    <RouteErrorBoundary resetKeys={[pathname, search]}>
+                      <Suspense fallback={<RouteSuspenseFallback variant={skeletonVariant} />}>
+                        {projectId && catalogLoading ? (
+                          <RouteSuspenseFallback variant={skeletonVariant} />
+                        ) : projectId && catalogError ? (
+                          <ErrorState message={catalogError} onRetry={retryCatalog} />
+                        ) : projectId && projectDenied ? (
+                          <ErrorState
+                            title="403 — Không có quyền xem dự án"
+                            message="Dự án không thuộc phạm vi tài khoản hiện tại."
+                            retryLabel="Về danh sách dự án"
+                            onRetry={() => navigate(`/${pathname.split('/')[1]}/projects`, { replace: true })}
+                          />
+                        ) : (
+                          <Outlet key={JSON.stringify(projectIds)} />
+                        )}
+                      </Suspense>
+                    </RouteErrorBoundary>
+                  </div>
+                </div>
+              </main>
+              {!isFullBleed && (
+                <footer className="rg-office-footer">
+                  <strong>Hoàng Hải</strong>
+                  <small>Hệ thống bảo trì bảo hành</small>
+                </footer>
+              )}
+            </div>
+
+            {commandMounted && (
+              <Suspense fallback={null}>
+                <CommandPaletteDialog
+                  open={commandOpen}
+                  onOpenChange={handleCommandOpenChange}
+                  restoreFocus={() => {
+                    if (commandOrigin.current?.isConnected) commandOrigin.current.focus({ preventScroll: true })
+                    commandOrigin.current = null
+                  }}
+                />
+              </Suspense>
+            )}
+          </div>
+        </Dialog.Root>
+      </ArcProvider>
     </NavigationIntentContext.Provider>
   )
 }

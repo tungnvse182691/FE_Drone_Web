@@ -16,7 +16,7 @@ export function ProjectListHeader({ isSupervisor, showMap, onOpenCreateModal }: 
           <Map size={16} aria-hidden="true" /> Xem trên bản đồ
         </a>}
         {isSupervisor && <Button type="button" variant="primary" size="sm" onClick={onOpenCreateModal}>
-          <FolderPlus size={16} aria-hidden="true" /> Thêm mới dự án
+          <FolderPlus size={16} aria-hidden="true" /> Tạo dự án
         </Button>}
       </div>
     </header>

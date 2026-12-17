@@ -17,6 +17,7 @@ import type { ProjectChoice } from './repair-proposals/ProjectSelect'
 import { useRepairProposalsState } from './repair-proposals/useRepairProposalsState'
 import { selectPm12Session } from '../../api/pm12'
 import { PmRepairWorkspace } from './repair-proposals/PmRepairWorkspace'
+import { SupervisorPlanList } from '../(sup)/proposal-approval/SupervisorPlanList'
 import type {
   ProposalWorkPackage,
   UnassignedDefectItem,
@@ -81,9 +82,14 @@ export const RepairProposals: React.FC = () => {
   const isAuthenticated = useAuthStore(state => state.isAuthenticated)
   const status = useAuthStore(state => state.status)
   const mustChangePassword = useAuthStore(state => state.mustChangePassword)
+  const { pathname } = useLocation()
   const [params] = useSearchParams()
   const session = selectPm12Session({ authEpoch, user, isAuthenticated, status, mustChangePassword })
   const pmWorkspace = session?.[2] === 'PROJECT_MANAGER' && params.get('legacy') !== '1'
+  const supWorkspace = /^\/sup\/proposals\/?$/i.test(pathname) && user?.role === 'SUPERVISOR' &&
+    params.get('legacy') !== '1' && params.get('source') !== 'legacy' && !params.get('repairPackageId')
+
+  if (supWorkspace) return <SupervisorPlanList />
 
   return <CaseNavigationGuard recordParameter="repairPackageId">
     {pmWorkspace ? <PmRepairWorkspace key={session.join(':')} session={session} /> : <RepairProposalsContent />}
@@ -183,6 +189,10 @@ function RepairProposalsContent() {
   return (
     <>
     <div ref={list} tabIndex={-1} hidden={detailOpen} className="min-w-0 space-y-5">
+      {isSupervisor && /^\/sup\/proposals\/?$/i.test(location.pathname) &&
+        <Link className="text-sm underline" to={'/sup/proposals?' + new URLSearchParams(advRoute === 'ALL' ? {} : { projectId: advRoute })}>
+          Về duyệt kế hoạch
+        </Link>}
       {isPM && params.get('legacy') === '1' && <Link className="text-sm underline"
         to={'?' + new URLSearchParams(advRoute === 'ALL' ? {} : { projectId: advRoute })}>Về gói sửa chữa</Link>}
       {/* 1. WORKSPACE HEADER & BREADCRUMB */}

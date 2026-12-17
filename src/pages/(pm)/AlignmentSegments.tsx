@@ -1,5 +1,6 @@
 import React from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { Map } from 'lucide-react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../utils/maplibre'
@@ -9,13 +10,14 @@ import { alignmentService } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
 import { PageModalSlot } from '../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { FormField, RgTextarea, StickyFormFooter } from '../../components/ui/FormControls'
+import { FormField, RgSelect, RgTextarea, StickyFormFooter } from '../../components/ui/FormControls'
 
 import { AlignmentHeader, alignmentControl, alignmentPrimary } from './alignment/AlignmentHeader'
 import { RouteSystemsRead } from './alignment/RouteSystemsRead'
 import { ProjectMapPreviewCard } from './project-overview/ProjectMapPreviewCard'
 import { AlignmentMap } from './alignment/AlignmentMap'
 import './alignment/geoWorkspace.css'
+import './projects/officeProjects.css'
 import { confirmedRouteCoordinates, fitServerCoordinates } from './alignment/alignmentSelection'
 import { segmentSetLabel } from './alignment/alignmentLabels'
 import { AlignmentSidebar } from './alignment/AlignmentSidebar'
@@ -192,7 +194,7 @@ export const AlignmentSegments: React.FC = () => {
   const mapHref = selectedProjectId ? basePath + mapPage + '?' + mapParams : undefined
 
   return (
-    <div className="rg-geo-workspace space-y-4">
+    <div className="office-projects-ui rg-geo-workspace">
       <PageModalSlot
         isOpen={draftWorkflow.reasonModalOpen}
         onClose={draftWorkflow.cancelReason}
@@ -356,80 +358,20 @@ export const AlignmentSegments: React.FC = () => {
       />
 
       </fieldset>
-      {/* TOP HEADER */}
-      <AlignmentHeader
-        mapHref={mapHref}
-        alignmentActions={alignmentActions}
-        segmentActions={segmentActions}
-        recoveryActions={recoveryActions}
-        loading={geometryRead.loading || geometryRead.draftLoading || geometryRead.geometryLoading}
-        notices={[
-          geometryRead.contextError,
-          !geometryRead.roadReference && (geometryRead.currentRoutes || []).length > 1 ? 'Có nhiều tuyến hiện hành; chọn rõ tuyến cần xem.' : '',
-          geometryRead.submission?.status === 'REJECTED' ? `Đã từ chối — lượt ${geometryRead.submission.currentReview?.number}: ${geometryRead.submission.currentReview?.rejectionReason}` : '',
-          geometryRead.submission?.previousRejection ? `Quyết định trước — lượt ${geometryRead.submission.previousRejection.number}: ${geometryRead.submission.previousRejection.rejectionReason}` : '',
-          geometryRead.submissionError, submissionWorkflow.error,
-          geometryRead.geometry && !Number.isFinite(geometryRead.geometry.stationOriginMeters) ? 'Thiếu lý trình gốc từ server để dựng phân đoạn; không tự gán bằng 0.' : '',
-          geometryRead.context && geometryRead.context.engineeringUtmSrid == null ? 'Dự án chưa cấu hình CRS kỹ thuật; bản nhập được giữ.' : '',
-          segmentWorkflow.enabled && (segmentWorkflow.loading ? 'Đang đọc bộ phân đoạn…' : segmentWorkflow.error || segmentWorkflow.message),
-          segmentWorkflow.enabled && !segmentWorkflow.loading && !segmentWorkflow.error && !viewingPublishedSet && segmentWorkflow.selectionLabel,
-          segmentWorkflow.enabled && !segmentWorkflow.loading && !segmentWorkflow.error && !viewingPublishedSet && segmentWorkflow.publicationLabel,
-          draftWorkflow.message, draftWorkflow.previewError,
-          geometryRead.error, geometryRead.geometryError, geometryRead.draftError, geometryRead.profileError,
-        ]}
-        serverDraftStatus={geometryRead.draft?.data.status}
-        alignmentStatus={submitted ? 'SUBMITTED' : alignmentStatus}
-        selectedProjectId={selectedProjectId}
-        assignedProjects={assignedProjects}
-        importedLengthKm={importedLengthKm}
-        branchesTotalLengthKm={branchesTotalLengthKm}
-        totalProjectLengthKm={totalProjectLengthKm}
-        branchesCount={branchesCount}
-        currentCoords={currentCoords}
-        isSupervisor={isSupervisor}
-        onSwitchProject={handleSwitchProject}
-        onOpenImportModal={() => { if (!contentLocked) importState.setIsImportModalOpen(true) }}
-        onClearMainline={() => { if (!contentLocked) handleClearMainline() }}
-        onSubmitAlignment={handleSubmitAlignment}
-        onLockAlignment={draftWorkflow.openConfirm}
-        commandBusy={draftWorkflow.busy || submissionWorkflow.busy}
-        saveDisabledReason={(submissionWorkflow.held ? 'Yêu cầu trước đang chờ đối chiếu. Nếu máy chủ đã từ chối rõ ràng, hãy chủ động đọc lại/sửa yêu cầu trước khi sửa tiếp.' : contentLocked ? 'Hồ sơ đã khóa hoặc chưa tải được điều kiện chỉnh sửa.' : '') || draftWorkflow.saveDisabledReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
-        confirmDisabledReason={draftWorkflow.confirmReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
-      />
-      {((segmentWorkflow.enabled && missingSegmentCoordinates) ||
-        (geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held) ||
-        geometryRead.newDraftError ||
-        geometryRead.newSectionDraft) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {segmentWorkflow.enabled && missingSegmentCoordinates && (
-            <p role="status" className="text-xs text-[var(--accent-ink)]">Một số phân đoạn chưa có tọa độ phù hợp để vẽ trên bản đồ.</p>
-          )}
-          {geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held && (
-            <button
-              type="button"
-              disabled={geometryRead.newDraftBusy || draftWorkflow.busy}
-              onClick={() => { void geometryRead.openNewSectionDraft(geometryRead.roadReference) }}
-              className="px-3 py-1.5 border border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--accent-ink)] rounded-lg text-xs font-semibold hover:bg-[var(--active-bg)] transition-colors"
-            >
-              Lập bản nháp mới
-            </button>
-          )}
-          {geometryRead.newDraftError && <p role="alert" className="text-xs text-rose-600">{geometryRead.newDraftError}</p>}
-          {geometryRead.newSectionDraft && (
-            <p role="status" className="text-xs text-[var(--text-secondary)]">
-              Bản nhập riêng cho đoạn đường {geometryRead.context?.roadSections.find(r=>r.roadSectionId===geometryRead.newSectionDraft)?.code||'đang kiểm tra'}. Tuyến hiện hành vẫn chỉ đọc, chưa thay đổi. Nhập dữ liệu nguồn rồi bấm Lưu bản nháp.{!geometryRead.newDraftTargetValid?' Reference tuyến đã thay đổi; hãy đọc lại trước khi lưu.':''}
-            </p>
-          )}
+      <header className="page-head">
+        <div>
+          <h1>Tim tuyến &amp; phân đoạn</h1>
+          {assignedProjects.length === 1 && <p className="text-sm text-[var(--text-secondary)]">{assignedProjects[0].name}</p>}
         </div>
-      )}
-
-      {selectedProjectId && (
-        <details className="rg-holo-card min-w-0 rounded-xl" onToggle={event => setOperationsMapOpen(event.currentTarget.open)}>
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Xem tuyến bảo hành và khiếm khuyết</summary>
-          {operationsMapOpen && <ProjectMapPreviewCard projectId={urlProjectId || selectedProjectId} />}
-        </details>
-      )}
-
+        <div className="office-line">
+          {mapHref && <Link className="rg-btn" to={mapHref}><Map size={16} aria-hidden="true" /> Bản đồ</Link>}
+          {assignedProjects.length > 1 && <RgSelect hideLabel label="Chọn dự án phụ trách"
+            value={selectedProjectId} onValueChange={handleSwitchProject}
+            options={assignedProjects.map(project => ({
+              value: project.id, label: project.name?.trim() || 'Chưa có thông tin tên',
+            }))} />}
+        </div>
+      </header>
       <section className="rg-geo-layout rg-geo-editor" data-inspector={inspectorOpen}>
         <AlignmentMap
           routeAction={routeAction}
@@ -481,61 +423,131 @@ export const AlignmentSegments: React.FC = () => {
           onToggleInspector={() => setInspectorOpen((open) => !open)}
         />
 
-        {inspectorOpen && <AlignmentSidebar
-          routeLabel={geometryRead.context?.roadSections.find(r=>r.roadSectionId===geometryRead.roadReference)?.name || 'Chưa có thông tin tên'}
-          segmentCount={segmentCount}
-          segmentCountMessage={segmentCountMessage}
-          stripWidthMeters={stripWidthMeters}
-          onSetStripWidthMeters={setStripWidthMeters}
-          rightTab={rightTab}
-          onSetRightTab={setRightTab}
-          segments={rightTab === 'SLABS' ? pavementWorkflow.display?.segments || activeSegments : displayedSegments}
-          selectedSegmentId={segmentsState.selectedSegmentId}
-          onSelectSegment={selectSegment}
-          splitDistance={activeSplitDistance}
-          onSetSplitDistance={handleSetSplitDistance}
-          splitSortOrder={segmentsState.splitSortOrder}
-          onSetSplitSortOrder={segmentsState.setSplitSortOrder}
-          onApplyAutoSplit={() => { if (segmentWorkflow.enabled && isMainline) void segmentWorkflow.loadPreview(); else { handleApplyAutoSplit(); markWidthDraft() } }}
-          onOpenAddSegmentModal={() => segmentsState.setIsAddSegmentModalOpen(true)}
-          onSelectAllRoute={handleSelectAllRoute}
-          currentCoords={currentCoords}
-          currentKmPoints={currentKmPoints}
-          importedLengthKm={activeLengthKm}
-          slabLengthM={slabLengthM}
-          onSetSlabLengthM={value => { setSlabLengthM(value); markLocalDraft() }}
-          slabThicknessCm={slabThicknessCm}
-          onSetSlabThicknessCm={value => { setSlabThicknessCm(value); markLocalDraft() }}
-          onOpenSplitModal={(seg) => {
-            segmentsState.setSplitModalSegment(seg)
-            segmentsState.setCustomSplitKm((seg.startKm + seg.endKm) / 2)
-          }}
-          onEditSegment={(seg) => segmentsState.setEditingSegment({ ...seg })}
-          onDeleteSegment={id => { handleDeleteSegment(id); markWidthDraft() }}
-          onSnapSegment={id => { handleSnapSegment(id); markWidthDraft() }}
-          onUpdateSegmentWidth={(id, width) => { handleUpdateSegmentWidth(id, width); markWidthDraft() }}
-          onUpdateAllWidths={width => { handleUpdateAllWidths(width); markWidthDraft() }}
-          slabs={segmentsState.slabs}
-          showToast={message => showToast(`${message} — bản chỉnh cục bộ, chưa lưu máy chủ.`)}
-          branches={branches}
-          selectedTargetType={selectedTargetType}
-          onSelectTargetType={setSelectedTargetType}
-          onOpenAddBranchModal={() => setIsAddBranchModalOpen(true)}
-          onDeleteBranch={handleDeleteBranch}
-          onClearAllSegments={() => { segmentsState.handleClearAllSegments(); markWidthDraft() }}
-          onClearMainline={() => { if (!contentLocked) handleClearMainline() }}
-          onOpenImportModal={() => { if (!contentLocked) importState.setIsImportModalOpen(true) }}
-          mainlineLengthKm={importedLengthKm}
-          alignmentStatus={submitted ? 'SUBMITTED' : alignmentStatus}
-          isSupervisor={isSupervisor}
-          segmentPlanning={segmentWorkflow.enabled && isMainline && segmentWorkflow.editable}
-          draftContentSaved={draftContentSaved && isMainline}
-          segmentSetStatus={isMainline ? segmentWorkflow.preview ? 'PREVIEW' : segmentWorkflow.snapshot?.data.status : undefined}
-          pavementWorkflow={pavementWorkflow}
-          stripWidthHint={stripWidthHint}
-          editingDisabled={submitted || (contentLocked && alignmentStatus !== 'CONFIRMED') || pavementWorkflow.busy || draftWorkflow.busy || !!draftWorkflow.pending || draftWorkflow.conflict}
-        />}
+        <aside className="grid min-w-0 gap-4">
+          <AlignmentHeader
+            alignmentActions={alignmentActions}
+            segmentActions={segmentActions}
+            recoveryActions={recoveryActions}
+            loading={geometryRead.loading || geometryRead.draftLoading || geometryRead.geometryLoading}
+            notices={[
+              geometryRead.contextError,
+              !geometryRead.roadReference && (geometryRead.currentRoutes || []).length > 1 ? 'Có nhiều tuyến hiện hành; chọn rõ tuyến cần xem.' : '',
+              geometryRead.submission?.status === 'REJECTED' ? `Đã từ chối — lượt ${geometryRead.submission.currentReview?.number}: ${geometryRead.submission.currentReview?.rejectionReason}` : '',
+              geometryRead.submission?.previousRejection ? `Quyết định trước — lượt ${geometryRead.submission.previousRejection.number}: ${geometryRead.submission.previousRejection.rejectionReason}` : '',
+              geometryRead.submissionError, submissionWorkflow.error,
+              geometryRead.geometry && !Number.isFinite(geometryRead.geometry.stationOriginMeters) ? 'Thiếu lý trình gốc từ server để dựng phân đoạn; không tự gán bằng 0.' : '',
+              geometryRead.context && geometryRead.context.engineeringUtmSrid == null ? 'Dự án chưa cấu hình CRS kỹ thuật; bản nhập được giữ.' : '',
+              segmentWorkflow.enabled && (segmentWorkflow.loading ? 'Đang đọc bộ phân đoạn…' : segmentWorkflow.error || segmentWorkflow.message),
+              segmentWorkflow.enabled && !segmentWorkflow.loading && !segmentWorkflow.error && !viewingPublishedSet && segmentWorkflow.selectionLabel,
+              segmentWorkflow.enabled && !segmentWorkflow.loading && !segmentWorkflow.error && !viewingPublishedSet && segmentWorkflow.publicationLabel,
+              draftWorkflow.message, draftWorkflow.previewError,
+              geometryRead.error, geometryRead.geometryError, geometryRead.draftError, geometryRead.profileError,
+            ]}
+            serverDraftStatus={geometryRead.draft?.data.status}
+            alignmentStatus={submitted ? 'SUBMITTED' : alignmentStatus}
+            importedLengthKm={importedLengthKm}
+            branchesTotalLengthKm={branchesTotalLengthKm}
+            totalProjectLengthKm={totalProjectLengthKm}
+            branchesCount={branchesCount}
+            currentCoords={currentCoords}
+            isSupervisor={isSupervisor}
+            onOpenImportModal={() => { if (!contentLocked) importState.setIsImportModalOpen(true) }}
+            onClearMainline={() => { if (!contentLocked) handleClearMainline() }}
+            onSubmitAlignment={handleSubmitAlignment}
+            onLockAlignment={draftWorkflow.openConfirm}
+            commandBusy={draftWorkflow.busy || submissionWorkflow.busy}
+            saveDisabledReason={(submissionWorkflow.held ? 'Yêu cầu trước đang chờ đối chiếu. Nếu máy chủ đã từ chối rõ ràng, hãy chủ động đọc lại/sửa yêu cầu trước khi sửa tiếp.' : contentLocked ? 'Hồ sơ đã khóa hoặc chưa tải được điều kiện chỉnh sửa.' : '') || draftWorkflow.saveDisabledReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
+            confirmDisabledReason={draftWorkflow.confirmReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
+          />
+          {((segmentWorkflow.enabled && missingSegmentCoordinates) ||
+            (geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held) ||
+            geometryRead.newDraftError ||
+            geometryRead.newSectionDraft) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {segmentWorkflow.enabled && missingSegmentCoordinates && (
+                <p role="status" className="text-xs text-[var(--accent-ink)]">Một số phân đoạn chưa có tọa độ phù hợp để vẽ trên bản đồ.</p>
+              )}
+              {geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held && (
+                <button
+                  type="button"
+                  disabled={geometryRead.newDraftBusy || draftWorkflow.busy}
+                  onClick={() => { void geometryRead.openNewSectionDraft(geometryRead.roadReference) }}
+                  className="px-3 py-1.5 border border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--accent-ink)] rounded-lg text-xs font-semibold hover:bg-[var(--active-bg)] transition-colors"
+                >
+                  Lập bản nháp mới
+                </button>
+              )}
+              {geometryRead.newDraftError && <p role="alert" className="text-xs text-rose-600">{geometryRead.newDraftError}</p>}
+              {geometryRead.newSectionDraft && (
+                <p role="status" className="text-xs text-[var(--text-secondary)]">
+                  Bản nhập riêng cho đoạn đường {geometryRead.context?.roadSections.find(r=>r.roadSectionId===geometryRead.newSectionDraft)?.code||'đang kiểm tra'}. Tuyến hiện hành vẫn chỉ đọc, chưa thay đổi. Nhập dữ liệu nguồn rồi bấm Lưu bản nháp.{!geometryRead.newDraftTargetValid?' Reference tuyến đã thay đổi; hãy đọc lại trước khi lưu.':''}
+                </p>
+              )}
+            </div>
+          )}
+          {inspectorOpen && <AlignmentSidebar
+            routeLabel={geometryRead.context?.roadSections.find(r=>r.roadSectionId===geometryRead.roadReference)?.name || 'Chưa có thông tin tên'}
+            segmentCount={segmentCount}
+            segmentCountMessage={segmentCountMessage}
+            stripWidthMeters={stripWidthMeters}
+            onSetStripWidthMeters={setStripWidthMeters}
+            rightTab={rightTab}
+            onSetRightTab={setRightTab}
+            segments={rightTab === 'SLABS' ? pavementWorkflow.display?.segments || activeSegments : displayedSegments}
+            selectedSegmentId={segmentsState.selectedSegmentId}
+            onSelectSegment={selectSegment}
+            splitDistance={activeSplitDistance}
+            onSetSplitDistance={handleSetSplitDistance}
+            splitSortOrder={segmentsState.splitSortOrder}
+            onSetSplitSortOrder={segmentsState.setSplitSortOrder}
+            onApplyAutoSplit={() => { if (segmentWorkflow.enabled && isMainline) void segmentWorkflow.loadPreview(); else { handleApplyAutoSplit(); markWidthDraft() } }}
+            onOpenAddSegmentModal={() => segmentsState.setIsAddSegmentModalOpen(true)}
+            onSelectAllRoute={handleSelectAllRoute}
+            currentCoords={currentCoords}
+            currentKmPoints={currentKmPoints}
+            importedLengthKm={activeLengthKm}
+            slabLengthM={slabLengthM}
+            onSetSlabLengthM={value => { setSlabLengthM(value); markLocalDraft() }}
+            slabThicknessCm={slabThicknessCm}
+            onSetSlabThicknessCm={value => { setSlabThicknessCm(value); markLocalDraft() }}
+            onOpenSplitModal={(seg) => {
+              segmentsState.setSplitModalSegment(seg)
+              segmentsState.setCustomSplitKm((seg.startKm + seg.endKm) / 2)
+            }}
+            onEditSegment={(seg) => segmentsState.setEditingSegment({ ...seg })}
+            onDeleteSegment={id => { handleDeleteSegment(id); markWidthDraft() }}
+            onSnapSegment={id => { handleSnapSegment(id); markWidthDraft() }}
+            onUpdateSegmentWidth={(id, width) => { handleUpdateSegmentWidth(id, width); markWidthDraft() }}
+            onUpdateAllWidths={width => { handleUpdateAllWidths(width); markWidthDraft() }}
+            slabs={segmentsState.slabs}
+            showToast={message => showToast(`${message} — bản chỉnh cục bộ, chưa lưu máy chủ.`)}
+            branches={branches}
+            selectedTargetType={selectedTargetType}
+            onSelectTargetType={setSelectedTargetType}
+            onOpenAddBranchModal={() => setIsAddBranchModalOpen(true)}
+            onDeleteBranch={handleDeleteBranch}
+            onClearAllSegments={() => { segmentsState.handleClearAllSegments(); markWidthDraft() }}
+            onClearMainline={() => { if (!contentLocked) handleClearMainline() }}
+            onOpenImportModal={() => { if (!contentLocked) importState.setIsImportModalOpen(true) }}
+            mainlineLengthKm={importedLengthKm}
+            alignmentStatus={submitted ? 'SUBMITTED' : alignmentStatus}
+            isSupervisor={isSupervisor}
+            segmentPlanning={segmentWorkflow.enabled && isMainline && segmentWorkflow.editable}
+            draftContentSaved={draftContentSaved && isMainline}
+            segmentSetStatus={isMainline ? segmentWorkflow.preview ? 'PREVIEW' : segmentWorkflow.snapshot?.data.status : undefined}
+            pavementWorkflow={pavementWorkflow}
+            stripWidthHint={stripWidthHint}
+            editingDisabled={submitted || (contentLocked && alignmentStatus !== 'CONFIRMED') || pavementWorkflow.busy || draftWorkflow.busy || !!draftWorkflow.pending || draftWorkflow.conflict}
+          />}
+        </aside>
       </section>
+      {selectedProjectId && (
+        <details className="rg-holo-card min-w-0 rounded-xl" onToggle={event => setOperationsMapOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Xem tuyến bảo hành và khiếm khuyết</summary>
+          {operationsMapOpen && <ProjectMapPreviewCard projectId={urlProjectId || selectedProjectId} />}
+        </details>
+      )}
+
       <RouteSystemsRead projectId={selectedProjectId} />
     </div>
   )

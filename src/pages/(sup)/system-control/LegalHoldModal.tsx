@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { ControlDialog } from './ControlDialog'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgInput, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
@@ -48,19 +48,16 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
     setError('')
   }, [projectId, isOpen])
 
-  if (!isOpen || !project) return null
+  if (!project) return null
 
   let pending
   try {
-    pending = retentionService.pendingLegalHold(project.project_id)
+    pending = isOpen ? retentionService.pendingLegalHold(project.project_id) : undefined
   } catch {
     return (
-      <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4">
-        <div role="alert" className="rg-holo-card space-y-3 rounded-xl bg-[var(--surface-raised)] p-5 text-sm text-[var(--foreground)]">
-          <p>Không đọc được yêu cầu phong tỏa đang chờ.</p>
-          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>Đóng</ArcButton>
-        </div>
-      </div>
+      <ControlDialog open={isOpen} title="Đối chiếu yêu cầu phong tỏa" onClose={onClose}>
+        <p role="alert">Không đọc được yêu cầu phong tỏa đang chờ.</p>
+      </ControlDialog>
     )
   }
   const holds = project.active_holds ?? []
@@ -105,19 +102,15 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
   }
 
   return (
-    <PageModalSlot
-      isOpen={isOpen && !!project}
+    <ControlDialog
+      open={isOpen && !!project}
       onClose={onClose}
-      breadcrumbs={[
-        { label: 'Lưu trữ & Pháp lý' },
-        { label: pending ? 'Đối chiếu yêu cầu phong tỏa' : isEnabling ? 'Thiết lập phong tỏa pháp lý' : 'Gỡ bỏ phong tỏa pháp lý' }
-      ]}
-      title={pending ? 'Đối chiếu yêu cầu phong tỏa' : isEnabling ? 'Thiết lập phong tỏa pháp lý' : 'Gỡ bỏ phong tỏa pháp lý'}
-      backLabel="Quay lại lưu trữ & phong tỏa"
+      title={pending ? 'Đối chiếu yêu cầu phong tỏa' : isEnabling ? 'Thiết lập phong tỏa pháp lý' : 'Giải tỏa lệnh'}
+      busy={isSubmitting}
     >
-      <div className="rg-holo-card max-w-xl w-full overflow-hidden flex flex-col">
+      <div className="w-full">
         {/* THÔNG TIN DỰ ÁN */}
-        <div className="px-6 pt-5">
+        <div className="pb-4">
           <div className="p-3.5 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)] text-xs flex items-center justify-between gap-3">
             <div className="min-w-0">
               <span className="font-bold text-sm block truncate text-[var(--foreground)]">
@@ -140,7 +133,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
         </div>
 
         {/* FORM / BODY */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {pending ? (
             <p className="rounded-lg bg-amber-500/12 border border-amber-500/30 p-3 text-xs text-[var(--foreground)]">
               {pending.hasReceipt
@@ -272,6 +265,6 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
           </StickyFormFooter>
         </form>
       </div>
-    </PageModalSlot>
+    </ControlDialog>
   )
 }

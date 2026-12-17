@@ -1,11 +1,13 @@
+import { ArrowLeft } from 'lucide-react'
+import { ReportNavigation, reportScopeSearch } from './risk-analytics/ReportScope'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { skipToken, useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
 import {
   nextValidationOffsets, pm13ValidationService, validationPairKey,
-  type ValidationOffsets, type ValidationRunRow,
+  type ValidationCatalogRequest, type ValidationRunRow,
 } from '../../api/services/pm13ValidationService'
 import { ErrorState, SkeletonLayout, sanitizeUiMessage } from '../../components/ui/StateBlocks'
 import { useAuthStore } from '../../store/authStore'
@@ -51,9 +53,10 @@ function measurementLabel(type: string) {
   }
 }
 
-function TableSection({ title, columns, emptyText, offset, loading, hasNext, onPrevious, onNext, children }: {
+function TableSection({ title, columns, sortControl, emptyText, offset, loading, hasNext, onPrevious, onNext, children }: {
   title: string
   columns: string[]
+  sortControl: ReactNode
   emptyText: string
   offset: number
   loading: boolean
@@ -66,10 +69,13 @@ function TableSection({ title, columns, emptyText, offset, loading, hasNext, onP
     <section className="office-reporting-panel overflow-hidden" aria-label={title} aria-busy={loading}>
       <div className="office-reporting-section-head">
         <h2>{title}</h2>
-        {(offset > 0 || hasNext) && <div role="group" aria-label={`Phân trang · ${title}`} className="flex flex-wrap gap-2">
-          <button type="button" className="rg-btn" disabled={offset === 0} onClick={onPrevious}>Trang trước</button>
-          <button type="button" className="rg-btn" disabled={!hasNext} onClick={onNext}>Trang sau</button>
-        </div>}
+        <div className="flex flex-wrap items-end gap-2">
+          {sortControl}
+          {(offset > 0 || hasNext) && <div role="group" aria-label={`Phân trang · ${title}`} className="flex flex-wrap gap-2">
+            <button type="button" className="rg-btn" disabled={offset === 0 || loading} onClick={onPrevious}>Trang trước</button>
+            <button type="button" className="rg-btn" disabled={!hasNext} onClick={onNext}>Trang sau</button>
+          </div>}
+        </div>
       </div>
       {loading ? <p role="status" className="p-4 text-sm text-[var(--text-muted)]">Đang tải…</p>
         : children.length ? (
@@ -105,50 +111,65 @@ function ValidationMetrics({ run, result }: {
     ['Căn sai số toàn phương (RMSE)', result?.rmse == null ? '—' : result.rmse + ' ' + result.unit],
   ]
   return (
-    <section className="space-y-3" aria-label="Kết quả đợt kiểm định">
-      {run && <div className="office-reporting-panel flex flex-wrap gap-x-5 gap-y-2 p-4 text-xs [overflow-wrap:anywhere]">
-        <span>Phiên bản mô hình <strong>{run.modelVersionId}</strong></span>
-        <span>Tập mẫu <strong>{run.datasetSplitId}</strong></span>
-        <span>Đại lượng <strong>{measurementLabel(run.measurementType)}</strong></span>
-        <span>Đơn vị <strong>{run.unit}</strong></span>
-        <span>Trạng thái <strong>{run.status}</strong></span>
-      </div>}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map(([label, value]) => (
-          <div className="office-reporting-panel office-reporting-metric gap-2" key={label}>
-            <h3 className="office-reporting-metric-label">{label}</h3>
-            <p className="office-reporting-metric-value">{value}</p>
-            {label === metrics[0][0] && result && <p className="text-xs text-[var(--text-muted)]">Số mẫu bị loại · {result.excludedCount}</p>}
-          </div>
-        ))}
-      </div>
-      {!!result?.exclusionReasons.length && <div className="office-reporting-panel p-4 text-sm">
-        <h3 className="font-semibold">Lý do loại mẫu</h3>
-        <ul className="mt-2 list-disc pl-5 [overflow-wrap:anywhere]">
-          {result.exclusionReasons.map((reason, index) => <li key={index}>{reason}</li>)}
-        </ul>
-      </div>}
-    </section>
+    <div className="office-report-analysis">
+      <section className="office-reporting-panel" aria-label="Mẫu thực nghiệm">
+        <header className="office-reporting-section-head"><h2>Mẫu thực nghiệm</h2></header>
+        {run && <dl className="office-research-run p-4">
+          <div><dt>Phiên bản mô hình</dt><dd>{run.modelVersionId}</dd></div>
+          <div><dt>Tập mẫu</dt><dd>{run.datasetSplitId}</dd></div>
+          <div><dt>Đại lượng</dt><dd>{measurementLabel(run.measurementType)}</dd></div>
+          <div><dt>Đơn vị</dt><dd>{run.unit}</dd></div>
+          <div><dt>Trạng thái</dt><dd>{run.status}</dd></div>
+        </dl>}
+      </section>
+      <section className="office-reporting-panel" aria-label="Phân tích kết quả">
+        <header className="office-reporting-section-head"><h2>Phân tích kết quả</h2></header>
+        <dl className="office-research-run p-4">
+          {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          {result && <div><dt>Số mẫu bị loại</dt><dd>{result.excludedCount}</dd></div>}
+        </dl>
+        {!!result?.exclusionReasons.length && <div className="border-t border-[var(--border)] p-4 text-sm">
+          <h3 className="font-semibold">Lý do loại mẫu</h3>
+          <ul className="mt-2 list-disc pl-5 [overflow-wrap:anywhere]">
+            {result.exclusionReasons.map((reason, index) => <li key={index}>{reason}</li>)}
+          </ul>
+        </div>}
+      </section>
+    </div>
   )
 }
 
 function ProjectValidation({ projectId, scope }: { projectId: string; scope: SessionScope }) {
-  const [runPage, setRunPage] = useState<ValidationOffsets>(initialOffsets)
-  const [pairPage, setPairPage] = useState<ValidationOffsets>(initialOffsets)
+  const [runPage, setRunPage] = useState<ValidationCatalogRequest>(initialOffsets)
+  const [pairPage, setPairPage] = useState<ValidationCatalogRequest>(initialOffsets)
   const [selectedRunId, setSelectedRunId] = useState<string>()
   const [selectedPairKey, setSelectedPairKey] = useState<string>()
 
-  function catalogOptions(offsets: ValidationOffsets) {
+  const { runOffset, runSort } = runPage
+  const { pairOffset, pairSort } = pairPage
+  const catalogRequest = { runOffset, runSort, pairOffset, pairSort }
+
+  function changeRunPage(page: Pick<ValidationCatalogRequest, 'runOffset' | 'runSort'>) {
+    setRunPage({ ...catalogRequest, ...page })
+    setSelectedRunId(undefined)
+  }
+
+  function changePairPage(page: Pick<ValidationCatalogRequest, 'pairOffset' | 'pairSort'>) {
+    setPairPage({ ...catalogRequest, ...page })
+    setSelectedPairKey(undefined)
+  }
+
+  function catalogOptions(request: ValidationCatalogRequest) {
     return {
-      queryKey: ['pm13-validation-catalog', ...scope, projectId, offsets] as const,
-      queryFn: ({ signal }: { signal: AbortSignal }) => pm13ValidationService.list(projectId, offsets, signal, pageSize),
+      queryKey: ['pm13-validation-catalog', ...scope, projectId, request] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => pm13ValidationService.list(projectId, request, signal, pageSize),
       retry: false,
       staleTime: 0,
       gcTime: 0,
     }
   }
 
-  // Both sections share the first request. Each subsequent click moves only its own observer.
+  // Each table keeps its last request so the other table's page and selection stay visible.
   const runs = useQuery(catalogOptions(runPage))
   const pairs = useQuery(catalogOptions(pairPage))
   const catalogError = runs.error ?? pairs.error
@@ -171,9 +192,8 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
     return <ErrorState title="Không tải được dữ liệu kiểm định" message={readError(catalogDenied ?? detail.error)} />
   }
 
-  const currentOffsets = { runOffset: runPage.runOffset, pairOffset: pairPage.pairOffset }
-  const nextRun = nextValidationOffsets(currentOffsets, 'runs', runs.data?.nextRunOffset ?? null)
-  const nextPair = nextValidationOffsets(currentOffsets, 'pairs', pairs.data?.nextPairOffset ?? null)
+  const nextRun = nextValidationOffsets(catalogRequest, 'runs', runs.data?.nextRunOffset ?? null)
+  const nextPair = nextValidationOffsets(catalogRequest, 'pairs', pairs.data?.nextPairOffset ?? null)
   const result = detail.isSuccess && detail.data.unit === activeRun?.unit ? detail.data : undefined
 
   return <>
@@ -184,21 +204,58 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
         if (pairs.isError) void pairs.refetch({ cancelRefetch: false })
       }}
     />}
-    <ValidationMetrics run={activeRun} result={result} />
+    <TableSection title="Lần kiểm định"
+      columns={['Mã đợt', 'Phiên bản mô hình', 'Tập mẫu', 'Đại lượng', 'Đơn vị', 'Trạng thái']}
+      sortControl={<label className="office-report-sort">Thứ tự tập mẫu
+        <select className="rg-field" value={runSort ?? ''} onChange={event => {
+          const value = event.target.value as NonNullable<ValidationCatalogRequest['runSort']> | ''
+          changeRunPage({ runOffset: 0, runSort: value || undefined })
+        }}>
+          <option value="">Mặc định</option>
+          <option value="datasetAsc">Tập mẫu tăng dần</option>
+          <option value="datasetDesc">Tập mẫu giảm dần</option>
+        </select>
+      </label>}
+      emptyText={runs.isError ? 'Không tải được trang đợt kiểm định.' : 'Chưa có đợt kiểm định.'}
+      loading={runs.isPending} offset={runPage.runOffset} hasNext={runs.isSuccess && !!nextRun}
+      onPrevious={() => changeRunPage({ runOffset: Math.max(0, runOffset - pageSize), runSort })}
+      onNext={() => { if (nextRun) changeRunPage(nextRun) }}>
+      {runRows.map((run, index) => (
+        <tr key={run.runId} className={activeRun === run ? 'bg-[var(--surface-subtle)]' : undefined}>
+          <td className="text-center tabular-nums">{runPage.runOffset + index + 1}</td>
+          <td><button type="button" className="rg-btn font-mono" aria-pressed={activeRun === run}
+            onClick={() => setSelectedRunId(run.runId)}>{run.runId}</button></td>
+          <td className="font-mono">{run.modelVersionId}</td>
+          <td>{run.datasetSplitId}</td>
+          <td>{measurementLabel(run.measurementType)}</td>
+          <td>{run.unit}</td>
+          <td>{run.status}</td>
+        </tr>
+      ))}
+    </TableSection>
+
+    {activeRun && <ValidationMetrics run={activeRun} result={result} />}
     {activeRun && detail.isSuccess && !result && <ErrorState title="Đơn vị kết quả kiểm định không khớp"
       message="Kết quả trả về dùng đơn vị khác với đợt kiểm định đã chọn." onRetry={() => void detail.refetch()} />}
     {activeRun && detail.isLoading && <p role="status" className="text-sm">Đang tải kết quả đợt kiểm định…</p>}
     {detail.isError && <ErrorState title="Không tải được kết quả đợt kiểm định" message={readError(detail.error)} onRetry={() => void detail.refetch()} />}
 
-    <TableSection title="Bảng đối soát cặp mẫu thực địa và AI"
+    <TableSection title="Cặp đối chiếu thực địa và AI"
       columns={['Mẫu', 'Phiên bản đoạn đường', 'Đại lượng', 'Đơn vị thực địa', 'Đơn vị AI']}
+      sortControl={<label className="office-report-sort">Thứ tự mã mẫu
+        <select className="rg-field" value={pairSort ?? ''} onChange={event => {
+          const value = event.target.value as NonNullable<ValidationCatalogRequest['pairSort']> | ''
+          changePairPage({ pairOffset: 0, pairSort: value || undefined })
+        }}>
+          <option value="">Mặc định</option>
+          <option value="sampleAsc">Mã mẫu tăng dần</option>
+          <option value="sampleDesc">Mã mẫu giảm dần</option>
+        </select>
+      </label>}
       emptyText={pairs.isError ? 'Không tải được trang cặp mẫu.' : 'Chưa có cặp mẫu đối soát.'}
       loading={pairs.isPending} offset={pairPage.pairOffset} hasNext={pairs.isSuccess && !!nextPair}
-      onPrevious={() => {
-        setPairPage({ ...currentOffsets, pairOffset: Math.max(0, currentOffsets.pairOffset - pageSize) })
-        setSelectedPairKey(undefined)
-      }}
-      onNext={() => { if (nextPair) { setPairPage(nextPair); setSelectedPairKey(undefined) } }}>
+      onPrevious={() => changePairPage({ pairOffset: Math.max(0, pairOffset - pageSize), pairSort })}
+      onNext={() => { if (nextPair) changePairPage(nextPair) }}>
       {pairRows.map((pair, index) => {
         const key = validationPairKey(pair)
         return (
@@ -224,29 +281,6 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
       </dl>
     </section>}
 
-    <TableSection title="Lịch sử các đợt kiểm định"
-      columns={['Mã đợt', 'Phiên bản mô hình', 'Tập mẫu', 'Đại lượng', 'Đơn vị', 'Trạng thái']}
-      emptyText={runs.isError ? 'Không tải được trang đợt kiểm định.' : 'Chưa có đợt kiểm định.'}
-      loading={runs.isPending} offset={runPage.runOffset} hasNext={runs.isSuccess && !!nextRun}
-      onPrevious={() => {
-        setRunPage({ ...currentOffsets, runOffset: Math.max(0, currentOffsets.runOffset - pageSize) })
-        setSelectedRunId(undefined)
-      }}
-      onNext={() => { if (nextRun) { setRunPage(nextRun); setSelectedRunId(undefined) } }}>
-      {runRows.map((run, index) => (
-        <tr key={run.runId} className={activeRun === run ? 'bg-[var(--surface-subtle)]' : undefined}>
-          <td className="text-center tabular-nums">{runPage.runOffset + index + 1}</td>
-          <td><button type="button" className="rg-btn font-mono" aria-pressed={activeRun === run}
-            onClick={() => setSelectedRunId(run.runId)}>{run.runId}</button></td>
-          <td className="font-mono">{run.modelVersionId}</td>
-          <td>{run.datasetSplitId}</td>
-          <td>{measurementLabel(run.measurementType)}</td>
-          <td>{run.unit}</td>
-          <td>{run.status}</td>
-        </tr>
-      ))}
-    </TableSection>
-
     <AiRunDetailPanel projectId={projectId} />
     {scope[2] === RoleCode.PROJECT_MANAGER && <TrainingLabelsPanel projectId={projectId} />}
   </>
@@ -256,6 +290,7 @@ export function ResearchValidation() {
   const [params, setParams] = useSearchParams()
   const selection = params.get('projectId') ?? ''
   const role = useAuthStore(s => s.user?.role)
+  const isPM = role === RoleCode.PROJECT_MANAGER
   const userId = useAuthStore(s => s.user?.id)
   const epoch = useAuthStore(s => s.authEpoch)
   const authenticated = useAuthStore(s => s.isAuthenticated)
@@ -268,10 +303,17 @@ export function ResearchValidation() {
 
   return (
     <div className="min-w-0 space-y-5 pb-16 text-[var(--foreground)]">
-      <ResearchHeader selectedProject={selectedProject?.id ?? ''} projectOptions={options} onSelectProject={id => {
+      {allowed && isPM && <Link className="rg-btn" to={{
+        pathname: '/pm/research-validation',
+        search: selectedProject ? reportScopeSearch(params, selectedProject.id).toString() : '',
+      }}>
+        <ArrowLeft size={16} aria-hidden="true" /> Quay lại nghiên cứu
+      </Link>}
+      <ResearchHeader isPM={isPM} projectName={selectedProject?.name} selectedProject={selectedProject?.id ?? ''} projectOptions={options} onSelectProject={id => {
         setParams(current => {
           const next = new URLSearchParams(current)
           next.set('projectId', id)
+          for (const key of ['routeVersionId', 'segmentSetId', 'segmentIds']) next.delete(key)
           return next
         })
       }} />
@@ -280,10 +322,20 @@ export function ResearchValidation() {
       {allowed && projects.isError && <ErrorState title="Không tải được danh mục dự án kiểm định"
         message={readError(projects.error)} onRetry={() => void projects.refetch()} />}
       {allowed && projects.isSuccess && !selectedProject && (selection
-        ? <ErrorState title="Dự án nằm ngoài phạm vi tài khoản" message="Chọn dự án được cấp quyền để xem dữ liệu kiểm định." />
+        ? selection.toLowerCase() === 'all'
+          ? <p role="status" className="text-sm">Chọn dự án để xem dữ liệu kiểm định.</p>
+          : <ErrorState title="Dự án nằm ngoài phạm vi tài khoản" message="Chọn dự án được cấp quyền để xem dữ liệu kiểm định." />
         : <p role="status" className="text-sm">Chưa có dự án trong phạm vi tài khoản.</p>)}
-      {allowed && selectedProject && <ProjectValidation key={JSON.stringify([epoch, userId, role, selectedProject.id])}
-        projectId={selectedProject.id} scope={[epoch, userId, role]} />}
+      {allowed && selectedProject && <>
+        <ReportNavigation projectId={selectedProject.id} isPM={isPM} />
+        {(params.has('from') || params.has('to') || params.has('routeVersionId')) && (
+          <p className="text-sm text-[var(--text-secondary)]">
+            Kiểm định hiển thị theo dự án. Kỳ và phạm vi tuyến được giữ khi mở báo cáo liên quan.
+          </p>
+        )}
+        <ProjectValidation key={JSON.stringify([epoch, userId, role, selectedProject.id])}
+          projectId={selectedProject.id} scope={[epoch, userId, role]} />
+      </>}
     </div>
   )
 }

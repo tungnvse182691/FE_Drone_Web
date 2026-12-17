@@ -1,6 +1,6 @@
 import type { Pm12Session } from '../pm12'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
-import { caseReportService, type CaseReportEvidence } from './caseReportService'
+import { caseReportService, type CaseReportEvidence, type CaseReportSort } from './caseReportService'
 
 export const caseReportQuery = (epoch: number, caseId?: string, version?: string) => queryOptions({
   queryKey: ['case-reports', epoch, caseId, version || undefined] as const,
@@ -9,10 +9,10 @@ export const caseReportQuery = (epoch: number, caseId?: string, version?: string
 })
 
 export const caseReportProgressQuery = (
-  session: Pm12Session, caseId: string, projectScope: string | undefined, search: string, cursor?: string,
+  session: Pm12Session, caseId: string, projectScope: string | undefined, search: string, cursor?: string, sort?: CaseReportSort,
 ) => queryOptions({
-  queryKey: ['case-reports', session[0], caseId, 'progress', session, projectScope, search, cursor] as const,
-  queryFn: ({ signal }) => caseReportService.readPage(caseId, { search, cursor }, signal),
+  queryKey: ['case-reports', session[0], caseId, 'progress', session, projectScope, search, cursor, sort] as const,
+  queryFn: ({ signal }) => caseReportService.readPage(caseId, { search, cursor, sort }, signal),
   staleTime: 0,
 })
 
@@ -36,7 +36,7 @@ export const caseReportPhotoQuery = (epoch: number, caseId: string, reportId?: s
 
 export function resetCaseReportMembership(client: QueryClient, epoch: number, caseIds: readonly string[]) {
   return client.resetQueries({ predicate: ({ queryKey: [resource, scope, caseId] }) =>
-    (resource === 'case-reports' || resource === 'case-report-photo') &&
+    (resource === 'case-reports' || resource === 'case-report-photo' || resource === 'case-reporter-photo') &&
     scope === epoch && typeof caseId === 'string' && caseIds.includes(caseId),
   })
 }

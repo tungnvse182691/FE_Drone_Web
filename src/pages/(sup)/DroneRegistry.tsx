@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
+import { ControlFilterDialog } from './system-control/ControlFilterDialog'
+import { useEffect, useLayoutEffect, useRef, useState, type SetStateAction } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { FormEvent } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import { droneError, droneErrorCode, droneEtagError, droneRegistryService, droneStatusLabels, logDroneError } from '../../api/services/droneRegistryService'
-import type { DroneFields, DroneRegistryRow, DroneStatus } from '../../api/services/droneRegistryService'
+import type { DroneFields, DroneRegistryRow, DroneRegistrySort, DroneStatus } from '../../api/services/droneRegistryService'
 import { Empty, Feedback, KV, Loading, PanelButton, Pill } from '../../components/ui/PanelKit'
 import { BackgroundRefreshPill, ConflictRecoveryBanner } from '../../components/ui/StateBlocks'
 import { AppDialog } from '../../components/ui/OverlayKit'
-import { RgInput, RgSelect, RgTextarea, StickyFormFooter } from '../../components/ui/FormControls'
+import { RgInput, RgSearchField, RgSelect, RgTextarea, StickyFormFooter } from '../../components/ui/FormControls'
 import { useAuthStore } from '../../store/authStore'
 import '../(pm)/projects/officeProjects.css'
 
@@ -87,7 +90,27 @@ export function DroneRegistry() {
   const queryClient = useQueryClient()
   const listKey = ['drone-registry', actorId, epoch, role] as const
   const [filter, setFilter] = useState<DroneStatus | ''>('')
-  const [selection, setSelection] = useState<Selection | null>(null)
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState<DroneRegistrySort | ''>('')
+  const location = useLocation()
+  const navigate = useNavigate()
+  const popup = location.state?.dronePopup as Selection | undefined
+  const [localSelection, setLocalSelection] = useState<{ key: string; value: Selection | null }>()
+  const selection = popup && (localSelection?.key === location.key ? localSelection.value : popup)
+  const popupKey = useRef(location.key)
+  useLayoutEffect(() => { popupKey.current = location.key }, [location.key])
+  const setSelection = (next: SetStateAction<Selection | null>) => {
+    if (!popup || popupKey.current !== location.key) return
+    if (next === null) {
+      setLocalSelection({ key: location.key, value: null })
+      navigate(-1)
+      return
+    }
+    setLocalSelection(current => {
+      const previous = current?.key === location.key ? current.value : popup
+      return { key: location.key, value: typeof next === 'function' ? next(previous) : next }
+    })
+  }
   const [editRead, setEditRead] = useState<{ selection: Selection; data?: Awaited<ReturnType<typeof droneRegistryService.detail>>; error?: unknown }>()
   const [feedback, setFeedback] = useState({ error: '', message: '' })
 
@@ -99,15 +122,20 @@ export function DroneRegistry() {
   const busy = mutation.isPending
   const pending = droneRegistryService.pending()
   const list = useInfiniteQuery({
-    queryKey: [...listKey, filter],
+    queryKey: [...listKey, filter, search.trim(), sort],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => droneRegistryService.list(filter || undefined, pageParam, signal),
+    queryFn: ({ pageParam, signal }) => droneRegistryService.list(filter || undefined, pageParam, signal, {
+      search, sort: sort || undefined,
+    }),
     getNextPageParam: page => page.nextCursor ?? undefined,
+    gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
   })
-  const rows = [...new Map(list.data?.pages.flatMap(page => page.items.map(row => [row.id, row]))).values()]
+  const listDenied = isAxiosError(list.error) && [401, 403].includes(list.error.response?.status ?? 0)
+  const listFailed = list.isError && (!list.isFetchNextPageError || listDenied)
+  const rows = listFailed ? [] : [...new Map(list.data?.pages.flatMap(page => page.items.map(row => [row.id, row]))).values()]
 
   const selectedDrone = selection && 'id' in selection ? selection : null
   const detailOptions = (id: string | undefined) => ({
@@ -136,6 +164,17 @@ export function DroneRegistry() {
     ? { data: edit?.data, error: edit?.error, isError: !!edit?.error, isPending: !edit }
     : view
   const isOpen = !!selection
+  const trigger = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (isOpen || !trigger.current) return
+    const returnTo = trigger.current
+    const frame = requestAnimationFrame(() => {
+      if (returnTo.isConnected && !returnTo.disabled) returnTo.focus()
+      else document.getElementById('drone-registry-heading')?.focus()
+      trigger.current = null
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [isOpen])
   useEffect(() => {
     if (list.error) logDroneError('Load list', list.error)
   }, [list.error])
@@ -146,9 +185,14 @@ export function DroneRegistry() {
     if (detail.data && !detail.data.etag) console.warn('[Drone registry] Detail response has no matching strong ETag.')
   }, [detail.data])
 
-  function open(next: Selection) {
+  function open(next: Selection, button?: HTMLButtonElement) {
+    if (busy) return
+    trigger.current = button ?? null
     setFeedback({ error: '', message: '' })
-    setSelection(next)
+    setLocalSelection(undefined)
+    navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, {
+      state: { ...location.state, dronePopup: next },
+    })
   }
 
   function readAgain(id: string, mode: 'view' | 'edit') {
@@ -171,8 +215,8 @@ export function DroneRegistry() {
       await queryClient.cancelQueries({ queryKey, exact: true })
       if (!active()) return
       queryClient.setQueryData(queryKey, result.detail)
-      void queryClient.cancelQueries({ queryKey: listKey })
-      void queryClient.invalidateQueries({ queryKey: listKey })
+      void queryClient.resetQueries({ queryKey: listKey })
+      void queryClient.invalidateQueries({ queryKey: listKey, type: 'inactive', refetchType: 'none' })
       if (!result.strongWriteEtag || !result.detail.etag) {
         console.warn('[Drone registry] Save response or readback has no matching strong ETag.', {
           write: result.strongWriteEtag,
@@ -194,8 +238,8 @@ export function DroneRegistry() {
         await queryClient.cancelQueries({ queryKey, exact: true })
         if (!active()) return
         void queryClient.invalidateQueries({ queryKey, exact: true, refetchType: 'none' })
-        void queryClient.cancelQueries({ queryKey: listKey })
-        void queryClient.invalidateQueries({ queryKey: listKey })
+        void queryClient.resetQueries({ queryKey: listKey })
+        void queryClient.invalidateQueries({ queryKey: listKey, type: 'inactive', refetchType: 'none' })
         if (conflict) readAgain(changedId, 'edit')
       }
       const message = held?.receipt
@@ -216,11 +260,11 @@ export function DroneRegistry() {
     <div className="office-projects-ui">
       <header className="page-head">
         <h1>Quản lý thiết bị Drone</h1>
-        <PanelButton variant="primary" onClick={() => open({ mode: 'create' })} disabled={busy || !!pending}>Đăng ký Drone</PanelButton>
+        <PanelButton variant="primary" aria-haspopup="dialog" onClick={event => open({ mode: 'create' }, event.currentTarget)} disabled={busy || !!pending}>Đăng ký Drone</PanelButton>
       </header>
       <section className="office-panel" aria-labelledby="drone-registry-heading">
-        <div className="section-head"><h2 id="drone-registry-heading">Danh sách thiết bị</h2></div>
-        <div className="office-filter space-y-3">
+        <div className="section-head"><h2 id="drone-registry-heading" tabIndex={-1}>Danh sách thiết bị</h2></div>
+        <div className="office-filter office-catalog-tools space-y-3">
           {!isOpen && <Feedback {...feedback} />}
           {pending && (
             <ConflictRecoveryBanner
@@ -232,37 +276,60 @@ export function DroneRegistry() {
               }
               reloadLabel="Đối chiếu yêu cầu"
               reloading={busy}
-              onReload={() => open({ mode: 'pending' })}
+              onReload={() => {
+                const button = document.activeElement
+                if (button instanceof HTMLButtonElement) open({ mode: 'pending' }, button)
+                else open({ mode: 'pending' })
+              }}
             />
           )}
           <div className="flex min-w-0 flex-wrap items-end justify-between gap-2">
             <div className="flex flex-wrap items-end gap-2">
-              <div className="w-56 max-w-full">
-                <RgSelect
-                  label="Trạng thái thiết bị"
-                  value={filter}
-                  onValueChange={next => {
-                    setFilter(next as DroneStatus | '')
-                  }}
-                  options={[
-                    { value: '', label: 'Mọi trạng thái thiết bị' },
-                    ...statuses.map(([code, label]) => ({ value: code, label })),
-                  ]}
-                />
-              </div>
-              <PanelButton disabled={!filter} onClick={() => setFilter('')}>Đặt lại</PanelButton>
-              <PanelButton disabled={list.isFetching} onClick={() => void list.refetch()}>Tải lại danh sách</PanelButton>
+              <ControlFilterDialog<{ search: string; status: DroneStatus | ''; sort: DroneRegistrySort | '' }> id="drones" title="Bộ lọc thiết bị Drone"
+                value={{ search, status: filter, sort }} defaults={{ search: '', status: '', sort: '' }}
+                onApply={({ search, status, sort }) => {
+                  setSearch(search)
+                  setFilter(status)
+                  setSort(sort)
+                }}>
+                {(draft, setDraft) => <>
+                  <RgSearchField label="Tìm thiết bị Drone" placeholder="Tìm theo số sê-ri" maxLength={255}
+                    value={draft.search} onValueChange={search => setDraft({ ...draft, search })} />
+                  <RgSelect
+                    label="Trạng thái thiết bị"
+                    value={draft.status}
+                    onValueChange={status => setDraft({ ...draft, status: status as DroneStatus | '' })}
+                    options={[
+                      { value: '', label: 'Mọi trạng thái thiết bị' },
+                      ...statuses.map(([code, label]) => ({ value: code, label })),
+                    ]}
+                  />
+                  <RgSelect label="Sắp xếp thiết bị" value={draft.sort} onValueChange={sort => setDraft({ ...draft, sort: sort as DroneRegistrySort | '' })}
+                    options={[
+                      { value: '', label: 'Thứ tự mặc định' },
+                      { value: 'serialNoAsc', label: 'Số sê-ri A–Z' },
+                      { value: 'serialNoDesc', label: 'Số sê-ri Z–A' },
+                      { value: 'modelAsc', label: 'Model A–Z' },
+                      { value: 'modelDesc', label: 'Model Z–A' },
+                    ]} />
+                </>}
+              </ControlFilterDialog>
+              <PanelButton disabled={!filter && !search && !sort} onClick={() => {
+                setFilter(''); setSearch(''); setSort('')
+              }}>Đặt lại</PanelButton>
+              <PanelButton disabled={list.isFetching} onClick={() => void queryClient.resetQueries({ queryKey: listKey })}>Tải lại danh sách</PanelButton>
             </div>
             {list.isFetching && !list.isPending && !list.isFetchingNextPage && (
               <BackgroundRefreshPill label="Đang đồng bộ danh sách Drone..." />
             )}
           </div>
           {list.isPending && <Loading>Đang tải danh sách Drone…</Loading>}
-          {list.isError && <Feedback error={list.isFetchNextPageError ? 'Không thể tải thêm thiết bị. Vui lòng thử lại.' : 'Không thể tải danh sách thiết bị. Vui lòng thử lại.'} />}
-          {list.isSuccess && !rows.length && <Empty>{filter ? 'Không có thiết bị phù hợp với trạng thái đã chọn.' : 'Chưa có thiết bị Drone.'}</Empty>}
+          {list.isError && <Feedback error={listDenied ? 'Bạn không có quyền đọc danh sách thiết bị.' : listFailed
+            ? 'Không thể tải danh sách thiết bị. Vui lòng thử lại.' : 'Không thể tải thêm thiết bị. Vui lòng thử lại.'} />}
+          {list.isSuccess && !rows.length && <Empty>{filter || search.trim() ? 'Không có thiết bị phù hợp.' : 'Chưa có thiết bị Drone.'}</Empty>}
         </div>
         {!!rows.length && (
-          <div className="office-scroll-table" role="region" aria-label="Danh sách thiết bị Drone" tabIndex={0}>
+          <div className="office-scroll-table" role="region" aria-labelledby="drone-registry-heading" tabIndex={0}>
             <table className="min-w-[560px]">
               <thead className="office-column-label">
                 <tr>{['STT', 'Serial', 'Model', 'Trạng thái', 'Phiên bản checklist', 'Thao tác'].map(label => (
@@ -273,14 +340,14 @@ export function DroneRegistry() {
                 {rows.map((row, index) => (
                   <tr key={row.id}>
                     <td className="office-stt font-mono">{index + 1}</td>
-                    <th scope="row" className="px-4 py-3 font-medium break-all">{row.serialNo}</th>
+                    <th scope="row" className="px-4 py-3 font-medium font-mono">{row.serialNo}</th>
                     <td className="px-4 py-3 break-words">{row.model ?? '—'}</td>
                     <td className="px-4 py-3 whitespace-nowrap"><Pill tone={statusTone[row.status]}>{droneStatusLabels[row.status]}</Pill></td>
                     <td className="px-4 py-3 break-all">{row.checklistVersion ?? '—'}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">
-                        <PanelButton onClick={() => open({ mode: 'view', id: row.id, read: 0 })}>Xem</PanelButton>
-                        <PanelButton disabled={busy || !!pending} onClick={() => open({ mode: 'edit', id: row.id, read: 0 })}>Chỉnh sửa</PanelButton>
+                        <PanelButton aria-haspopup="dialog" onClick={event => open({ mode: 'view', id: row.id, read: 0 }, event.currentTarget)}>Xem</PanelButton>
+                        <PanelButton disabled={busy || !!pending} aria-haspopup="dialog" onClick={event => open({ mode: 'edit', id: row.id, read: 0 }, event.currentTarget)}>Chỉnh sửa</PanelButton>
                       </div>
                     </td>
                   </tr>
@@ -289,7 +356,7 @@ export function DroneRegistry() {
             </table>
           </div>
         )}
-        {list.hasNextPage && (
+        {!listFailed && list.hasNextPage && (
           <div className="p-3">
             <PanelButton disabled={list.isFetching} loading={list.isFetchingNextPage}
               onClick={() => void list.fetchNextPage()}>{list.isFetchNextPageError ? 'Thử tải tiếp' : 'Tải thêm'}</PanelButton>

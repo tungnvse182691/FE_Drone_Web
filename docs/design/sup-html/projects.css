@@ -1,0 +1,178 @@
+.sup-project-columns {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.sup-project-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 14px 20px;
+  margin: 0;
+  padding: 16px 21px;
+}
+
+.sup-project-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sup-project-facts dd {
+  margin: 5px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sup-project-form .sup-project-facts,
+.sup-project-columns .pad .sup-project-facts {
+  padding-inline: 0;
+}
+
+.sup-project-filters {
+  align-items: end;
+  padding: 15px 21px;
+}
+
+.sup-project-filters label:first-child {
+  flex: 1 1 220px;
+}
+
+.sup-project-filters label {
+  flex: 0 1 175px;
+}
+
+.sup-project-notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-inline-start: 3px solid currentColor;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 7%, var(--surface));
+}
+
+.sup-project-receipt {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.sup-project-form [hidden] {
+  display: none;
+}
+
+.sup-project-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sup-project-steps li {
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--line);
+}
+
+.sup-project-steps li[aria-current="step"] {
+  border-color: var(--brand);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.sup-project-version {
+  max-width: 20rem;
+}
+
+.sup-project-map {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.sup-project-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background-color: var(--soft);
+  background-image: linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 30px 30px;
+}
+
+.sup-project-map figcaption {
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.sup-project-map text {
+  fill: var(--ink);
+  font: 600 15px system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: var(--soft);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.sup-project-edge,
+.sup-project-center {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sup-project-edge {
+  stroke: var(--info, var(--ink));
+  stroke-width: 1.8;
+}
+
+.sup-project-center {
+  stroke: var(--brand);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+}
+
+.sup-project-start,
+.sup-project-end {
+  stroke: var(--brand);
+  stroke-width: 2;
+}
+
+.sup-project-start {
+  fill: var(--surface);
+}
+
+.sup-project-end,
+.sup-project-key {
+  fill: var(--brand);
+  background-color: var(--brand);
+}
+
+.sup-project-key {
+  display: inline-block;
+  width: 15px;
+  height: 2px;
+  vertical-align: middle;
+  margin-inline-end: 5px;
+}
+
+.sup-project-key-edge {
+  background-color: var(--info, var(--ink));
+}
+
+@container workspace (max-width: 650px) {
+  .sup-project-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sup-project-filters label {
+    flex-basis: min(100%, 145px);
+  }
+
+  .sup-project-map text {
+    font-size: 23px;
+  }
+}

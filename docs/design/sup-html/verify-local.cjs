@@ -1,0 +1,65 @@
+const {chromium}=require('playwright-core')
+const dir=process.argv[2]
+if(!dir)throw Error('Pass the preview directory')
+const url=require('url').pathToFileURL(dir+'/SUP.html').href
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+ try{
+ const p=await browser.newPage()
+ p.setDefaultTimeout(3000)
+ p.on('pageerror',e=>{process.exitCode=1;console.log('error',e.stack.slice(0,380))})
+ p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load resource')){process.exitCode=1;console.log(m.text().slice(0,140))}})
+ p.on('response',r=>{if(r.url().includes('google.com/vt/')&&!global.tile)console.log('Tile',global.tile=r.status())})
+ await p.goto(url,{waitUntil:'domcontentloaded'})
+ const open=async hash=>p.evaluate(h=>{history.replaceState({},'','#'+h);window.onpopstate()},hash)
+ for(const w of [1280,768,390]){
+ await p.setViewportSize({width:w,height:w===390?844:800})
+ const shot=async name=>p.screenshot({fullPage:!['03-Bo-loc','04-Anh'].includes(name),path:dir+'/'+name+'-'+w+'.png'})
+ await open('overview')
+ await p.waitForTimeout(1150)
+ console.log('maps',await p.locator('.ux-map').evaluateAll(es=>es.map(e=>[e.className,e.innerText.slice(0,120)])))
+ await shot('01-Tong-quan')
+ await open('tasks?projectId=kenh-dong')
+ await shot('02-Nhiem-vu')
+ await p.click('.ux-bar>.btn')
+ await shot('03-Bo-loc')
+ await p.selectOption('select[name=status]','submitted')
+ await p.click('.ux-filter button.primary')
+ console.log('filter',await p.locator('.ux-task').count(),p.url())
+ if(await p.locator('.ux-task').count()!==1)throw Error('Filter failed')
+ await p.click('.ux-preview')
+ await shot('04-Anh')
+ await p.keyboard.press('Escape')
+ await open('audit?projectId=kenh-dong')
+ await shot('05-Nhat-ky')
+ if(await p.locator('.sg-events li').count()!==5)throw Error('Timeline incomplete')
+ console.log('events',await p.locator('[data-report-event]').count())
+ await open('defects?projectId=kenh-dong')
+ await shot('06-Kho-loi')
+ await p.selectOption('[data-order]','-code')
+ await p.getByRole('link',{name:'Chi tiết L102'}).click()
+ await p.getByRole('link',{name:'Xem vị trí trên bản đồ'}).click()
+ await p.locator('[data-field-map-selection]').getByText(/L102/).waitFor()
+ await p.goBack()
+ await p.locator('[data-sg-back]').click()
+ await p.locator('.defect-card').first().getByText('L103').waitFor()
+ await p.selectOption('[data-order]','code')
+ await p.getByRole('link',{name:'Bản đồ & mật độ'}).click()
+ await p.waitForTimeout(950)
+ await shot('07-Ban-do-tuyen')
+ await p.locator('.ux-pin').first().click()
+ await p.locator('[data-field-map-selection]').getByText(/L101/).waitFor()
+ console.log('point',await p.locator('[data-field-map-selection]').innerText())
+ for(const theme of ['light','dark']){
+ const rows=await p.evaluate(t=>{
+ document.documentElement.dataset.theme=t
+ const keys=[...document.querySelectorAll('#nav a')].map(a=>a.hash.split('?')[0]).concat('#routing/HS101?reportId=PA101','#acceptance/GSC03','#tasks/NV101','#projects/kenh-dong','#profile','#notifications')
+ return keys.flatMap(k=>{try{history.replaceState({},'',k+(k.includes('?')?'':'?projectId=kenh-dong'));window.onpopstate()
+ return !document.querySelector('h1')||document.documentElement.scrollWidth>innerWidth?[[k,document.documentElement.scrollWidth]]:[]}catch(e){return [[k,e.message]]}})
+ },theme)
+ console.log(w,theme,rows);if(rows.length)process.exitCode=1
+ }
+ await p.evaluate(()=>document.documentElement.dataset.theme='light')
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

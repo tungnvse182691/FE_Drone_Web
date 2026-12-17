@@ -1,3 +1,4 @@
+import { ControlDialog } from './ControlDialog'
 import React, { useCallback, useEffect, useState } from 'react'
 import { defectTypeAdminService, type DefectTypeAdmin } from '../../../api/services/defectTypeAdminService'
 import { exportError } from '../../../api/services/projectExportService'
@@ -25,13 +26,21 @@ export const DefectTypeAdminPanel: React.FC = () => {
     else { setEditing('__new'); setCode(''); setName(''); setDescription(''); setIsActive(true) }
   }
   const save = async () => {
+    if (!name.trim() || !reason.trim() || (editing === '__new' && !code.trim())) return
+    const row = rows?.find(item => item.code === editing)
+    if (editing !== '__new' && !row) {
+      setError('Mục đã chọn không còn trong danh mục. Hãy đóng và chọn lại.')
+      return
+    }
     if (!guard.acquire()) return
     setBusy(true); setError(''); setMessage('')
     try {
       const input = { name, description, isActive, reason }
       if (editing === '__new') await defectTypeAdminService.create(code, input)
-      else await defectTypeAdminService.update(rows!.find((r) => r.code === editing)!, input)
-      setMessage(editing === '__new' ? 'Đã thêm loại hư hỏng.' : 'Đã cập nhật loại hư hỏng.'); setEditing(''); await load()
+      else if (row) await defectTypeAdminService.update(row, input)
+      setMessage(editing === '__new' ? 'Đã thêm loại hư hỏng.' : 'Đã cập nhật loại hư hỏng.')
+      await load()
+      setEditing('')
     } catch (e: any) {
       const c = e?.response?.data?.code
       setError(c === 'defect_type_code_exists' ? 'Mã đã tồn tại.' : c === 'concurrency_conflict' ? 'Mục đã thay đổi. Tải lại danh mục rồi xác nhận lại trước khi gửi.' : exportError(e))
@@ -41,15 +50,23 @@ export const DefectTypeAdminPanel: React.FC = () => {
 
   return (
     <div data-testid="defect-type-admin">
-      <div className="office-support-tools justify-end">
-        {error && !editing && <PanelButton disabled={busy} onClick={() => void load()}>Tải lại</PanelButton>}
-        <PanelButton variant="primary" disabled={busy || editing !== ''} onClick={() => begin()}>Thêm loại hư hỏng</PanelButton>
-      </div>
-      <Feedback error={error} message={message} />
+      <header className="office-support-head">
+        <h2 id="defect-catalog-title">Danh mục khiếm khuyết TCVN</h2>
+        <div className="office-support-actions">
+          {error && !editing && <PanelButton disabled={busy} onClick={() => void load()}>Tải lại</PanelButton>}
+          <PanelButton variant="primary" disabled={busy} aria-haspopup="dialog" onClick={() => begin()}>Thêm loại hư hỏng</PanelButton>
+        </div>
+      </header>
+      {!editing && <Feedback error={error} message={message} />}
       {rows === null && <Loading>Đang tải danh mục từ máy chủ…</Loading>}
       {rows && rows.length === 0 && !error && <Empty icon="category">Chưa có loại hư hỏng trong danh mục.</Empty>}
-      {editing && (
-        <div className="rg-subcard m-3 space-y-3">
+      <ControlDialog
+        open={!!editing}
+        title={editing === '__new' ? 'Thêm loại hư hỏng' : 'Sửa loại hư hỏng'}
+        busy={busy}
+        onClose={() => setEditing('')}
+      >
+        <form className="space-y-3" onSubmit={event => { event.preventDefault(); void save() }}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Mã (bất biến)" span=""><input aria-label="Mã loại hư hỏng" className="rg-field uppercase" value={code} disabled={busy || editing !== '__new'} maxLength={80} onChange={(e) => setCode(e.target.value.toUpperCase())} /></Field>
             <Field label="Tên" span=""><input aria-label="Tên loại hư hỏng" className="rg-field" value={name} disabled={busy} maxLength={150} onChange={(e) => setName(e.target.value)} /></Field>
@@ -57,12 +74,13 @@ export const DefectTypeAdminPanel: React.FC = () => {
           <Field label="Mô tả" span=""><textarea aria-label="Mô tả loại hư hỏng" className="rg-field" rows={2} value={description} disabled={busy} maxLength={2000} onChange={(e) => setDescription(e.target.value)} /></Field>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={isActive} disabled={busy} onChange={(e) => setIsActive(e.target.checked)} />Đang áp dụng (bỏ chọn để ngừng áp dụng; hồ sơ cũ vẫn tham chiếu)</label>
           <Field label="Lý do" span=""><input aria-label="Lý do thay đổi danh mục" className="rg-field" value={reason} disabled={busy} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></Field>
-          <div className="flex gap-2">
-            <PanelButton variant="primary" loading={busy} disabled={busy || !name.trim() || !reason.trim() || (editing === '__new' && !code.trim())} onClick={() => { void save() }}>{busy ? 'Đang gửi…' : 'Lưu'}</PanelButton>
+          <Feedback error={error} />
+          <div className="office-support-actions">
             <PanelButton disabled={busy} onClick={() => setEditing('')}>Hủy</PanelButton>
+            <PanelButton type="submit" variant="primary" loading={busy} disabled={busy || !name.trim() || !reason.trim() || (editing === '__new' && !code.trim())}>{busy ? 'Đang gửi…' : 'Lưu'}</PanelButton>
           </div>
-        </div>
-      )}
+        </form>
+      </ControlDialog>
       {rows && rows.length > 0 && (
         <>
           <div className="office-support-row office-support-columns" aria-hidden="true">
@@ -79,7 +97,7 @@ export const DefectTypeAdminPanel: React.FC = () => {
                 </div>
                 <div className="office-support-actions">
                   <Pill tone={row.isActive ? 'ok' : 'neutral'}>{row.isActive ? 'Đang áp dụng' : 'Ngừng áp dụng'}</Pill>
-                  <PanelButton disabled={busy || editing !== ''} onClick={() => begin(row)} aria-label={`Sửa ${row.code}`}>Sửa</PanelButton>
+                  <PanelButton disabled={busy} aria-haspopup="dialog" onClick={() => begin(row)} aria-label={`Sửa ${row.code}`}>Sửa</PanelButton>
                 </div>
               </li>
             ))}

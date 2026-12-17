@@ -1,18 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
-import { lazy, Suspense, useMemo, useState } from 'react'
-import type { FeatureCollection, LineString } from 'geojson'
+import { useCallback, useMemo, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { OperationsProjectTotals, Pm12Session } from '../../../api/pm12'
-import { ErrorState } from '../../../components/ui/StateBlocks'
-import { isMapPosition, operationsRouteGeometry } from '../alignment/operationsMapGeometry'
-import { routeMapQuery } from '../alignment/operationsMapReads'
+import { projectNavigationPath } from '../../../components/layout/officeProjectScope'
+import type { ViewportRoute } from '../../../api/services/operationsViewportService'
+import { isMapPosition } from '../alignment/operationsMapGeometry'
+import { ViewportOperationsMap } from '../project-overview/ViewportOperationsMap'
 import { officePath, routeWarranties, type OfficeRole } from './operationsDashboardModel'
-import { operationError, readDenied } from './useOperationsDashboardState'
 
-const MapCanvas = lazy(() => import('../project-overview/OperationsMapCanvas')
-  .then(module => ({ default: module.OperationsMapCanvas })))
-const emptyGeometry: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] }
 const warrantyStatuses: Record<string, string> = { ACTIVE: 'Đang bảo hành', EXPIRED: 'Hết hạn', PENDING: 'Chưa hiệu lực' }
 
 function warrantyLabel(scope: string, section?: number) {
@@ -20,59 +15,47 @@ function warrantyLabel(scope: string, section?: number) {
     ? section ? 'Đoạn ' + section : 'Đoạn đường' : 'Bảo hành'
 }
 
-export default function OperationsPortfolioMap({ role, projects, session, onRefresh }: {
+export default function OperationsPortfolioMap({ role, projectId, projects, session, onRefresh }: {
   role: OfficeRole
+  projectId?: string
   projects: OperationsProjectTotals[]
   session: Pm12Session
   onRefresh: () => void
 }) {
-  const [selection, setSelection] = useState('')
-  const routes = useMemo(() => projects.flatMap(project => (project.mapRoutes ?? []).flatMap((route, index) => {
-    if (!project.projectId || !route?.routeId) return []
-    return [{
-      id: JSON.stringify([project.projectId, route.routeId]), projectId: project.projectId, route,
-      label: (project.name || project.projectCode || 'Dự án') + ' · Tuyến ' + (index + 1),
-    }]
-  })), [projects])
-  const selected = routes.find(row => row.id === selection)
-  const geometry = useQuery(routeMapQuery(session, selected?.projectId ?? '', selected?.route.routeId ?? '',
-    selected?.route.geometryVersion))
-  const denied = readDenied(geometry.error)
-  const line = geometry.isError ? undefined : geometry.data
-  const display = useMemo(() => line && operationsRouteGeometry(line.centerline, line.sections), [line])
-  const pins = useMemo(() => routes.flatMap((row, index) => isMapPosition(row.route.start) &&
-    !(denied && row.projectId === selected?.projectId) ? [{
-      id: row.id, label: row.label, position: row.route.start, number: index + 1,
-    }] : []), [routes, denied, selected?.projectId])
-  const positions = useMemo(() => pins.map(pin => pin.position), [pins])
-  return <section className="operations-panel pm-dashboard-map" aria-label="Bản đồ và bảo hành">
+  const [selected, setSelected] = useState<ViewportRoute>()
+  const selectRoute = useCallback((route?: ViewportRoute) => setSelected(route), [])
+  const names = useMemo(() => Object.fromEntries(projects.flatMap(project => project.projectId
+    ? [[project.projectId.toLowerCase(), project.name || project.projectCode || 'Dự án']] : [])), [projects])
+  const scopedProjects = projects.filter(project => !projectId || project.projectId?.toLowerCase() === projectId.toLowerCase())
+  const initialPoint = scopedProjects.flatMap(project => project.mapRoutes ?? []).map(route => route.start).find(isMapPosition)
+  const heading = 'Bản đồ dự án'
+  const mapProject = selected?.projectId ?? projectId
+  return <section className="operations-panel pm-dashboard-map" aria-label={heading}>
     <header className="operations-panel-head">
-      <h2>Bản đồ và bảo hành</h2>
-      {selected && !denied && <Link className="rg-link" to={officePath(role, 'map', new URLSearchParams({ projectId: selected.projectId }))}>
-        Bản đồ dự án <ArrowUpRight size={15} aria-hidden="true" />
-      </Link>}
+      <h2>{heading}</h2>
+      <Link className="pm-dashboard-link"
+        to={role === 'sup' ? projectNavigationPath('/sup/alignment', mapProject ?? '')
+          : projectNavigationPath('/pm/map', mapProject ?? '')}>
+        {role === 'pm' ? 'Bản đồ tuyến' : 'Tim tuyến'} <ArrowUpRight size={15} aria-hidden="true" />
+      </Link>
     </header>
-    {routes.length > 0 && <label className="operations-message operations-counter-project">Tuyến trên bản đồ
-      <select className="operations-filter" value={selected?.id ?? ''} onChange={event => setSelection(event.target.value)}>
-        <option value="">Tất cả tuyến trong phạm vi</option>
-        {routes.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
-      </select>
-    </label>}
-    {selected && geometry.isFetching && <p className="operations-message" role="status">Đang tải hình học tuyến…</p>}
-    {selected && geometry.isError && <ErrorState className="operations-message" title="Không tải được hình học tuyến"
-      message={operationError(geometry.error)} onRetry={() => { onRefresh(); void geometry.refetch() }} />}
-    {(pins.length > 0 || display) ? <>
-      <div className="pm-map-canvas operations-portfolio-canvas">
-        <Suspense fallback={<p className="operations-message" role="status">Đang mở bản đồ…</p>}>
-          <MapCanvas data={display?.data ?? emptyGeometry} focusLine={display?.selectedLine ?? line?.centerline ?? positions}
-            pins={pins} selectedId={denied ? '' : selection} onSelect={setSelection} legend={false} />
-        </Suspense>
-      </div>
-      <p className="operations-message">Ghim đánh dấu điểm đầu tuyến. Chọn tuyến để xem tim tuyến và bảo hành.</p>
-    </> : <p className="operations-message">Chưa có tọa độ tuyến để hiển thị.</p>}
-    {projects.filter(project => denied ? project.projectId !== selected?.projectId
-      : !selected || project.projectId === selected.projectId).map(project => {
-      const warranties = routeWarranties(project, selected ? selected.route.roadSectionIds ?? [] : undefined)
+    <div className="pm-map-canvas operations-portfolio-canvas">
+      <ViewportOperationsMap session={session} projectId={projectId} initialPoint={initialPoint}
+        projectNames={names} onRouteSelect={selectRoute} onRetry={onRefresh}
+        fallback={<ul className="rg-geo-points">{scopedProjects.flatMap(project => project.projectId ? [
+          <li key={project.projectId}><Link className="rg-link"
+            to={officePath(role, 'map', new URLSearchParams({ projectId: project.projectId }))}>
+            {project.name || project.projectCode || 'Dự án'}
+          </Link></li>,
+        ] : [])}</ul>} />
+    </div>
+    {role === 'pm' && <p className="pm-map-caption">
+      {projectId ? 'Tim tuyến và vị trí lỗi đã xác nhận' : 'Các vị trí lỗi đã xác nhận trên từng tuyến'}
+    </p>}
+    {scopedProjects.filter(project => !selected || project.projectId?.toLowerCase() === selected.projectId.toLowerCase()).map(project => {
+      const summaryRoute = project.mapRoutes?.find(route => route.routeId?.toLowerCase() === selected?.routeId.toLowerCase() &&
+        route.geometryVersion === selected?.geometryVersion)
+      const warranties = routeWarranties(project, selected ? summaryRoute?.roadSectionIds ?? [] : undefined)
       return <details className="operations-warranties" key={project.projectId} open={selected ? true : undefined}>
         <summary>{project.name || project.projectCode || 'Dự án'} · Bảo hành</summary>
         {warranties.length ? <ul>{warranties.map(({ warranty, section }) => (

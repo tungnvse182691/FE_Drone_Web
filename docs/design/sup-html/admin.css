@@ -1,0 +1,38 @@
+﻿.sup-admin-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 14px 22px;
+  margin: 0;
+}
+.sup-admin-facts dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+.sup-admin-filter {
+  align-items: end;
+  border-bottom: 1px solid var(--line);
+}
+.sup-admin-filter > .field:first-child {
+  flex: 1 1 210px;
+}
+.sup-admin-filter-note {
+  flex: 0 0 100%;
+}
+.sup-admin-write [hidden] {
+  display: none;
+}
+.sup-admin-write fieldset {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 0;
+  min-width: 0;
+  padding: 10px 12px;
+  gap: 8px;
+}
+.sup-admin-write legend {
+  padding-inline: 4px;
+  font-weight: 600;
+}
+.sup-admin-write summary {
+  cursor: pointer;
+}

@@ -91,7 +91,8 @@ export async function searchPaletteRecords(
       return formatPage(page, row => {
         const result = projectRecord(row.taskId, row.projectId, projectId, row.crewName)
         result.code = row.taskCode
-        return { ...result, path: pm ? withParams('/pm/field-tasks', { projectId, crewTaskId: result.id }) : undefined }
+        const path = pm ? '/pm/field-tasks' : '/sup/field-tasks'
+        return { ...result, path: withParams(path, { projectId, crewTaskId: result.id }) }
       })
     }
     case 'defect': {

@@ -1,0 +1,110 @@
+﻿.sup-field {
+  margin-block-start: 12px;
+}
+.sup-field-filter-grid,
+.sup-field-facts,
+.sup-field-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr));
+  gap: 14px 18px;
+}
+.sup-field-facts {
+  margin: 0;
+}
+.sup-field-facts dd {
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+.sup-field .table-wrap,
+.sup-field .panel {
+  min-width: 0;
+}
+.sup-field .table-wrap .btn {
+  white-space: nowrap;
+}
+.sup-field .panel > .table-wrap {
+  box-shadow: none;
+  border: 0;
+  border-radius: 0 0 16px 16px;
+}
+.sup-field-map-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(250px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.sup-field-map {
+  isolation: isolate;
+  position: relative;
+  min-height: 210px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(25deg, transparent 0 36px, var(--line) 37px 38px, transparent 39px 62px),
+    repeating-linear-gradient(117deg, transparent 0 42px, var(--line) 43px 44px, transparent 45px 72px),
+    var(--soft);
+}
+.sup-field-road {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--brand) 75%, var(--surface));
+  clip-path: polygon(0 84%, 27% 66%, 51% 46%, 76% 34%, 100% 19%, 100% 23%, 76% 38%, 51% 50%, 27% 70%, 0 88%);
+}
+.sup-field-pin {
+  position: absolute;
+  inset-inline-start: var(--field-x);
+  inset-block-start: var(--field-y);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 650;
+  cursor: pointer;
+}
+.sup-field-pin[aria-pressed="true"] {
+  background: var(--brand);
+  color: var(--surface);
+}
+.sup-field-pin:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.sup-field-measures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  list-style: none;
+  margin: 0;
+}
+.sup-field-photo {
+  display: grid;
+  align-content: start;
+  align-items: center;
+  width: 164px;
+  white-space: normal;
+}
+.sup-field-photo img,
+.sup-field-photo-empty {
+  border-radius: 7px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--soft);
+}
+.sup-field-photo-empty {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  color: var(--muted);
+}
+@media (max-width: 920px) {
+  .sup-field-map-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

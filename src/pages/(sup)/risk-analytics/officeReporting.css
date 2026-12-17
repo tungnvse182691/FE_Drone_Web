@@ -46,6 +46,14 @@
   font-weight: 650;
 }
 
+.office-report-sort {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+  font-size: .8125rem;
+}
+
 .office-reporting-metric {
   display: flex;
   flex-direction: column;
@@ -68,7 +76,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.office-audit-day th {
+.office-audit-day h3 {
   padding: 9px 16px;
   border-block: 1px solid var(--border);
   background: var(--surface-subtle);
@@ -78,16 +86,92 @@
 }
 
 .office-audit-timeline {
+  margin-top: 12px;
   overflow-wrap: anywhere;
+}
+
+.office-audit-day li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+}
+
+.office-audit-day li + li {
+  border-top: 1px solid var(--border);
+}
+
+.office-audit-entry {
+  display: grid;
+  grid-template-columns: 9ch 30px minmax(0, 1fr) 16px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px 10px 0;
+  color: var(--foreground);
+}
+
+.office-audit-entry:hover,
+.office-audit-entry:focus-visible {
+  background: var(--surface-subtle);
+}
+
+.office-audit-entry:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: -2px;
+}
+
+.office-audit-entry time,
+.office-audit-number {
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.office-audit-icon {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-subtle);
+}
+
+.office-audit-entry-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: .8125rem;
+}
+
+.office-audit-sequence-heading,
+.office-audit-entry-meta {
+  color: var(--text-secondary);
+  font-size: .75rem;
+}
+
+.office-audit-sequence-heading {
+  padding: 4px 12px;
 }
 
 @media (max-width: 767px) {
   .office-reporting-page-head .rg-btn,
-  .office-audit-timeline button {
+  .office-audit-entry {
     min-height: 44px;
   }
 }
 
+@media (max-width: 520px) {
+  .office-audit-entry {
+    grid-template-columns: minmax(0, 1fr) 16px;
+    gap: 4px 8px;
+  }
+
+  .office-audit-icon {
+    display: none;
+  }
+
+  .office-audit-entry > :last-child {
+    grid-area: 1 / 2 / span 2;
+  }
+}
 
 .office-research-evidence {
   display: grid;
@@ -108,4 +192,80 @@
   .office-research-evidence[data-has-evidence="true"] .office-reporting-panel:first-child .grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.office-report-analysis {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: 16px;
+}
+
+@media (min-width: 940px) {
+  .office-report-analysis {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  }
+}
+
+.office-report-projects li + li {
+  border-top: 1px solid var(--border);
+}
+
+.office-report-projects a {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.office-report-projects a:hover {
+  background: var(--surface-subtle);
+}
+
+.office-report-projects a:focus-visible {
+  outline: 2px solid var(--text-secondary);
+  outline-offset: -2px;
+}
+
+.office-report-projects small {
+  display: inline-block;
+  margin-inline-start: 8px;
+  color: var(--accent-ink);
+}
+
+.office-research-run {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.office-research-run > div {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 10px;
+}
+
+.office-research-run dt,
+.office-audit-number {
+  color: var(--text-secondary);
+}
+
+.office-research-run dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.office-audit-number {
+  width: 42px;
+  padding-inline-start: 12px;
+}
+
+.office-audit-entry-detail {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
 }

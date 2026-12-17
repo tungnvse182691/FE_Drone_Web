@@ -16,8 +16,11 @@ export const crewTime = (value?: string | null) => value
   ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
   : 'Chưa ghi nhận'
 
-export const crewTaskUrl = (projectId: string, crewTaskId?: string) =>
-  '/pm/field-tasks?' + new URLSearchParams({ projectId, ...(crewTaskId && { crewTaskId }) })
+export const crewRevisionLabel = (revisionId: string, revisionNo?: number | null) =>
+  revisionNo == null ? revisionId : 'V' + revisionNo
+
+export const crewTaskUrl = (projectId: string, crewTaskId?: string, basePath: '/pm' | '/sup' = '/pm') =>
+  basePath + '/field-tasks?' + new URLSearchParams({ projectId, ...(crewTaskId && { crewTaskId }) })
 
 export const crewPolicyUrl = (projectId: string, query: { draftId?: string; revisionId?: string; policyMode?: 'edit' } = {}) =>
   '/pm/field-tasks?' + new URLSearchParams({ view: 'policy', ...(projectId && { projectId }), ...query })
@@ -38,7 +41,7 @@ export function routeHolders(route: RouteReservation) {
   return Array.from(holders, ([taskId, taskCode]) => ({ taskId, taskCode }))
 }
 
-export function CrewError({ error, retry, projectId }: { error: unknown; retry?: () => void; projectId?: string }) {
+export function CrewError({ error, retry, projectId, basePath = '/pm' }: { error: unknown; retry?: () => void; projectId?: string; basePath?: '/pm' | '/sup' }) {
   if (!error) return null
   const problem = crewProblem(error)
   return <div role="alert" className="space-y-2 rounded-lg border border-[var(--border)] p-3">
@@ -46,7 +49,7 @@ export function CrewError({ error, retry, projectId }: { error: unknown; retry?:
     {problem.issues.some(issue => !issue.defectId) && <ul className="list-disc ps-5">
       {problem.issues.filter(issue => !issue.defectId).map((issue, index) => <li key={index}>{issue.section} · {issue.field} · {issue.reason}</li>)}
     </ul>}
-    {problem.holder && projectId && <Link className="rg-btn" to={crewTaskUrl(projectId, problem.holder)}>
+    {problem.holder && projectId && <Link className="rg-btn" to={crewTaskUrl(projectId, problem.holder, basePath)}>
       {problem.holderCode ? <>Việc <span className="mono">{problem.holderCode}</span> giữ tuyến</> : 'Xem công việc giữ tuyến'}
     </Link>}
     {retry && <button className="rg-btn" type="button" onClick={retry}>Đọc lại dữ liệu</button>}

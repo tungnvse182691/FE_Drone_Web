@@ -16,9 +16,12 @@ import { BackgroundRefreshPill, EmptyState, ErrorState } from '../../components/
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
+import { ReportingMenu } from './risk-analytics/ReportingMenu'
 
 export function RiskAnalytics() {
   const [params] = useSearchParams()
+  const role = useAuthStore(state => state.user?.role)
+  if (role === RoleCode.SUPERVISOR) return <ReportingMenu />
   const project = params.get('projectId') || 'ALL'
   return <RiskAnalyticsPage key={project} requestedProject={project} />
 }
@@ -81,13 +84,16 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
   React.useEffect(()=>{const g=reporting.geometry.value,f=reporting.filters;bindReportingGeometry(g?{...g,routes:g.routes.filter(r=>!f.routeVersionId||r.id===f.routeVersionId),segments:g.segments.filter(s=>(!f.routeVersionId||s.routeVersionId===f.routeVersionId)&&(!f.segmentSetId||s.segmentSetId===f.segmentSetId)&&(!f.segmentIds?.length||f.segmentIds.includes(s.id)))}:null)},[reporting.geometry.value,reporting.filters,bindReportingGeometry])
 
   const [exportPage, setExportPage] = React.useState(1)
+  React.useEffect(() => {
+    setExportPage(1)
+  }, [selectedProject, selectedTimeRange, statusFilter, searchQuery, sortField, sortAsc])
   const exportPageSize = 10
   const exportTotalPages = Math.max(1, Math.ceil(processedRecords.length / exportPageSize))
   const safeExportPage = Math.min(exportPage, exportTotalPages)
   const pagedExports = processedRecords.slice((safeExportPage - 1) * exportPageSize, safeExportPage * exportPageSize)
 
   return (
-    <div className="space-y-6 pb-16">
+    <div className="min-w-0 space-y-5 pb-16">
       {isRefreshing && (
         <div className="flex justify-end">
           <BackgroundRefreshPill label="Đang đồng bộ hồ sơ xuất & phân tích rủi ro..." />
@@ -131,17 +137,7 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
       <div className="space-y-5">
         <ReportingMetricsPanel project={selectedProject} data={reporting} />
         {isPM && selectedProject && selectedProject !== 'ALL' && <DefectStatisticsPanel projectId={selectedProject} />}
-        {/* ASYNC EXPORT WORKER QUEUE CARD */}
-        <AsyncExportWorkerCard
-          currentProject={currentProject}
-          activeJob={activeJob}
-          handleCancelActiveJob={handleCancelActiveJob}
-          handleDownloadFile={handleDownloadFile}
-          processedRecords={processedRecords}
-          exportRecords={exportRecords}
-          setSelectedRecordForDetail={setSelectedRecordForDetail}
-          setIsPreviewModalOpen={setIsPreviewModalOpen}
-        />
+
       </div>
 
       {/* RPT-06: GIS Risk Map & Deterioration Progression by Chainage Km */}
@@ -163,24 +159,28 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
         projectName={currentProject.name}
       />
 
-      {/* DANH MỤC HỒ SƠ GIẢI TRÌNH ĐÃ KẾT XUẤT */}
-      <div className="space-y-4">
-        <div className="office-reporting-panel overflow-hidden flex flex-col">
-
-          {/* Table Header & Controls */}
-          <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[var(--border)]">
+      <section className="space-y-4" aria-labelledby="report-exports-title">
+        <AsyncExportWorkerCard
+          currentProject={currentProject}
+          activeJob={activeJob}
+          handleCancelActiveJob={handleCancelActiveJob}
+          handleDownloadFile={handleDownloadFile}
+          processedRecords={processedRecords}
+          exportRecords={exportRecords}
+          setSelectedRecordForDetail={setSelectedRecordForDetail}
+          setIsPreviewModalOpen={setIsPreviewModalOpen}
+        />
+        <div className="office-reporting-panel overflow-hidden">
+          <header className="office-reporting-section-head">
             <div className="space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="font-headline text-lg font-bold">
+                <h2 id="report-exports-title">
                   Danh mục hồ sơ giải trình đã kết xuất
                 </h2>
                 <span className="px-3 py-0.5 rounded-full bg-orange-500/15 text-orange-400 text-xs font-bold border border-orange-500/30">
                   {processedRecords.length} / {exportRecords.length} gói
                 </span>
               </div>
-              <p className="text-xs opacity-75">
-                Hồ sơ hoàn công, biên bản đối chứng nghiệm thu và gói bằng chứng số
-              </p>
             </div>
 
             <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
@@ -197,7 +197,7 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
                 <span>Làm mới danh sách</span>
               </ArcButton>
             </div>
-          </div>
+          </header>
 
           {/* Data Table */}
           <div className="rg-table-wrap overflow-x-auto w-full">
@@ -219,7 +219,7 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
                     onSort={() => handleToggleSort('scope_display')}
                   />
                   <SortableTh
-                    label="Thời gian chốt"
+                    label="Ngày tạo"
                     active={sortField === 'as_of_timestamp'}
                     direction={sortAsc ? 'asc' : 'desc'}
                     onSort={() => handleToggleSort('as_of_timestamp')}
@@ -278,7 +278,7 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
 
         {/* LEGAL & SECURITY AUDIT STRIP */}
         <LegalAuditStrip />
-      </div>
+      </section>
 
       {/* All Modal Windows */}
       <RiskModals

@@ -2,7 +2,7 @@ import { catalogDay } from '../../api/services/projectCatalog'
 import {projectListMetrics,nearWarrantyEnd,pendingRouteReview} from '../../utils/projectListMetrics'
 import React, { lazy, Suspense, useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   applyProjectOverviewToHub,
   projectCatalogQuery,
@@ -29,7 +29,6 @@ import {
   ProjectViewMode,
 } from './projects/types'
 import { ProjectListHeader } from './projects/ProjectListHeader'
-import { ProjectListKpis } from './projects/ProjectListKpis'
 import { ProjectListFilters } from './projects/ProjectListFilters'
 import { ProjectGridView } from './projects/ProjectGridView'
 import { ProjectTableView } from './projects/ProjectTableView'
@@ -49,6 +48,19 @@ export type { HubProject }
 
 export const ProjectList: React.FC = () => {
   const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const catalogReturn = pathname + search
+  const scopedProjectId = params.get('projectId')?.toLowerCase()
+
+  function updateCatalog(values: Record<string, string>) {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries(values)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    if (next.toString() !== params.toString()) setParams(next, { replace: true, preventScrollReset: true })
+  }
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
 
@@ -59,13 +71,19 @@ export const ProjectList: React.FC = () => {
   const projectKey = projectListKey(authEpoch, user?.id, user?.role)
   const catalogKey = ['project-catalog', authEpoch, user?.id, user?.role] as const
 
-  const [filterTab, setFilterTab] = useState<ProjectFilterTab>('ALL')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [catalogStatus, setCatalogStatus] = useState<ProjectCatalogStatus>('')
-  const [mapProjectId, setMapProjectId] = useState('')
+  const requestedTab = params.get('tab')
+  const filterTab: ProjectFilterTab = requestedTab === 'ACTIVE' || requestedTab === 'NEAR_EXPIRY' ||
+    requestedTab === 'PENDING_ALIGNMENT' || requestedTab === 'CLOSED' ? requestedTab : 'ALL'
+  const searchQuery = (params.get('search') ?? '').slice(0, 255)
+  const requestedStatus = params.get('status')
+  const catalogStatus: ProjectCatalogStatus = requestedStatus === 'PLANNING' || requestedStatus === 'ACTIVE' ||
+    requestedStatus === 'CLOSED' ? requestedStatus : ''
+  const mapProjectId = params.get('mapProjectId') ?? ''
   const [detailsId, setDetailsId] = useState('')
   const detailsTrigger = useRef<HTMLButtonElement>(null)
-  const [viewMode, setViewMode] = useState<ProjectViewMode>(isSupervisor ? 'table' : 'grid')
+  const requestedView = params.get('view')
+  const viewMode: ProjectViewMode = requestedView === 'table' || requestedView === 'grid'
+    ? requestedView : 'grid'
   const catalogSearchKey = ['pm12-project-list', authEpoch, user?.id, user?.role] as const
   const directory = useQuery({
     queryKey: [...catalogSearchKey, searchQuery.trim(), catalogStatus],
@@ -309,6 +327,7 @@ export const ProjectList: React.FC = () => {
         pm_user_id: row.pm_user_id, pm_role_badge: row.pm_role_badge, is_assigned: row.is_assigned,
       } : row
     }).filter((prj) => {
+      if (scopedProjectId && scopedProjectId !== 'all' && prj.id.toLowerCase() !== scopedProjectId) return false
       if (!isSupervisor && prj.is_restricted_for_pm) return false
       if (filterTab === 'ACTIVE') return prj.status === 'ACTIVE' && prj.operationalClosure !== 'CONFIRMED'
       if (filterTab === 'NEAR_EXPIRY') return nearWarrantyEnd(prj) === true
@@ -316,16 +335,16 @@ export const ProjectList: React.FC = () => {
       if (filterTab === 'CLOSED') return prj.operationalClosure === 'CONFIRMED'
       return true
     })
-  }, [scopedProjects, directory.data, filterTab, isSupervisor, loadError])
+  }, [scopedProjects, directory.data, filterTab, isSupervisor, loadError, scopedProjectId])
 
   const resetFilters = () => {
-    setSearchQuery('')
-    setCatalogStatus('')
-    setFilterTab('ALL')
+    updateCatalog({ search: '', status: '', tab: '', mapProjectId: '' })
   }
 
   // KPI Metrics Calculation
-  const kpiStats=useMemo(()=>projectListMetrics(scopedProjects),[scopedProjects])
+  const projectsInScope = scopedProjectId && scopedProjectId !== 'all'
+    ? scopedProjects.filter(project => project.id.toLowerCase() === scopedProjectId) : scopedProjects
+  const kpiStats = projectListMetrics(projectsInScope)
   const {activeCount,nearExpiryCount,pendingAlignmentCount,closedCount}=kpiStats
   const showCounts = !loadError && catalogQuery.isSuccess
   const showClosureCounts = showCounts && allClosuresResolved && closureErrors.length === 0
@@ -342,7 +361,7 @@ export const ProjectList: React.FC = () => {
 
 
   const showProjectOnMap = (projectId: string) => {
-    setMapProjectId(projectId)
+    updateCatalog({ view: 'grid', mapProjectId: projectId })
     requestAnimationFrame(() => {
       document.getElementById('catalog-project-map')?.focus()
     })
@@ -353,7 +372,7 @@ export const ProjectList: React.FC = () => {
   }
 
   const handleNavigateDetail = (projectId: string) => {
-    navigate(`${basePath}/projects/${projectId}`)
+    navigate(`${basePath}/projects/${projectId}`, { state: { catalogReturn } })
   }
 
   return (
@@ -364,141 +383,142 @@ export const ProjectList: React.FC = () => {
         onOpenCreateModal={handleOpenCreateModal}
       />
 
-      {showCounts && (
-        <ProjectListKpis
-          kpiStats={kpiStats}
-          showClosureCounts={showClosureCounts}
-          showPendingAlignmentCount={showPendingAlignmentCount}
-        />
-      )}
-
-      <ProjectListFilters
-        filterTab={filterTab}
-        onSelectFilterTab={setFilterTab}
-        scopedCount={showCounts ? scopedProjects.length : undefined}
-        activeCount={showClosureCounts ? activeCount : undefined}
-        nearExpiryCount={showCounts ? nearExpiryCount : undefined}
-        pendingAlignmentCount={showPendingAlignmentCount ? pendingAlignmentCount : undefined}
-        closedCount={showClosureCounts ? closedCount : undefined}
-        searchQuery={searchQuery}
-        onChangeSearchQuery={setSearchQuery}
-        catalogStatus={catalogStatus}
-        onChangeCatalogStatus={setCatalogStatus}
-        onReset={resetFilters}
-        viewMode={viewMode}
-        onChangeViewMode={setViewMode}
-      />
-
-      {loadError && (
-        <ErrorState
-          title="Không tải được danh sách dự án"
-          message={loadError}
-          onRetry={() => { void loadProjects() }}
-        />
-      )}
-
-      {(directory.isFetching || catalogQuery.isFetching || overviewsQuery.isFetching) && !isLoading && projects.length > 0 && (
-        <div className="flex justify-end">
-          <BackgroundRefreshPill label="Đang cập nhật danh sách dự án..." />
-        </div>
-      )}
-
-      {!loadError && catalogQuery.isError && !catalogQuery.data && (
-        <PartialFailureBanner
-          title="Chưa tải được số liệu danh mục"
-          message="Danh mục theo bộ lọc hiện tại vẫn khả dụng."
-          onRetry={() => { void catalogQuery.refetch() }}
-        />
-      )}
-
-      {!loadError && overviewsQuery.isError && projects.length > 0 && (
-        <PartialFailureBanner
-          title="Chưa tải đầy đủ số liệu tổng quan của dự án"
-          message="Danh mục dự án cơ bản đã hiển thị. Bấm thử lại để tải lại số liệu chiều dài, bảo hành và lỗi mở."
-          onRetry={() => { void overviewsQuery.refetch() }}
-        />
-      )}
-
-      {needClosureStatus && closureErrors.length > 0 && (
-        <PartialFailureBanner
-          title="Chưa tải được trạng thái đóng vận hành của một số dự án"
-          message="Một số yêu cầu đọc trạng thái đóng vận hành không thành công."
-          onRetry={() => closureErrors.forEach((query) => { void query.refetch() })}
-        />
-      )}
-
-      {needSubmissionStatus && submissionErrors.length > 0 && (
-        <PartialFailureBanner
-          title="Chưa đọc được hồ sơ trình duyệt tuyến của một số dự án"
-          message="Một số yêu cầu đọc trạng thái xét duyệt tuyến không thành công."
-          onRetry={() => submissionErrors.forEach((query) => { void query.refetch() })}
-        />
-      )}
-
-      {!isLoading && !loadError && !statusFilterLoading && filteredProjects.length === 0 && (
-        !searchQuery.trim() && !catalogStatus && filterTab === 'ALL' ? (
-          <EmptyState
-            title="Không có dự án trong phạm vi được cấp từ CSDL"
-            description="Liên hệ Giám sát viên nếu bạn cần được cấp quyền truy cập dự án."
-          />
-        ) : (
-          <NoSearchResultsState
-            query={searchQuery}
-            onReset={resetFilters}
-          />
-        )
-      )}
-
-      {!loadError && (isLoading || statusFilterLoading ? (
-        <div className="space-y-3">
-          {statusFilterLoading && !isLoading && (
-            <div className="flex justify-end">
-              <BackgroundRefreshPill
-                label={
-                  loadingSubmissions
-                    ? 'Đang đọc trạng thái xét duyệt tim tuyến...'
-                    : 'Đang đọc trạng thái đóng vận hành...'
-                }
-              />
-            </div>
-          )}
-          <SkeletonLayout variant={viewMode === 'table' ? 'table' : 'grid'} />
-        </div>
-      ) : viewMode === 'grid' ? (
-        mapProject && <div className="office-project-layout">
-          <ProjectGridView
-            key={JSON.stringify([authEpoch, user?.id, user?.role])}
-            filteredProjects={filteredProjects}
-            isSupervisor={isSupervisor}
-            onNavigateAlignment={handleNavigateAlignment}
-            onOpenDetails={openDetails}
-            onOpenCloseModal={setClosingProject}
-            onOpenEditModal={project => setEditingProjectId(project.id)}
-          />
-          <div className="office-project-stack scroll-mt-24" id="catalog-project-map" tabIndex={-1}>
-            {filteredProjects.length > 1 && <label className="office-panel office-line px-3 py-2">
-              <span className="text-sm font-semibold">Dự án trên bản đồ</span>
-              <select className="rg-field min-w-0 max-w-full" value={mapProject.id}
-                onChange={event => setMapProjectId(event.target.value)}>
-                {filteredProjects.map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
-              </select>
-            </label>}
-            <Suspense fallback={<p role="status">Đang mở bản đồ tuyến…</p>}>
-              <CatalogMap projectId={mapProject.id} onOpenAlignment={() => handleNavigateAlignment(mapProject.id)} />
-            </Suspense>
+      <section className={viewMode === 'table' ? 'office-panel office-catalog-table' : 'office-project-stack'}
+        aria-label={viewMode === 'table' ? 'Danh mục dự án' : undefined}>
+        {viewMode === 'table' && (
+          <div className="section-head">
+            <h2 id="catalog-table-heading">{isSupervisor ? 'Dự án trong phạm vi' : 'Dự án đã bàn giao'}</h2>
           </div>
-        </div>
-      ) : (
-        <ProjectTableView
-          filteredProjects={filteredProjects}
-          totalProjectsCount={projects.length}
-          isSupervisor={isSupervisor}
-          onNavigateDetail={handleNavigateDetail}
-          onOpenDetails={openDetails}
-          onOpenCloseModal={(prj) => setClosingProject(prj)}
-          onOpenEditModal={prj=>setEditingProjectId(prj.id)}
+        )}
+        <ProjectListFilters
+          filterTab={filterTab}
+          onSelectFilterTab={tab => updateCatalog({ tab: tab === 'ALL' ? '' : tab })}
+          scopedCount={showCounts ? projectsInScope.length : undefined}
+          activeCount={showClosureCounts ? activeCount : undefined}
+          nearExpiryCount={showCounts ? nearExpiryCount : undefined}
+          pendingAlignmentCount={showPendingAlignmentCount ? pendingAlignmentCount : undefined}
+          closedCount={showClosureCounts ? closedCount : undefined}
+          searchQuery={searchQuery}
+          onChangeSearchQuery={search => updateCatalog({ search })}
+          catalogStatus={catalogStatus}
+          onChangeCatalogStatus={status => updateCatalog({ status })}
+          onReset={resetFilters}
+          viewMode={viewMode}
+          onChangeViewMode={view => updateCatalog({ view })}
         />
-      ))}
+
+        {loadError && (
+          <ErrorState
+            title="Không tải được danh sách dự án"
+            message={loadError}
+            onRetry={() => { void loadProjects() }}
+          />
+        )}
+
+        {(directory.isFetching || catalogQuery.isFetching || overviewsQuery.isFetching) && !isLoading && projects.length > 0 && (
+          <div className="flex justify-end">
+            <BackgroundRefreshPill label="Đang cập nhật danh sách dự án..." />
+          </div>
+        )}
+
+        {!loadError && catalogQuery.isError && !catalogQuery.data && (
+          <PartialFailureBanner
+            title="Chưa tải được số liệu danh mục"
+            message="Danh mục theo bộ lọc hiện tại vẫn khả dụng."
+            onRetry={() => { void catalogQuery.refetch() }}
+          />
+        )}
+
+        {!loadError && overviewsQuery.isError && projects.length > 0 && (
+          <PartialFailureBanner
+            title="Chưa tải đầy đủ số liệu tổng quan của dự án"
+            message="Danh mục dự án cơ bản đã hiển thị. Bấm thử lại để tải lại số liệu chiều dài, bảo hành và lỗi mở."
+            onRetry={() => { void overviewsQuery.refetch() }}
+          />
+        )}
+
+        {needClosureStatus && closureErrors.length > 0 && (
+          <PartialFailureBanner
+            title="Chưa tải được trạng thái đóng vận hành của một số dự án"
+            message="Một số yêu cầu đọc trạng thái đóng vận hành không thành công."
+            onRetry={() => closureErrors.forEach((query) => { void query.refetch() })}
+          />
+        )}
+
+        {needSubmissionStatus && submissionErrors.length > 0 && (
+          <PartialFailureBanner
+            title="Chưa đọc được hồ sơ trình duyệt tuyến của một số dự án"
+            message="Một số yêu cầu đọc trạng thái xét duyệt tuyến không thành công."
+            onRetry={() => submissionErrors.forEach((query) => { void query.refetch() })}
+          />
+        )}
+
+        {!isLoading && !loadError && !statusFilterLoading && filteredProjects.length === 0 && (
+          !searchQuery.trim() && !catalogStatus && filterTab === 'ALL' ? (
+            <EmptyState
+              title="Không có dự án trong phạm vi được cấp từ CSDL"
+              description="Liên hệ Giám sát viên nếu bạn cần được cấp quyền truy cập dự án."
+            />
+          ) : (
+            <NoSearchResultsState
+              query={searchQuery}
+              onReset={resetFilters}
+            />
+          )
+        )}
+
+        {!loadError && (isLoading || statusFilterLoading ? (
+          <div className="space-y-3">
+            {statusFilterLoading && !isLoading && (
+              <div className="flex justify-end">
+                <BackgroundRefreshPill
+                  label={
+                    loadingSubmissions
+                      ? 'Đang đọc trạng thái xét duyệt tim tuyến...'
+                      : 'Đang đọc trạng thái đóng vận hành...'
+                  }
+                />
+              </div>
+            )}
+            <SkeletonLayout variant={viewMode === 'table' ? 'table' : 'grid'} />
+          </div>
+        ) : viewMode === 'grid' ? (
+          mapProject && <div className="office-project-layout">
+            <ProjectGridView
+              key={JSON.stringify([authEpoch, user?.id, user?.role])}
+              filteredProjects={filteredProjects}
+              isSupervisor={isSupervisor}
+              catalogReturn={catalogReturn}
+              onNavigateAlignment={handleNavigateAlignment}
+              onOpenDetails={openDetails}
+              onOpenCloseModal={setClosingProject}
+              onOpenEditModal={project => setEditingProjectId(project.id)}
+            />
+            <div className="office-project-stack scroll-mt-24" id="catalog-project-map" tabIndex={-1}>
+              {filteredProjects.length > 1 && <label className="office-panel office-line px-3 py-2">
+                <span className="text-sm font-semibold">Dự án trên bản đồ</span>
+                <select className="rg-field min-w-0 max-w-full" value={mapProject.id}
+                  onChange={event => updateCatalog({ mapProjectId: event.target.value })}>
+                  {filteredProjects.map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
+                </select>
+              </label>}
+              <Suspense fallback={<p role="status">Đang mở bản đồ tuyến…</p>}>
+                <CatalogMap projectId={mapProject.id} onOpenAlignment={() => handleNavigateAlignment(mapProject.id)} />
+              </Suspense>
+            </div>
+          </div>
+        ) : (
+          <ProjectTableView
+            filteredProjects={filteredProjects}
+            totalProjectsCount={projects.length}
+            isSupervisor={isSupervisor}
+            onNavigateDetail={handleNavigateDetail}
+            onOpenDetails={openDetails}
+            onOpenCloseModal={(prj) => setClosingProject(prj)}
+            onOpenEditModal={prj=>setEditingProjectId(prj.id)}
+          />
+        ))}
+      </section>
 
       {detailProject && <ProjectDetailsDialog key={detailProject.id} detail={detailProject}
         isSupervisor={isSupervisor}
@@ -507,9 +527,9 @@ export const ProjectList: React.FC = () => {
           const trigger = detailsTrigger.current
           requestAnimationFrame(() => trigger?.isConnected && trigger.focus())
         }}
+        catalogReturn={catalogReturn}
         onShowMap={id => {
           setDetailsId('')
-          setViewMode('grid')
           showProjectOnMap(id)
         }}
       />}

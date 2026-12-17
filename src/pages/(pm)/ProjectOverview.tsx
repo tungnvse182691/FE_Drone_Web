@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -30,11 +30,16 @@ export const ProjectOverview: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const projectId = id || ''
   const navigate = useNavigate()
+  const { state, hash } = useLocation()
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
 
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
+  const catalogPath = basePath + '/projects'
+  const returnTarget: unknown = state?.catalogReturn
+  const fromCatalog = returnTarget === catalogPath ||
+    (typeof returnTarget === 'string' && returnTarget.startsWith(catalogPath + '?'))
   const submissionScope = `${authEpoch}:${projectId}`
   const queryClient = useQueryClient()
   const actor = [authEpoch, user?.id, user?.role] as const
@@ -53,6 +58,12 @@ export const ProjectOverview: React.FC = () => {
     error: facts?.submissionError || '',
   }
   const isLoading = detail.isPending
+  useEffect(() => {
+    if (project?.id !== projectId || !hash) return
+    const anchor = document.getElementById(hash.slice(1))
+    anchor?.focus({ preventScroll: true })
+    anchor?.scrollIntoView({ block: 'start' })
+  }, [hash, project?.id, projectId])
   const projectError = detail.isError ? 'Không tải được hồ sơ dự án. Vui lòng thử lại.'
     : project === null ? 'Không tìm thấy dự án trong phạm vi được phép.' : null
   const { refetch: loadProjectData } = detail
@@ -123,10 +134,19 @@ export const ProjectOverview: React.FC = () => {
   return (
     <div className="office-projects-ui font-body">
       <header className="page-head">
-        <h1>{project.name}</h1>
-        <Link className="rg-btn" to={basePath + '/projects'}>
-          <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
-        </Link>
+        <div>
+          <h1>{project.name}</h1>
+          {isSupervisor && <span className="office-record-code">{project.code}</span>}
+        </div>
+        {fromCatalog ? (
+          <button type="button" className="rg-btn" onClick={() => navigate(-1)}>
+            <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
+          </button>
+        ) : (
+          <Link className="rg-btn" to={catalogPath}>
+            <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
+          </Link>
+        )}
       </header>
       {projectError && (
         <ErrorState
@@ -158,7 +178,7 @@ export const ProjectOverview: React.FC = () => {
       <div className="office-project-layout">
         <div className="office-project-stack">
           <section className="office-panel" aria-labelledby="project-facts-heading">
-            <div className="section-head"><h2 id="project-facts-heading">Thông tin dự án</h2></div>
+            <div className="section-head"><h2 id="project-facts-heading">{isSupervisor ? 'Hồ sơ bàn giao' : 'Thông tin dự án'}</h2></div>
             <div className="office-project-entry office-filter">
               <ProjectFacts project={projectWithClosure} showName={false} />
               <p className="mb-3 text-sm text-[var(--text-secondary)]">
@@ -169,6 +189,7 @@ export const ProjectOverview: React.FC = () => {
                 {!isSupervisor && <Link className="rg-btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id, view: 'policy' })}>Chính sách</Link>}
                 <a className="rg-btn" href="#project-team">Nhân sự</a>
                 <a className="rg-btn" href="#project-records">Hồ sơ</a>
+                <Link className="rg-btn" to={basePath + '/map?' + new URLSearchParams({ projectId: project.id })}>Bản đồ tuyến</Link>
               </nav>
             </div>
           </section>

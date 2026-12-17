@@ -24,7 +24,7 @@ import {
 } from './components/layout/ProtectedRoute'
 
 // Auth Pages
-import { Login } from './pages/(auth)/Login'
+const Login = lazy(() => import('./pages/(auth)/Login').then(module => ({ default: module.Login })))
 const ForceChangePassword = lazy(() => import('./pages/(auth)/ForceChangePassword').then(module => ({ default: module.ForceChangePassword })))
 const AcceptInvitation = lazy(() => import('./pages/(auth)/AcceptInvitation').then(module => ({ default: module.AcceptInvitation })))
 
@@ -33,12 +33,16 @@ const SupLayout = lazy(() => import('./pages/(sup)/SupLayout').then(module => ({
 // PM Pages
 const OfficeMap = lazy(() => import('./pages/(pm)/OfficeMap'))
 const PMDashboard = lazy(() => import('./pages/(pm)/PMDashboard').then(module => ({ default: module.PMDashboard })))
+const OfficeDashboardRoute = lazy(() => import('./pages/(pm)/dashboard/OfficeCalendarPage').then(module => ({ default: module.OfficeDashboardRoute })))
+const OfficeCalendarPage = lazy(() => import('./pages/(pm)/dashboard/OfficeCalendarPage').then(module => ({ default: module.default })))
 const ProjectList = lazy(() => import('./pages/(pm)/ProjectList').then(module => ({ default: module.ProjectList })))
 const ProjectOverview = lazy(() => import('./pages/(pm)/ProjectOverview').then(module => ({ default: module.ProjectOverview })))
 const AlignmentSegments = lazy(() => import('./pages/(pm)/AlignmentSegments').then(module => ({ default: module.AlignmentSegments })))
 const SurveyRequests = lazy(() => import('./pages/(pm)/SurveyRequests').then(module => ({ default: module.SurveyRequests })))
 const CreateSurvey = lazy(() => import('./pages/(pm)/CreateSurvey').then(module => ({ default: module.CreateSurvey })))
 const AIReviewInbox = lazy(() => import('./pages/(pm)/AIReviewInbox').then(module => ({ default: module.AIReviewInbox })))
+const PublicationProgress = lazy(() => import('./pages/(pm)/PublicationProgress').then(module => ({ default: module.PublicationProgress })))
+
 function lazyWithRetry<T extends React.ComponentType<any>>(factory: () => Promise<{ default: T }>) {
   return lazy(async () => {
     try {
@@ -97,7 +101,7 @@ const router = createBrowserRouter(createRoutesFromElements(
   <>
     {/* Auth routes guarded against already logged in users */}
     <Route element={<PublicAuthRoute />}>
-      <Route path="/login" element={<Login />} />
+      <Route path="/login" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><Login /></React.Suspense>} />
       <Route path="/accept-invitation" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><AcceptInvitation /></React.Suspense>} />
       <Route path="/invite/:token" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><AcceptInvitation /></React.Suspense>} />
       <Route path="/auth/setup-password" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><AcceptInvitation /></React.Suspense>} />
@@ -113,7 +117,8 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route element={<ProtectedRoute allowedRole={RoleCode.PROJECT_MANAGER} />}>
       <Route path="/pm" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><PMLayout /></React.Suspense>}>
         <Route index element={<Navigate to="/pm/dashboard" replace />} />
-        <Route path="dashboard" element={<PMDashboard />} />
+        <Route path="dashboard" element={<OfficeDashboardRoute role="pm"><PMDashboard /></OfficeDashboardRoute>} />
+        <Route path="calendar" element={<OfficeCalendarPage role="pm" />} />
         <Route path="projects" element={<ProjectList />} />
         <Route path="projects/:id" element={<ProjectOverview />} />
         <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
@@ -150,6 +155,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="evidence-closeout" element={<EvidenceCloseoutDetail />} />
         <Route path="evidence-closeout/:id" element={<EvidenceCloseoutDetail />} />
         <Route path="acceptance" element={<AcceptanceList />} />
+        <Route path="publication" element={<PublicationProgress />} />
         <Route path="acceptance/:batchId" element={<EvidenceCloseoutDetail />} />
         <Route path="research-validation" element={<ResearchWorkspace />} />
         <Route path="rpt-09" element={<ResearchValidation />} />
@@ -172,12 +178,14 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route element={<ProtectedRoute allowedRole={RoleCode.SUPERVISOR} />}>
       <Route path="/sup" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><SupLayout /></React.Suspense>}>
         <Route index element={<Navigate to="/sup/dashboard" replace />} />
-        <Route path="dashboard" element={<SupDashboard />} />
+        <Route path="dashboard" element={<OfficeDashboardRoute role="sup"><SupDashboard /></OfficeDashboardRoute>} />
+        <Route path="calendar" element={<OfficeCalendarPage role="sup" />} />
         <Route path="drones" element={<DroneRegistry />} />
         <Route path="projects" element={<ProjectList />} />
         <Route path="projects/:id" element={<ProjectOverview />} />
         <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
         <Route path="map" element={<OfficeMap />} />
+        <Route path="defects" element={<OfficeMap defects />} />
         <Route path="alignment" element={<AlignmentSegments />} />
         <Route path="surveys" element={<SurveyRequests />} />
         <Route path="surveys/:id" element={<DroneMissionAIReview />} />
@@ -186,6 +194,8 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
         <Route path="cases" element={<AIReviewInbox />} />
         <Route path="ai-inbox" element={<AIReviewInbox />} />
+        <Route path="cases/:caseId" element={<AIReviewInbox />} />
+        <Route path="history" element={<PublicationProgress />} />
         <Route path="fast-track" element={<FastTrackDispatch />} />
         <Route path="dispatch" element={<FastTrackDispatch />} />
         <Route path="field-tasks" element={<FieldTasks />} />
@@ -201,6 +211,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="approvals/:id" element={<ProposalApprovalDetail />} />
         <Route path="approvals/:id/reject" element={<Navigate to="/sup/proposals" replace />} />
         <Route path="acceptance" element={<AcceptanceList />} />
+        <Route path="closed" element={<AcceptanceList />} />
         <Route path="acceptance/:batchId" element={<EvidenceCloseoutDetail />} />
         <Route path="field-acceptance" element={<Navigate to="/sup/acceptance" replace />} />
         <Route path="research-validation" element={<ResearchWorkspace />} />
@@ -210,6 +221,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="evidence-closeout" element={<EvidenceCloseoutDetail />} />
         <Route path="evidence-closeout/:id" element={<EvidenceCloseoutDetail />} />
         <Route path="reports" element={<RiskAnalytics />} />
+        <Route path="exports" element={<ReportingMenu />} />
         <Route path="risk-analytics" element={<ReportingMenu />} />
         <Route path="system-control" element={<SystemControl />} />
         <Route path="admin" element={<SystemControl />} />

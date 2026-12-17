@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/arc/button/button'
-import { AppDialog } from '../../../components/ui/OverlayKit'
-import { useBlobUrl } from '../../../hooks/useBlobUrl'
-import type { Pm12Session } from '../../../api/pm12'
+import { selectPm12Session, type Pm12Session } from '../../../api/pm12'
+import { crewTaskService } from '../../../api/services/crewTaskService'
+import { useAuthStore } from '../../../store/authStore'
+import { ResultPhotoGallery } from '../fast-track/CrewResultEvidence'
 import { pmRepairPackageService, pmRepairProblem, type EvidenceRef } from '../../../api/services/pmRepairPackageService'
 import './repairPackageLayout.css'
 
@@ -55,26 +55,27 @@ export function Evidence({ session, project, refs, files, label }: RepairScope &
   refs: EvidenceRef[]; files?: string[]; label: string
 }) {
   const sources = files ? refs.filter(ref => files.includes(ref.fileId)) : refs
-  const [choice, setChoice] = useState<EvidenceRef>()
-  const query = useQuery({
-    queryKey: ['pm-repair-image', ...session, project, choice?.fileId, choice?.sourceId],
-    enabled: !!choice, retry: false, gcTime: 0,
-    queryFn: ({ signal }) => pmRepairPackageService.image(session, project, choice!, signal),
-  })
-  const url = useBlobUrl(query.data)
-  const trigger = useRef<HTMLButtonElement | null>(null)
+  const [epoch, actor, role] = session
+  const loadPhoto = useCallback<typeof crewTaskService.resultPhoto>(async (projectId, ref, thumbnail, signal) => {
+    const verifySession = () => {
+      const current = selectPm12Session(useAuthStore.getState())
+      if (!current || current[0] !== epoch || current[1] !== actor ||
+          role !== 'PROJECT_MANAGER' || current[2] !== role) {
+        throw new Error('Phiên Quản lý dự án đã thay đổi.')
+      }
+    }
+    if (!thumbnail) return pmRepairPackageService.image([epoch, actor, role], projectId, ref, signal)
+    verifySession()
+    const image = await crewTaskService.resultPhoto(projectId, ref, true, signal)
+    verifySession()
+    return image
+  }, [actor, epoch, role])
+
   return <div className="min-w-0 space-y-2"><h3 className="text-sm font-semibold">{label}</h3>
-    {sources.length ? <div className="flex flex-wrap gap-2">{sources.map((ref, index) =>
-      <Button key={ref.fileId + ref.sourceId} size="sm" variant="secondary"
-        onClick={event => { trigger.current = event.currentTarget; setChoice(ref) }}>Ảnh {index + 1}</Button>)}</div>
-      : <p className={muted}>{files?.length ? 'Chưa có nguồn ảnh được phép mở.' : 'Chưa có ảnh.'}</p>}
-    {choice && <AppDialog open onOpenChange={open => {
-      if (!open) { setChoice(undefined); requestAnimationFrame(() => trigger.current?.focus()) }
-    }} title={label} size="lg">
-      {query.error ? <Failure error={query.error} retry={() => void query.refetch()} />
-        : url ? <img className="mx-auto max-h-[62vh] max-w-full object-contain" src={url} alt={label} />
-          : <p role="status">Đang tải ảnh…</p>}
-    </AppDialog>}
+    {sources.length ? <div className="pm-crew">
+      <ResultPhotoGallery key={[actor, epoch, project].join(':')} projectId={project} showAll loadPhoto={loadPhoto}
+        groups={[{ label, photos: sources.map((photo, index) => ({ photo, label: label + ' · Ảnh ' + (index + 1) })) }]} />
+    </div> : <p className={muted}>{files?.length ? 'Chưa có nguồn ảnh được phép mở.' : 'Chưa có ảnh.'}</p>}
   </div>
 }
 

@@ -79,7 +79,7 @@ test('Supervisor preserves routing and package detail semantics', async () => {
 
   const task = await run(sup, 'task', 'SearchOperationsTasks', { projectId, taskId: id })
   const defect = await run(sup, 'defect', 'SearchOperationsDefects', { projectId, defectId: id })
-  assert.equal(task.rows[0].path, undefined)
+  assert.equal(task.rows[0].path, '/sup/field-tasks?projectId=' + projectId + '&crewTaskId=' + id)
   assert.equal(defect.rows[0].path, undefined)
 })
 

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Users, Video } from 'lucide-react'
+import { ArrowUpRight, Users, Video } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { pm12QueryOptions, type OperationsRoleTotals, type Pm12Session } from '../../../api/pm12'
@@ -40,24 +40,18 @@ export default function PmDashboardProgress({ projectId, projectIds, session, pr
     setInvalid(false)
   }
   const rows = [
-    { label: 'Đội đã nộp đủ / đội đã nhận', completed: values?.submittedCrews, total: values?.acceptedCrews,
-      empty: 'Chưa có nhiệm vụ', icon: Users, path: '/pm/field-tasks' },
-    { label: 'Chuyến đủ dữ liệu / chuyến đã giao', completed: values?.completeMissions, total: values?.missions,
-      empty: 'Chưa có chuyến', icon: Video, path: '/pm/surveys?flightMode=b6' },
+    { label: 'Đội đã nộp', completed: values?.submittedCrews, total: values?.acceptedCrews,
+      empty: 'Chưa có việc', icon: Users, path: '/pm/field-tasks' },
+    { label: 'Đợt bay đủ dữ liệu', completed: values?.completeMissions, total: values?.missions,
+      empty: 'Chưa có việc', icon: Video, path: '/pm/surveys?flightMode=b6' },
   ]
   return <section className="operations-panel pm-progress" aria-labelledby="pm-progress-title">
     <header className="operations-panel-head">
       <h2 id="pm-progress-title">Tiến độ công việc</h2>
+      <Link className="pm-dashboard-link" to={projectNavigationPath('/pm/reports', projectId ?? '')}>
+        Xem chỉ số <ArrowUpRight size={15} aria-hidden="true" />
+      </Link>
     </header>
-    <form className="operations-message operations-progress-filter" onSubmit={apply}>
-      <label>Giao từ ngày <input className="operations-filter" type="date" value={from}
-        onChange={event => { setFrom(event.target.value); setInvalid(false) }} /></label>
-      <label>Giao trước ngày <input className="operations-filter" type="date" value={to}
-        onChange={event => { setTo(event.target.value); setInvalid(false) }} /></label>
-      <button type="submit" className="rg-btn">Áp dụng</button>
-      {filtered && <button type="button" className="rg-btn" onClick={clear}>Mọi thời điểm</button>}
-      {invalid && <p role="alert">Ngày bắt đầu phải trước ngày kết thúc.</p>}
-    </form>
     {filtered && query.isPending && <p className="operations-message" role="status">Đang tải tiến độ…</p>}
     {filtered && query.isError && <ErrorState className="operations-message" title="Không tải được tiến độ"
       message={operationError(query.error)} onRetry={() => void query.refetch()} />}
@@ -75,5 +69,17 @@ export default function PmDashboardProgress({ projectId, projectIds, session, pr
       return projectId ? <Link className="pm-progress-row" key={label} to={projectNavigationPath(path, projectId)}>{content}</Link>
         : <div className="pm-progress-row" key={label}>{content}</div>
     })}
+    <details className="pm-progress-filters">
+      <summary>Lọc theo ngày giao{filtered && ' · Đang áp dụng'}</summary>
+      <form className="operations-message operations-progress-filter" onSubmit={apply}>
+        <label>Giao từ ngày <input className="operations-filter" type="date" value={from}
+          onChange={event => { setFrom(event.target.value); setInvalid(false) }} /></label>
+        <label>Giao trước ngày <input className="operations-filter" type="date" value={to}
+          onChange={event => { setTo(event.target.value); setInvalid(false) }} /></label>
+        <button type="submit" className="rg-btn">Áp dụng</button>
+        {filtered && <button type="button" className="rg-btn" onClick={clear}>Mọi thời điểm</button>}
+        {invalid && <p role="alert">Ngày bắt đầu phải trước ngày kết thúc.</p>}
+      </form>
+    </details>
   </section>
 }

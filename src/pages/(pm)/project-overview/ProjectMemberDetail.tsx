@@ -10,7 +10,7 @@ import { ErrorState } from '../../../components/ui/StateBlocks'
 import { RoleCode } from '../../../types/enums'
 import { crewTaskUrl, crewTime, taskKinds, taskStates } from '../field-tasks/crewWorkflow'
 
-export const memberRoleLabels = { CREW: 'Đội hiện trường', OPERATOR: 'Người điều khiển bay' }
+export const memberRoleLabels = { PM: 'Chỉ huy trưởng dự án', CREW: 'Đội hiện trường', OPERATOR: 'Người điều khiển bay' }
 
 export interface DirectoryMember {
   membershipId: string
@@ -87,11 +87,18 @@ interface Assignment {
   path?: string
 }
 
+const isTaskId = (value?: string | null): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
+  && value !== '00000000-0000-0000-0000-000000000000'
+
 function CrewAssignments({ member, projectId, session }: MemberScope) {
+  const basePath = session[2] === RoleCode.SUPERVISOR ? '/sup' : '/pm'
+  // Operations tasks use the Crew account's user ID.
+  const crewId = member.userId
   const query = useInfiniteQuery({
-    ...pm12InfiniteQueryOptions(session, 'SearchOperationsTasks', { projectId, crewId: member.userId, limit: 20 }),
+    ...pm12InfiniteQueryOptions(session, 'SearchOperationsTasks', { projectId, crewId, limit: 20 }),
     select: data => data.pages.flatMap(page => (page.items ?? []).map(task => {
-      if (!task.taskId || !sameId(task.projectId, projectId) || !sameId(task.crewId, member.userId)) {
+      if (!isTaskId(task.taskId) || !sameId(task.projectId, projectId) || !sameId(task.crewId, crewId)) {
         throw new PersonnelUiError('Nhiệm vụ trả về không khớp với dự án hoặc thành viên đã chọn.')
       }
       return {
@@ -99,7 +106,7 @@ function CrewAssignments({ member, projectId, session }: MemberScope) {
         label: [taskKinds[task.kind ?? ''] ?? 'Nhiệm vụ hiện trường', task.taskCode].filter(Boolean).join(' · '),
         state: taskStates[task.state ?? ''] ?? 'Chưa cập nhật',
         note: task.dueAt ? `Hạn ${crewTime(task.dueAt)}` : undefined,
-        path: session[2] === RoleCode.PROJECT_MANAGER ? crewTaskUrl(projectId, task.taskId) : undefined,
+        path: crewTaskUrl(projectId, task.taskId, basePath),
       }
     })),
   })

@@ -73,7 +73,7 @@ export function FlightCandidateDecision({ row, session, projectId, tag, onSource
       if (!current || session.some((part, index) => part !== current[index])) throw new Error('Phiên PM đã thay đổi.')
       const fingerprint = JSON.stringify([tag, body])
       if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, key: crypto.randomUUID() }
-      const result = await decideFlightCandidate(projectId, fresh, body, tag, attempt.current.key)
+      const result = await decideFlightCandidate(projectId, fresh, body, tag, attempt.current.key, signal)
       if (!signal.aborted) {
         const message = result.defectId ? 'Đã lưu · ' + result.defectId : 'Đã lưu quyết định.'
         setReceipt(message)
@@ -97,12 +97,12 @@ export function FlightCandidateDecision({ row, session, projectId, tag, onSource
 
   return <form className="space-y-3" onSubmit={event => void submit(event)}>
     {receipt ? <p role="status">{receipt}</p> : <fieldset disabled={busy} className="grid gap-3">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Quyết định thẩm định">
-        {confirm && <button type="button" className="rg-btn pm-flight-choice" aria-pressed={decision === 'CONFIRM'}
+      <div className="pm-flight-segment" role="group" aria-label="Quyết định thẩm định">
+        {confirm && <button type="button" aria-pressed={decision === 'CONFIRM'}
           onClick={() => setDecision('CONFIRM')}>Tạo lỗi</button>}
-        <button type="button" className="rg-btn pm-flight-choice" aria-pressed={decision === 'LINK'}
+        <button type="button" aria-pressed={decision === 'LINK'}
           onClick={() => setDecision('LINK')}>Gắn lỗi</button>
-        <button type="button" className="rg-btn pm-flight-choice" aria-pressed={decision === 'DISMISS'}
+        <button type="button" aria-pressed={decision === 'DISMISS'}
           onClick={() => setDecision('DISMISS')}>Loại</button>
       </div>
       {decision === 'LINK' && <label className="grid gap-1 text-sm">Mã khiếm khuyết đích

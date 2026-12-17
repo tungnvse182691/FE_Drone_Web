@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import * as Tabs from '@radix-ui/react-tabs'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/arc/button/button'
@@ -22,13 +23,35 @@ const withdrawable = (plan: PmRepairPlan) => ['SUBMITTED', 'RETURNED', 'APPROVED
 const dispatchable = (plan: PmRepairPlan) => plan.state === 'APPROVED' && plan.kind === 'NORMAL' &&
   !!plan.items.length && plan.items.every(item => item.feasible)
 
-export function PmRepairDetail({ session, project, id, onBack, onChange, taskId, revision, packageCode }: RepairScope & {
-  id: string; onBack: () => void; onChange: () => void; taskId?: string | null; revision?: number; packageCode?: string | null
+export function PmRepairDetail({ session, project, id, onBack, onChange, taskId, revision, planRevisionId, packageCode }: RepairScope & {
+  id: string; onBack: () => void; onChange: () => void; taskId?: string | null; revision?: number; planRevisionId?: string | null; packageCode?: string | null
 }) {
   const scope = { session, project }
   const [params] = useSearchParams()
   const [view, setView] = useState<'plan' | 'execution' | 'edit'>('plan')
   const [action, setAction] = useState<Action>()
+  const actionTrigger = useRef<HTMLButtonElement | null>(null)
+  const heading = useRef<HTMLDivElement>(null)
+
+  const wasEditing = useRef(false)
+  useLayoutEffect(() => {
+    if (view === 'edit' || wasEditing.current) heading.current?.focus({ preventScroll: true })
+    wasEditing.current = view === 'edit'
+  }, [view])
+
+  function openAction(next: Action, trigger: HTMLButtonElement) {
+    actionTrigger.current = trigger
+    setAction(next)
+  }
+
+  function closeAction() {
+    setAction(undefined)
+    requestAnimationFrame(() => {
+      const trigger = actionTrigger.current
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+      else heading.current?.focus({ preventScroll: true })
+    })
+  }
   const [nextDate, setNextDate] = useState<{ round?: number; value: string }>()
   const planQuery = useQuery({
     queryKey: ['pm-repair-plan', ...session, project, id], retry: false,
@@ -50,80 +73,102 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
       <Link className="inline-block text-sm underline" to={'?' + legacy}>Mở hồ sơ theo luồng cũ</Link>
     </>
   }
-  if (!plan) return <p role="status">Đang tải kế hoạch…</p>
-  if (view === 'edit') return <PmRepairEditor {...scope} previous={plan} onCancel={() => setView('plan')}
-    onSuccess={() => { void planQuery.refetch(); onChange(); setView('plan') }} />
+  if (!plan) return <div className="repair-stack">
+    <Heading title="Chi tiết gói sửa chữa" actions={<button type="button" className="repair-button" onClick={onBack}>Về danh sách</button>} />
+    <p role="status">Đang tải kế hoạch…</p>
+  </div>
+  if (view === 'edit') return <div ref={heading} tabIndex={-1} className="repair-stack">
+    <PmRepairEditor {...scope} previous={plan} onCancel={() => setView('plan')}
+      onSuccess={() => { void planQuery.refetch(); onChange(); setView('plan') }} />
+  </div>
 
   const showExecution = view === 'execution' && hasExecution
+  const revisionLabel = planRevisionId === plan.planRevisionId && revision != null ? ' · Bản ' + revision : ''
   const matchingExecution = execution?.planRevisionId === plan.planRevisionId ? execution : undefined
 
-  return <div className="repair-stack">
-    <Heading title={showExecution ? 'Thi công và nghiệm thu' : 'Chi tiết gói sửa chữa'}
-      actions={<Button variant="secondary" onClick={onBack}>Về danh sách</Button>}>
-      {detailCode && <p className={mono}>{detailCode}</p>}<p className={muted}>Tuyến <span className={mono}>{plan.routeId}</span>{revision ? ' · Bản ' + revision : ''}</p>
-    </Heading>
-    {hasExecution && <div className="flex flex-wrap gap-2" aria-label="Nội dung gói">
-      <Button variant={showExecution ? 'secondary' : 'primary'} aria-pressed={!showExecution} onClick={() => setView('plan')}>Kế hoạch</Button>
-      <Button variant={showExecution ? 'primary' : 'secondary'} aria-pressed={!!showExecution} onClick={() => setView('execution')}>Thi công</Button>
-    </div>}
-    {showExecution ? executionQuery.error ? <Failure error={executionQuery.error} retry={() => void executionQuery.refetch()} />
-      : matchingExecution ? <ExecutionView {...scope} plan={plan} execution={matchingExecution}
-        onReview={row => setAction({ kind: 'review', row })} />
-        : execution ? <Failure error={new Error('Phiên bản thi công không khớp kế hoạch.')} retry={() => {
-          void planQuery.refetch(); void executionQuery.refetch()
-        }} /> : <p role="status">Đang tải vòng thi công…</p>
-      : <div className={split}>
-        <section className="repair-panel">
-          <div className="repair-section-head"><h2>Phương án kỹ thuật</h2><span className="repair-muted">{plan.items.length} lỗi</span></div>
-          {plan.items.length > 0 && <div className="repair-sequence">STT</div>}
-          {plan.items.map((item, index) => {
-            const defect = plan.defects.find(row => row.defectId === item.defectId)
-            return <article key={item.defectId} className="repair-item repair-technical">
-              <div className="repair-stack">
-                <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
-                  <h3 className="repair-id">{defect?.code || 'Lỗi hiện trạng'}</h3>
-                  {defect?.point && <p className="repair-muted">{defect.point.latitude}, {defect.point.longitude}</p>}
-                </div></div>
-                <div><p className="repair-muted">Cách xử lý</p><p className="whitespace-pre-wrap">{item.method}</p></div>
-                <div><span className="repair-badge" data-tone={item.feasible ? 'good' : 'warn'}>{item.feasible ? 'Khả thi' : 'Chưa xác nhận khả thi'}</span></div>
-              </div>
-              <Evidence {...scope} label="Ảnh hiện trạng" refs={plan.evidenceRefs} files={defect?.photoFileIds ?? []} />
-            </article>
-          })}
-          {plan.fastTrackSummary.length > 0 && <section className="repair-item space-y-3">
-            <h3 className="font-semibold">Kết quả sửa nhanh</h3>
-            {plan.fastTrackSummary.map(result => <div key={result.resultId} className="space-y-2">
-              <p>Kết quả sửa nhanh</p>
-              <Evidence {...scope} label="Bằng chứng sửa nhanh" refs={result.evidenceRefs ?? []} />
-            </div>)}
-          </section>}
-        </section>
-        <aside className="repair-stack">
-          <section className={panel}><h2 className="font-semibold">Xử lý kế hoạch</h2><div><Status value={plan.state} /></div>
-            {plan.state === 'SUBMITTED' && <p className={muted}>Đang chờ Giám sát xem xét.</p>}
-            {plan.kind === 'FAST_TRACK_ONLY' && <p className={muted}>Gói chỉ gồm kết quả sửa nhanh.</p>}
-            <div className="flex flex-wrap gap-2">
-              {plan.state === 'RETURNED' && plan.kind === 'NORMAL' && <Button onClick={() => setView('edit')}>Chỉnh và trình lại</Button>}
-              {dispatchable(plan) && <Button onClick={() => setAction({ kind: 'dispatch' })}>Giao thi công</Button>}
-              {withdrawable(plan) && <Button variant="secondary" onClick={() => setAction({ kind: 'withdraw' })}>Rút kế hoạch</Button>}
+  const planView = <div className={split}>
+    <div className="repair-stack">
+      {plan.items.length > 0 && <section className="repair-panel">
+        <div className="repair-section-head"><h2>Phương án kỹ thuật</h2><span className="repair-muted">{plan.items.length} lỗi</span></div>
+        <div className="repair-sequence">STT</div>
+        {plan.items.map((item, index) => {
+          const defect = plan.defects.find(row => row.defectId === item.defectId)
+          return <article key={item.defectId} className="repair-item repair-technical">
+            <div className="repair-stack">
+              <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
+                <h3 className="repair-id">{defect?.code || 'Lỗi hiện trạng'}</h3>
+                {defect?.point && <p className="repair-muted">{defect.point.latitude}, {defect.point.longitude}</p>}
+              </div></div>
+              <div><p className="repair-muted">Cách xử lý</p><p className="whitespace-pre-wrap">{item.method}</p></div>
+              <div><span className="repair-badge" data-tone={item.feasible ? 'good' : 'warn'}>{item.feasible ? 'Khả thi' : 'Chưa xác nhận khả thi'}</span></div>
             </div>
-            {taskId && <TaskLink task={taskId} project={project} />}
-          </section>
-          <section className={panel}><h2 className="font-semibold">Lịch sử kế hoạch</h2>
-            {plan.comments.map(comment => <div className="border-l border-[var(--border)] pl-3"
-              key={comment.planRevisionId + comment.defectId}>
-              <p className={mono}>{comment.defectId}</p><p className="break-words">{comment.reason}</p>
-              <p className={mono}>{comment.planRevisionId}</p>
-            </div>)}
-            {plan.withdrawal?.reason && <p className="break-words">Lý do rút · {plan.withdrawal.reason}</p>}
-            <p className={mono}>{plan.planRevisionId}</p>
-          </section>
-        </aside>
-      </div>}
+            <Evidence {...scope} label="Ảnh hiện trạng" refs={plan.evidenceRefs} files={defect?.photoFileIds ?? []} />
+          </article>
+        })}
+      </section>}
+      {plan.fastTrackSummary.length > 0 && <section className="repair-panel">
+        <div className="repair-section-head"><h2>Kết quả Fast Track</h2>
+          <span className="repair-muted">{plan.fastTrackSummary.length} kết quả</span></div>
+        <div className="repair-sequence">STT</div>
+        {plan.fastTrackSummary.map((result, index) => <article key={result.resultId} className="repair-item repair-stack">
+          <h3 className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span>
+            <span>Kết quả sửa nhanh</span></h3>
+          <Evidence {...scope} label="Bằng chứng sửa nhanh" refs={result.evidenceRefs ?? []} />
+        </article>)}
+      </section>}
+    </div>
+    <aside className="repair-stack">
+      <section className={panel}><h2 className="font-semibold">Xử lý kế hoạch</h2><div><Status value={plan.state} /></div>
+        {plan.state === 'SUBMITTED' && <p className={muted}>Đang chờ Giám sát xem xét.</p>}
+        {plan.kind === 'FAST_TRACK_ONLY' && <p className={muted}>Gói chỉ gồm kết quả sửa nhanh.</p>}
+        <div className="flex flex-wrap gap-2">
+          {plan.state === 'RETURNED' && plan.kind === 'NORMAL' && <Button onClick={() => setView('edit')}>Chỉnh và trình lại</Button>}
+          {dispatchable(plan) && <button type="button" className="repair-button repair-primary"
+            onClick={event => openAction({ kind: 'dispatch' }, event.currentTarget)}>Giao thi công</button>}
+          {withdrawable(plan) && <button type="button" className="repair-button repair-danger"
+            onClick={event => openAction({ kind: 'withdraw' }, event.currentTarget)}>Rút kế hoạch</button>}
+        </div>
+        {taskId && <TaskLink task={taskId} project={project} />}
+      </section>
+      <section className={panel}><h2 className="font-semibold">Lịch sử kế hoạch</h2>
+        {plan.comments.map(comment => <div className="border-l border-[var(--border)] pl-3"
+          key={comment.planRevisionId + comment.defectId}>
+          <p className={mono}>{comment.defectId}</p><p className="break-words">{comment.reason}</p>
+          <p className={mono}>{comment.planRevisionId}</p>
+        </div>)}
+        {plan.withdrawal?.reason && <p className="break-words">Lý do rút · {plan.withdrawal.reason}</p>}
+        <p className={mono}>{plan.planRevisionId}</p>
+      </section>
+    </aside>
+  </div>
+
+  return <div className="repair-stack">
+    <div ref={heading} tabIndex={-1}>
+      <Heading title={showExecution ? 'Thi công và nghiệm thu' : detailCode ? 'Gói ' + detailCode : 'Chi tiết gói sửa chữa'}
+        actions={<button type="button" className="repair-button" onClick={onBack}>Về danh sách</button>}>
+        <p className={muted}>Tuyến <span className={mono}>{plan.routeId}</span>{revisionLabel}</p>
+      </Heading>
+    </div>
+    {hasExecution ? <Tabs.Root className="repair-stack" value={showExecution ? 'execution' : 'plan'} activationMode="manual"
+      onValueChange={value => setView(value === 'execution' ? 'execution' : 'plan')}>
+      <Tabs.List className="repair-tabs" aria-label="Nội dung gói">
+        <Tabs.Trigger className="repair-tab" value="plan">Kế hoạch</Tabs.Trigger>
+        <Tabs.Trigger className="repair-tab" value="execution">Thi công</Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="plan">{!showExecution && planView}</Tabs.Content>
+      <Tabs.Content value="execution">{showExecution && (
+        executionQuery.error ? <Failure error={executionQuery.error} retry={() => void executionQuery.refetch()} />
+          : matchingExecution ? <ExecutionView {...scope} plan={plan} execution={matchingExecution}
+            onReview={(row, trigger) => openAction({ kind: 'review', row }, trigger)} />
+            : execution ? <Failure error={new Error('Phiên bản thi công không khớp kế hoạch.')} retry={() => {
+              void planQuery.refetch(); void executionQuery.refetch()
+            }} /> : <p role="status">Đang tải vòng thi công…</p>
+      )}</Tabs.Content>
+    </Tabs.Root> : planView}
     {action && <RepairAction {...scope} plan={plan} execution={matchingExecution} action={action}
       nextDate={nextDate?.round === matchingExecution?.round ? nextDate?.value ?? '' : ''}
       onDateChange={value => setNextDate({ round: matchingExecution?.round, value })}
-      onClose={() => setAction(undefined)} onChange={() => {
+      onClose={closeAction} onChange={() => {
         void planQuery.refetch()
         if (action.kind === 'review') void executionQuery.refetch()
         onChange()
@@ -132,10 +177,15 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
 }
 
 function ExecutionView({ session, project, plan, execution, onReview }: RepairScope & {
-  plan: PmRepairPlan; execution: PmRepairExecution; onReview: (row: ExecutionRow) => void
+  plan: PmRepairPlan; execution: PmRepairExecution; onReview: (row: ExecutionRow, trigger: HTMLButtonElement) => void
 }) {
   const scope = { session, project }
   const currentRound = execution.rounds.find(round => round.round === execution.round)
+  const earlierRounds = [...new Set([
+    ...execution.rounds.filter(round => round.round < execution.round).map(round => round.round),
+    ...execution.history.map(row => row.round),
+  ])].sort((a, b) => b - a)
+  const defectLabel = (row: ExecutionRow) => plan.defects.find(defect => defect.defectId === row.defectId)?.code ?? 'Hạng mục'
   const details = (row: ExecutionRow) => <>
     <div className="grid gap-3 sm:grid-cols-2">
       <Evidence {...scope} label="Trước sửa" refs={row.evidenceRefs ?? []} files={row.beforeFileIds ?? []} />
@@ -167,14 +217,14 @@ function ExecutionView({ session, project, plan, execution, onReview }: RepairSc
       {execution.rows.map((row, index) => <article className="repair-panel" key={row.attemptId ?? row.defectId}>
         <div className="repair-section-head">
           <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
-            <h3>{plan.defects.find(defect => defect.defectId === row.defectId)?.code ?? 'Hạng mục'}</h3>
+            <h3>{defectLabel(row)}</h3>
           </div></div>
           {row.state === 'SUBMITTED' ? <span className={muted}>Đã nộp bằng chứng</span> : <Status value={row.state} />}
         </div>
 
         <div className="repair-pad repair-stack">
           {details(row)}
-          {reviewVersion(execution, row) && <div><Button onClick={() => onReview(row)}>Đánh giá hạng mục</Button></div>}
+          {reviewVersion(execution, row) && <div><Button onClick={event => onReview(row, event.currentTarget)}>Đánh giá hạng mục</Button></div>}
         </div>
       </article>)}
     </div>
@@ -186,13 +236,20 @@ function ExecutionView({ session, project, plan, execution, onReview }: RepairSc
         <TaskLink task={execution.taskId} project={project} />
       </section>
       <section className={panel}><h2 className="font-semibold">Lịch sử các vòng</h2>
-        {execution.rounds.filter(round => round.round !== execution.round).map(round => <p key={round.round} className={muted}>
-          Vòng {round.round} · Hạn {dateLabel(round.dueAt)} · Nộp {dateLabel(round.submittedAt)}</p>)}
-        {execution.history.map(row => <details key={row.attemptId ?? row.defectId + row.round} className="space-y-2 border-t border-[var(--border)] pt-2">
-          <summary className="cursor-pointer">Vòng {row.round} · <Status value={row.state} /> <span className={mono}>{row.defectId}</span></summary>
-          {details(row)}
-        </details>)}
-        {execution.rounds.length < 2 && !execution.history.length && <p className={muted}>Chưa có vòng trước.</p>}
+        {earlierRounds.map(previous => {
+          const dates = execution.rounds.find(round => round.round === previous)
+          return <details key={previous} className="repair-round">
+            <summary>Vòng {previous}</summary>
+            <div className="repair-stack">
+              {dates && <p className={muted}>Hạn {dateLabel(dates.dueAt)} · Nộp {dateLabel(dates.submittedAt)}</p>}
+              {execution.history.filter(row => row.round === previous).map(row => <details key={row.attemptId ?? row.defectId} className="repair-round">
+                <summary>{defectLabel(row)} · <Status value={row.state} /></summary>
+                <div className="repair-stack">{details(row)}</div>
+              </details>)}
+            </div>
+          </details>
+        })}
+        {!earlierRounds.length && <p className={muted}>Chưa có vòng trước.</p>}
       </section>
     </aside>
   </div>
@@ -303,6 +360,10 @@ function RepairAction({ session, project, plan, execution, action, nextDate, onD
   return <AppDialog open title={dispatch ? 'Giao thi công cả gói' : action.kind === 'review' ? 'Đánh giá hạng mục' : 'Rút toàn bộ kế hoạch'}
     onOpenChange={open => { if (!open) close() }} preventClose={write.busy || (write.interrupted && !write.readbackOnly)}>
     <form className="space-y-4" onSubmit={event => { event.preventDefault(); submit() }}>
+      <p className={muted}>
+        {action.kind === 'review' && execution ? 'Vòng ' + execution.round : plan.items.length + ' lỗi sửa thường'}
+      </p>
+      {action.kind === 'withdraw' && <p>Kế hoạch đã rút chỉ còn trong lịch sử.</p>}
       <fieldset className="min-w-0 space-y-3" disabled={write.busy || write.interrupted} onChange={() => setDirty(true)}>
         {dispatch && <>
           {context.error && <Failure error={context.error} retry={() => void context.refetch()} />}

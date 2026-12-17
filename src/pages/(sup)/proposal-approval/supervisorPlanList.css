@@ -1,0 +1,13 @@
+.supervisor-plan-list .repair-section-head {
+  padding: 15px 20px;
+}
+
+.supervisor-plan-list .repair-filters {
+  flex: 1 1 400px;
+  max-width: 620px;
+}
+
+@media (min-width: 841px) {
+  .supervisor-plan-list .repair-table .repair-record { width: 30%; }
+  .supervisor-plan-list .repair-table .plan-scope { width: auto; }
+}

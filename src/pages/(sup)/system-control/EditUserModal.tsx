@@ -26,7 +26,6 @@ export interface EditUserModalProps {
   editFullName: string
   setEditFullName: (val: string) => void
   editEmail: string
-  setEditEmail: (val: string) => void
   editPhone: string
   setEditPhone: (val: string) => void
   editRole: RoleCode
@@ -50,7 +49,6 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
   editFullName,
   setEditFullName,
   editEmail,
-  setEditEmail,
   editPhone,
   setEditPhone,
   editRole,
@@ -148,9 +146,8 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
             <RgInput
               label={isReporter ? 'Email liên hệ' : 'Email công vụ'}
               type="email"
-              disabled
+              readOnly
               value={editEmail}
-              onValueChange={setEditEmail}
               title="Email tài khoản được cố định"
               className="font-mono"
             />

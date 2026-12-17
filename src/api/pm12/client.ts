@@ -101,6 +101,7 @@ async function request<O extends Pm12Operation>(
   }
 }
 
+/** Use a cursor only with the same operation, scope, filters, sort and page size. */
 export async function readPm12<O extends Pm12Operation>(
   operation: O, input: Pm12Input<O>, signal?: AbortSignal,
 ): Promise<Pm12Response<O>> {
@@ -119,6 +120,7 @@ export function pm12QueryOptions<O extends Pm12Operation>(
   })
 }
 
+/** A change in serialized scope, filters or sort starts a new query at page one. */
 export function pm12InfiniteQueryOptions<O extends PageOperation>(
   session: Pm12Session | null, operation: O, input: Omit<Pm12Input<O>, 'cursor'>,
 ) {

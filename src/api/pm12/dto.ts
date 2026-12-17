@@ -1,4 +1,4 @@
-// Wire DTOs from openapi.pm12.yaml, Web 4.1.0-fe-handoff.4+pm12.
+// Wire DTOs from the PM12 baseline and the additive openapi.pm29.json overlay.
 
 export interface Pm12Page<T> {
   items: T[] | null
@@ -49,6 +49,10 @@ export interface OperationsTaskOperationsPage extends Pm12Page<OperationsTask> {
 }
 
 export interface OperationsTask {
+  title?: string | null
+  revisionId?: string | null
+  policyRevisionNo?: number | null
+  previewEvidence?: OperationsPhoto | null
   taskCode?: string | null
   taskId?: string
   projectId?: string
@@ -68,6 +72,7 @@ export interface OperationsDefectOperationsPage extends Pm12Page<OperationsDefec
 }
 
 export interface OperationsDefect {
+  previewEvidence?: OperationsPhoto | null
   defectCode?: string | null
   defectId?: string
   projectId?: string
@@ -88,6 +93,7 @@ export interface OperationsRouteOperationsPage extends Pm12Page<OperationsRoute>
 }
 
 export interface OperationsRoute {
+  routeName?: string | null
   heldByTaskCode?: string | null
   routeId?: string
   projectId?: string
@@ -116,9 +122,15 @@ export interface OperationsRouteHold {
   sharedRoadSectionIds?: string[] | null
 }
 
-export type VerificationOperationsPage = Pm12Page<VerificationOperationsItem>
+export interface VerificationOperationsPage extends Pm12Page<VerificationOperationsItem> {
+  /** Distinct cases across the filtered result set. Ready tabs can contain the same case. */
+  distinctCaseCount?: number
+}
 
 export interface VerificationOperationsItem {
+  photoFileId?: string | null
+  photoEvidenceId?: string | null
+  reportCount?: number
   caseCode?: string | null
   reportCode?: string | null
   pointId?: string
@@ -148,6 +160,10 @@ export interface OperationsPackageOperationsPage extends Pm12Page<OperationsPack
 }
 
 export interface OperationsPackage {
+  routeName?: string | null
+  normalCount?: number
+  fastTrackCount?: number
+  previewEvidence?: OperationsPhoto | null
   packageCode?: string | null
   packageId?: string
   projectId?: string
@@ -173,6 +189,8 @@ export interface OperationsPackageSection {
 }
 
 export interface NotificationPageDto extends Pm12Page<NotificationDto> {
+  /** Counts unread notifications in the active scope before applying read or pagination. */
+  unreadCount?: number
   asOf?: string
 }
 
@@ -286,7 +304,23 @@ export interface SurveyTaskSummary {
 
 export type DroneMissionOperationsPage = Pm12Page<DroneMissionOperationsItem>
 
+export type DroneMissionAiState =
+  | 'NOT_CONNECTED'
+  | 'WAITING_FOR_CLIPS'
+  | 'PROCESSING'
+  | 'RETRYING'
+  | 'FAILED'
+  | 'COMPLETED'
+
+export interface DroneMissionSupplementLeg {
+  legId: string
+  state: 'GPS_GAP' | 'SUPPLEMENT_REQUIRED'
+}
+
 export interface DroneMissionOperationsItem {
+  dueAt?: string | null
+  aiState?: DroneMissionAiState
+  supplementLegs?: DroneMissionSupplementLeg[]
   missionCode?: string | null
   missionId?: string
   projectId?: string
@@ -306,6 +340,8 @@ export interface ReportingItemsPageDto extends Pm12Page<ReportingItemDto> {
 }
 
 export interface ReportingItemDto {
+  sourceTime?: string | null
+  displayCode?: string | null
   id?: string
   metric?: string | null
   type?: string | null
@@ -342,6 +378,9 @@ export interface ReportingTimelinePageDto extends Pm12Page<ReportingTimelineItem
 }
 
 export interface ReportingTimelineItemDto {
+  displayCode?: string | null
+  previousState?: string | null
+  nextState?: string | null
   eventId?: string
   occurredAt?: string
   actorDisplay?: string | null
@@ -377,9 +416,17 @@ export interface OperationsResultOperationsPage extends Pm12Page<OperationsResul
   asOf?: string
 }
 
-export interface OperationsPhoto { fileId: string; sourceId: string }
+/** Crew evidence reference. Pass both IDs to the project-scoped W35 endpoint. */
+export interface OperationsPhoto {
+  fileId: string
+  sourceId: string
+}
 
 export interface OperationsResult {
+  taskCode?: string | null
+  defectCode?: string | null
+  severity?: string | null
+  acceptedAt?: string | null
   resultCode?: string | null
   revisionId?: string | null
   measurements?: Record<string, unknown> | null
@@ -403,6 +450,9 @@ export interface OperationsResult {
 export type RoutingOperationsPage = Pm12Page<RoutingOperationsItem>
 
 export interface RoutingOperationsItem {
+  photoFileId?: string | null
+  photoEvidenceId?: string | null
+  reportCount?: number
   caseCode?: string | null
   reportCode?: string | null
   reportId?: string
@@ -515,9 +565,21 @@ export interface OperationsProjectTotals extends OperationsRoleTotals {
 
 export interface OperationsScheduleItemOperationsPage extends Pm12Page<OperationsScheduleItem> {
   asOf?: string
+  /** UTC+7 day and kind counts for the whole query, repeated on each page. */
+  dayCounts?: OperationsScheduleDayCount[]
+}
+
+export interface OperationsScheduleDayCount {
+  date: string
+  kind: string | null
+  count: number
 }
 
 export interface OperationsScheduleItem {
+  title?: string | null
+  crewId?: string | null
+  crewName?: string | null
+  previewEvidence?: OperationsPhoto | null
   missionCode?: string | null
   taskCode?: string | null
   operatorId?: string | null
@@ -540,6 +602,10 @@ export interface OperationsPriorityItemOperationsPage extends Pm12Page<Operation
 }
 
 export interface OperationsPriorityItem {
+  title?: string | null
+  crewId?: string | null
+  crewName?: string | null
+  previewEvidence?: OperationsPhoto | null
   missionCode?: string | null
   taskCode?: string | null
   id?: string

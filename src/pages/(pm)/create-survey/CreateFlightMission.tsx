@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
@@ -11,6 +11,7 @@ import { Button } from '../../../components/arc/button/button'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { FlightRouteDiagram, flightRangeLabel } from './FlightRouteDiagram'
 import { FlightRouteMap } from './FlightRouteMap'
+import { FlightRouteWidths } from './FlightRouteWidths'
 import { flightListReturnSearch } from '../surveys/surveyListNavigation'
 import '../surveys/flightWorkspace.css'
 import { verificationCaseService } from '../../../api/services/verificationCaseService'
@@ -21,6 +22,7 @@ export function CreateFlightMission({ session, requestedProject, requestedRoute,
   session: Pm12Session; requestedProject: string; requestedRoute: string; verificationParams: URLSearchParams
 }) {
   const location = useLocation()
+  useLayoutEffect(() => window.scrollTo(0, 0), [])
   const catalog = useQuery(projectCatalogQuery(...session))
   const [selection, setSelection] = useState(requestedProject)
   const projectId = catalog.data?.find(project => project.id === selection || project.code === selection)?.id ?? ''
@@ -36,6 +38,14 @@ export function CreateFlightMission({ session, requestedProject, requestedRoute,
       return route.routeId
     },
   })
+  const projectField = <label className="pm-flight-field">Dự án
+    <select className="rg-input" value={projectId} onChange={event => setSelection(event.target.value)}
+      disabled={verificationRequested || catalog.isPending || catalog.isError}>
+      <option value="">Chọn dự án</option>
+      {catalog.data?.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+    </select>
+  </label>
+  const canPlan = !!projectId && (!verificationRequested || verification.isSuccess && !catalog.isError)
   return <section className="pm-flight">
     <div className="pm-flight-head">
       <h1 className="pm-flight-title">Tạo chuyến bay</h1>
@@ -47,26 +57,21 @@ export function CreateFlightMission({ session, requestedProject, requestedRoute,
       </Link>
     </div>
     {catalog.isError && <ErrorState title="Không đọc được dự án" message={flightError(catalog.error)} onRetry={() => void catalog.refetch()} />}
-    <label className="grid max-w-md gap-1 text-sm">Dự án
-      <select className="rg-input" value={projectId} onChange={event => setSelection(event.target.value)} disabled={verificationRequested}>
-        <option value="">Chọn dự án</option>
-        {catalog.data?.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-      </select>
-    </label>
+    {!canPlan && <div className="rg-panel pm-flight-toolbar">{projectField}</div>}
     {catalog.isPending && <p role="status">Đang đọc dự án…</p>}
     {verificationRequested && !catalog.isPending && (!fullTarget || !projectId || projectId !== requestedProject) && <p role="alert" className="rg-alert rg-alert-warn">Cần dự án, hồ sơ, báo cáo và điểm xác minh hợp lệ để giao bay.</p>}
     {verificationRequested && fullTarget && projectId && projectId === requestedProject && verification.isPending && <p role="status">Đang đối chiếu điểm xác minh…</p>}
     {verification.isError && <ErrorState title="Không xác minh được điểm giao bay" message={flightError(verification.error)}
       onRetry={() => void verification.refetch()} />}
-    {projectId && (!verificationRequested || verification.isSuccess && !catalog.isError) &&
-      <CreateProjectFlight key={projectId + ':' + (verification.data ?? '')} projectId={projectId} session={session}
+    {canPlan &&
+      <CreateProjectFlight projectField={projectField} key={projectId + ':' + (verification.data ?? '')} projectId={projectId} session={session}
         requestedRoute={verification.data ?? (selection === requestedProject ? requestedRoute : '')}
         target={verificationRequested ? target : undefined} />}
   </section>
 }
 
-function CreateProjectFlight({ projectId, session, requestedRoute, target }: {
-  projectId: string; session: Pm12Session; requestedRoute: string; target?: VerificationTarget
+function CreateProjectFlight({ projectId, session, requestedRoute, target, projectField }: {
+  projectId: string; session: Pm12Session; requestedRoute: string; target?: VerificationTarget; projectField: ReactNode
 }) {
   const [routeId, setRouteId] = useState(requestedRoute)
   const routes = useQuery({ queryKey: ['b6-routes', ...session, projectId], retry: false,
@@ -74,13 +79,17 @@ function CreateProjectFlight({ projectId, session, requestedRoute, target }: {
   const activeRoute = routes.data?.some(route => route.routeId === routeId) ? routeId : ''
   const route = useQuery({ queryKey: ['b6-route', ...session, projectId, activeRoute], retry: false, enabled: !!activeRoute,
     queryFn: ({ signal }) => readFlightRoute(projectId, activeRoute, signal) })
-  return <div className="space-y-4">
-    <label className="grid max-w-md gap-1 text-sm">Tuyến đã công bố
-      <select className="rg-input" value={activeRoute} disabled={!!target} onChange={event => setRouteId(event.target.value)}>
-        <option value="">Chọn tuyến</option>
-        {routes.data?.map(item => <option key={item.routeId} value={item.routeId}>{item.routeId}</option>)}
-      </select>
-    </label>
+  return <div className="pm-flight-stack">
+    <div className="rg-panel pm-flight-toolbar pm-flight-scope">
+      {projectField}
+      <label className="pm-flight-field">Tuyến đã công bố
+        <select className="rg-input" value={activeRoute} disabled={!!target || routes.isPending}
+          onChange={event => setRouteId(event.target.value)}>
+          <option value="">Chọn tuyến</option>
+          {routes.data?.map(item => <option key={item.routeId} value={item.routeId}>{item.routeId}</option>)}
+        </select>
+      </label>
+    </div>
     {routes.isPending || route.isLoading ? <p role="status">Đang đọc tuyến…</p> : null}
     {routes.isError && <ErrorState title="Không đọc được danh sách tuyến" message={flightError(routes.error)} onRetry={() => void routes.refetch()} />}
     {route.isError && <ErrorState title="Không đọc được hình học tuyến" message={flightError(route.error)} onRetry={() => void route.refetch()} />}
@@ -184,16 +193,20 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute }: {
     }
   }
   return <div className="pm-flight-board">
-    <section className="rg-panel pm-flight-planning p-4 space-y-4">
-      <h2 className="font-semibold">Chặng và vị trí quay</h2>
-      <p className="pm-flight-meta">{ranges.length} chặng · {videoCount} ô nộp video · Tối đa 3.000 m mỗi chặng</p>
+    <section className="rg-panel pm-flight-planning pm-flight-panel">
+      <div>
+        <h2 className="pm-flight-list-title">Chặng và vị trí quay</h2>
+        <p className="pm-flight-meta">{ranges.length} chặng · {videoCount} ô nộp video · Tối đa 3.000 m mỗi chặng</p>
+      </div>
       {route.sourceCurrent === false && <p role="alert">Nguồn tuyến đã thay đổi. Cần cập nhật tuyến trước khi giao bay.</p>}
       {!ranges.length && <p role="alert">Tuyến chưa có các khoảng bề rộng và lý trình liên tục để lập chặng.</p>}
       <div className="pm-flight-legs" role="group" aria-label="Chặng">{ranges.map((part, index) => <button type="button" className="rg-btn pm-flight-leg"
         key={part.fromM} aria-pressed={part === range} onClick={() => setSelected(index)}>
-        <strong>Chặng {index + 1}</strong><span className="pm-flight-meta">{flightRangeLabel(part)}</span>
+        <strong>Chặng {index + 1}</strong>
+        <span className="pm-flight-meta">{flightRangeLabel(part)}</span>
+        <span className="pm-flight-meta">{positionList(part.fromM).map(position => flightPositions[position]).join(' · ') || 'Chưa chọn vị trí'}</span>
       </button>)}</div>
-      {range && <fieldset className="space-y-2" disabled={busy}>
+      {range && <fieldset className="pm-flight-position-field" disabled={busy}>
         <legend className="text-sm font-semibold">Vị trí quay ({flightRangeLabel(range)})</legend>
         <div className="flex flex-wrap gap-3">
           {(Object.entries(flightPositions) as [FlightPosition, string][]).map(([position, label]) =>
@@ -212,9 +225,12 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute }: {
       <button type="button" className="rg-btn pm-flight-jump" disabled={busy || operators.isPending}
         onClick={() => operatorField.current?.focus()}>Chọn người điều khiển</button>
     </section>
-    <form className="rg-panel pm-flight-inspect p-4 space-y-4" onSubmit={event => void submit(event)}>
-      <h2 className="font-semibold">Giao chuyến bay</h2>
-      <label className="grid gap-1 text-sm">Người điều khiển
+    <form className="rg-panel pm-flight-inspect pm-flight-panel" onSubmit={event => void submit(event)}>
+      <div>
+        <h2 className="pm-flight-list-title">Giao chuyến bay</h2>
+        <p className="pm-flight-meta">{route.routeId}</p>
+      </div>
+      <label className="pm-flight-field">Người điều khiển
         <select ref={operatorField} className="rg-input" value={operatorId} onChange={event => setOperatorId(event.target.value)} disabled={busy || operators.isPending} required>
           <option value="">Chọn người điều khiển</option>
           {people.filter(person => flightId(person.userId)).map(person => <option key={person.userId} value={person.userId}>{person.displayName ?? person.userId}</option>)}
@@ -225,7 +241,7 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute }: {
         onRetry={() => void queryClient.resetQueries({ queryKey: operatorOptions.queryKey, exact: true })} />}
       {operators.hasNextPage && !operators.isError && <Button type="button" size="sm" variant="secondary" disabled={operators.isFetching}
         onClick={() => void operators.fetchNextPage()}>Tải thêm người điều khiển</Button>}
-      <label className="grid gap-1 text-sm">Hạn nộp (giờ Việt Nam)
+      <label className="pm-flight-field">Hạn nộp (giờ Việt Nam)
         <input className="rg-input" type="datetime-local" required disabled={busy}
           value={dueInput} aria-invalid={dueError ? true : undefined}
           aria-describedby={dueError ? 'flight-due-error' : undefined}
@@ -233,15 +249,13 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute }: {
       </label>
       {dueError && <p id="flight-due-error" role="alert" className="text-sm text-[var(--danger)]">{dueError}</p>}
       {error && <p role="alert" className="rg-alert rg-alert-error">{error}</p>}
-      <Button type="submit" disabled={!ready || busy}>{busy ? 'Đang giao chuyến…' : 'Giao chuyến bay'}</Button>
+      <Button type="submit" className="w-full" disabled={!ready || busy}>{busy ? 'Đang giao chuyến…' : 'Giao chuyến bay'}</Button>
     </form>
-    <section className="rg-panel pm-flight-mapping p-4 space-y-3">
-      <h2 className="font-semibold">Vị trí chặng</h2>
+    <section className="rg-panel pm-flight-mapping pm-flight-panel">
+      <h2 className="pm-flight-list-title">Vị trí chặng</h2>
       <FlightRouteDiagram sections={route.sections} selected={range} />
       {!!route.centerline?.length && <FlightRouteMap route={route} selected={range} />}
-      <details className="text-sm"><summary>Bề rộng theo đoạn ({route.geometryVersion})</summary>
-        <ol className="list-decimal pl-6">{route.sections.map(part => <li key={part.sectionId + ':' + part.fromM}>{flightRangeLabel(part)} rộng {part.widthM} m</li>)}</ol>
-      </details>
+      <FlightRouteWidths sections={route.sections} version={route.geometryVersion} />
     </section>
   </div>
 }

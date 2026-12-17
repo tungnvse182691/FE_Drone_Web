@@ -1,4 +1,5 @@
 import React from 'react'
+import { ChevronRight } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { notificationService } from '../../../api/services/notificationService'
@@ -46,14 +47,15 @@ export const NotificationsFeed: React.FC<NotificationsFeedProps> = ({
             {item.priority === 'HIGH' ? 'Ưu tiên cao' : item.priority === 'NORMAL' ? 'Ưu tiên thường' : 'Chưa xác định ưu tiên'}
           </span>
           {!item.read && <span className="text-xs font-semibold text-[var(--accent-ink)]">Chưa đọc</span>}
+          <ArcButton id={'notification-row-' + item.id} type="button" size="sm" variant="secondary"
+            onClick={() => onNavigateAction(item)}>
+            Xem chi tiết <ChevronRight size={15} aria-hidden="true" />
+          </ArcButton>
           {(!item.read || notificationService.hasPendingRead(item.id)) && (
             <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={() => onMarkAsRead(item.id)}>
               {notificationService.hasPendingRead(item.id) ? 'Đối soát trạng thái đọc' : 'Đánh dấu đã đọc'}
             </ArcButton>
           )}
-          <ArcButton type="button" size="sm" variant="secondary" onClick={() => onNavigateAction(item)}>
-            Xem chi tiết
-          </ArcButton>
         </div>
       </article>
     ))}

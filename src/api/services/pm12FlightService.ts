@@ -248,6 +248,15 @@ export function clipReviewIds(mission: FlightMission, clip: FlightClip) {
     .map(review => review.reviewId)
 }
 
+export function supplementableFlightLegs(mission: FlightMission) {
+  if (mission.state !== 'ACCEPTED') return []
+  return mission.legs.filter(leg => {
+    if (!mission.missingLegIds.includes(leg.legId)) return false
+    const clip = mission.clips.find(item => item.legId === leg.legId)
+    return !clip || !['VALIDATING', 'SYSTEM_RETRY', 'SYSTEM_ERROR'].includes(clip.state)
+  })
+}
+
 export async function listFlightRoutes(projectId: string, signal: AbortSignal) {
   const check = guardFlightSession()
   const items: FlightRouteRow[] = []
@@ -313,11 +322,16 @@ export async function readMissionCandidate(projectId: string, missionId: string,
   return null
 }
 
-async function postFlight<T>(path: string, body: object, key: string, etag?: string) {
+async function postFlight<T>(path: string, body: object, key: string, etag?: string, signal?: AbortSignal) {
   const check = guardFlightSession()
   if (!flightId(key)) throw new Error('Khóa lệnh không hợp lệ.')
   const response = await apiClient.post<T>(path, body, {
     headers: { 'Idempotency-Key': key, ...(etag ? { 'If-Match': etag } : {}) },
+    transformRequest: [(value: unknown) => {
+      signal?.throwIfAborted()
+      check()
+      return JSON.stringify(value)
+    }],
   })
   check()
   return response
@@ -341,13 +355,34 @@ export async function offerFlight(projectId: string, offer: FlightOffer, key: st
   return readback
 }
 
-export async function changeFlight(projectId: string, missionId: string, etag: string, key: string,
-  command: { legIds: string[]; reason: string } | { reviewIds: string[] }) {
-  const segment = 'reviewIds' in command ? 'strip-confirmations' : 'supplements'
+export async function changeFlight(projectId: string, inspected: FlightMission, etag: string, key: string,
+  command: { legIds: string[]; reason: string } | { reviewIds: string[] }, signal?: AbortSignal) {
+  const check = guardFlightSession()
+  const { missionId } = inspected
   if (!/^"[A-Za-z0-9+/]{11}="$/.test(etag)) throw new Error('Thiếu phiên bản W33 đã xác minh.')
-  const { data, headers } = await postFlight<{ missionId: string; version: string; confirmedReviewIds?: string[]; requestedLegIds?: string[] }>(
-    missionPath(projectId, missionId) + '/' + segment, command, key, etag)
+  const current = await readFlightMission(projectId, missionId, signal)
+  check()
+  signal?.throwIfAborted()
+
   const requested = 'reviewIds' in command ? command.reviewIds : command.legIds
+  const segment = 'reviewIds' in command ? 'strip-confirmations' : 'supplements'
+  const legIds = 'reviewIds' in command ? inspected.pendingStripReviews
+    .filter(review => requested.includes(review.reviewId)).map(review => review.legId) : requested
+  const eligible = 'reviewIds' in command
+    ? current.mission.clips.flatMap(clip => clipReviewIds(current.mission, clip))
+    : supplementableFlightLegs(current.mission).map(leg => leg.legId)
+  const currentSource = (mission: FlightMission, legId: string) => {
+    const clip = mission.clips.find(item => item.legId === legId)
+    return clip ? JSON.stringify([clip.clipId, clip.videoFileId, clip.state, clip.gpsState, clip.qualityState]) : null
+  }
+  if (current.etag !== etag || !requested.length || !requested.every(id => eligible.includes(id)) ||
+      !legIds.every(id => currentSource(inspected, id) === currentSource(current.mission, id))) {
+    throw new Error('Chuyến bay hoặc đoạn quay vừa thay đổi. Hãy kiểm tra lại trước khi gửi.')
+  }
+
+  const { data, headers } = await postFlight<{ missionId: string; version: string; confirmedReviewIds?: string[]; requestedLegIds?: string[] }>(
+    missionPath(projectId, missionId) + '/' + segment, command, key, current.etag, signal)
+  check()
   const accepted = 'reviewIds' in command ? data?.confirmedReviewIds : data?.requestedLegIds
   if (data?.missionId !== missionId || !verifiedVersionEtag(headers.etag, data.version) ||
       !Array.isArray(accepted) || requested.length !== accepted.length || !requested.every(id => accepted.includes(id))) {
@@ -356,14 +391,14 @@ export async function changeFlight(projectId: string, missionId: string, etag: s
   return readFlightMission(projectId, missionId)
 }
 
-export async function decideFlightCandidate(projectId: string, row: AiCandidateOperationsItemDto, body: FlightDecision, tag: string, key: string) {
+export async function decideFlightCandidate(projectId: string, row: AiCandidateOperationsItemDto, body: FlightDecision, tag: string, key: string, signal?: AbortSignal) {
   if (!flightId(row.candidateId) || !flightId(row.sourceId) || !row.canDecide || row.decision !== 'UNDECIDED' ||
       row.sourceStatus !== 'READY' || !/^"[A-Za-z0-9+/]{43}="$/.test(tag) || verifiedVersionEtag(tag, row.version) !== tag ||
       (body.decision === 'CONFIRM' && (row.code === 'REPAIR_PATCH' || body.classification.defectTypeCode === 'REPAIR_PATCH'))) {
     throw new Error('Mã, nguồn hoặc phiên bản ứng viên không cho phép quyết định.')
   }
   const { data, headers } = await postFlight<{ candidateId: string; sourceId: string; defectId: string | null; version: string }>(
-    flightProjectPath(projectId) + '/ai-candidates/' + row.candidateId + '/decision', body, key, tag)
+    flightProjectPath(projectId) + '/ai-candidates/' + row.candidateId + '/decision', body, key, tag, signal)
   if (data?.candidateId !== row.candidateId || data.sourceId !== row.sourceId || !verifiedVersionEtag(headers.etag, data.version) ||
       (body.decision === 'LINK' ? data.defectId !== body.targetDefectId
         : body.decision === 'CONFIRM' ? !flightId(data.defectId) : data.defectId !== null)) {

@@ -11,13 +11,22 @@ import { FastTrackHeader } from './fast-track/FastTrackHeader'
 import { RoadCoverageConfirmModal } from './fast-track/RoadCoverageConfirmModal'
 import { useFastTrackState } from './fast-track/useFastTrackState'
 
+import { CrewListPosition } from './field-tasks/CrewListPosition'
 import { CrewResults } from './fast-track/CrewResults'
 
 export const FastTrackDispatch: React.FC = () => {
   const [params] = useSearchParams()
   const role = useAuthStore(state => state.user?.role)
   const legacyLink = params.get('view') === 'policy' || params.has('defectId') || params.has('itemId') || params.has('open')
-  return role === RoleCode.PROJECT_MANAGER && !legacyLink ? <CrewResults /> : <LegacyFastTrackDispatch />
+  const authEpoch = useAuthStore(state => state.authEpoch)
+  if (!legacyLink && (role === RoleCode.PROJECT_MANAGER || role === RoleCode.SUPERVISOR)) {
+    const supervisor = role === RoleCode.SUPERVISOR
+    const detail = params.has('resultId') && (params.has('resultTaskId') || params.has('taskId'))
+    return <CrewListPosition detail={detail} key={[authEpoch, role, params.get('projectId')].join(':')}>
+      <CrewResults readOnly={supervisor} basePath={supervisor ? '/sup' : '/pm'} />
+    </CrewListPosition>
+  }
+  return <LegacyFastTrackDispatch />
 }
 
 const LegacyFastTrackDispatch: React.FC = () => {

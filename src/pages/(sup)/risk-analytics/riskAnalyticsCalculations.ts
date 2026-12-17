@@ -32,11 +32,12 @@ export function filterAndSortRecords(
     return true
   })
 
+  // The export catalog already applies the creation timestamp and UUID tie-break.
+  if (sortField === 'as_of_timestamp') return result
+
   result.sort((a, b) => {
     let comparison = 0
-    if (sortField === 'as_of_timestamp') {
-      comparison = a.as_of_timestamp - b.as_of_timestamp
-    } else if (sortField === 'code') {
+    if (sortField === 'code') {
       comparison = a.code.localeCompare(b.code)
     } else if (sortField === 'scope_display') {
       comparison = a.scope_display.localeCompare(b.scope_display)

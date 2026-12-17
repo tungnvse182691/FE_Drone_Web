@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios'
 import { apiClient } from '../client'
-import { readPm12 } from '../pm12'
+import { readPm12, type Pm12Input } from '../pm12'
 import type { ReporterVerificationTarget } from './verificationCaseService'
 
 interface Page<T> { items: T[]; nextCursor: string | null }
@@ -8,16 +8,27 @@ export interface RouteReservation {
   routeId: string; locked: boolean; heldByTaskId: string | null; heldByTaskCode?: string | null
   sections: { code: string; name: string }[]; holds: { taskId: string; taskCode?: string | null }[]
 }
-export interface CrewTaskRow {
+export type CrewTaskSort = NonNullable<Pm12Input<'SearchOperationsTasks'>['sort']>
+export type CrewResultSort = NonNullable<Pm12Input<'SearchOperationsResults'>['sort']>
+
+interface CrewTaskMetadata {
+  title?: string | null
+  crewName?: string | null
+  revisionId?: string | null
+  policyRevisionNo?: number | null
+}
+
+export interface CrewTaskRow extends CrewTaskMetadata {
   taskId: string; taskCode?: string | null; routeId: string; kind: string; state: string
   crewName: string | null; dueAt: string; priority: string
+  previewEvidence?: CrewResultPhoto | null
 }
 export interface CrewDefect {
   defectId: string; code: string; canAssignMeasurement: boolean; version: string
   measurementBlockReason: string | null; state: string
   point: { latitude: number; longitude: number } | null
 }
-export interface CrewTaskDetail {
+export interface CrewTaskDetail extends CrewTaskMetadata {
   taskId: string; taskCode?: string | null; projectId: string; routeId: string; kind: string; state: string
   crewId: string | null; revisionId: string | null; assignmentId: string | null
   endsAt: string; actions: string[]; transferCount: number; overdue: boolean
@@ -47,13 +58,14 @@ export interface CrewMeasurements {
 interface CrewResultIdentity {
   resultId: string; taskId: string; defectId: string | null; kind: string; state: string
   resultCode?: string | null; revisionId?: string | null; measurements?: CrewMeasurements | null
+  taskCode?: string | null; defectCode?: string | null; acceptedAt?: string | null
 }
 export interface CrewResultRow extends CrewResultIdentity {
   before: CrewResultPhoto[]; after: CrewResultPhoto[]
+  canReview?: boolean; severity?: string | null; receivedAt?: string | null
 }
 export interface CrewResult extends CrewResultIdentity {
   version: string; canReview: boolean; severity: string | null; pointId: string | null
-  taskCode?: string | null; defectCode?: string | null
   point: { latitude: number; longitude: number; accuracyMeters: number; capturedAt: string } | null
   before: { fileId: string; capture?: { capturedAt: string } }[]
   after: { fileId: string; capturedAt?: string }[]
@@ -147,6 +159,26 @@ async function post<T>(id: string, path: string, command: CrewCommand<object>) {
   return data
 }
 
+const taskResults = (id: string, taskId: string, cursor?: string, signal?: AbortSignal) =>
+  page<CrewResult>(id, '/results', { taskId, cursor }, signal)
+
+const resultList = async (id: string, params: { kind?: 'FAST_TRACK'; taskId?: string; cursor?: string; search?: string; canReview?: boolean; sort?: CrewResultSort }, signal?: AbortSignal): Promise<Page<CrewResultRow>> => {
+  const data = await readPm12('SearchOperationsResults', { projectId: id, ...params, limit: 25 }, signal)
+  return {
+    nextCursor: data.nextCursor ?? null,
+    items: (data.items ?? []).map(row => {
+      if (!row.resultId || !row.taskId || row.projectId !== id) throw new Error('Kết quả không khớp dự án.')
+      return {
+        resultId: row.resultId, taskId: row.taskId, defectId: row.defectId ?? null,
+        kind: row.kind ?? '', state: row.state ?? '', resultCode: row.resultCode, revisionId: row.revisionId,
+        taskCode: row.taskCode, defectCode: row.defectCode, severity: row.severity, canReview: row.canReview,
+        receivedAt: row.receivedAt, acceptedAt: row.acceptedAt,
+        measurements: row.measurements, before: validResultPhotos(row.before), after: validResultPhotos(row.after),
+      }
+    }),
+  }
+}
+
 export const crewTaskService = {
   routes: (id: string, signal?: AbortSignal) => allPages<RouteReservation>(async cursor => {
     const data = await readPm12('SearchOperationsRoutes', { projectId: id, cursor, limit: 25 }, signal)
@@ -161,14 +193,16 @@ export const crewTaskService = {
       }),
     }
   }),
-  tasks: async (id: string, params: { cursor?: string; search?: string; state?: string }, signal?: AbortSignal): Promise<Page<CrewTaskRow>> => {
+  tasks: async (id: string, params: { cursor?: string; search?: string; state?: string; kind?: string; routeId?: string; crewId?: string; from?: string; to?: string; priority?: string; sort?: CrewTaskSort }, signal?: AbortSignal): Promise<Page<CrewTaskRow>> => {
     const data = await readPm12('SearchOperationsTasks', { projectId: id, ...params, limit: 25 }, signal)
     return {
       nextCursor: data.nextCursor ?? null,
       items: (data.items ?? []).map(row => {
         if (!row.taskId || !row.routeId || row.projectId !== id) throw new Error('Công việc không khớp dự án.')
         return { taskId: row.taskId, taskCode: row.taskCode, routeId: row.routeId, kind: row.kind ?? '', state: row.state ?? '',
-          crewName: row.crewName ?? null, dueAt: row.dueAt ?? '', priority: row.priority ?? '' }
+          title: row.title, crewName: row.crewName ?? null, dueAt: row.dueAt ?? '', priority: row.priority ?? '',
+          revisionId: row.revisionId, policyRevisionNo: row.policyRevisionNo,
+          previewEvidence: row.previewEvidence ? validResultPhotos([row.previewEvidence])[0] ?? null : null }
       }),
     }
   },
@@ -215,23 +249,16 @@ export const crewTaskService = {
     post<Receipt>(id, task(taskId) + '/reassign', command),
   extend: (id: string, taskId: string, command: CrewCommand<{ endsAt: string; reason: string }>) =>
     post<Receipt>(id, task(taskId) + '/deadline', command),
-  resultList: async (id: string, params: { kind?: 'FAST_TRACK'; taskId?: string; cursor?: string; search?: string; canReview?: boolean }, signal?: AbortSignal): Promise<Page<CrewResultRow>> => {
-    const data = await readPm12('SearchOperationsResults', { projectId: id, ...params, limit: 25 }, signal)
-    return {
-      nextCursor: data.nextCursor ?? null,
-      items: (data.items ?? []).map(row => {
-        if (!row.resultId || !row.taskId || row.projectId !== id) throw new Error('Kết quả không khớp dự án.')
-        return {
-          resultId: row.resultId, taskId: row.taskId, defectId: row.defectId ?? null,
-          kind: row.kind ?? '', state: row.state ?? '', resultCode: row.resultCode, revisionId: row.revisionId,
-          measurements: row.measurements, before: validResultPhotos(row.before), after: validResultPhotos(row.after),
-        }
-      }),
-    }
+  resultList,
+  resultMetadata: async (id: string, taskId: string, resultId: string, code: string | null | undefined, signal?: AbortSignal) => {
+    const matches = (row: CrewResultRow) => row.resultId === resultId && row.taskId === taskId
+    const rows = await allPages(cursor => resultList(id, { taskId, search: code || undefined, cursor }, signal), matches)
+    return rows.find(matches) ?? null
   },
+  taskResults,
   result: async (id: string, taskId: string, resultId: string, signal?: AbortSignal) => {
     const matches = (row: CrewResult) => row.resultId === resultId && row.taskId === taskId
-    const rows = await allPages(cursor => page<CrewResult>(id, '/results', { taskId, cursor }, signal), matches)
+    const rows = await allPages(cursor => taskResults(id, taskId, cursor, signal), matches)
     const row = rows.find(matches)
     if (!row) throw new Error('Kết quả không còn khả dụng trong nhiệm vụ này.')
     return row

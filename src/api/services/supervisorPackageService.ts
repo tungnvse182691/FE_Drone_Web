@@ -1,6 +1,5 @@
 import { apiClient } from '../client'
-import { webQueryClient } from '../queryClient'
-import { refreshCaseReportProgress } from './caseReportQueries'
+import { refreshPackageReportProgress } from './packageReportReadback'
 import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -219,6 +218,7 @@ export const supervisorPackageService = {
         assertSession()
         const { data, headers } = await apiClient.post<Receipt>(path(project, id) + '/' + action, command.body, {
           headers: { 'If-Match': command.etag, 'Idempotency-Key': key },
+          transformRequest: [(body: unknown) => { assertSession(); return JSON.stringify(body) }],
         })
         entry.received = true
         sessionStorage.setItem(identity, JSON.stringify(entry))
@@ -243,10 +243,13 @@ export const supervisorPackageService = {
         throw new Error('Đã nhận phản hồi ghi nhưng chưa đối soát được trạng thái. Chỉ thử đọc lại.')
       }
       assertSession()
-      await this.list(project, null)
+      if (action === 'final-confirmation') {
+        await refreshPackageReportProgress(project, id, [session.authEpoch, session.userId, RoleCode.SUPERVISOR])
+      } else {
+        await this.list(project, null)
+      }
       assertSession()
       sessionStorage.removeItem(identity)
-      if (action === 'final-confirmation') void refreshCaseReportProgress(webQueryClient, session.authEpoch)
       return plan.data.state
     } catch (error) {
       const status = (error as { response?: { status?: number } }).response?.status

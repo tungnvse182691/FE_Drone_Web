@@ -1,39 +1,54 @@
 import './officeSupport.css'
 import { ArrowUpRight } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ProfilePasswordRecovery, useProfilePasswordState } from '../../components/common/ProfilePasswordRecovery'
 import { SelfPhoneNumberForm } from '../../components/common/SelfPhoneNumberForm'
 import React, { useState, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import { profileService, UserProfileFact } from '../../api/services/profileService'
+import { profileQuery as profileQueryOptions, profileService, UserProfileFact } from '../../api/services/profileService'
 import { apiClient } from '../../api/client'
 import { projectService } from '../../api/services/projectService'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
 import { FormSection, RgInput, RgPasswordField, RgSearchField, StickyFormFooter } from '../../components/ui/FormControls'
-import { SkeletonLayout } from '../../components/ui/StateBlocks'
+import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { ControlDialog } from '../(sup)/system-control/ControlDialog'
 
 export const ProfilePage: React.FC = () => {
+  const epoch = useAuthStore(s => s.authEpoch)
+  return <ProfileWorkspace key={epoch} />
+}
+
+const ProfileWorkspace: React.FC = () => {
   const user = useAuthStore((s) => s.user)
   const updateUser = useAuthStore((s) => s.updateUser)
+  const logout = useAuthStore(s => s.logout)
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const queryClient = useQueryClient()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
 
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const confirmingLogout = location.state?.profileLogoutEpoch === authEpoch
   const [projectSearch, setProjectSearch] = useState('')
   const passwordState = useProfilePasswordState()
-  const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile')
+  const activeTab = params.get('profileTab') === 'security' ? 'security' : 'profile'
+  const setActiveTab = (tab: string) => {
+    if (tab === activeTab) return
+    const next = new URLSearchParams(params)
+    if (tab === 'security') next.set('profileTab', tab)
+    else next.delete('profileTab')
+    setParams(next)
+  }
   const [saving, setSaving] = useState<boolean>(false)
-  const profileKey = ['profile-me', authEpoch, user?.id, user?.role] as const
   const profileQuery = useQuery({
-    queryKey: profileKey,
+    ...profileQueryOptions(authEpoch, user?.id, user?.role),
     enabled: !!user?.id,
     staleTime: 60_000,
-    queryFn: ({ signal }) => profileService.getProfile(signal),
   })
   const loading = profileQuery.isPending
   const profile =
@@ -65,7 +80,8 @@ export const ProfilePage: React.FC = () => {
   const organizationText = !profile ? 'Chưa có thông tin đơn vị công tác' : organization ? (organization.value || organization.error || 'Chưa nhập đơn vị công tác') : 'Đang đọc đơn vị công tác…'
 
   // Chỉnh sửa hồ sơ
-  const [fullName, setFullName] = useState<string>('')
+  const [nameDraft, setNameDraft] = useState<{ userId: string; value: string } | null>(null)
+  const fullName = profile && nameDraft?.userId === profile.userId ? nameDraft.value : profile?.displayName ?? ''
 
   // Đổi mật khẩu
   const [currentPassword, setCurrentPassword] = useState<string>('')
@@ -77,30 +93,21 @@ export const ProfilePage: React.FC = () => {
 
   const triggerNotice = (type: 'success' | 'error', message: string) => {
     setNotice({ type, message })
-    setTimeout(() => setNotice(null), 4500)
   }
-
   useEffect(() => {
-    if (profile) {
-      setFullName(profile.displayName)
-    }
-  }, [profile?.userId, profile?.displayName])
-
-  useEffect(() => {
-    if (profileQuery.isError) {
-      console.error('Lỗi khi tải thông tin profile từ Backend:', profileQuery.error)
-      triggerNotice('error', 'Không tải được hồ sơ từ máy chủ. Hãy tải lại trước khi sửa.')
-    }
-  }, [profileQuery.isError, profileQuery.error])
+    if (notice?.type !== 'success') return
+    const timer = window.setTimeout(() => setNotice(null), 4500)
+    return () => window.clearTimeout(timer)
+  }, [notice])
 
   // Lưu thông tin cá nhân lên CSDL Backend (API-048)
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!profile || saving) return
+    if (!profile || profileQuery.isError || saving) return
 
     const trimmed = fullName.trim()
-    if (!trimmed || trimmed.length>200) {
-      triggerNotice('error', 'Họ và tên không được để trống.')
+    if (!trimmed || trimmed.length > 200) {
+      triggerNotice('error', 'Họ và tên cần từ 1 đến 200 ký tự.')
       return
     }
 
@@ -112,17 +119,26 @@ export const ProfilePage: React.FC = () => {
         expectedRowVersion: profile.rowVersion
       })
       if (useAuthStore.getState().authEpoch !== authEpoch) return
-      queryClient.setQueryData(profileKey, updated)
-      setFullName(updated.displayName)
+      queryClient.setQueryData(profileQueryOptions(authEpoch, user?.id, user?.role).queryKey, updated)
+      setNameDraft(null)
 
       updateUser({
         full_name: updated.displayName,
         displayName: updated.displayName
       } as any)
 
-      triggerNotice('success', `Đã cập nhật Họ và tên thành [${updated.displayName}] trên CSDL thành công!`)
+      triggerNotice('success', 'Đã lưu thông tin cá nhân.')
     } catch (err: any) {
-      console.error('Lỗi khi cập nhật profile:', err)
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      if (err?.response?.status === 409 || err?.response?.status === 412 ||
+          err?.message === 'Hồ sơ đã thay đổi hoặc yêu cầu xung đột. Tải lại trang và đối chiếu trước khi lưu tiếp.') {
+        const fresh = await profileQuery.refetch()
+        if (useAuthStore.getState().authEpoch !== authEpoch) return
+        triggerNotice('error', fresh.isSuccess
+          ? 'Hồ sơ đã thay đổi. Kiểm tra tên hiển thị rồi lưu lại nếu cần.'
+          : 'Hồ sơ đã thay đổi. Hãy tải lại phiên bản mới trước khi lưu.')
+        return
+      }
       const data = err?.response?.data
       const msg = data?.detail || data?.title || err?.message || 'Lỗi khi cập nhật thông tin hồ sơ.'
       triggerNotice('error', msg)
@@ -191,8 +207,18 @@ export const ProfilePage: React.FC = () => {
           { label: 'Trang chủ', to: `${basePath}/dashboard` },
           { label: 'Hồ sơ cá nhân' }
         ]}
-        title="Hồ sơ cá nhân & Bảo mật"
+        title="Hồ sơ cá nhân"
+        actions={<ArcButton type="button" size="sm" variant="secondary" aria-haspopup="dialog"
+          disabled={saving} onClick={() => {
+            navigate({ pathname: location.pathname, search: location.search }, { state: { profileLogoutEpoch: authEpoch } })
+          }}>Đăng xuất</ArcButton>}
       />
+      <ControlDialog open={confirmingLogout} title="Đăng xuất"
+        description="Kết thúc phiên đăng nhập trên trình duyệt này?" closeLabel="Quay lại" onClose={() => navigate(-1)}>
+        <ArcButton type="button" variant="primary" size="sm" onClick={() => {
+          void logout().finally(() => navigate('/login', { replace: true }))
+        }}>Xác nhận đăng xuất</ArcButton>
+      </ControlDialog>
 
       <div className="office-profile-layout">
         <section className="office-support-panel office-profile-identity" aria-labelledby="profile-identity-title">
@@ -230,9 +256,9 @@ export const ProfilePage: React.FC = () => {
                   {projects.map((project, index) => (
                     <Link className="office-support-row" key={project.id} to={`${basePath}/projects/${encodeURIComponent(project.id)}`}>
                       <span className="office-support-number" aria-label={`STT ${index + 1}`}>{index + 1}</span>
-                      <span>
+                      <span className="flex flex-wrap items-baseline gap-x-2">
                         <strong className="office-support-title">{project.name}</strong>
-                        {project.code && <span className="office-support-meta office-support-code">{project.code}</span>}
+                        {project.code && <span className="office-support-code">{project.code}</span>}
                       </span>
                       <ArrowUpRight className="office-support-arrow text-[var(--text-secondary)]" size={16} aria-hidden="true" />
                     </Link>
@@ -261,7 +287,7 @@ export const ProfilePage: React.FC = () => {
         </div>
       )}
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profile' | 'security')}>
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList aria-label="Hồ sơ cá nhân và bảo mật">
           <TabsTrigger value="profile">Thông tin cá nhân</TabsTrigger>
           <TabsTrigger value="security">Đổi mật khẩu tài khoản</TabsTrigger>
@@ -269,6 +295,8 @@ export const ProfilePage: React.FC = () => {
         <TabsContent value="profile" className="office-support-panel p-4 sm:p-5">
         {loading ? (
           <SkeletonLayout variant="detail" />
+        ) : profileQuery.isError ? (
+          <ErrorState title="Không tải được hồ sơ" message="Hãy thử tải lại hồ sơ từ máy chủ." onRetry={() => { void profileQuery.refetch() }} />
         ) : (
           <form onSubmit={handleSaveProfile} className="space-y-6">
             <FormSection
@@ -281,7 +309,7 @@ export const ProfilePage: React.FC = () => {
                     label="Họ và tên hiển thị trong hệ thống"
                     required
                     value={profile ? fullName : ''}
-                    onValueChange={setFullName}
+                    onValueChange={value => { if (profile) setNameDraft({ userId: profile.userId, value }) }}
                     placeholder="Nhập họ và tên thật..."
                     description="Họ và tên sẽ được đồng bộ lên Header, tài liệu dự án và biên bản nghiệm thu."
                   />
@@ -290,7 +318,7 @@ export const ProfilePage: React.FC = () => {
                 <RgInput
                   label="Email tài khoản (Chỉ đọc)"
                   type="email"
-                  disabled
+                  readOnly
                   value={profile?.email || user?.email || ''}
                   className="font-mono"
                 />
@@ -339,7 +367,10 @@ export const ProfilePage: React.FC = () => {
         )}
         </TabsContent>
         <TabsContent value="security" className="office-support-panel p-4 sm:p-5">
-        {loading ? <SkeletonLayout variant="detail" /> : (
+        {loading ? <SkeletonLayout variant="detail" /> : profileQuery.isError ? (
+          <ErrorState title="Không tải được hồ sơ" message="Hãy tải lại hồ sơ để tiếp tục đổi mật khẩu."
+            onRetry={() => { void profileQuery.refetch() }} />
+        ) : (
           <form onSubmit={handleChangePassword} className="space-y-5 max-w-xl">
             <div className="p-3.5 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-xs text-[var(--foreground)] flex items-start gap-2.5">
               <span className="material-symbols-outlined text-[20px] text-[var(--accent-ink)] shrink-0 mt-0.5">

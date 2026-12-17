@@ -9,6 +9,11 @@ import { RoleCode } from '../../types/enums'
 export interface RoutingCandidate {
   projectId: string
   routeId: string
+  routeVersionId?: string
+  roadSectionId?: string
+  projectName?: string
+  roadSectionCode?: string
+  roadSectionName?: string | null
   centerlineDistanceM: number | null
   insideEnds: boolean
   eligible: boolean
@@ -168,6 +173,24 @@ async function post<T>(
     throw error
   } finally {
     command.running = false
+  }
+}
+
+export type ReporterPhotoScope =
+  | { kind: 'routing'; caseId: string; reportId: string; fileId: string }
+  | { kind: 'verification'; projectId: string; caseId: string; reportId: string; evidenceId: string }
+
+async function readReporterImage(path: string, signal?: AbortSignal) {
+  try {
+    const { data } = await apiClient.get<Blob>(path, { responseType: 'blob', signal })
+    assertContract(!signal?.aborted && ['image/jpeg', 'image/png', 'image/webp'].includes(data.type.split(';')[0]))
+    return data
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.data instanceof Blob && error.response.data.type.includes('json')) {
+      const response = error.response
+      try { response.data = JSON.parse(await response.data.text()) } catch { /* retain HTTP status */ }
+    }
+    throw error
   }
 }
 
@@ -332,22 +355,48 @@ export const verificationCaseService = {
       receipt => assertContract(isCaseId(receipt?.defectId) && Array.isArray(receipt.affectedReportIds)),
     )
   },
-  async preview(session: Pm12Session, scope: { caseId: string; reportId: string } | { projectId: string; sourceId: string },
+  async reporterPhoto(session: Pm12Session, scope: ReporterPhotoScope, original: boolean, signal?: AbortSignal) {
+    const role = scope.kind === 'routing' ? SUP : PM
+    assertSession(session, role)
+    const { caseId, reportId } = scope
+    assertContract(isCaseId(caseId) && isCaseId(reportId))
+    const reportPath = `/cases/${caseId}/reports/${reportId}`
+    if (scope.kind === 'verification') {
+      assertContract(isCaseId(scope.projectId) && isCaseId(scope.evidenceId))
+      const image = await readReporterImage(`${reportPath}/evidence/${scope.evidenceId}/content`, signal)
+      assertSession(session, role)
+      return { image }
+    }
+
+    assertContract(isCaseId(scope.fileId))
+    const path = `${reportPath}/files/${scope.fileId}`
+    const { data } = await apiClient.get<Preview>(path, { signal })
+    assertSession(session, role)
+    const expiresAt = Date.parse(data?.expiresAt)
+    const origin = new URL(apiClient.defaults.baseURL || '/api/v1', window.location.origin).origin
+    assertContract(data?.contentUrl?.startsWith('/api/') && data.mediaType?.startsWith('image/') && expiresAt > Date.now())
+    const url = new URL(data.contentUrl, origin)
+    assertContract(url.origin === origin && url.pathname === '/api/v1' + path + '/content' &&
+      !!url.searchParams.get('proof') && !url.searchParams.has('thumbnail') && !url.hash)
+    assertContract(!signal?.aborted)
+    const image = await readReporterImage(original ? url.href : url.href + '&thumbnail=true', signal)
+    assertSession(session, role)
+    assertContract(expiresAt > Date.now())
+    return { image, expiresAt }
+  },
+  async preview(session: Pm12Session, scope: { projectId: string; sourceId: string },
     fileId: string, signal?: AbortSignal) {
-    const role = 'caseId' in scope ? SUP : PM
-    assertSession(session, role)
+    assertSession(session, PM)
     assertContract(isCaseId(fileId) && Object.values(scope).every(isCaseId))
-    const path = 'caseId' in scope
-      ? `/cases/${scope.caseId}/reports/${scope.reportId}/files/${fileId}`
-      : `/projects/${scope.projectId}/evidence/${fileId}`
-    const { data } = await apiClient.get<Preview>(path, { params: 'sourceId' in scope ? { sourceId: scope.sourceId } : undefined, signal })
-    assertSession(session, role)
+    const path = `/projects/${scope.projectId}/evidence/${fileId}`
+    const { data } = await apiClient.get<Preview>(path, { params: { sourceId: scope.sourceId }, signal })
+    assertSession(session, PM)
     assertContract(data?.contentUrl?.startsWith('/api/') && data.mediaType?.startsWith('image/') && Date.parse(data.expiresAt) > Date.now())
     const origin = new URL(apiClient.defaults.baseURL || '/api/v1', window.location.origin).origin
     const url = new URL(data.contentUrl, origin)
     assertContract(url.origin === origin && url.pathname.endsWith(path + '/content'))
     const file = await apiClient.get<Blob>(url.href, { responseType: 'blob', signal })
-    assertSession(session, role)
+    assertSession(session, PM)
     assertContract(file.data.type.startsWith('image/'))
     return file.data
   },

@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronLeft, ChevronRight, List } from 'lucide-react'
@@ -22,6 +22,8 @@ const candidateLabel = (row: AiCandidateOperationsItemDto) => row.code === 'REPA
 
 export function FlightCandidateWorkspace({ session, missionId }: { session: Pm12Session; missionId?: string }) {
   const [params] = useSearchParams()
+  const showCandidates = params.get('view') === 'ai'
+  useLayoutEffect(() => window.scrollTo(0, 0), [missionId, showCandidates])
   const location = useLocation()
   const catalog = useQuery(projectCatalogQuery(...session))
   const requested = params.get('projectId') ?? ''
@@ -44,7 +46,7 @@ export function FlightCandidateWorkspace({ session, missionId }: { session: Pm12
     {catalog.isSuccess && ((requested && !projectId) || (missionId && (!projectId || !flightId(missionId)))) &&
       <p role="alert" className="rg-alert rg-alert-error">Dự án hoặc mã chuyến bay ngoài phạm vi được phép đọc.</p>}
     {canOpen &&
-      (missionId && params.get('view') !== 'ai'
+      (missionId && !showCandidates
         ? <FlightMissionDetail key={projectId + ':' + missionId} session={session} projectId={projectId} missionId={missionId} back={listBack} />
         : <CandidateQueue key={projectId + ':' + (missionId ?? '')} session={session} projectId={projectId} missionId={missionId} listBack={listBack} />)}
   </div>
@@ -95,7 +97,7 @@ function CandidateQueue({ session, projectId, missionId, listBack }: {
         <ArrowLeft size={16} aria-hidden="true" />Chi tiết chuyến bay
       </Link> : listBack}
     </div>
-    <div className="pm-flight-filters">
+    <div className="rg-panel pm-flight-toolbar pm-flight-filters">
       <label className="grid gap-1 text-sm">Mã ứng viên, nguồn hoặc loại lỗi
         <input type="search" className="rg-input" value={search} maxLength={80} onChange={event => change('candidateSearch', event.target.value)} />
       </label>
@@ -119,7 +121,8 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
   const [selected, setSelected] = useState<string>()
   const [queueOpen, setQueueOpen] = useState(false)
   const [sourceError, setSourceError] = useState<unknown>(null)
-  const [mode, setMode] = useState<'photo' | 'video'>('photo')
+  const [mode, setMode] = useState<'photo' | 'video'>('video')
+  const queueTrigger = useRef<HTMLButtonElement>(null)
   const [showRegion, setShowRegion] = useState(true)
   const current = rows.findIndex(row => row.candidateId === selected)
   const row = rows[current]
@@ -128,7 +131,7 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
     setSourceError(error)
   }, [])
   useEffect(() => {
-    if (sourceError || queueOpen) return
+    if (!row || sourceError || queueOpen) return
     const step = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
           (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, button, video, [contenteditable]'))) return
@@ -140,7 +143,7 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
     }
     window.addEventListener('keydown', step)
     return () => window.removeEventListener('keydown', step)
-  }, [current, rows, sourceError, queueOpen])
+  }, [current, row, rows, sourceError, queueOpen])
   const navigation = <div className="pm-flight-ai-nav" role="group" aria-label="Chuyển ứng viên">
     <button type="button" className="rg-btn" aria-label="Ứng viên trước" aria-keyshortcuts="ArrowLeft"
       disabled={current <= 0} onClick={() => setSelected(rows[current - 1].candidateId)}><ChevronLeft size={16} aria-hidden="true" />Trước</button>
@@ -152,27 +155,32 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
   return <>
     <Dialog open={queueOpen} onOpenChange={setQueueOpen}>
       <DialogTrigger asChild>
-        <button type="button" className="rg-btn justify-self-end">
+        <button ref={queueTrigger} type="button" className="rg-btn justify-self-end">
           <List size={16} aria-hidden="true" />Hàng chờ
         </button>
       </DialogTrigger>
-      <DialogContent title="Hàng chờ thẩm định" description={rows.length + ' ứng viên đã tải'}>
+      <DialogContent className="pm-flight-queue-dialog" title="Hàng chờ thẩm định" description={rows.length + ' ứng viên đã tải'}
+        onCloseAutoFocus={event => {
+          event.preventDefault()
+          queueTrigger.current?.focus()
+        }}>
         <div className="space-y-3">
           {([['Khiếm khuyết', rows.filter(item => item.code !== 'REPAIR_PATCH')],
             ['Vết vá', rows.filter(item => item.code === 'REPAIR_PATCH')]] as const).map(([title, group]) => group.length > 0 &&
             <section key={title} className="space-y-1">
               <h2 className="font-semibold">{title}</h2>
-              <ol role="list">{group.map((item, index) => <li key={item.candidateId}>
+              <div className="pm-flight-ledger-label">STT</div>
+              <ol className="pm-flight-queue-rows" role="list">{group.map((item, index) => <li key={item.candidateId}>
                 <button type="button" aria-pressed={item === row}
                   onClick={() => { setSelected(item.candidateId); setQueueOpen(false) }}
-                  className="pm-flight-choice pm-flight-card w-full text-left text-sm">
+                  className="pm-flight-queue-row">
                   <span className="pm-flight-meta">{index + 1}</span>
                   <span>
                     <strong>{candidateLabel(item)}</strong>
                     <span className="block font-mono text-xs">{item.candidateId}</span>
-                    <span className="pm-flight-meta block">{candidateSourceLabels[item.sourceStatus as keyof typeof candidateSourceLabels] ?? item.sourceStatus}
-                      {' · '}{decisionLabels[item.decision as keyof typeof decisionLabels] ?? item.decision}</span>
+                    <span className="pm-flight-meta block">{candidateSourceLabels[item.sourceStatus as keyof typeof candidateSourceLabels] ?? item.sourceStatus}</span>
                   </span>
+                  <span className="pm-flight-status">{decisionLabels[item.decision as keyof typeof decisionLabels] ?? item.decision}</span>
                 </button>
               </li>)}</ol>
             </section>)}
@@ -182,6 +190,6 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
     {row ? <FlightCandidateEvidence key={row.candidateId} row={row} rows={rows} session={session} projectId={projectId}
       mode={mode} setMode={setMode} paused={queueOpen} navigation={navigation} showRegion={showRegion} toggleRegion={() => setShowRegion(value => !value)}
       onSelect={next => setSelected(next.candidateId)} onSourceUnavailable={onSourceUnavailable} />
-      : <>{navigation}<p className="rg-empty">Chọn ứng viên để xem bằng chứng.</p></>}
+      : <p className="rg-panel rg-empty">Chọn một ứng viên từ hàng chờ để xem bằng chứng.</p>}
   </>
 }

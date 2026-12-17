@@ -74,7 +74,7 @@ function CounterList({ counter, session, projectId }: { counter: Counter; sessio
 
 function CounterCard({ counter, count, detail, session, projectId, projects, onOpen }: {
   counter: Counter
-  count: number
+  count?: number
   detail?: string
   session: Pm12Session
   projectId?: string
@@ -101,9 +101,10 @@ function CounterCard({ counter, count, detail, session, projectId, projects, onO
   const selected = projects.find(project => project.projectId?.toLowerCase() === (projectId ?? choice).toLowerCase())
   const contents = <>
     <span className="operations-metric-icon"><Icon size={16} aria-hidden="true" /></span>
-    <strong>{number.format(count)}</strong>
+    <strong>{isCount(count) ? number.format(count) : '—'}</strong>
     <span>{label}{detail && <small className="operations-counter-detail">{detail}</small>}</span>
   </>
+  if (!isCount(count)) return <button type="button" disabled>{contents}</button>
   if (projectId && counter !== 'pendingApproval' && counter !== 'pendingAcceptance' && !open) {
     return <Link to={'/pm/' + pmPages[counter] + '&projectId=' + encodeURIComponent(projectId)}>
       {contents}<ArrowUpRight size={15} aria-hidden="true" className="operations-external" />
@@ -132,27 +133,33 @@ function CounterCard({ counter, count, detail, session, projectId, projects, onO
   </Dialog>
 }
 
-export function OperationsCounters({ role, data, session, projectId, projects, onRefresh }: {
+export function OperationsCounters({ role, data, session, projectId, projects, onRefresh, loading, error }: {
   role: OfficeRole
   data?: OperationsSummary
   session: Pm12Session
   projectId?: string
   projects: OperationsProjectTotals[]
   onRefresh: () => void
+  loading?: boolean
+  error?: unknown
 }) {
-  const pm = role === 'pm' ? data?.totals?.pm : undefined
+  const selected = projectId ? projects.find(project => project.projectId?.toLowerCase() === projectId.toLowerCase()) : undefined
+  const pm = role === 'pm' && data ? data.totals?.pm ?? selected?.pm : undefined
   const sup = role === 'sup' ? data?.totals?.supervisor : undefined
-  const counters = pm ? pmCounters.map(counter => ({ counter, count: pm[counter], detail: undefined }))
+  const counters = role === 'pm' ? pmCounters.map(counter => ({ counter, count: pm?.[counter], detail: undefined }))
     : sup ? supCounters.map(counter => ({
       counter, count: sup[counter],
       detail: counter === 'pendingApproval' && isCount(sup.newPlans) && isCount(sup.resubmittedPlans)
         ? number.format(sup.newPlans) + ' lần đầu · ' + number.format(sup.resubmittedPlans) + ' trình lại' : undefined,
     })) : []
-  if (!counters.some(entry => isCount(entry.count))) return null
-  return <section className="operations-panel" aria-label="Công việc theo vai trò">
+  if (!projectId && !counters.some(entry => isCount(entry.count))) return null
+  return <section className="operations-panel" aria-label={role === 'pm' ? 'Chỉ số dự án' : 'Công việc theo vai trò'} aria-busy={loading}>
     <div className="operations-metrics">
-      {counters.map(({ counter, count, detail }) => isCount(count) && <CounterCard key={counter}
+      {counters.map(({ counter, count, detail }) => <CounterCard key={counter}
         counter={counter} count={count} detail={detail} session={session} projectId={projectId} projects={projects} onOpen={onRefresh} />)}
     </div>
+    {loading && <p className="operations-message" role="status">Đang tải chỉ số…</p>}
+    {error != null && <ErrorState className="operations-message" title="Không tải được chỉ số"
+      message={operationError(error)} onRetry={onRefresh} />}
   </section>
 }

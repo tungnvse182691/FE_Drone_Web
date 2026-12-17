@@ -1,7 +1,11 @@
 import type { ProjectCatalogEntry } from '../../api/services/projectCatalog'
 
+const supProjectLists = new Set(['closed', 'exports', 'history'])
+
 const listProjectParams: Readonly<Record<string, string>> = {
   dashboard: 'projectId',
+  calendar: 'projectId',
+  publication: 'projectId',
   map: 'projectId',
   defects: 'projectId',
   retention: 'projectId',
@@ -28,10 +32,19 @@ const listProjectParams: Readonly<Record<string, string>> = {
   'work-packages': 'projectId',
 }
 
+function projectParamFor(role: string, section: string) {
+  if (role === 'sup') {
+    if (section === 'cases' || section === 'ai-inbox') return undefined
+    if (supProjectLists.has(section)) return 'projectId'
+  }
+  return listProjectParams[section]
+}
+
 export function readOfficeProjectIds(pathname: string, search: string): string[] {
-  const [, , routeSection, resource] = pathname.split('/')
+  const [, role, routeSection, resource] = pathname.split('/')
   const section = routeSection?.toLowerCase()
   const params = new URLSearchParams(search)
+  if (role === 'sup' && (section === 'cases' || section === 'ai-inbox') && !params.has('caseId')) return []
   const rawPathId = section === 'projects' ? resource : undefined
   const queryIds = ['projectId']
   if (section === 'surveys') queryIds.push(resource?.toLowerCase() === 'create' ? 'project' : 'flightProject')
@@ -66,7 +79,7 @@ export function projectSwitchPath(pathname: string, search: string, projectId: s
   }
 
   const list = section === 'approvals' ? 'proposals' : section
-  const projectParam = listProjectParams[list]
+  const projectParam = projectParamFor(role, list)
   // Creating a flight starts with a project-specific draft. Return to the flight list on a switch.
   if (!projectParam || (section === 'repair-batches' && resource === 'assign')) return projectPath
 
@@ -74,8 +87,8 @@ export function projectSwitchPath(pathname: string, search: string, projectId: s
   const params = new URLSearchParams()
   const portableFilters = section === 'surveys'
     ? ['flightView', 'flightFilter', 'flightSearch', 'flightDate', 'flightMode', 'missionState', 'missionSearch']
-    : section === 'dashboard'
-      ? ['period', 'day', 'priority']
+    : section === 'dashboard' || section === 'calendar'
+      ? ['tab', 'period', 'day', 'date', 'mode', 'source', 'kind', 'priority']
       : ['tab', 'status', 'source']
   for (const key of portableFilters) {
     const value = current.get(key)
@@ -94,7 +107,7 @@ export function projectNavigationPath(target: string, projectId: string): string
   const [, role, section, resource] = pathname.split('/')
   if (resource) return target
   if (section === 'alignment') return `/${role}/projects/${encodeURIComponent(projectId)}/alignment`
-  const projectParam = listProjectParams[section]
+  const projectParam = projectParamFor(role, section)
   if (!projectParam) return target
 
   const params = new URLSearchParams(search)

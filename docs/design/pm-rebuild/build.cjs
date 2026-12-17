@@ -24,7 +24,7 @@ function office() {
   const start = base.indexOf('function metricSummary(')
   const end = base.indexOf('function showCreate(')
   assert(start > 0 && end > start)
-  return base.slice(0, start) + read('overview.js') + '\n' + base.slice(end)
+  return base.slice(0, start) + read('office-layout.js') + read('overview.js') + '\n' + base.slice(end)
 }
 function script(code) {
   return '<script>' + code.replace(/<\/script/gi, '<\\/script') + '</script>'

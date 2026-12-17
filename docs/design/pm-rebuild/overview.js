@@ -95,7 +95,7 @@ function overviewPriorities(p, queue) {
 function overview(page, p) {
   const heading = overviewHeading(p);
   if (p.id === 'all') {
-    return `${officeStyle}<div class="pm-office office-overview office-all">${heading}<div class="office-layout">${projectBreakdown()}${officeMap(p)}</div></div>`;
+    return officeStyle + officeOverviewLayout(heading, "", projectBreakdown(), officeMap(p), true);
   }
 
   const queue = jobs.filter(job => belongs(p, job[0]) && stillOpen(job))
@@ -103,7 +103,5 @@ function overview(page, p) {
   const metrics = metricSummary(p);
   const priorities = overviewPriorities(p, queue);
   const supportingPanels = officeMap(p) + progressCard(p);
-  return `${officeStyle}<div class="pm-office office-overview">${heading}${metrics}
-    <div class="office-layout">${priorities}
-    <div class="stack">${supportingPanels}</div></div></div>`;
+  return officeStyle + officeOverviewLayout(heading, metrics, priorities, supportingPanels);
 }

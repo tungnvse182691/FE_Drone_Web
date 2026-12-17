@@ -1,11 +1,16 @@
+import type { CrewTaskRow } from '../../../api/services/crewTaskService'
 import { ArrowRight, ClipboardList, FileText, Route } from 'lucide-react'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
-import { confirmCrewOffer, crewProblem, crewTaskService, type AssignCrewTask } from '../../../api/services/crewTaskService'
+import { confirmCrewOffer, crewProblem, crewTaskService, resultDetailPhoto, type AssignCrewTask } from '../../../api/services/crewTaskService'
+import { ResultPhotoGallery } from '../fast-track/CrewResultEvidence'
+import { CrewPreview } from '../../../components/ui/CrewPreview'
 import { fieldTimeInput, parseFieldDueAt } from '../../../utils/fieldDueAt'
-import { CrewError, CrewPolicyLink, crewInput, crewPanel, crewPolicyUrl, crewTaskUrl, crewTime, routeName, taskKinds, taskStates, useCrewCommand } from './crewWorkflow'
+import { CrewError, CrewPolicyLink, crewInput, crewPolicyUrl, crewRevisionLabel, crewTaskUrl, crewTime, routeName, taskKinds, taskStates, useCrewCommand } from './crewWorkflow'
 import { clearFieldDraft, fieldDraftIssue, fieldTargets, readFieldDraft } from './fieldDraftIdentity'
+import { CrewPinnedPolicy } from './CrewFastTrackPolicy'
+import { CrewActionDialog, CrewDialogActions } from './CrewActionDialog'
 import { CrewIncidents } from '../fast-track/CrewResultEvidence'
 
 type Detail = Awaited<ReturnType<typeof crewTaskService.detail>>
@@ -44,76 +49,80 @@ export function CrewAssignment({ projectId, scope, detail, blocked, onError, onA
     : pending || ready
 
   if (!task.actions.includes('ASSIGN') && !submit.entry) return null
-  return <form className={crewPanel} onSubmit={async event => {
-    event.preventDefault()
-    if (!canSubmit) return
-    const body = pending ?? { crewId: selection.crewId, expectedRevisionId: selection.revision }
-    try {
-      let verifiedETag: string | undefined
-      if (field && !submit.entry?.receipt) {
-        const fresh = await crewTaskService.detail(projectId, task.taskId)
-        const currentLocal = readFieldDraft(scope, projectId, task.taskId)
-        const mismatch = fieldDraftIssue(localDraft ?? reviewed?.task, fresh.task)
-          || fieldDraftIssue(currentLocal, fresh.task)
-        if (mismatch || !fresh.etag || fresh.etag !== (submit.entry?.command.etag ?? etag)) {
+  return <CrewActionDialog title="Giao việc cho đội" primary label={pending ? 'Kiểm tra lại phân công' : 'Giao việc'}>
+    {close => <form className="stack" onSubmit={async event => {
+      event.preventDefault()
+      if (!canSubmit) return
+      const body = pending ?? { crewId: selection.crewId, expectedRevisionId: selection.revision }
+      try {
+        let verifiedETag: string | undefined
+        if (field && !submit.entry?.receipt) {
+          const fresh = await crewTaskService.detail(projectId, task.taskId)
+          const currentLocal = readFieldDraft(scope, projectId, task.taskId)
+          const mismatch = fieldDraftIssue(localDraft ?? reviewed?.task, fresh.task)
+            || fieldDraftIssue(currentLocal, fresh.task)
+          if (mismatch || !fresh.etag || fresh.etag !== (submit.entry?.command.etag ?? etag)) {
+            setReviewed(undefined)
+            throw new Error(mismatch ?? 'Bản nháp đã thay đổi. Hãy tải lại trước khi giao việc.')
+          }
+          verifiedETag = fresh.etag
+        }
+        await submit.run({ body, etag }, command => {
+          if (field && command.etag !== verifiedETag) {
+            throw new Error('Bản nháp đã thay đổi. Hãy tải lại trước khi giao việc.')
+          }
+          return crewTaskService.assign(projectId, task.taskId, command)
+        }, async (receipt, command) => {
+          await confirmCrewOffer(projectId, task.taskId, task.routeId, command, receipt)
+          return () => {
+            if (field) clearFieldDraft(scope, projectId, task.taskId)
+            close()
+            onAssigned(task.taskId)
+          }
+        })
+      } catch (failure) {
+        const problem = crewProblem(failure)
+        if (problem.status === 412 || problem.issues.some(issue => issue.section === 'policy' || issue.section === 'crew')) {
+          setSelection({ crewId: '', revision: '' })
           setReviewed(undefined)
-          throw new Error(mismatch ?? 'Bản nháp đã thay đổi. Hãy tải lại trước khi giao việc.')
         }
-        verifiedETag = fresh.etag
+        await Promise.all([policy.refetch(), crews.refetch(), onError(failure)])
       }
-      await submit.run({ body, etag }, command => {
-        if (field && command.etag !== verifiedETag) {
-          throw new Error('Bản nháp đã thay đổi. Hãy tải lại trước khi giao việc.')
-        }
-        return crewTaskService.assign(projectId, task.taskId, command)
-      }, async (receipt, command) => {
-        await confirmCrewOffer(projectId, task.taskId, task.routeId, command, receipt)
-        return () => {
-          if (field) clearFieldDraft(scope, projectId, task.taskId)
-          onAssigned(task.taskId)
-        }
-      })
-    } catch (failure) {
-      const problem = crewProblem(failure)
-      if (problem.status === 412 || problem.issues.some(issue => issue.section === 'policy' || issue.section === 'crew')) {
-        setSelection({ crewId: '', revision: '' })
-        setReviewed(undefined)
-      }
-      await Promise.all([policy.refetch(), crews.refetch(), onError(failure)])
-    }
-  }}>
-    <h3 className="font-semibold">Giao việc cho đội hiện trường</h3>
-    {issue && <p role="alert" className="break-words">{issue}</p>}
-    {needsReview && !issue && !submit.entry?.receipt && <label className="flex items-start gap-2">
-      <input type="checkbox" checked={reviewedCurrent} disabled={!etag || blocked || submit.busy}
-        onChange={event => setReviewed(event.target.checked ? detail : undefined)} />
-      Tôi đã kiểm tra các điểm xác minh đã lưu.
-    </label>}
-    <CrewError error={submit.error || policy.error || crews.error} retry={() => { void policy.refetch(); void crews.refetch() }} />
-    {policy.data && !policy.data.ready && <div className="flex flex-wrap items-center gap-2">
-      <p role="status">Cần phát hành chính sách trước khi giao việc.</p>
-      <CrewPolicyLink projectId={projectId}>Thiết lập chính sách</CrewPolicyLink>
-    </div>}
-    <p>{revision ? 'Chính sách hiện hành · V' + revision.revisionNo : 'Chưa có chính sách hiện hành'}</p>
-    {selection.crewId && revision?.revisionId !== selection.revision && <p role="status">Chính sách đã đổi. Chọn lại đội để xác nhận phiên bản hiện hành.</p>}
-    {!etag && <p role="alert">Chi tiết nhiệm vụ thiếu ETag để giao việc.</p>}
-    <label className="grid max-w-md gap-1">Đội hiện trường
-      <select className={crewInput} disabled={submit.busy || !!pending || crews.isFetching} value={pending?.crewId ?? (selection.revision === revision?.revisionId ? selection.crewId : '')}
-        onChange={event => setSelection({ crewId: event.target.value, revision: revision?.revisionId ?? '' })}>
-        <option value="">Chọn một đội</option>
-        {crews.data?.map(crew => <option key={crew.userId} value={crew.userId}>{crew.displayName || 'Chưa có tên'} · {crew.userId}</option>)}
-        {pending && !crews.data?.some(crew => crew.userId === pending.crewId) && <option value={pending.crewId}>{pending.crewId}</option>}
-      </select>
-    </label>
-    {crews.isSuccess && !crews.data.length && <p>Tuyến chưa có đội đủ điều kiện.</p>}
-    <button type="submit" className="rg-btn rg-btn-primary" disabled={submit.busy || !canSubmit}>
-      {pending ? 'Kiểm tra lại phân công' : 'Giao việc'}
-    </button>
-  </form>
+    }}>
+      {issue && <p role="alert" className="break-words">{issue}</p>}
+      {needsReview && !issue && !submit.entry?.receipt && <label className="flex items-start gap-2">
+        <input type="checkbox" checked={reviewedCurrent} disabled={!etag || blocked || submit.busy}
+          onChange={event => setReviewed(event.target.checked ? detail : undefined)} />
+        Tôi đã kiểm tra các điểm xác minh đã lưu.
+      </label>}
+      <CrewError error={submit.error || policy.error || crews.error} retry={() => { void policy.refetch(); void crews.refetch() }} />
+      {policy.data && !policy.data.ready && <div className="flex flex-wrap items-center gap-2">
+        <p role="status">Cần phát hành chính sách trước khi giao việc.</p>
+        <CrewPolicyLink projectId={projectId}>Thiết lập chính sách</CrewPolicyLink>
+      </div>}
+      <p>{revision ? 'Chính sách hiện hành · V' + revision.revisionNo : 'Chưa có chính sách hiện hành'}</p>
+      {selection.crewId && revision?.revisionId !== selection.revision && <p role="status">Chính sách đã đổi. Chọn lại đội để xác nhận phiên bản hiện hành.</p>}
+      {!etag && <p role="alert">Chi tiết nhiệm vụ thiếu ETag để giao việc.</p>}
+      <label className="grid max-w-md gap-1">Đội hiện trường
+        <select className={crewInput} disabled={submit.busy || !!pending || crews.isFetching} value={pending?.crewId ?? (selection.revision === revision?.revisionId ? selection.crewId : '')}
+          onChange={event => setSelection({ crewId: event.target.value, revision: revision?.revisionId ?? '' })}>
+          <option value="">Chọn một đội</option>
+          {crews.data?.map(crew => <option key={crew.userId} value={crew.userId}>{crew.displayName || 'Chưa có tên'} · {crew.userId}</option>)}
+          {pending && !crews.data?.some(crew => crew.userId === pending.crewId) && <option value={pending.crewId}>{pending.crewId}</option>}
+        </select>
+      </label>
+      {crews.isSuccess && !crews.data.length && <p>Tuyến chưa có đội đủ điều kiện.</p>}
+      <CrewDialogActions>
+        <button type="submit" className="rg-btn rg-btn-primary" disabled={submit.busy || !canSubmit}>
+          {pending ? 'Kiểm tra lại phân công' : 'Xác nhận giao'}
+        </button>
+      </CrewDialogActions>
+    </form>}
+  </CrewActionDialog>
 }
 
-function CrewTaskChanges({ detail, projectId, scope, refresh }: {
-  detail: Detail; projectId: string; scope: string; refresh: () => Promise<unknown>
+function CrewTaskChanges({ detail, projectId, scope, refresh, onChanged }: {
+  detail: Detail; projectId: string; scope: string; refresh: () => Promise<unknown>; onChanged?: () => void
 }) {
   const { task, etag } = detail
   const transfer = useCrewCommand<{ newCrewId: string; contactConfirmed: true }, Receipt>(scope + ':' + projectId + ':' + task.taskId + ':transfer')
@@ -134,67 +143,124 @@ function CrewTaskChanges({ detail, projectId, scope, refresh }: {
     const current = await crewTaskService.detail(projectId, task.taskId)
     if (!current.task.assignmentId) throw new Error('Chưa đọc được phân công.')
     await refresh()
+    return onChanged
   }
 
   return <>
-    {(canTransfer || transfer.entry) && <form className={crewPanel} onSubmit={async event => {
-      event.preventDefault()
-      if (!transfer.entry && (!etag || !confirmed || !crews.data?.some(row => row.userId === crew) || crew === task.crewId)) return
-      try {
-        await transfer.run({ body: { newCrewId: crew, contactConfirmed: true }, etag },
-          command => crewTaskService.reassign(projectId, task.taskId, command), verify)
-        setCrew('')
-        setConfirmed(false)
-      } catch { await refresh() }
-    }}>
-      <h3 className="font-semibold">Đổi đội</h3>
-      <CrewError error={transfer.error || crews.error} projectId={projectId} />
-      <label className="grid max-w-md gap-1">Đội mới<select className={crewInput} value={transfer.entry?.command.body.newCrewId ?? crew}
-        disabled={transfer.busy || !!transfer.entry} onChange={event => setCrew(event.target.value)}>
-        <option value="">Chọn đội</option>
-        {crews.data?.filter(row => row.userId !== task.crewId).map(row => <option key={row.userId} value={row.userId}>{row.displayName || row.userId}</option>)}
-      </select></label>
-      <label className="flex gap-2"><input type="checkbox" checked={confirmed || !!transfer.entry} disabled={transfer.busy || !!transfer.entry}
-        onChange={event => setConfirmed(event.target.checked)} />Tôi đã liên hệ đội mới. Lệnh này dùng hết lượt chuyển.</label>
-      <button type="submit" className="rg-btn" disabled={transfer.busy || (!transfer.entry && (!etag || !crew || !confirmed))}>
-        {transfer.entry ? 'Kiểm tra lại lệnh đổi đội' : 'Xác nhận đổi đội'}
-      </button>
-    </form>}
-    {(canExtend || extend.entry) && <form className={crewPanel} onSubmit={async event => {
-      event.preventDefault()
-      if (!extend.entry && (!etag || !(date > Date.now()) || !reason.trim() || reason.trim().length > 500)) return
-      const body = extend.entry?.command.body ?? { endsAt: new Date(date).toISOString(), reason: reason.trim() }
-      try {
-        await extend.run({ body, etag }, command => crewTaskService.extend(projectId, task.taskId, command), verify)
-        setReason('')
-      } catch { await refresh() }
-    }}>
-      <h3 className="font-semibold">Gia hạn công việc</h3>
-      <CrewError error={extend.error} projectId={projectId} />
-      <label className="grid max-w-xs gap-1">Hạn mới (giờ Việt Nam)<input className={crewInput} type="datetime-local"
-        disabled={extend.busy || !!extend.entry} value={extend.entry ? fieldTimeInput(extend.entry.command.body.endsAt) : due}
-        onChange={event => setDue(event.target.value)} /></label>
-      <label className="grid gap-1">Lý do<textarea className={crewInput} value={extend.entry?.command.body.reason ?? reason}
-        disabled={extend.busy || !!extend.entry} maxLength={500} onChange={event => setReason(event.target.value)} /></label>
-      <button type="submit" className="rg-btn" disabled={extend.busy || (!extend.entry && (!etag || !(date > Date.now()) || !reason.trim()))}>
-        {extend.entry ? 'Kiểm tra lại lệnh gia hạn' : 'Gia hạn'}
-      </button>
-    </form>}
+    {(canTransfer || transfer.entry) && <CrewActionDialog title="Đổi đội" primary>
+      {close => <form className="stack" onSubmit={async event => {
+        event.preventDefault()
+        if (!transfer.entry && (!etag || !confirmed || !crews.data?.some(row => row.userId === crew) || crew === task.crewId)) return
+        try {
+          await transfer.run({ body: { newCrewId: crew, contactConfirmed: true }, etag },
+            command => crewTaskService.reassign(projectId, task.taskId, command), verify)
+          setCrew('')
+          setConfirmed(false)
+          close()
+        } catch { await refresh() }
+      }}>
+        <p>Hạn hiện tại · {crewTime(task.endsAt)}</p>
+        <CrewError error={transfer.error || crews.error} projectId={projectId} />
+        <label className="grid max-w-md gap-1">Đội mới<select className={crewInput} value={transfer.entry?.command.body.newCrewId ?? crew}
+          disabled={transfer.busy || !!transfer.entry} onChange={event => setCrew(event.target.value)}>
+          <option value="">Chọn đội</option>
+          {crews.data?.filter(row => row.userId !== task.crewId).map(row => <option key={row.userId} value={row.userId}>{row.displayName || row.userId}</option>)}
+        </select></label>
+        <label className="flex gap-2"><input type="checkbox" checked={confirmed || !!transfer.entry} disabled={transfer.busy || !!transfer.entry}
+          onChange={event => setConfirmed(event.target.checked)} />Tôi đã liên hệ đội mới. Lệnh này dùng hết lượt chuyển.</label>
+        <CrewDialogActions>
+          <button type="submit" className="rg-btn rg-btn-primary" disabled={transfer.busy || (!transfer.entry && (!etag || !crew || !confirmed))}>
+            {transfer.entry ? 'Kiểm tra lại lệnh đổi đội' : 'Xác nhận đổi đội'}
+          </button>
+        </CrewDialogActions>
+      </form>}
+    </CrewActionDialog>}
+    {(canExtend || extend.entry) && <CrewActionDialog title="Gia hạn công việc" label="Gia hạn">
+      {close => <form className="stack" onSubmit={async event => {
+        event.preventDefault()
+        if (!extend.entry && (!etag || !(date > Date.now()) || !reason.trim() || reason.trim().length > 500)) return
+        const body = extend.entry?.command.body ?? { endsAt: new Date(date).toISOString(), reason: reason.trim() }
+        try {
+          await extend.run({ body, etag }, command => crewTaskService.extend(projectId, task.taskId, command), verify)
+          setReason('')
+          close()
+        } catch { await refresh() }
+      }}>
+        <p>Hạn cũ · {crewTime(task.endsAt)}</p>
+        <CrewError error={extend.error} projectId={projectId} />
+        <label className="grid max-w-xs gap-1">Hạn mới (giờ Việt Nam)<input className={crewInput} type="datetime-local"
+          disabled={extend.busy || !!extend.entry} value={extend.entry ? fieldTimeInput(extend.entry.command.body.endsAt) : due}
+          onChange={event => setDue(event.target.value)} /></label>
+        <label className="grid gap-1">Lý do<textarea className={crewInput} value={extend.entry?.command.body.reason ?? reason}
+          disabled={extend.busy || !!extend.entry} maxLength={500} onChange={event => setReason(event.target.value)} /></label>
+        <CrewDialogActions>
+          <button type="submit" className="rg-btn rg-btn-primary" disabled={extend.busy || (!extend.entry && (!etag || !(date > Date.now()) || !reason.trim()))}>
+            {extend.entry ? 'Kiểm tra lại lệnh gia hạn' : 'Lưu hạn mới'}
+          </button>
+        </CrewDialogActions>
+      </form>}
+    </CrewActionDialog>}
   </>
 }
 
-export function CrewTaskDetails({ projectId, taskId, scope, onBack }: { projectId: string; taskId: string; scope: string; onBack: () => void }) {
+function SupervisorTaskResults({ projectId, taskId, scope }: { projectId: string; taskId: string; scope: string }) {
+  const { pathname, search } = useLocation()
+  const [cursor, setCursor] = useState<string>()
+  const results = useQuery({
+    queryKey: ['crew-workflow', scope, projectId, 'task-results', taskId, cursor],
+    queryFn: ({ signal }) => crewTaskService.taskResults(projectId, taskId, cursor, signal), retry: false,
+  })
+  const rows = results.isSuccess ? results.data.items.filter(row =>
+    row.resultId && row.taskId === taskId && row.kind === 'FAST_TRACK' && row.state === 'ACCEPTED') : []
+  const nextCursor = results.isSuccess ? results.data.nextCursor : undefined
+  return <section className="panel">
+    <div className="section-head"><h2>Kết quả sửa nhanh</h2></div>
+    <CrewError error={results.error} retry={() => void results.refetch()} />
+    {results.isPending && <p className="pad" role="status">Đang đọc kết quả…</p>}
+    {results.isSuccess && !rows.length && <p className="pad">Không có kết quả đã được PM chấp nhận trên trang này.</p>}
+    {rows.map(row => {
+      const photo = (row.before ?? []).flatMap(entry => resultDetailPhoto(entry, row.evidenceRefs) ?? [])[0]
+      const query = new URLSearchParams({ projectId, taskId, resultId: row.resultId })
+      return <div className="item between" key={row.resultId}>
+        <Link className="line" to={'/sup/fast-track?' + query} state={{ crewTaskBack: pathname + search }}>
+          <CrewPreview projectId={projectId} evidence={photo} />
+          <strong>{row.resultCode || 'Xem kết quả sửa nhanh'}</strong>
+        </Link>
+        {row.defectCode && <span>{row.defectCode}</span>}
+        {row.acceptedAt && <time dateTime={row.acceptedAt}>{crewTime(row.acceptedAt)}</time>}
+      </div>
+    })}
+    {(cursor || nextCursor) && <nav className="line pad" aria-label="Trang kết quả của nhiệm vụ">
+      {cursor && <button type="button" className="rg-btn" onClick={() => setCursor(undefined)}>Trang đầu</button>}
+      {nextCursor && nextCursor !== cursor && <button type="button" className="rg-btn" onClick={() => setCursor(nextCursor)}>Trang tiếp</button>}
+    </nav>}
+  </section>
+}
+
+export function CrewTaskDetails({ projectId, taskId, scope, onBack, onChanged, readOnly = false, basePath = '/pm' }: { projectId: string; taskId: string; scope: string; onBack: () => void; onChanged?: () => void; readOnly?: boolean; basePath?: '/pm' | '/sup' }) {
   const client = useQueryClient()
   const { pathname, search } = useLocation()
   const prefix = ['crew-workflow', scope, projectId]
   const detail = useQuery({ queryKey: [...prefix, 'detail', taskId], queryFn: ({ signal }) => crewTaskService.detail(projectId, taskId, signal), retry: false })
   const task = detail.data?.task
+  const cachedTask = client.getQueriesData<{ items: CrewTaskRow[] }>({ queryKey: [...prefix, 'tasks'] })
+    .flatMap(([, page]) => page?.items ?? []).find(row => row.taskId === taskId)
+  const taskCode = detail.isSuccess && task?.taskId === taskId && task.projectId === projectId ? task.taskCode : undefined
+  const preview = useQuery({
+    queryKey: [...prefix, 'task-preview', taskId, taskCode, task?.routeId],
+    enabled: !!taskCode && !cachedTask, retry: false,
+    queryFn: async ({ signal }) => {
+      const page = await crewTaskService.tasks(projectId, { search: taskCode!, routeId: task?.routeId }, signal)
+      return page.items.find(row => row.taskId === taskId)?.previewEvidence ?? null
+    },
+  })
+  const previewEvidence = cachedTask?.previewEvidence ?? preview.data
   const routeId = task?.routeId ?? ''
   const routes = useQuery({ queryKey: [...prefix, 'routes'], queryFn: ({ signal }) => crewTaskService.routes(projectId, signal), retry: false })
   const route = routes.data?.find(row => row.routeId === routeId)
   const geometry = useQuery({
     queryKey: [...prefix, 'route', routeId], queryFn: ({ signal }) => crewTaskService.route(projectId, routeId, signal),
-    enabled: !!routeId && !!task?.actions.includes('ASSIGN'), retry: false,
+    enabled: !readOnly && !!routeId && !!task?.actions.includes('ASSIGN'), retry: false,
   })
   const [error, setError] = useState<unknown>(null)
   const [requiresNewDraft, setRequiresNewDraft] = useState(false)
@@ -208,29 +274,37 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack }: { projectI
   const holderCode = task.heldByTaskCode || (route?.heldByTaskId === holder ? route?.heldByTaskCode : null)
   const savedPoints = task.kind === 'FIELD' ? fieldTargets(task.verificationTargets) : undefined
   const defectIssues = crewProblem(error).issues.filter(issue => issue.defectId)
+  const policyLabel = task.revisionId && crewRevisionLabel(task.revisionId, task.policyRevisionNo)
   const routeStatus = holder === task.taskId ? 'Công việc này đang giữ tuyến' : holder ? 'Tuyến do công việc khác giữ'
     : task.routeReleased ? 'Đã nhả tuyến' : route?.locked ? 'Tuyến đang bận' : route ? 'Tuyến còn trống' : 'Chưa đọc được tình trạng tuyến'
   return <>
     <header className="page-head">
-      <h1>{task.taskCode && <><span className="mono">{task.taskCode}</span> – </>}{taskKinds[task.kind] ?? task.kind}</h1>
+      <h1>{task.title || [task.taskCode, taskKinds[task.kind] ?? task.kind].filter(Boolean).join(' – ')}</h1>
       <button type="button" className="rg-btn" onClick={onBack}>Danh sách công việc</button>
     </header>
     <div className="split crew-layout crew-task-detail">
       <section className="panel">
-        <div className="section-head"><h2>Thông tin công việc</h2></div>
+        <div className="section-head"><h2>{readOnly ? 'Thông tin nhiệm vụ' : 'Thông tin công việc'}</h2></div>
+        {previewEvidence && <div className="pad crew-task-preview">
+          <ResultPhotoGallery projectId={projectId}
+            groups={[{ label: 'Ảnh nhiệm vụ', photos: [{ photo: previewEvidence, label: 'Ảnh nhiệm vụ' }] }]} />
+        </div>}
         <dl className="crew-facts">
           <div><dt>Tuyến</dt><dd>{route ? routeName(route) : task.routeId}</dd></div>
-          <div><dt>Đội được giao</dt><dd>{task.crewId ?? 'Chưa giao'}</dd></div>
+          <div><dt>Đội được giao</dt><dd>{task.crewName || (task.crewId ? 'Chưa ghi nhận tên đội' : 'Chưa giao')}</dd></div>
           <div><dt>Hạn hoàn thành</dt><dd className="line">{crewTime(task.endsAt)} {task.overdue && <span className="pill bad">Trễ hạn</span>}</dd></div>
-          <div><dt>Chính sách ghim</dt><dd>{task.revisionId ? <CrewPolicyLink projectId={projectId} revisionId={task.revisionId}>{task.revisionId}</CrewPolicyLink> : 'Ghim khi giao'}</dd></div>
-          <div><dt>Hư hỏng</dt><dd>
+          <div><dt>Chính sách ghim</dt><dd>{task.revisionId && policyLabel ? (readOnly
+            ? <CrewPinnedPolicy projectId={projectId} revisionId={task.revisionId} scope={scope} label={task.policyRevisionNo == null ? undefined : policyLabel} />
+            : <CrewPolicyLink projectId={projectId} revisionId={task.revisionId}>{policyLabel}</CrewPolicyLink>)
+            : 'Ghim khi giao'}</dd></div>
+          {!readOnly && <div><dt>Hư hỏng</dt><dd>
             {task.defects.map(row => row.code || 'Hư hỏng').join(', ') || 'Chưa ghi nhận'}
             {!!defectIssues.length && <ul className="mt-2 space-y-1" role="alert">
               {defectIssues.map(({ defectId, field, reason }, index) => <li key={index}>
                 {(task.defects.find(row => row.defectId === defectId)?.code || 'Hư hỏng ' + defectId)} · {field} · {reason}
               </li>)}
             </ul>}
-          </dd></div>
+          </dd></div>}
           {savedPoints && <div><dt>Điểm xác minh đã lưu</dt><dd>
             {savedPoints.rows.length > 0 && <ul className="space-y-1 font-mono break-words">
               {savedPoints.rows.map((point, index) => <li key={index}>{point}</li>)}
@@ -250,26 +324,29 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack }: { projectI
             {task.state !== 'DRAFT' && <dl className="crew-dispatch-quota"><dt>Lượt chuyển đã dùng</dt><dd>{task.transferCount}/1</dd></dl>}
           </div>
           <div className="crew-dispatch-actions">
-            {holder && holder !== task.taskId && <Link className="rg-btn" to={crewTaskUrl(projectId, holder)}>
+            {!readOnly && !requiresNewDraft && <CrewAssignment projectId={projectId} scope={scope} detail={detail.data}
+              blocked={detail.isFetching || routes.isFetching || geometry.isFetching || !route || route.locked || !!holder || !geometry.data || geometry.data.routeId !== routeId || geometry.data.sourceCurrent === false || !!geometry.error || detail.isError}
+              onError={async failure => {
+                setError(failure)
+                if (['task_scope_changed', 'snapshot_outdated'].includes(crewProblem(failure).code ?? '')) setRequiresNewDraft(true)
+                await refresh()
+              }} onAssigned={() => { setError(null); onChanged?.(); void refresh() }} />}
+            {!readOnly && <CrewTaskChanges detail={detail.data} projectId={projectId} scope={scope} refresh={refresh} onChanged={onChanged} />}
+            {holder && holder !== task.taskId && <Link className="rg-btn" to={crewTaskUrl(projectId, holder, basePath)}>
               {holderCode ? <>Việc <span className="mono">{holderCode}</span> giữ tuyến</> : 'Xem công việc giữ tuyến'}
             </Link>}
-            <Link className="rg-btn" to={'/pm/fast-track?' + new URLSearchParams({ projectId, taskId, view: 'results' })}>Xem kết quả</Link>
+            {['SUBMITTED', 'COMPLETED', 'CLOSED'].includes(task.state) && <Link className="rg-btn"
+              to={basePath + '/fast-track?' + new URLSearchParams({ projectId, taskId, view: 'fast' })}>Xem kết quả sửa nhanh</Link>}
+            {task.packageId && basePath === '/pm' && <Link className="rg-btn"
+              to={'/pm/repair-batches?' + new URLSearchParams({ projectId, repairPackageId: task.packageId })}>Mở gói sửa chữa</Link>}
           </div>
-          <Link className="crew-dispatch-policy" to={crewPolicyUrl(projectId)} state={{ crewPolicyBack: pathname + search }}>
+          {basePath === '/pm' && <Link className="crew-dispatch-policy" to={crewPolicyUrl(projectId)} state={{ crewPolicyBack: pathname + search }}>
             <FileText aria-hidden="true" /><span>Chính sách hiện hành</span><ArrowRight aria-hidden="true" />
-          </Link>
+          </Link>}
         </section>
-      <CrewError error={error || detail.error || routes.error || geometry.error} projectId={projectId} retry={() => void refresh()} />
-      {task.actions.includes('ASSIGN') && geometry.data?.sourceCurrent === false && <p role="status">Cần cập nhật nguồn hình học trước khi giao.</p>}
-      {requiresNewDraft && <p role="alert">Phạm vi đã đổi. Kiểm tra kho lỗi và lập bản nháp mới.</p>}
-      {!requiresNewDraft && <CrewAssignment projectId={projectId} scope={scope} detail={detail.data}
-        blocked={!route || route.locked || !!holder || !geometry.data || geometry.data.routeId !== routeId || geometry.data.sourceCurrent === false || !!geometry.error || detail.isError}
-        onError={async failure => {
-          setError(failure)
-          if (['task_scope_changed', 'snapshot_outdated'].includes(crewProblem(failure).code ?? '')) setRequiresNewDraft(true)
-          await refresh()
-        }} onAssigned={() => { setError(null); void refresh() }} />}
-      <CrewTaskChanges detail={detail.data} projectId={projectId} scope={scope} refresh={refresh} />
+        <CrewError error={error || detail.error || routes.error || geometry.error} projectId={projectId} basePath={basePath} retry={() => void refresh()} />
+        {!readOnly && task.actions.includes('ASSIGN') && geometry.data?.sourceCurrent === false && <p role="status">Cần cập nhật nguồn hình học trước khi giao.</p>}
+        {requiresNewDraft && <p role="alert">Phạm vi đã đổi. Kiểm tra kho lỗi và lập bản nháp mới.</p>}
       </aside>
       <section className="panel">
         <div className="section-head"><h2>Lịch sử công việc</h2></div>
@@ -280,6 +357,16 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack }: { projectI
         </div>
       </section>
     </div>
-    {!!task.incidents?.length && <CrewIncidents incidents={task.incidents} projectId={projectId} taskId={taskId} scope={scope} refresh={refresh} />}
+    {readOnly && <section className="panel">
+      <div className="section-head"><h2>Lỗi trong nhiệm vụ</h2></div>
+      {task.defects.length ? <ul className="pad stack">
+        {task.defects.map(defect => <li key={defect.defectId} className="line">
+          <strong>{defect.code || 'Lỗi hiện trạng'}</strong>
+          {defect.point && <span className="muted">{defect.point.latitude}, {defect.point.longitude}</span>}
+        </li>)}
+      </ul> : <p className="pad">Chưa ghi nhận lỗi.</p>}
+    </section>}
+    {readOnly && <SupervisorTaskResults key={JSON.stringify([scope, projectId, taskId])} {...{ projectId, taskId, scope }} />}
+    {!!task.incidents?.length && !readOnly && <CrewIncidents incidents={task.incidents} projectId={projectId} taskId={taskId} scope={scope} refresh={refresh} />}
   </>
 }

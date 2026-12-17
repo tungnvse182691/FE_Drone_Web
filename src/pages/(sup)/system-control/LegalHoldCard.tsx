@@ -1,3 +1,4 @@
+import { Pill } from '../../../components/ui/PanelKit'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { warrantyStatus } from './warrantyStatus'
 import React from 'react'
@@ -48,12 +49,12 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                     </div>
                   </div>
                   <div className="office-support-actions">
-                    <p className={project.is_legal_hold ? 'text-xs font-semibold text-[var(--danger)]' : 'text-xs text-[var(--text-secondary)]'}>
+                    <Pill tone={project.is_legal_hold ? 'bad' : project.hold_read_error ? 'warn' : 'neutral'}>
                       {status}
                       {project.is_legal_hold && project.hold_read_error && ' · Có lệnh chưa đọc được'}
-                    </p>
+                    </Pill>
                     {onViewProjectDetail && (
-                      <ArcButton type="button" size="sm" variant="secondary" onClick={() => onViewProjectDetail(project)}>
+                      <ArcButton type="button" size="sm" variant="secondary" aria-haspopup="dialog" onClick={() => onViewProjectDetail(project)}>
                         Xem hồ sơ
                       </ArcButton>
                     )}
@@ -61,12 +62,12 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                       <>
                         <ArcButton
                           type="button" size="sm" variant="secondary"
-                          onClick={() => onOpenLegalHoldModal ? onOpenLegalHoldModal(project) : handleToggleLegalHold(project.project_id)}
+                          aria-haspopup="dialog" onClick={() => onOpenLegalHoldModal ? onOpenLegalHoldModal(project) : handleToggleLegalHold(project.project_id)}
                         >
                           {pending ? 'Đối chiếu yêu cầu' : project.is_legal_hold ? 'Giải tỏa lệnh' : 'Thiết lập phong tỏa'}
                         </ArcButton>
                         {project.is_legal_hold && !pending && onOpenLegalHoldModal && (
-                          <ArcButton type="button" size="sm" variant="secondary" onClick={() => onOpenLegalHoldModal(project, true)}>
+                          <ArcButton type="button" size="sm" variant="secondary" aria-haspopup="dialog" onClick={() => onOpenLegalHoldModal(project, true)}>
                             Thêm lệnh
                           </ArcButton>
                         )}

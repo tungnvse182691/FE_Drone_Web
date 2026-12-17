@@ -6,7 +6,6 @@ import { RoleCode } from '../../types/enums'
 import { authService } from '../../api/services/authService'
 import { webLoginErrorMessage, webSessionErrorMessage } from '../../api/auth'
 import { normalizeAppError } from '../../utils/errorNormalizer'
-import { prefetchRouteIntent } from '../../utils/routePrefetch'
 import { LoginViewMode } from './login/types'
 import { LoginForm } from './login/LoginForm'
 import { LoginHeader, LoginFooter } from './login/LoginHeader'
@@ -79,7 +78,9 @@ export const Login: React.FC = () => {
         setViewMode('force')
       } else {
         const dest = res.user.role === RoleCode.SUPERVISOR ? '/sup/dashboard' : '/pm/dashboard'
-        prefetchRouteIntent(dest, queryClient)
+        void import('../../utils/routePrefetch')
+          .then(({ prefetchRouteIntent }) => prefetchRouteIntent(dest, queryClient))
+          .catch(() => {})
         navigate(dest)
       }
     } catch (err: any) {

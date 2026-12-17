@@ -1,11 +1,8 @@
 import React, { useId } from 'react'
-import { Link } from 'react-router-dom'
-import { Building2, Lock, Send, Trash2, Upload, Verified, AlertCircle, Map } from 'lucide-react'
+import { Lock, Send, Trash2, Upload, Verified, AlertCircle } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { HoldToConfirm } from '@/components/arc/hold-to-confirm/hold-to-confirm'
-import { RgSelect } from '../../../components/ui/FormControls'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
-import { AssignedProjectOption } from './types'
 
 const controlSize =
   'inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
@@ -23,17 +20,13 @@ export interface AlignmentHeaderProps {
   commandBusy?: boolean
   saveDisabledReason?: string
   confirmDisabledReason?: string
-  mapHref?: string
   alignmentStatus: 'DRAFT' | 'PENDING_APPROVAL' | 'SUBMITTED' | 'REJECTED' | 'CONFIRMED'
-  selectedProjectId: string
-  assignedProjects: AssignedProjectOption[]
   importedLengthKm: number
   branchesTotalLengthKm?: number
   totalProjectLengthKm?: number
   branchesCount?: number
   currentCoords?: [number, number][]
   isSupervisor: boolean
-  onSwitchProject: (id: string) => void
   onOpenImportModal: () => void
   onClearMainline?: () => void
   onSubmitAlignment: () => void
@@ -41,7 +34,6 @@ export interface AlignmentHeaderProps {
 }
 
 export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
-  mapHref,
   alignmentActions,
   segmentActions,
   recoveryActions,
@@ -52,15 +44,12 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   saveDisabledReason = '',
   confirmDisabledReason = 'Chưa đọc điều kiện xác nhận.',
   alignmentStatus,
-  selectedProjectId,
-  assignedProjects,
   importedLengthKm,
   branchesTotalLengthKm = 0,
   totalProjectLengthKm,
   branchesCount = 0,
   currentCoords = [],
   isSupervisor,
-  onSwitchProject,
   onOpenImportModal,
   onClearMainline,
   onSubmitAlignment,
@@ -83,13 +72,10 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   )]
 
   return (
-    <section className="rg-holo-surface px-4 py-3 flex flex-col gap-2">
-      {/* Row 1: Title + Status Badge + Project Selector + Length KPIs + Compact Notices */}
+    <section className="rg-geo-panel grid gap-3" aria-labelledby="alignment-dossier-title">
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold font-display text-[var(--foreground)] tracking-tight">
-            Tim tuyến &amp; phân đoạn
-          </h1>
+          <h2 id="alignment-dossier-title" className="text-base font-bold">Hồ sơ tim tuyến</h2>
 
           {!serverDraftStatus &&
           alignmentStatus !== 'CONFIRMED' &&
@@ -133,25 +119,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          {mapHref && <Link className="rg-btn" to={mapHref}><Map size={16} aria-hidden="true" /> Bản đồ</Link>}
-          <div className="flex items-center gap-2 min-w-0 w-full sm:w-[270px] lg:w-[310px]" data-testid="alignment-project-selector">
-            <Building2 className="w-4 h-4 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-            <div className="flex-1 min-w-0">
-              <RgSelect
-                hideLabel
-                label="Chọn dự án phụ trách"
-                placeholder="Đang tải dự án..."
-                value={selectedProjectId}
-                disabled={assignedProjects.length === 0}
-                onValueChange={onSwitchProject}
-                options={assignedProjects.map((p) => ({
-                  value: p.id,
-                  label: p.name?.trim() ? p.name : 'Chưa có thông tin tên',
-                }))}
-              />
-            </div>
-          </div>
-
           {displayTotalKm > 0 ? (
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-xs font-mono font-bold text-[var(--accent-ink)] bg-[var(--accent-subtle)] border border-[var(--accent-border)] px-2.5 py-1 rounded-lg">
@@ -172,7 +139,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         </div>
       </div>
 
-      {/* Row 2: Unified Single Command Bar (Route select + Workflows + Segment Actions + Recovery) */}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2">
         <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
             {!isSupervisor && ['DRAFT', 'REJECTED'].includes(alignmentStatus) && (
@@ -264,7 +230,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         </div>
       </div>
 
-      {/* Collapsible single-line notice summary so alerts never push the map below the fold */}
       {uniqueNotices.length > 0 && (
         <details className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs">
           <summary

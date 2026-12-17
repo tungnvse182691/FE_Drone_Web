@@ -1,23 +1,22 @@
-﻿# Dựng và kiểm giao diện PM, Giám sát theo HTML B
+﻿# PM và Giám sát · dựng theo HTML đóng băng
 
-## Phạm vi
+## Nguồn chuẩn
 
-Bản chuẩn là B-Unslop.html do [builder B](../pm-unslop/build.cjs) tạo. Giữ bản đã duyệt cùng ảnh đối chiếu ngoài repo. Không cập nhật cả chuẩn và ứng viên chỉ để làm kiểm thử đạt. Khung [shell.html](shell.html) và [Tổng quan](overview.js) được dựng lại. CSS, thương hiệu, MapLibre, dữ liệu mẫu, tương tác và các màn khác dùng lại từ [preview](../pm-task-1/preview.css) và [biến thể B](../pm-unslop/office.js). Bản HTML này không kiểm chứng API.
+- `G:/My Drive/ChatGPTRP/Web/Nhiem vu 29 - SUP theo PM/PM.html`
+- `G:/My Drive/ChatGPTRP/Web/Nhiem vu 29 - SUP theo PM/SUP.html`
 
-## Dựng cục bộ
+Không dùng SUP pending cũ. Handoff mới nhất trong `G:/My Drive/ChatGPTRP/News/Web/` gồm Supervisor screenflow `1da39eb9` và PM13 `bebb11ce`. HTML quyết định bố cục/tương tác, handoff quyết định API/quyền/flow. Route/menu phải đối chiếu mã hiện tại.
 
-Chạy tại thư mục gốc FE, cần Node, Chrome và Playwright trong đường dẫn module. Dùng thư mục đầu ra riêng.
+## Quy tắc
 
-~~~powershell
-$ref = "$env:TEMP/pm-reference"
-$out = "$env:TEMP/pm-comparison"
-node docs/design/pm-unslop/build.cjs $ref
-node docs/design/pm-rebuild/build.cjs $out
-node docs/design/pm-rebuild/build.cjs $out --portable
-Copy-Item "$ref/B-Unslop.html" $out
-Copy-Item docs/design/pm-rebuild/compare.html "$out/So-sanh.html"
-~~~
+PM và SUP dùng shell chung, SUP giữ behavior riêng. MapLibre dùng version package thực tế và chiều rộng biến thiên. 1–2 filter inline, nhiều hơn popup/sheet. Sort chỉ trong scope. Preview, timeline, calendar, map fallback, loading/error/empty, sáng/tối, responsive và keyboard Back/Escape là tiêu chí.
 
-## Tích hợp
+## Kiểm tra
 
-Dùng [skill HTML](../../../skills/roadguard-web/SKILL.md) và [kịch bản trên API thật](QA-LIVE-PM-SUP.md).
+Ma trận màn/API và Q01–Q16 nằm trong [HTML-FIRST-UI-WORKFLOW](../../ai-handover/HTML-FIRST-UI-WORKFLOW.md). Chạy checker offline:
+
+```powershell
+node docs/design/pm-rebuild/check-source-reference.mjs
+```
+
+Checker đọc HTML, `navigationCore.ts` và `App.tsx`, không mock, không server, không live write. Kết quả cấu trúc không thay thế preview hoặc API/deployment.

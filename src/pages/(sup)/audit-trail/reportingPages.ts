@@ -39,13 +39,21 @@ export function timelineEventKey(row: TimelineItem) {
   return JSON.stringify([row.source.type, row.eventId])
 }
 
+export function timelineActorName(row: TimelineItem) {
+  if (row.actorKind === 'SYSTEM') return 'Hệ thống'
+  if (row.actorUnavailableReason === 'ACCOUNT_UNAVAILABLE') return 'Không xác định được tài khoản người thực hiện'
+  if (row.actorUnavailableReason === 'ACTOR_NOT_RECORDED') return 'Chưa ghi nhận người thực hiện'
+  if (row.actorKind === 'UNKNOWN') return 'Chưa xác định người thực hiện'
+  return row.actorDisplay?.trim() || 'Chưa có tên người thực hiện'
+}
+
 export function collectTimeline(data: InfiniteData<ReportingTimelinePageDto>) {
   return collectReportingPages(data, (row): TimelineItem => {
-    const { eventId, occurredAt, actorDisplay, action, summary, source, ...actor } = row
+    const { eventId, occurredAt, actorDisplay, action, summary, source, ...fields } = row
     if (!eventId || !occurredAt || !action || !source?.type || !source.id || !source.version) {
       throw new Error('Sự kiện thiếu mã, thời gian, hành động hoặc tham chiếu nguồn.')
     }
-    return { ...actor, eventId, occurredAt, actorDisplay: actorDisplay ?? null, action, summary: summary ?? '',
+    return { ...fields, eventId, occurredAt, actorDisplay: actorDisplay ?? null, action, summary: summary ?? '',
       source: { type: source.type, id: source.id, version: source.version } }
   }, timelineEventKey)
 }

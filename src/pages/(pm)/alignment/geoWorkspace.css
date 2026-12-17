@@ -241,3 +241,25 @@
 .rg-geo-import .rg-geo-expanded-map {
   height: clamp(300px, 53vh, 510px);
 }
+
+.rg-geo-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.rg-geo-filters label:has(input[type="search"]) {
+  flex: 1 1 100%;
+}
+
+.rg-geo-filters :is(input, select) {
+  max-width: 100%;
+}
+
+.rg-geo-list-heading {
+  padding-inline: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 650;
+}

@@ -1,25 +1,32 @@
+import '../field-tasks/crewScreens.css'
+import { ChevronLeft, ChevronRight, Images } from 'lucide-react'
 import { Dialog, DialogContent, DialogTrigger } from '../../../components/arc/dialog/dialog'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { selectPm12Session } from '../../../api/pm12'
+import { useAuthStore } from '../../../store/authStore'
 import { crewProblem, crewTaskService, resultETag, type CrewIncident, type CrewResultPhoto } from '../../../api/services/crewTaskService'
 import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { CrewError, crewInput, crewPanel, crewTime, useCrewCommand } from '../field-tasks/crewWorkflow'
 
+type LoadPhoto = typeof crewTaskService.resultPhoto
+
 type PhotoLoad = { attempt: number; blob?: Blob; error?: unknown }
 
-function useResultPhoto(projectId: string, { fileId, sourceId }: CrewResultPhoto, thumbnail: boolean, enabled: boolean) {
+function useResultPhoto(projectId: string, { fileId, sourceId }: CrewResultPhoto, thumbnail: boolean, enabled: boolean, loadPhoto: LoadPhoto) {
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState<PhotoLoad>()
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
-    void crewTaskService.resultPhoto(projectId, { fileId, sourceId }, thumbnail, controller.signal)
+    void loadPhoto(projectId, { fileId, sourceId }, thumbnail, controller.signal)
       .then(blob => { if (!controller.signal.aborted) setLoaded({ attempt, blob }) })
       .catch(error => { if (!controller.signal.aborted) setLoaded({ attempt, error }) })
     return () => {
       controller.abort()
       setLoaded(undefined)
     }
-  }, [attempt, enabled, fileId, projectId, sourceId, thumbnail])
+  }, [attempt, enabled, fileId, loadPhoto, projectId, sourceId, thumbnail])
   const current = enabled && loaded?.attempt === attempt ? loaded : undefined
   return {
     blob: current?.blob, error: current?.error,
@@ -28,15 +35,20 @@ function useResultPhoto(projectId: string, { fileId, sourceId }: CrewResultPhoto
   }
 }
 
-export function ResultSourcePhoto({ projectId, photo, label, preview = false }: {
-  projectId: string; photo: CrewResultPhoto; label: string; preview?: boolean
+interface GalleryPhoto { photo: CrewResultPhoto; label: string }
+interface PhotoGroup { label: string; photos: GalleryPhoto[] }
+
+function isPhotoDenied(error: unknown) {
+  return [401, 403, 404, 410].includes(crewProblem(error).status ?? 0)
+}
+
+function ResultThumbnail({ projectId, entry, loadPhoto, onOpen, onDenied }: {
+  projectId: string; entry: GalleryPhoto; loadPhoto: LoadPhoto; onOpen: (button: HTMLButtonElement) => void; onDenied: () => void
 }) {
   const anchor = useRef<HTMLElement>(null)
   const [visible, setVisible] = useState(false)
-  const [open, setOpen] = useState(false)
-
   useEffect(() => {
-    if (!preview || !anchor.current || visible) return
+    if (!anchor.current || visible) return
     if (typeof IntersectionObserver === 'undefined') {
       setVisible(true)
       return
@@ -46,36 +58,109 @@ export function ResultSourcePhoto({ projectId, photo, label, preview = false }: 
     })
     observer.observe(anchor.current)
     return () => observer.disconnect()
-  }, [preview, visible])
-
-  const thumbnail = useResultPhoto(projectId, photo, true, preview && visible)
-  const original = useResultPhoto(projectId, photo, false, open)
-  const denied = [thumbnail.error, original.error].some(error =>
-    [401, 403, 404, 410].includes(crewProblem(error).status ?? 0))
-  const thumbnailUrl = useBlobUrl(denied ? undefined : thumbnail.blob)
-  const originalUrl = useBlobUrl(denied ? undefined : original.blob)
+  }, [visible])
+  const thumbnail = useResultPhoto(projectId, entry.photo, true, visible, loadPhoto)
+  const denied = isPhotoDenied(thumbnail.error)
+  useEffect(() => { if (denied) onDenied() }, [denied, onDenied])
+  const url = useBlobUrl(denied ? undefined : thumbnail.blob)
   if (denied) return null
-
-  return <figure ref={anchor} className="crew-result-evidence" aria-label={label}>
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <button type="button" className={preview ? 'crew-photo-trigger crew-result-preview' : 'rg-btn'} aria-label={'Mở ảnh gốc · ' + label}>
-          {thumbnailUrl ? <img src={thumbnailUrl} alt="" onError={thumbnail.imageError} />
-            : <span>{preview ? label : 'Mở ảnh · ' + label}</span>}
-        </button>
-      </DialogTrigger>
-      {thumbnailUrl && <figcaption className="muted">{label}</figcaption>}
-      {thumbnail.error != null && <div role="status">
-        <p>{crewProblem(thumbnail.error).message}</p>
-        <button type="button" className="rg-btn" onClick={thumbnail.retry}>Thử lại ảnh thu nhỏ</button>
-      </div>}
-      <DialogContent title={label} description="Ảnh hiện trường">
-        {original.error != null ? <CrewError error={original.error} retry={original.retry} /> : originalUrl
-          ? <img className="mx-auto max-h-[65vh] max-w-full rounded-lg object-contain" src={originalUrl} alt={label} onError={original.imageError} />
-          : <p role="status">Đang tải ảnh…</p>}
-      </DialogContent>
-    </Dialog>
+  return <figure className="crew-result-evidence" ref={anchor}>
+    <figcaption className="crew-label">{entry.label}</figcaption>
+    <button type="button" className="crew-photo-trigger crew-result-preview" aria-label={'Mở ảnh gốc · ' + entry.label}
+      aria-haspopup="dialog" onClick={event => onOpen(event.currentTarget)}>
+      {url ? <img alt="" src={url} onError={thumbnail.imageError} /> : <span>{thumbnail.error ? 'Chưa có ảnh thu nhỏ' : 'Mở ảnh'}</span>}
+    </button>
+    {thumbnail.error != null && <div role="status">
+      <p>{crewProblem(thumbnail.error).message}</p>
+      <button type="button" className="rg-btn" onClick={thumbnail.retry}>Thử lại ảnh thu nhỏ</button>
+    </div>}
   </figure>
+}
+
+function ResultOriginal({ projectId, entry, loadPhoto, onDenied }: { projectId: string; entry: GalleryPhoto; loadPhoto: LoadPhoto; onDenied: () => void }) {
+  const image = useResultPhoto(projectId, entry.photo, false, true, loadPhoto)
+  const denied = isPhotoDenied(image.error)
+  useEffect(() => { if (denied) onDenied() }, [denied, onDenied])
+  const url = useBlobUrl(denied ? undefined : image.blob)
+  return image.error != null ? <CrewError error={image.error} retry={denied ? undefined : image.retry} />
+    : url ? <img className="mx-auto max-h-[60vh] max-w-full rounded-lg object-contain" alt={entry.label} src={url} onError={image.imageError} />
+      : <p role="status">Đang tải ảnh…</p>
+}
+
+const photoKey = ({ photo }: GalleryPhoto) => photo.fileId + ':' + photo.sourceId
+
+export function ResultPhotoGallery({
+  projectId, groups, showAll = false, loadPhoto = crewTaskService.resultPhoto,
+}: { projectId: string; groups: PhotoGroup[]; showAll?: boolean; loadPhoto?: LoadPhoto }) {
+  const session = useAuthStore(useShallow(selectPm12Session))
+  const scopedLoad = useCallback<LoadPhoto>(async (id, photo, thumbnail, signal) => {
+    const ensureCurrent = () => {
+      const current = selectPm12Session(useAuthStore.getState())
+      if (!session || !current || !current.every((value, index) => value === session[index])) {
+        throw new Error('Phiên làm việc đã thay đổi.')
+      }
+    }
+    ensureCurrent()
+    const blob = await loadPhoto(id, photo, thumbnail, signal)
+    ensureCurrent()
+    return blob
+  }, [loadPhoto, session])
+  if (!session || (session[2] !== 'PROJECT_MANAGER' && session[2] !== 'SUPERVISOR')) return null
+  return <ScopedPhotoGallery key={JSON.stringify([session, projectId])} {...{ projectId, groups, showAll }} loadPhoto={scopedLoad} />
+}
+
+function ScopedPhotoGallery({ projectId, groups, showAll, loadPhoto }: {
+  projectId: string; groups: PhotoGroup[]; showAll: boolean; loadPhoto: LoadPhoto
+}) {
+  const [denied, setDenied] = useState<Set<string>>(() => new Set())
+  const [selected, setSelected] = useState<GalleryPhoto>()
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const galleryButton = useRef<HTMLButtonElement>(null)
+  const photos = groups.flatMap(group => group.photos).filter(entry => !denied.has(photoKey(entry)))
+  const index = selected ? photos.findIndex(entry => photoKey(entry) === photoKey(selected)) : -1
+  const hide = (entry: GalleryPhoto) => setDenied(current => {
+    const key = photoKey(entry)
+    return current.has(key) ? current : new Set([...current, key])
+  })
+  const open = (entry: GalleryPhoto, button: HTMLButtonElement) => {
+    trigger.current = button
+    setSelected(entry)
+  }
+  if (!photos.length && !selected) return null
+  return <Dialog open={!!selected} onOpenChange={value => { if (!value) setSelected(undefined) }}>
+    <div className="crew-card-photos">
+      {groups.map(({ label, photos: group }) => {
+        const previews = showAll ? group : group.slice(0, 1)
+        return previews.filter(entry => !denied.has(photoKey(entry))).map(entry =>
+          <ResultThumbnail key={label + ':' + photoKey(entry)} projectId={projectId} entry={entry} loadPhoto={loadPhoto}
+            onOpen={button => open(entry, button)} onDenied={() => hide(entry)} />)
+      })}
+    </div>
+    {photos.length > 1 && !showAll && <button ref={galleryButton} type="button" className="crew-result-action" aria-haspopup="dialog"
+      onClick={event => open(photos[0], event.currentTarget)}>
+      <Images aria-hidden="true" /> Xem {photos.length} ảnh
+    </button>}
+    <DialogContent title="Ảnh hiện trường" description={selected?.label} className="crew-dialog"
+      onCloseAutoFocus={event => {
+        event.preventDefault()
+        if (trigger.current?.isConnected) trigger.current.focus()
+        else galleryButton.current?.focus()
+      }}>
+      <div className="pm-crew stack">
+        {selected && <ResultOriginal key={photoKey(selected)} projectId={projectId} entry={selected} loadPhoto={loadPhoto}
+          onDenied={() => hide(selected)} />}
+        {(photos.length > 1 || (index < 0 && photos.length > 0)) && <nav className="between" aria-label="Chuyển ảnh">
+          <button type="button" className="rg-btn" disabled={index <= 0} onClick={() => setSelected(photos[index - 1])}>
+            <ChevronLeft aria-hidden="true" /> Ảnh trước
+          </button>
+          <span className="crew-label" aria-live="polite">{index >= 0 ? (index + 1) + ' / ' + photos.length : 'Ảnh không khả dụng'}</span>
+          <button type="button" className="rg-btn" disabled={index >= photos.length - 1} onClick={() => setSelected(photos[index + 1])}>
+            Ảnh tiếp <ChevronRight aria-hidden="true" />
+          </button>
+        </nav>}
+      </div>
+    </DialogContent>
+  </Dialog>
 }
 
 export function CrewEvidence({ projectId, taskId, fileId, label, preview = false }: {

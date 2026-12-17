@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
+import { ResearchValidation } from '../ResearchValidation'
+import { ReportNavigation, reportScopeSearch } from '../risk-analytics/ReportScope'
+import { Dialog, DialogContent, DialogTrigger } from '@/components/arc/dialog/dialog'
 import '../risk-analytics/officeReporting.css'
 import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { researchSourceService } from '../../../api/services/researchSourceService'
@@ -67,7 +70,7 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
 
   return <div className="office-research-evidence" data-has-evidence={!!facts}>
     <section className="office-reporting-panel min-w-0">
-      <header className="office-reporting-section-head"><h2>Nguồn phát hiện AI</h2></header>
+      <header className="office-reporting-section-head"><h2>Mẫu thực nghiệm</h2></header>
       <div className="space-y-4 p-4">
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           <Field label="Bộ dữ liệu khảo sát" span="min-w-0">
@@ -99,7 +102,10 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
               ]}
             />
           </Field>}
-          {!!detections.data?.rows.length && <Field label="Phát hiện AI" span="min-w-0">
+          {!!detections.data?.rows.length && <Dialog>
+            <DialogTrigger asChild><button type="button" className="rg-btn justify-self-start">Chọn phát hiện AI</button></DialogTrigger>
+            <DialogContent title="Phát hiện AI">
+              <Field label="Phát hiện AI" span="min-w-0">
             <RgSelect
               hideLabel
               label="Phát hiện AI"
@@ -114,7 +120,9 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
                 })),
               ]}
             />
-          </Field>}
+              </Field>
+            </DialogContent>
+          </Dialog>}
         </div>
         {job.isSuccess && <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
           <Pill>{jobState(job.data.status)}</Pill>
@@ -133,7 +141,7 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
       </div>
     </section>
     {facts && <section className="office-reporting-panel min-w-0">
-      <header className="office-reporting-section-head"><h2>Khung hình và thông tin phát hiện</h2></header>
+      <header className="office-reporting-section-head"><h2>Khung hình và kết quả phát hiện</h2></header>
       <div className="grid min-w-0 gap-4 p-4">
         {facts.frameFileId ? <CandidateFrame key={facts.frameFileId} fileId={facts.frameFileId} /> : <Empty>Phát hiện chưa có khung hình.</Empty>}
         <KV items={[
@@ -151,6 +159,11 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
 }
 
 export function ResearchWorkspace() {
+  const supervisor = useAuthStore(state => state.user?.role === RoleCode.SUPERVISOR)
+  return supervisor ? <ResearchValidation /> : <ResearchSourceWorkspace />
+}
+
+function ResearchSourceWorkspace() {
   const role = useAuthStore(s => s.user?.role)
   const userId = useAuthStore(s => s.user?.id)
   const epoch = useAuthStore(s => s.authEpoch)
@@ -163,6 +176,7 @@ export function ResearchWorkspace() {
       const next = new URLSearchParams(current)
       if (value) next.set('projectId', value)
       else next.delete('projectId')
+      for (const key of ['routeVersionId', 'segmentSetId', 'segmentIds']) next.delete(key)
       return next
     })
   }
@@ -186,7 +200,7 @@ export function ResearchWorkspace() {
         {project && <p>{project.name}</p>}
       </div>
       {allowed && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-        {projectId && <Link className="rg-btn" to={(isPM ? '/pm' : '/sup') + '/rpt-09?' + new URLSearchParams({ projectId })}>
+        {projectId && <Link className="rg-btn" to={(isPM ? '/pm' : '/sup') + '/rpt-09?' + reportScopeSearch(params, projectId)}>
           Đối soát số đo <ArrowUpRight size={16} aria-hidden="true" />
         </Link>}
         <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
@@ -216,6 +230,7 @@ export function ResearchWorkspace() {
     {allowed && projectId && <>
       <ProjectResearch key={`${epoch}:${userId}:${role}:${projectId}`} projectId={projectId} isPM={isPM} epoch={epoch} />
       <AiRunDetailPanel key={`${epoch}:${userId}:${role}:${projectId}`} projectId={projectId} />
+      <ReportNavigation projectId={projectId} isPM={isPM} />
     </>}
   </div>
 }

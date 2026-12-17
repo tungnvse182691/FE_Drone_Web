@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from '../../../components/arc/dialog/dialog'
 import { pm12QueryOptions, selectPm12Session, type RoutingOperationsItem, type VerificationOperationsItem } from '../../../api/pm12'
 import { caseProblem, caseProblemCode, isCaseId } from '../../../api/services/verificationCaseService'
 import { readOfficeProjectIds } from '../../../components/layout/officeProjectScope'
@@ -10,7 +11,10 @@ import { RgInput, RgSelect } from '../../../components/ui/FormControls'
 import { createPmCursor, PmCursorPagination, PmListToolbar, resetPmCursor } from '../../../components/ui/PmListControls'
 import { RoleCode } from '../../../types/enums'
 import { useAuthStore } from '../../../store/authStore'
-import { RoutingCaseDetail, VerificationCaseDetail, CaseLocation } from './OperationsCaseDetail'
+import { RoutingCaseDetail, VerificationCaseDetail } from './OperationsCaseDetail'
+import { CaseReportProgressPanel } from './CaseReportProgressPanel'
+import { ReporterPhoto } from './ReporterPhoto'
+import { inboxSortOptions } from './caseSortOptions'
 import './caseWorkspace.css'
 
 const PAGE_SIZE = 20
@@ -24,12 +28,16 @@ const historyOptions = [
   { value: 'ALL', label: 'Hiện hành và lịch sử' } as const,
 ]
 
+const readinessOptions = [
+  { value: '', label: 'Tất cả điểm' }, { value: 'false', label: 'Chờ xác minh' }, { value: 'true', label: 'Sẵn sàng' },
+]
+
 type Row = RoutingOperationsItem & VerificationOperationsItem
 const caseStatus: Record<string, string> = {
   OPEN: 'Đang mở', AWAITING_EVIDENCE: 'Chờ bổ sung', CONCLUDED: 'Đã kết luận',
   LINKED: 'Đã gộp', AWAITING_ROUTING: 'Chờ định tuyến',
 }
-const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
 function queueDate(value?: string) {
   const date = value ? Date.parse(value) : NaN
   return Number.isFinite(date) ? dateFormat.format(date) : '—'
@@ -44,15 +52,46 @@ function Code({ value, title }: { value?: string | null; title: string }) {
   return <span className="block break-all font-mono text-xs">{value?.trim() ? `${title} ${value}` : title}</span>
 }
 
-function PointProgress({ points }: { points: Row[] }) {
-  const ready = points.filter(point => point.ready).length
-  return <div className="case-point-progress">
-    <strong>{ready} / {points.length}</strong>
-    <small>điểm trên trang sẵn sàng</small>
-    <span className="case-point-meter" aria-hidden="true">
-      {points.map(point => <i key={`${point.reportId}:${point.pointId}`} data-ready={point.ready || undefined} />)}
-    </span>
-  </div>
+const advancedFields = ['routeFilter', 'from', 'to', 'history', 'status'] as const
+type AdvancedFilters = Partial<Record<(typeof advancedFields)[number], string>>
+
+function VerificationFilters({ params, apply }: { params: URLSearchParams; apply: (filters: AdvancedFilters) => void }) {
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState<AdvancedFilters>({})
+  const count = advancedFields.filter(name => params.get(name)).length
+  const edit = (name: keyof AdvancedFilters, value: string) => setDraft(current => ({ ...current, [name]: value }))
+  return <Dialog open={open} onOpenChange={next => {
+    if (next) setDraft(Object.fromEntries(advancedFields.map(name => [name, params.get(name) ?? ''])))
+    setOpen(next)
+  }}>
+    <DialogTrigger asChild><button className="rg-btn" type="button">Bộ lọc{count ? ` (${count})` : ''}</button></DialogTrigger>
+    <DialogContent title="Lọc hàng chờ xác minh">
+      <form className="space-y-3" onSubmit={event => {
+        event.preventDefault()
+        apply(draft)
+        setOpen(false)
+      }}>
+        <label className="grid gap-1 text-sm">Mã tuyến (UUID)
+          <RgInput value={draft.routeFilter ?? ''} maxLength={36} onChange={event => edit('routeFilter', event.target.value)} />
+        </label>
+        <label className="grid gap-1 text-sm">Từ ngày
+          <RgInput type="date" value={draft.from ?? ''} onChange={event => edit('from', event.target.value)} />
+        </label>
+        <label className="grid gap-1 text-sm">Trước ngày
+          <RgInput type="date" value={draft.to ?? ''} onChange={event => edit('to', event.target.value)} />
+        </label>
+        <RgSelect label="Phạm vi bản ghi" value={draft.history || 'ACTIVE'} options={historyOptions}
+          onValueChange={value => edit('history', value === 'ACTIVE' ? '' : value)} />
+        <RgSelect label="Trạng thái hồ sơ" value={draft.status || 'ALL'} options={statusOptions}
+          onValueChange={value => edit('status', value === 'ALL' ? '' : value)} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <button className="rg-btn" type="button" onClick={() => setDraft({})}>Xóa bộ lọc</button>
+          <DialogClose asChild><button className="rg-btn" type="button">Hủy</button></DialogClose>
+          <button className="rg-btn rg-btn-primary" type="submit">Áp dụng</button>
+        </div>
+      </form>
+    </DialogContent>
+  </Dialog>
 }
 
 export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: ReactNode }) {
@@ -60,24 +99,34 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
   const supervisor = session?.[2] === RoleCode.SUPERVISOR
   const pm = session?.[2] === RoleCode.PROJECT_MANAGER
   const location = useLocation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const [notice, setNotice] = useState('')
-  const projectId = readOfficeProjectIds(location.pathname, location.search)[0]?.toLowerCase() ?? ''
+  const projectIds = readOfficeProjectIds(location.pathname, location.search)
+  const projectId = pm && projectIds.length === 1 ? projectIds[0].toLowerCase() : ''
   const caseId = params.get('caseId')
   const reportId = params.get('reportId')
   const pointId = params.get('pointId')
   const listHeading = useRef<HTMLHeadingElement>(null)
   const listScroll = useRef(0)
+  const openedLink = useRef('')
+  const listSection = useRef<HTMLElement>(null)
   const previousCase = useRef(caseId)
   useLayoutEffect(() => {
     if (!caseId && previousCase.current) {
-      listHeading.current?.focus({ preventScroll: true })
+      const link = Array.from(listSection.current?.querySelectorAll<HTMLAnchorElement>('a') ?? [])
+        .find(item => item.getAttribute('href') === openedLink.current)
+      const focusTarget = link && link.getClientRects().length ? link : listHeading.current
+      focusTarget?.focus({ preventScroll: true })
       window.scrollTo(0, listScroll.current)
     }
     previousCase.current = caseId
   }, [caseId])
   const history = historyOptions.find(option => option.value === params.get('history'))?.value ?? 'ACTIVE'
+  const readyFilter = readinessOptions.find(option => option.value === params.get('ready'))?.value ?? ''
+  const ready = readyFilter === '' ? undefined : readyFilter === 'true'
+  const sort = inboxSortOptions.find(option => option.value === params.get('sort'))?.value ?? 'queuedAtAsc'
   const status = statusOptions.find(option => option.value === params.get('status'))?.value ?? 'ALL'
   const route = params.get('routeFilter')
   const routeId = isCaseId(route) ? route : undefined
@@ -92,46 +141,50 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
   }, [search])
   const waitingSearch = serverSearch !== search.trim()
   const operation = supervisor ? 'searchRoutingInbox' : 'searchProjectVerificationInbox'
-  const key = JSON.stringify([session, operation, projectId, serverSearch, history, status, routeId, from, to])
+  const routingFilters = { search: serverSearch, limit: PAGE_SIZE, sort }
+  const verificationFilters = {
+    ...routingFilters, projectId, history, ready, status: status === 'ALL' ? undefined : status, routeId, from, to,
+  }
+  const key = JSON.stringify([session, operation, supervisor ? routingFilters : verificationFilters, search.trim()])
   const [cursorState, setCursor] = useState(() => createPmCursor(key))
   const cursor = resetPmCursor(cursorState, key)
+  useEffect(() => setCursor(current => resetPmCursor(current, key)), [key])
   const routing = useQuery({
     ...pm12QueryOptions(supervisor && !waitingSearch ? session : null, 'searchRoutingInbox', {
-      search: serverSearch, limit: PAGE_SIZE, cursor: cursor.cursor,
-    }),
+      ...routingFilters, cursor: cursor.cursor,
+    }), staleTime: 0, refetchOnWindowFocus: true,
   })
   const verification = useQuery({
     ...pm12QueryOptions(pm && !invalidCriteria && !waitingSearch ? session : null, 'searchProjectVerificationInbox', {
-      projectId, search: serverSearch, history, status: status === 'ALL' ? undefined : status,
-      routeId, from, to, limit: PAGE_SIZE, cursor: cursor.cursor,
-    }),
+      ...verificationFilters, cursor: cursor.cursor,
+    }), staleTime: 0, refetchOnWindowFocus: true,
   })
   const queue = supervisor ? routing : verification
   const rows: Row[] = queue.data?.items ?? []
   const invalidRow = rows.some(row => !isCaseId(row.caseId) || !isCaseId(row.reportId) ||
-    (supervisor ? row.state !== 'AWAITING_ROUTING' : row.projectId !== projectId || !isCaseId(row.pointId)))
+    (supervisor ? row.state !== 'AWAITING_ROUTING' : row.projectId !== projectId || !isCaseId(row.pointId) ||
+      (ready !== undefined && row.ready !== ready)))
   const pendingPoints = pm ? rows.filter(row => !row.isHistorical && row.ready === false) : []
-  const groupedRows = new Map<string, Row[]>()
-  rows.forEach(row => {
-    const groupKey = supervisor ? `${row.caseId}:${row.reportId}` : `${row.caseId}:${!!row.isHistorical}`
-    const group = groupedRows.get(groupKey)
-    if (group) group.push(row)
-    else groupedRows.set(groupKey, [row])
-  })
+  const distinctCaseCount = verification.data?.distinctCaseCount
   const listUrl = new URLSearchParams(params)
   for (const name of ['caseId', 'reportId', 'pointId', 'record', 'historicalRecord']) listUrl.delete(name)
   const updating = waitingSearch || queue.isFetching && !queue.data
   const showPriority = pendingPoints.length > 0 && !queue.isError && !invalidRow && !invalidCriteria && !updating
   const invalidCursor = caseProblemCode(queue.error) === 'invalid_cursor'
   const listTitle = supervisor ? 'Định tuyến phản ánh' : 'Xác minh phản ánh'
-  const changeFilter = (name: string, value: string) => {
+  const changeFilters = (filters: Record<string, string>, clearAdvanced = false) => {
+    const next = new URLSearchParams(listUrl)
+    if (clearAdvanced) advancedFields.forEach(name => next.delete(name))
+    for (const [name, value] of Object.entries(filters)) {
+      if (value) next.set(name, value)
+      else next.delete(name)
+    }
+    if (next.toString() === listUrl.toString()) return
     setNotice('')
     setCursor(createPmCursor(key))
-    const next = new URLSearchParams(listUrl)
-    if (value) next.set(name, value)
-    else next.delete(name)
     setParams(next, { replace: true })
   }
+  const changeFilter = (name: string, value: string) => changeFilters({ [name]: value })
 
   async function refreshInbox(message?: string) {
     setCursor(createPmCursor(key))
@@ -140,12 +193,9 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
       queryKey: ['pm12', ...(session ?? []), operation], refetchType: 'none',
     })
     if (supervisor) {
-      await queryClient.fetchQuery(pm12QueryOptions(session, 'searchRoutingInbox', { search: serverSearch, limit: PAGE_SIZE }))
+      await queryClient.fetchQuery(pm12QueryOptions(session, 'searchRoutingInbox', routingFilters))
     } else {
-      await queryClient.fetchQuery(pm12QueryOptions(session, 'searchProjectVerificationInbox', {
-        projectId, search: serverSearch, history, status: status === 'ALL' ? undefined : status,
-        routeId, from, to, limit: PAGE_SIZE,
-      }))
+      await queryClient.fetchQuery(pm12QueryOptions(session, 'searchProjectVerificationInbox', verificationFilters))
     }
     if (message) setNotice(message)
   }
@@ -160,8 +210,9 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
     return '?' + next.toString()
   }
 
-  function rememberListScroll() {
+  function rememberListScroll(event: MouseEvent<HTMLAnchorElement>) {
     listScroll.current = window.scrollY
+    openedLink.current = event.currentTarget.getAttribute('href') ?? ''
   }
 
   if (!session || !supervisor && !pm) return null
@@ -170,12 +221,23 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
     const invalidPoint = (reportId !== null && !isCaseId(reportId)) ||
       (pointId !== null && (!isCaseId(pointId) || !reportId))
     return (
-      <section className="case-workspace space-y-4">
-        <Link className="rg-row-title inline-block" to={back} replace>← {listTitle}</Link>
+      <section className="case-workspace case-stack">
+        <Link className="case-back" to={back} replace onClick={event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !location.state?.fromOperationsInbox) return
+          event.preventDefault()
+          navigate(-1)
+        }}>← {supervisor ? 'Về hàng chờ định tuyến' : listTitle}</Link>
         {!isCaseId(caseId) || (supervisor ? !isCaseId(reportId) : !isCaseId(projectId) || invalidPoint) ?
           <p role="alert">Kiểm tra lại hồ sơ, phản ánh, điểm xác minh và dự án.</p> :
-          supervisor && reportId ?
-            <RoutingCaseDetail key={`${caseId}:${reportId}`} session={session} caseId={caseId} reportId={reportId} onRefreshInbox={refreshInbox} /> :
+          supervisor && reportId ? <RoutingCaseDetail key={caseId} session={session} caseId={caseId}
+          reportId={reportId} onRefreshInbox={refreshInbox} reportPicker={
+            <CaseReportProgressPanel session={session} caseId={caseId} title="Phản ánh trong hồ sơ"
+              selectedReportId={reportId} reportSearch={id => {
+                const next = new URLSearchParams(params)
+                next.set('reportId', id)
+                return next.toString()
+              }} />
+          } /> :
             <VerificationCaseDetail key={JSON.stringify([projectId, caseId, reportId, pointId, params.get('historicalRecord')])} session={session} projectId={projectId}
               caseId={caseId} pointId={pointId} reportId={reportId} historical={params.get('historicalRecord') === '1'} onRefreshInbox={refreshInbox} />}
       </section>
@@ -183,7 +245,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
   }
 
   return (
-    <section className="case-workspace space-y-[18px]" aria-labelledby="operations-inbox-title">
+    <section className="case-workspace case-stack" ref={listSection} aria-labelledby="operations-inbox-title">
       <header className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h1 id="operations-inbox-title" ref={listHeading} tabIndex={-1} className="case-workspace-title">{listTitle}</h1>
@@ -197,26 +259,13 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
         <div className="case-panel case-list">
           <div className="case-list-tools space-y-3">
             <PmListToolbar search={{ value: search, onValueChange: value => changeFilter('q', value),
-              label: 'Tìm mã hồ sơ hoặc phản ánh', placeholder: 'Mã 5 ký tự hoặc toàn bộ / một phần UUID' }}>
-              {pm && <>
-                <RgSelect label="Trạng thái" value={status} options={statusOptions} onValueChange={v => changeFilter('status', v)} />
-                <RgSelect label="Phạm vi" value={history} options={historyOptions} onValueChange={v => changeFilter('history', v)} />
-              </>}
-            </PmListToolbar>
-            {pm && <details open={route || from || to ? true : undefined}>
-              <summary className="cursor-pointer">Lọc theo tuyến và thời gian</summary>
-              <div className="mt-2 flex flex-wrap items-end gap-2.5">
-                <label className="grid gap-1 text-sm">Mã tuyến (UUID)
-                  <RgInput value={route ?? ''} maxLength={36} onChange={event => changeFilter('routeFilter', event.target.value)} />
-                </label>
-                <label className="grid gap-1 text-sm">Từ ngày
-                  <RgInput type="date" value={params.get('from') ?? ''} onChange={event => changeFilter('from', event.target.value)} />
-                </label>
-                <label className="grid gap-1 text-sm">Trước ngày
-                  <RgInput type="date" value={params.get('to') ?? ''} onChange={event => changeFilter('to', event.target.value)} />
-                </label>
-              </div>
-            </details>}
+              label: 'Tìm mã hồ sơ hoặc phản ánh', placeholder: 'Mã đầy đủ hoặc UUID' }}
+              sort={{ value: sort, options: inboxSortOptions, onValueChange: value => changeFilter('sort', value) }} />
+            {pm && <div className="case-segment" role="group" aria-label="Mức sẵn sàng của điểm">
+              {readinessOptions.map(option => <button key={option.value} type="button" aria-pressed={readyFilter === option.value}
+                onClick={() => changeFilter('ready', option.value)}>{option.label}</button>)}
+            </div>}
+            {pm && <VerificationFilters params={params} apply={filters => changeFilters(filters, true)} />}
           </div>
           {invalidCriteria ? <p className="case-list-message" role="alert">Kiểm tra mã tuyến và khoảng ngày.</p> : updating ? <p className="case-list-message" role="status">Đang tải hàng chờ…</p>
             : queue.isError || invalidRow ? <div role="alert" className="case-list-message space-y-2">
@@ -226,51 +275,48 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
                 else void queue.refetch()
               }}>{invalidCursor ? 'Về trang đầu' : 'Thử lại'}</Button>
             </div> : <>
+              {pm && typeof distinctCaseCount === 'number' && Number.isInteger(distinctCaseCount) && distinctCaseCount >= 0 &&
+                <p className="case-list-message" role="status">{distinctCaseCount} hồ sơ theo bộ lọc</p>}
               {!rows.length && <p className="case-list-message">{queue.data?.nextCursor ? 'Trang này chưa có mục. Chuyển trang để xem tiếp.' : 'Không có mục phù hợp trong hàng chờ.'}</p>}
-              {!!rows.length && <table className="case-list-table">
-                <caption className="sr-only">{listTitle}, cũ trước</caption>
+              {!!rows.length && <table className={supervisor ? 'case-list-table routing-list-table' : 'case-list-table verification-list-table'}>
+                <caption className="sr-only">{listTitle}</caption>
                 <thead>
                   <tr>
                     <th scope="col" className="w-10 py-2">STT</th>
-                    <th scope="col">{supervisor ? 'Hồ sơ và báo cáo' : 'Hồ sơ'}</th>
-                    {pm && <th scope="col" className="case-list-wide case-list-progress">Tiến độ</th>}
-                    <th scope="col" className="hidden w-36 py-2 lg:table-cell">Vào hàng chờ</th>
-                    <th scope="col" className="w-24 py-2 sm:w-40">Trạng thái</th>
+                    <th scope="col">Hồ sơ và phản ánh</th>
+                    {supervisor && <th scope="col" className="case-queued case-date-column">Vào hàng chờ</th>}
+                    <th scope="col" className="case-state-column">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {Array.from(groupedRows, ([groupKey, [row, ...otherPoints]], index) => <tr key={groupKey}>
-                    <td className="case-list-stt">{(supervisor ? cursor.offset : 0) + index + 1}</td>
+                  {rows.map((row, index) => <tr key={`${row.caseId}:${row.reportId}:${row.pointId ?? ''}:${!!row.isHistorical}`}>
+                    <td className="case-list-stt">{cursor.offset + index + 1}</td>
                     <td>
-                      <Link to={rowUrl(row, false)} onClick={rememberListScroll} className="rg-row-title inline-block text-[var(--accent-ink)]">
+                      <Link to={rowUrl(row, false)} state={{ fromOperationsInbox: true }} onClick={rememberListScroll}
+                        className={supervisor ? 'case-routing-link' : 'case-record-link'}>
                         <Code value={row.caseCode} title="Hồ sơ" />
                         {supervisor && <Code value={row.reportCode} title="Phản ánh" />}
                       </Link>
-                      {pm && <details className="mt-1">
-                        <summary className="cursor-pointer">{1 + otherPoints.length} điểm trên trang</summary>
-                        <ul className="space-y-2 pt-1">
-                          {[row, ...otherPoints].map(point => <li key={`${point.reportId}:${point.pointId}`}>
-                            <Link to={rowUrl(point)} onClick={rememberListScroll} className="rg-row-title block">
-                              <Code value={point.reportCode} title="Phản ánh" />
-                              <Code value={point.pointId} title="Điểm" />
-                            </Link>
-                          </li>)}
-                        </ul>
-                      </details>}
-                      <span className="block text-xs text-[var(--text-secondary)] lg:hidden">{queueDate(row.queuedAt)}</span>
+                      {pm && <Link to={rowUrl(row)} state={{ fromOperationsInbox: true }} onClick={rememberListScroll}
+                        className="rg-row-title block">
+                        <Code value={row.reportCode} title="Phản ánh" />
+                        <span className="text-xs">Mở điểm xác minh</span>
+                      </Link>}
+                      {!queue.isFetching && isCaseId(row.caseId) && isCaseId(row.reportId) && (supervisor && isCaseId(row.photoFileId)
+                        ? <ReporterPhoto key={`${row.version}:${row.photoFileId}`} session={session}
+                          scope={{ kind: 'routing', caseId: row.caseId, reportId: row.reportId, fileId: row.photoFileId }} />
+                        : pm && !row.isHistorical && isCaseId(row.photoEvidenceId)
+                          ? <ReporterPhoto key={`${row.version}:${row.photoEvidenceId}`} session={session}
+                            scope={{ kind: 'verification', projectId, caseId: row.caseId, reportId: row.reportId, evidenceId: row.photoEvidenceId }} />
+                          : <small className="case-workspace-meta">Chưa có ảnh phản ánh</small>)}
                     </td>
-                    {pm && <td className="case-list-wide case-list-progress">
-                      {!row.isHistorical && <PointProgress points={[row, ...otherPoints]} />}
-                    </td>}
-                    <td className="hidden py-3 lg:table-cell">{queueDate(row.queuedAt)}</td>
+                    {supervisor && <td className="case-queued">{queueDate(row.queuedAt)}</td>}
                     <td>
                       <span className="case-state" data-state={row.isHistorical ? undefined : row.state ?? row.status}>
                         {row.isHistorical ? 'Lịch sử' : caseStatus[row.state ?? row.status ?? ''] ?? row.status ?? '—'}
                       </span>
-                      {pm && !row.isHistorical && <div className="case-list-narrow mt-1">
-                        <PointProgress points={[row, ...otherPoints]} />
-                      </div>}
-                      {supervisor && <CaseLocation point={row.point} />}
+                      {pm && !row.isHistorical && typeof row.ready === 'boolean' &&
+                        <small className="block">{row.ready ? 'Sẵn sàng' : 'Chờ xác minh'}</small>}
                     </td>
                   </tr>)}
                 </tbody>
@@ -288,7 +334,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
             <ol className="case-priority-list">
               {pendingPoints.map((point, index) => <li key={`${point.caseId}:${point.reportId}:${point.pointId}`}>
                 <span className="case-list-stt">{index + 1}</span>
-                <Link to={rowUrl(point)} onClick={rememberListScroll} className="rg-row-title block py-2">
+                <Link to={rowUrl(point)} state={{ fromOperationsInbox: true }} onClick={rememberListScroll} className="rg-row-title block py-2">
                   <Code value={point.reportCode} title="Phản ánh" />
                   <Code value={point.pointId} title="Điểm" />
                   <Code value={point.caseCode} title="Hồ sơ" />

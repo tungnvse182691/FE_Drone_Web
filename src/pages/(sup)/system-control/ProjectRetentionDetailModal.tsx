@@ -1,6 +1,6 @@
 import { warrantyStatus } from './warrantyStatus'
 import React, { useEffect, useRef, useState } from 'react'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { ControlDialog } from './ControlDialog'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { LegalHoldProject } from '../../../types/domain'
 import { describeRetentionReason } from './retentionReasonLabels'
@@ -10,6 +10,8 @@ import { RetentionBasisForm } from './RetentionBasisForm'
 export interface ProjectRetentionDetailModalProps {
   project: LegalHoldProject | null
   isOpen: boolean
+  evaluationId?: string
+  onEvaluationCreated?: () => void
   onClose: () => void
   onOpenCreateDeletionForProject?: (projectId: string) => void
 }
@@ -17,6 +19,8 @@ export interface ProjectRetentionDetailModalProps {
 export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalProps> = ({
   project,
   isOpen,
+  evaluationId,
+  onEvaluationCreated,
   onClose,
   onOpenCreateDeletionForProject
 }) => {
@@ -44,11 +48,15 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
     setEvalItems([]); setEvalMeta(null); setEvalError(null); setFileInfo({}); setFileDetails({}); setFileReasons({}); setEvalLoading(true)
     ;(async () => {
       try {
-        const list = await retentionService.getRetentionEvaluations(project.project_id, controller.signal)
-        controller.signal.throwIfAborted()
-        const latest = [...list].sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]
-        if (!latest) return
-        const detail = await retentionService.getRetentionEvaluationDetail(project.project_id, latest.id, controller.signal)
+        let id = evaluationId
+        if (!id) {
+          const list = await retentionService.getRetentionEvaluations(project.project_id, controller.signal, { sort: 'newest', limit: 1 })
+          controller.signal.throwIfAborted()
+          id = list[0]?.id
+        }
+        if (!id) return
+        const detail = await retentionService.getRetentionEvaluationDetail(project.project_id, id, controller.signal)
+        if (detail.id !== id) throw new Error('Máy chủ trả về đợt đánh giá khác với hồ sơ đã chọn.')
         if (controller.signal.aborted) return
         setEvalMeta({ status: detail.status, evaluatedAt: detail.evaluatedAt, policyVersion: detail.policyVersion })
         setEvalItems(detail.items || [])
@@ -59,25 +67,35 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
       }
     })()
     return () => controller.abort()
-  }, [isOpen, project?.project_id, reloadTick])
+  }, [isOpen, project?.project_id, evaluationId, reloadTick])
 
   // POST /projects/{p}/retention/evaluations (202) → poll GET evaluations/{id} đến khi BE hoàn tất → đọc lại kết quả.
   const runEvaluation = async () => {
-    if (!project || evalBusy) return
+    const signal = fileReads.current?.controller.signal
+    if (!project || evalBusy || !signal || signal.aborted) return
     setEvalBusy(true); setEvalError(null)
     try {
       const created = await retentionService.createRetentionEvaluation(project.project_id, {})
       if (!created?.id) throw new Error('BE không trả mã đánh giá để đối chiếu.')
-      let status = created.status
+      if (signal.aborted) return
+      onEvaluationCreated?.()
+      let result = created
+      let status = result.status
       for (let i = 0; i < 30 && status !== 'COMPLETE' && status !== 'FAILED'; i++) {
         await new Promise((r) => setTimeout(r, 2000))
-        status = (await retentionService.getRetentionEvaluationDetail(project.project_id, created.id)).status
+        if (signal.aborted) return
+        result = await retentionService.getRetentionEvaluationDetail(project.project_id, created.id, signal)
+        if (result.id !== created.id) throw new Error('Máy chủ trả về đợt đánh giá khác với yêu cầu.')
+        status = result.status
       }
       if (status === 'FAILED') throw new Error('BE báo đánh giá lưu trữ thất bại.')
       if (status !== 'COMPLETE') throw new Error('Đánh giá chưa hoàn tất sau 60 giây; mở lại để xem kết quả.')
-      setReloadTick((t) => t + 1)
+      if (signal.aborted) return
+      setEvalMeta({ status, evaluatedAt: result.evaluatedAt, policyVersion: result.policyVersion })
+      setEvalItems(result.items ?? [])
+      onEvaluationCreated?.()
     } catch (err) {
-      setEvalError(beErr(err))
+      if (!signal.aborted) setEvalError(beErr(err))
     } finally {
       setEvalBusy(false)
     }
@@ -110,21 +128,18 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
   const isEligible = !!project && project.is_warranty_expired && project.years_since_warranty_end >= 5 && !project.is_legal_hold
 
   return (
-    <PageModalSlot
-      isOpen={isOpen && !!project}
+    <ControlDialog
+      open={isOpen && !!project}
       onClose={onClose}
-      breadcrumbs={[
-        { label: 'Lưu trữ & Pháp lý' },
-        { label: project?.project_name || 'Chi tiết lưu trữ' }
-      ]}
-      title="Chi tiết hồ sơ & Tình trạng lưu trữ"
-      subtitle={project?.project_name}
-      backLabel="Quay lại lưu trữ & phong tỏa"
+      title="Chi tiết hồ sơ lưu trữ"
+      description={project?.project_name}
+      wide
+      busy={evalBusy}
     >
       {project && (
       <div className="rg-holo-card flex flex-col overflow-hidden">
         <div className="min-h-0">
-        <div className="grid items-start gap-4 p-5 sm:p-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="grid items-start gap-4 p-5 sm:p-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="min-w-0 space-y-4">
           {project.is_legal_hold ? (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5 text-xs">
@@ -137,7 +152,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
               <p className="text-[11px] text-rose-700">Các lệnh dưới đây đang bảo vệ hồ sơ khỏi việc giải phóng dữ liệu.</p>
               {(project.active_holds ?? []).map(hold => <div key={hold.id} className="border-t border-rose-200 pt-2 text-[11px]">
                 <p className="break-words">{hold.reason}</p>
-                <time dateTime={hold.createdAt}>{new Date(hold.createdAt).toLocaleString('vi-VN')}</time>
+                <time dateTime={hold.createdAt}>{new Date(hold.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</time>
               </div>)}
             </div>
           ) : isEligible ? (
@@ -180,7 +195,8 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
         <section aria-label="Kết quả đánh giá lưu trữ" className="min-w-0 text-xs">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <h4 className="font-bold text-[var(--foreground)]">Kết quả đánh giá lưu trữ từ hệ thống</h4>
-            <button type="button" disabled={evalBusy || evalLoading} onClick={() => { void runEvaluation() }} className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[11px] font-semibold text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:opacity-50 cursor-pointer">{evalBusy ? 'Đang đánh giá…' : 'Chạy đánh giá mới'}</button>
+            {!evaluationId && <ArcButton type="button" size="sm" variant="secondary" loading={evalBusy}
+              disabled={evalBusy || evalLoading} onClick={() => { void runEvaluation() }}>Yêu cầu đánh giá</ArcButton>}
           </div>
           {evalLoading && <p className="text-slate-500">Đang tải...</p>}
           {evalError && (
@@ -190,12 +206,12 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
           {evalMeta && (
             <div className="space-y-1.5">
               <p className="text-[11px] text-slate-500">
-                Trạng thái: <strong>{evalMeta.status}</strong> • Chính sách {evalMeta.policyVersion} • Đánh giá lúc {new Date(evalMeta.evaluatedAt).toLocaleString('vi-VN')}
+                Trạng thái: <strong>{evalMeta.status}</strong> • Chính sách {evalMeta.policyVersion}{evalMeta.evaluatedAt && ' · Đánh giá lúc ' + new Date(evalMeta.evaluatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
               </p>
               {evalItems.map((it) => (
                 <div key={it.fileId} className="p-2 rounded-lg border border-slate-200 bg-slate-50">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-slate-700">Tệp {it.fileId.slice(0, 8).toUpperCase()}</span>
+                    <span className="font-mono text-[11px] text-slate-700">Tệp {it.fileId}</span>
                     <button type="button" onClick={() => showFile(it.fileId)} className="text-[11px] text-blue-700 hover:underline cursor-pointer">Xem chi tiết tệp</button>
                   </div>
                   <div className="text-[11px] text-slate-700 mt-0.5">Điều kiện: <strong>{it.eligibility}</strong></div>
@@ -219,7 +235,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
 
         {/* Footer actions */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 p-4 sm:px-6">
-          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
+          <ArcButton type="button" variant="secondary" size="sm" disabled={evalBusy} onClick={onClose}>
             Đóng
           </ArcButton>
 
@@ -240,6 +256,6 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
         </div>
       </div>
       )}
-    </PageModalSlot>
+    </ControlDialog>
   )
 }

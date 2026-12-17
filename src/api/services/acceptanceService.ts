@@ -2,7 +2,7 @@ import { mapConcurrent } from '../../utils/mapConcurrent'
 import { verifiedVersionEtag } from '../versionEtag'
 import { apiClient } from '../client'
 import { webQueryClient } from '../queryClient'
-import { refreshCaseReportProgress } from './caseReportQueries'
+import { refreshPackageReportProgress } from './packageReportReadback'
 import { taskAssigneeDisplayName } from './taskAssigneeService'
 import { useAuthStore } from '../../store/authStore'
 import { projectMembersQuery } from './projectQueries'
@@ -299,8 +299,11 @@ async function sendCloseout(h: Pick<Head, 'projectId' | 'packageId' | 'itemId'>,
       : receipt.id === h.itemId && !!receipt.effectiveDecisionId &&
         history?.decisions?.some((row: { id: string }) => row.id === receipt.effectiveDecisionId)
     if (history?.item?.id !== h.itemId || !matched) throw new Error('Chưa đọc lại được biên nhận nghiệm thu trong lịch sử.')
+    if (!review) {
+      await refreshPackageReportProgress(h.projectId, h.packageId, [auth.authEpoch, actor.id, actor.role])
+      assertActor()
+    }
     sessionStorage.removeItem(storage)
-    if (!review) void refreshCaseReportProgress(webQueryClient, auth.authEpoch)
   } finally {
     closeoutBusy.delete(storage)
   }

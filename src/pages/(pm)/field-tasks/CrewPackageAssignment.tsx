@@ -1,10 +1,11 @@
 import { ClipboardList, Route } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { crewTaskService, type DispatchCrewPackage } from '../../../api/services/crewTaskService'
+import { CrewActionDialog, CrewDialogActions } from './CrewActionDialog'
 import { fieldTimeInput, parseFieldDueAt } from '../../../utils/fieldDueAt'
-import { CrewError, CrewPolicyLink, CrewProjectSelect, crewInput, crewTaskUrl, routeName, useCrewCommand, useCrewProjects } from './crewWorkflow'
+import { CrewError, CrewPolicyLink, CrewProjectSelect, crewInput, crewTaskUrl, crewTime, routeName, useCrewCommand, useCrewProjects } from './crewWorkflow'
 
 export function CrewPackageAssignment() {
   const [params, setParams] = useSearchParams()
@@ -73,6 +74,24 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
     && policy.data?.ready && !!revision && currentSelection && date > Date.now()
     && crews.data?.some(row => row.userId === selection.crewId)
   const reload = () => client.invalidateQueries({ queryKey: prefix })
+  async function submitPackage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!pending && !ready) return
+    const body = pending ?? { planRevisionId: pkg!.planRevisionId, expectedRevisionId: revision!, crewId: selection.crewId, endsAt: new Date(date).toISOString() }
+    try {
+      await submit.run({ body, etag: packageQuery.data?.etag },
+        command => crewTaskService.dispatch(projectId, packageId, command), async (receipt, command) => {
+          if (receipt?.packageId !== packageId || receipt.projectId !== projectId || receipt.state !== 'OFFERED'
+            || receipt.crewId !== command.body.crewId || receipt.revisionId !== command.body.expectedRevisionId || !receipt.assignmentId) {
+            throw new Error('Chưa nhận được xác nhận giao trọn gói.')
+          }
+          const saved = (await crewTaskService.detail(projectId, receipt.taskId)).task
+          if (saved.packageId !== packageId || saved.assignmentId !== receipt.assignmentId) throw new Error('Chưa đối soát được nhiệm vụ của gói.')
+          void reload()
+          return () => navigate(crewTaskUrl(projectId, receipt.taskId))
+        })
+    } catch { await reload() }
+  }
   return <div className="split crew-layout">
     <section className="panel">
       <div className="section-head"><h2>Phạm vi toàn gói</h2></div>
@@ -93,53 +112,44 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
         </> : <p className="empty">Gói không có hạng mục sửa theo kế hoạch cần giao đội.</p>}
       </>}
     </section>
-    <form className="panel crew-dispatch" onSubmit={async event => {
-      event.preventDefault()
-      if (!pending && !ready) return
-      const body = pending ?? { planRevisionId: pkg!.planRevisionId, expectedRevisionId: revision!, crewId: selection.crewId, endsAt: new Date(date).toISOString() }
-      try {
-        await submit.run({ body, etag: packageQuery.data?.etag },
-          command => crewTaskService.dispatch(projectId, packageId, command), async (receipt, command) => {
-            if (receipt?.packageId !== packageId || receipt.projectId !== projectId || receipt.state !== 'OFFERED'
-              || receipt.crewId !== command.body.crewId || receipt.revisionId !== command.body.expectedRevisionId || !receipt.assignmentId) {
-              throw new Error('Chưa nhận được xác nhận giao trọn gói.')
-            }
-            const saved = (await crewTaskService.detail(projectId, receipt.taskId)).task
-            if (saved.packageId !== packageId || saved.assignmentId !== receipt.assignmentId) throw new Error('Chưa đối soát được nhiệm vụ của gói.')
-            void reload()
-            return () => navigate(crewTaskUrl(projectId, receipt.taskId))
-          })
-      } catch { await reload() }
-    }}>
+    <section className="panel crew-dispatch">
       <div className="crew-title"><ClipboardList aria-hidden="true" /><h2>Giao toàn gói</h2></div>
       <CrewError error={error || submit.error} retry={() => void reload()} projectId={projectId} />
       {route && <div className="crew-dispatch-status">
         <strong className="crew-dispatch-route"><Route aria-hidden="true" /> {route.locked ? 'Tuyến đang bận' : 'Tuyến còn trống'}</strong>
         {route.locked && route.heldByTaskId && <Link className="rg-btn mt-2" to={crewTaskUrl(projectId, route.heldByTaskId)}>Xem công việc giữ tuyến</Link>}
       </div>}
-      {pkg && <>
-        {policy.data && !policy.data.ready && <div className="flex flex-wrap items-center gap-2">
-          <p role="status">Chưa đủ chính sách để giao gói.</p>
-          <CrewPolicyLink projectId={projectId}>Thiết lập chính sách</CrewPolicyLink>
-        </div>}
-        {geometry.data?.sourceCurrent === false && <p>Nguồn hình học đã thay đổi.</p>}
-        {pkg.state === 'APPROVED' && !packageQuery.data?.etag && <p role="alert">Phương án thiếu ETag để giao gói.</p>}
-        {!currentSelection && selection.crewId && <p role="status">Phiên bản đã thay đổi. Chọn lại đội để xác nhận.</p>}
-      </>}
-      <label className="grid max-w-md gap-1">Đội hiện trường
-        <select className={crewInput} value={pending?.crewId ?? (currentSelection ? selection.crewId : '')} disabled={submit.busy || !!pending}
-          onChange={event => setSelection({ crewId: event.target.value, policy: revision ?? '', plan: pkg?.planRevisionId ?? '' })}>
-          <option value="">Chọn đội</option>
-          {crews.data?.map(row => <option key={row.userId} value={row.userId}>{row.displayName || row.userId}</option>)}
-        </select>
-      </label>
-      <label className="grid max-w-xs gap-1">Hạn hoàn thành (giờ Việt Nam)
-        <input className={crewInput} type="datetime-local" required value={pending ? fieldTimeInput(pending.endsAt) : due}
-          disabled={submit.busy || !!pending} onChange={event => setDue(event.target.value)} />
-      </label>
-      <button className="rg-btn rg-btn-primary" type="submit" disabled={submit.busy || (!pending && !ready)}>
-        {pending ? 'Kiểm tra lại lệnh giao gói' : 'Giao toàn gói'}
-      </button>
-    </form>
+      {pkg && policy.data && !policy.data.ready && <div className="flex flex-wrap items-center gap-2">
+        <p role="status">Chưa đủ chính sách để giao gói.</p>
+        <CrewPolicyLink projectId={projectId}>Thiết lập chính sách</CrewPolicyLink>
+      </div>}
+      {pkg && geometry.data?.sourceCurrent === false && <p>Nguồn hình học đã thay đổi.</p>}
+      {pkg?.state === 'APPROVED' && !packageQuery.data?.etag && <p role="alert">Phương án thiếu ETag để giao gói.</p>}
+      {pkg && <CrewActionDialog title="Giao việc cho đội" label={pending ? 'Kiểm tra lại lệnh giao gói' : 'Giao toàn gói'} primary busy={submit.busy}>
+        {() => <form className="stack" onSubmit={submitPackage}>
+          <p>Gói {pkg.packageId} · {route ? routeName(route) : pkg.routeId}
+            {policy.data?.current?.revisionNo != null && <> · Chính sách V{policy.data.current.revisionNo}</>}</p>
+          {!currentSelection && selection.crewId && !pending && <p role="status">Phiên bản đã thay đổi. Chọn lại đội để xác nhận.</p>}
+          {pending && <p>Hạn đã gửi · {crewTime(pending.endsAt)}</p>}
+          <CrewError error={submit.error} projectId={projectId} />
+          <label className="grid max-w-md gap-1">Đội hiện trường
+            <select className={crewInput} value={pending?.crewId ?? (currentSelection ? selection.crewId : '')} disabled={submit.busy || !!pending}
+              onChange={event => setSelection({ crewId: event.target.value, policy: revision ?? '', plan: pkg?.planRevisionId ?? '' })}>
+              <option value="">Chọn đội</option>
+              {crews.data?.map(row => <option key={row.userId} value={row.userId}>{row.displayName || row.userId}</option>)}
+            </select>
+          </label>
+          <label className="grid max-w-xs gap-1">Hạn hoàn thành (giờ Việt Nam)
+            <input className={crewInput} type="datetime-local" required value={pending ? fieldTimeInput(pending.endsAt) : due}
+              disabled={submit.busy || !!pending} onChange={event => setDue(event.target.value)} />
+          </label>
+          <CrewDialogActions busy={submit.busy}>
+            <button className="rg-btn rg-btn-primary" type="submit" disabled={submit.busy || (!pending && !ready)}>
+              {pending ? 'Kiểm tra lại lệnh giao gói' : 'Xác nhận giao'}
+            </button>
+          </CrewDialogActions>
+        </form>}
+      </CrewActionDialog>}
+    </section>
   </div>
 }

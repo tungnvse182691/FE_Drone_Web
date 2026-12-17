@@ -34,6 +34,8 @@ export interface InternalCaseDto {
   createdAt?: string
 }
 
+export type CaseListSort = 'createdAtAsc' | 'createdAtDesc' | 'caseCodeAsc' | 'caseCodeDesc' | 'reportCountAsc' | 'reportCountDesc'
+
 export interface CasePageDto {
   items?: InternalCaseDto[] | null
   nextCursor?: string | null
@@ -340,6 +342,19 @@ async function caseD2Command(caseId: string, action: string, intent: unknown, pr
 }
 
 export const triageService = {
+  async readCasePage(criteria: { projectId?: string; search?: string; sort: CaseListSort; cursor?: string }, signal?: AbortSignal) {
+    const session = getCaseSessionKey()
+    const actor = useAuthStore.getState().user
+    if (actor?.role !== RoleCode.SUPERVISOR && !(actor?.role === RoleCode.PROJECT_MANAGER && criteria.projectId)) {
+      throw new Error('Không có quyền đọc danh sách hồ sơ trong phạm vi này.')
+    }
+    assertCaseReadActive(session, signal)
+    const { data } = await apiClient.get<CasePageDto>('/cases', {
+      params: { ...criteria, search: criteria.search?.trim() || undefined, pageSize: 20 }, signal,
+    })
+    assertCaseReadActive(session, signal)
+    return data
+  },
   pendingD2(caseId: string, action: 'publications' | 'report-links' | 'report-splits') {
     const actor = useAuthStore.getState().user
     if (actor?.role !== RoleCode.PROJECT_MANAGER) return null

@@ -176,28 +176,6 @@
   }
 }
 
-@container office-support (max-width: 580px) {
-  .office-support-row {
-    grid-template-columns: 26px minmax(0, 1fr);
-    padding-inline: 12px;
-  }
-
-  .office-support-row > .office-support-actions {
-    grid-column: 2;
-    justify-content: flex-start;
-  }
-
-  .office-support-row > .office-support-arrow,
-  .office-support-columns > :nth-child(3) {
-    display: none;
-  }
-
-  .office-support-head, .office-support-tools {
-    padding-inline: 12px;
-  }
-}
-
-
 .office-support-link {
   display: inline-flex;
   align-items: center;
@@ -215,6 +193,126 @@
 }
 
 .office-support :is(a, button, summary, select):focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--text-secondary);
+  outline-offset: 2px;
+}
+
+.office-control-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(580px, 94vw);
+  max-height: 90dvh;
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 21px;
+  background: var(--surface-raised);
+  color: var(--foreground);
+}
+
+.office-control-dialog-wide {
+  width: min(1040px, calc(100% - 24px));
+}
+
+.office-control-dialog::backdrop {
+  background: rgb(20 15 12 / 64%);
+}
+
+.office-control-dialog > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-raised);
+}
+
+.office-control-dialog-context {
+  padding: 12px 16px 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.office-control-dialog-body {
+  padding: 16px;
+}
+
+.office-archive-entry {
+  border-bottom: 1px solid var(--border);
+}
+
+.office-archive-entry:last-child {
+  border-bottom: 0;
+}
+
+.office-archive-entry > summary {
+  border: 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.office-archive-entry > summary::-webkit-details-marker {
+  display: none;
+}
+
+.office-archive-entry[open] .office-archive-chevron {
+  transform: rotate(180deg);
+}
+
+.office-archive-entry > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 18px 12px 58px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+@container office-support (max-width: 640px) {
+  .office-archive-entry > div {
+    padding-inline: 48px 12px;
+  }
+
+  .office-support-head,
+  .office-support-tools {
+    padding-inline: 12px;
+  }
+
+  .office-support-row {
+    grid-template-columns: 26px minmax(0, 1fr);
+    padding-inline: 12px;
+  }
+
+  .office-support-row > .office-support-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  .office-support-row > .office-support-arrow,
+  .office-support-columns > :nth-child(3) {
+    display: none;
+  }
+}
+
+.office-support-link[aria-current="page"] {
+  background: var(--surface-subtle);
+  border-color: var(--accent-ink);
+  color: var(--accent-ink);
+}
+
+.office-support-filter-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.office-support-filter-form > label:has(select) {
+  display: grid;
+  gap: .375rem;
+}
+
+.office-support :is(a, button, input, select, summary):focus-visible {
+  outline: 2px solid var(--text-secondary);
   outline-offset: 2px;
 }

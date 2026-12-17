@@ -1,0 +1,134 @@
+/* Use PM B dimensions for content, list controls and navigation. */
+#main .page-head{align-items:center}
+#main .section-head{padding:12px 20px;min-height:58px}
+#main .section-head h2{font-size:17px}
+.office-overview .work-row{width:100%;text-align:left}
+.office-map .sg-rows button{padding:9px 20px;font-size:12px;color:var(--muted)}
+.sg-list{overflow:hidden}
+.sg-list-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:15px 20px}
+.sg-list-head h2{font-size:17px}
+.sg-list-head form.ux-toolbar{flex:1 1 320px;margin:0 0 0 auto;max-width:520px;border:0;padding:0;box-shadow:none}
+.sg-list-row{display:grid;grid-template-columns:32px minmax(0,1.25fr) minmax(0,1fr) minmax(100px,.55fr) 60px;align-items:center;gap:12px;padding:14px 20px;font-size:14px;line-height:1.5}
+.sg-list-row.office-column-label{padding-block:7px;font-size:12px}
+.sg-list-row+article{border-top:1px solid var(--line)}
+.sg-list-row>:first-child{text-align:center;font-size:12px;color:var(--muted)}
+.sg-list-row>:last-child{text-align:right}
+.sg-list-row small,.sg-object strong{display:block}
+.sg-list-row small{margin-top:4px}
+.sg-object{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+.sg-object strong{color:var(--brand);font-size:12px}
+.sg-object button.ux-preview{width:54px;height:46px;flex:none;border-radius:8px}
+.sg-object .ux-preview span{display:none}
+@media(max-width:960px){
+.sg-list-row{grid-template-columns:26px minmax(0,1fr) auto;gap:8px;padding:14px;align-items:start;font-size:13px}
+.sg-list-row>:nth-child(3){grid-area:2/2}
+.sg-list-row>:nth-child(4){grid-area:1/3;text-align:right;max-width:106px}
+.sg-list-row>:nth-child(5){grid-area:2/3;align-self:end}
+.sg-list-row.office-column-label>:is(:nth-child(3),:last-child){display:none}
+.sg-list-head{padding:15px}
+.sg-list-head form.ux-toolbar{max-width:none}
+}
+@media(max-width:600px){
+#main .section-head{padding:12px 15px}
+.sg-object{flex-direction:column;align-items:start;gap:6px}
+.sg-object button.ux-preview{order:2;width:66px}
+#picker small{display:none}
+}
+.office-catalog .work-row{width:100%;text-align:left}
+.sg-result{display:flex;flex-wrap:wrap;align-items:center;padding:18px;gap:16px}
+.sg-result>div:first-child{flex:1 1 290px}
+.sg-result h2,.sg-result p{margin:6px 0}
+.sg-evidence img{display:block;width:108px;height:78px;border-radius:8px;object-fit:cover;margin-bottom:5px}
+@media(max-width:600px){.sg-evidence img{width:88px;height:64px}.sg-result{padding:14px;gap:10px}}
+
+.audit-view button.audit-entry{text-align:left;width:100%}
+.ux-report-tabs{border:0;border-top:1px solid var(--line);margin-top:8px}
+
+#main .ux-map.map-shell{margin:0;height:auto}
+#main .ux-map .ux-canvas{height:clamp(325px,53vh,610px)}
+@media(max-width:767px){#main .ux-map .ux-canvas{height:310px}}
+#main .office-map .ux-canvas{height:202px}
+#main :is(.office-all,.office-catalog) .office-map .ux-canvas{height:clamp(345px,63vh,535px)}
+@container workspace (max-width:860px){
+ #main .office-map .ux-canvas{height:250px}
+ #main :is(.office-all,.office-catalog) .office-map .ux-canvas{height:300px}
+}
+
+#main .ux-map.map-shell[data-map-expanded]>.map-box{height:clamp(460px,69vh,690px)}
+@media(max-width:767px){#main .ux-map.map-shell[data-map-expanded]>.map-box{height:clamp(440px,62vh,560px)}}
+#main .office-map .ux-map{margin:12px 12px 0}
+#main .ux-zoom{bottom:36px;left:10px;top:auto}
+#main .ux-map .ux-pin{display:grid;place-items:center;width:30px;height:30px;min-height:0;min-width:0;border-radius:50%;padding:0;background:#ba3908}
+#main .ux-pin.chosen{background:#14557b}
+#main .ux-pin::after{display:none}
+#main .office-table{container-type:inline-size;min-width:0;max-width:100%;overflow:visible}
+#main table[data-office]{min-width:0;width:100%;table-layout:auto;overflow-wrap:normal;word-break:normal}
+#main table[data-office] :is(th,td){font-size:13px;line-height:1.5;padding:12px 10px;overflow-wrap:normal;word-break:normal}
+#main table[data-office] :is(th,td):first-child{white-space:nowrap;width:1%;text-align:center}
+#main table[data-office] :is(.btn,.pill){white-space:nowrap;max-width:none}
+@container(max-width:800px){
+ #main table[data-office],#main table[data-office] tbody{display:block}
+ #main table[data-office] thead{display:none}
+ #main table[data-office] tr{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;padding:16px 16px 16px 52px;border-bottom:1px solid var(--line);align-items:start}
+ #main table[data-office] td{display:block;white-space:normal;width:auto;min-width:0;text-align:left;padding:0;border:0}
+ #main table[data-office] td:first-child{position:absolute;left:10px;top:16px;width:30px;color:var(--muted);font-size:12px}
+ #main table[data-office] td:before{content:attr(data-label);display:block;font-size:11px;line-height:1.4;color:var(--muted);font-weight:600;margin-bottom:3px}
+ #main table[data-office] td:nth-child(2){grid-column:1/-1;font-weight:600}
+ #main table[data-office] td:has(button){grid-column:1/-1}
+ #main table[data-office] td:has(button):last-child:before{display:none}
+ #main table[data-office] td:last-child:has(button){text-align:right}
+}
+@container(max-width:410px){
+ #main table[data-office] tr{grid-template-columns:minmax(0,1fr);padding:14px 10px 14px 44px;gap:7px}
+ #main table[data-office] td:first-child{left:6px;top:14px}
+ #main table[data-office] td:not(:first-child):not(:nth-child(2)):not(:has(button)):before{display:inline;margin-right:8px}
+ #main table[data-office] td:not(:first-child){overflow-wrap:break-word}
+}
+
+/* Use the same section controls in compact cards and in the full map. */
+#main .office-map .road-widths{padding:14px 16px 10px}
+#main .road-widths{container-type:inline-size;max-width:100%;min-width:0}
+#main .road-widths .between{align-items:center;gap:8px;flex-wrap:wrap}
+#main .road-widths select{max-width:100%;min-width:0;width:auto;font-size:13px;min-height:36px}
+#main .road-widths .line{font-size:12px;gap:8px}
+#main .road-widths .road-parts{grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr))}
+#main .road-widths .road-parts button{min-width:0;grid-template-columns:1fr;justify-items:center;font-size:13px;padding:6px 3px;white-space:nowrap}
+#main .width-track{width:90%}
+#main .road-widths .road-parts small{font-size:11px}
+#main .ux-map .ux-code{width:auto;border-radius:9px;padding-inline:7px}
+#main .ux-pin:after{content:'';position:absolute;right:50%;bottom:-1px;width:var(--pin-shift,0px);height:1px;background:#ba3908;pointer-events:none}
+#main .ux-pin.chosen{background:var(--brand)}
+#main form.ux-toolbar{min-width:0;max-width:none;display:grid;grid-template-columns:minmax(0,1fr)}
+#main .ux-bar{align-items:end;min-width:0;gap:10px}
+#main .ux-bar .field,#main .ux-bar>label,.panel>.ux-sort{display:grid;gap:4px;flex:1 1 138px;max-width:220px;min-width:0;font-size:12px;font-weight:600;color:var(--muted)}
+#main .ux-bar select,#main .ux-bar input,.panel>.ux-sort select{min-width:0;width:100%;max-width:100%;height:42px;font-size:14px;color:var(--ink);font-weight:400}
+#main .ux-bar .btn{min-height:42px}
+#main .ux-sort{min-width:0;max-width:100%}
+#main .panel>.ux-sort{margin:12px 18px}
+#main #notice-form{flex-wrap:wrap}
+#main #notice-form input[type=search]{min-width:0;flex:1 1 160px}
+@container workspace (max-width:590px){
+ #main .ux-bar .ux-search{flex:1 0 100%;max-width:none}
+ #main .ux-bar .field,#main .ux-bar>label{flex:1 1 140px;max-width:none}
+ #main .ux-bar .btn{flex:auto}
+ #main .ux-bar .ux-sort{order:3}
+}
+
+#main .ux-map .ux-pin[hidden],#main #density-range[hidden]{display:none}
+#main .geo-point .sr-only{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap}
+#main .geo-point .map-number{min-height:26px;min-width:26px}
+#main .geo-point .btn{padding-inline:6px;min-width:28px}
+#main .geo-side,#main .geo-map,#main .map-reading{min-width:0}
+#main .road-parts:has(>button:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+@container(max-width:265px){
+ #main .road-parts:has(>button:nth-child(3):last-child){grid-template-columns:1fr}
+ #main .road-widths .road-parts button{grid-template-columns:1fr 1fr;gap:3px}
+}
+#main .ux-map .width-label{min-height:0}
+#main #density-range label{flex:1 1 130px}
+
+#main .no-defect-photo{display:grid;place-items:center;color:var(--muted);font-size:13px;min-height:130px;height:100%;padding:30px 6px 6px;background:var(--soft)}
+#main .defect-photo .photo{padding:0;border:0;cursor:zoom-in}
+#main .defect-card-footer{flex-wrap:wrap}
+
+#main .pm-cal .cal-event strong{text-wrap:balance}

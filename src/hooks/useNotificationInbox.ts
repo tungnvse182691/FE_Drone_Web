@@ -8,6 +8,7 @@ import { RoleCode } from '../types/enums'
 import { nextNotificationArrivals } from './notificationArrivals'
 
 type NotificationPage = Awaited<ReturnType<typeof notificationService.page>>
+type NotificationQueryKey = ReturnType<typeof useNotificationScope>['queryKey']
 
 function useNotificationScope() {
   const user = useAuthStore(state => state.user)
@@ -18,12 +19,23 @@ function useNotificationScope() {
   return { queryKey, enabled }
 }
 
+export function isCurrentNotificationScope([, epoch, userId, role]: NotificationQueryKey) {
+  const state = useAuthStore.getState()
+  return state.isAuthenticated && state.status !== 'logging-out' && !state.mustChangePassword &&
+    state.authEpoch === epoch && state.user?.id === userId && state.user?.role === role
+}
+
+function readNotificationPage(queryKey: NotificationQueryKey, signal: AbortSignal, cursor?: string) {
+  if (!isCurrentNotificationScope(queryKey)) throw new Error('Phiên đọc thông báo đã thay đổi.')
+  return notificationService.page(cursor, signal)
+}
+
 export function useNotificationHead(poll = false) {
   const { queryKey, enabled } = useNotificationScope()
   const head = useQuery({
     queryKey,
     enabled,
-    queryFn: ({ signal }) => notificationService.page(undefined, signal),
+    queryFn: ({ signal }) => readNotificationPage(queryKey, signal),
     retry: false,
     staleTime: 25_000,
     refetchOnMount: poll,
@@ -58,7 +70,7 @@ export function useNotificationInbox() {
     queryKey: historyKey,
     enabled: false,
     initialPageParam: page?.nextCursor ?? undefined,
-    queryFn: ({ pageParam, signal }) => notificationService.page(pageParam, signal),
+    queryFn: ({ pageParam, signal }) => readNotificationPage(queryKey, signal, pageParam),
     getNextPageParam: entry => entry.nextCursor ?? undefined,
     retry: false,
   })
@@ -83,21 +95,25 @@ export function useNotificationInbox() {
   return { queryKey, head, page, history, items, repeatedCursor, hasNextPage: !!next, loadMore, refresh }
 }
 
-export async function refreshNotificationInbox(client: ReturnType<typeof useQueryClient>, queryKey: ReturnType<typeof useNotificationScope>['queryKey']) {
+export async function refreshNotificationInbox(client: ReturnType<typeof useQueryClient>, queryKey: NotificationQueryKey, verifiedRead?: NotificationDto) {
+  if (!isCurrentNotificationScope(queryKey)) return
   await Promise.all([
     client.cancelQueries({ queryKey, exact: true }),
     client.resetQueries({ queryKey: [...queryKey, 'history'] }),
   ])
-  const [, epoch, userId, role] = queryKey
-  const state = useAuthStore.getState()
-  if (state.authEpoch !== epoch || state.user?.id !== userId || state.user?.role !== role) return
-  await client.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false })
+  if (!isCurrentNotificationScope(queryKey)) return
+  if (verifiedRead) applyNotificationRead(client, queryKey, verifiedRead)
+  await client.invalidateQueries({ queryKey, exact: true, refetchType: 'all' }, { cancelRefetch: false })
 }
 
-export function applyNotificationRead(client: ReturnType<typeof useQueryClient>, queryKey: ReturnType<typeof useNotificationScope>['queryKey'], item: NotificationDto) {
+export function applyNotificationRead(client: ReturnType<typeof useQueryClient>, queryKey: NotificationQueryKey, item: NotificationDto) {
+  if (!isCurrentNotificationScope(queryKey)) return
   const update = (page: NotificationPage) => ({
     ...page,
     items: page.items.map(row => row.id === item.id ? item : row),
+    // The verified row does not supply a new server count or snapshot time.
+    unreadCount: undefined,
+    serverTime: undefined,
   })
   client.setQueryData<NotificationPage>(queryKey, page => page && update(page))
   client.setQueriesData<InfiniteData<NotificationPage>>({ queryKey: [...queryKey, 'history'] }, data => data && {

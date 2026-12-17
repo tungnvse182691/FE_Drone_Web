@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useLayoutEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
 import { DefectRecurrenceHistory } from './defect-verify/DefectRecurrenceHistory'
 import { DefectSourcesPanel } from './defect-verify/DefectSourcesPanel'
 import { DefectRecurrenceForm } from './defect-verify/DefectRecurrenceForm'
@@ -140,7 +140,7 @@ function mapBackendDefectDtoToDomain(
 
   return {
     id: dto.id,
-    code: `#DEF-${dto.id.slice(0, 8).toUpperCase()}`,
+    code: 'Hồ sơ lỗi',
     survey_id: projectId,
     project_id: projectId,
     project_name: projectName,
@@ -195,7 +195,8 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     () => latestDetailScope.current === detailScope && useAuthStore.getState().authEpoch === authEpoch,
     [detailScope, authEpoch],
   )
-  const returnUrl = (location.state as any)?.from || fallbackReturnUrl
+  const returnTo = (location.state as { from?: string } | null)?.from
+  const heading = useRef<HTMLHeadingElement>(null)
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
@@ -753,9 +754,22 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     }
   }
 
+  const knownDefect = !workspace && activeRecord?.kind === 'DEFECT' && defect?.id.toLowerCase() === targetId
+  const projectId = defect?.project_id || scopedDefectProjectId
+  const projectScope = projectId ? '?' + new URLSearchParams({ projectId }) : ''
+  const returnUrl = returnTo || (!isSupervisor && (knownDefect || scopedDefectProjectId) ? '/pm/defects' + projectScope : fallbackReturnUrl)
+  const backLabel = returnUrl.startsWith('/pm/ai-inbox') && returnTo ? 'Về hồ sơ xác minh'
+    : returnUrl.startsWith('/pm/defects') ? 'Về kho lỗi' : 'Quay lại danh sách'
+  const showSources = knownDefect && user?.role === RoleCode.PROJECT_MANAGER && !!projectId
+
+  useLayoutEffect(() => {
+    if (!workspace && !isLoading) heading.current?.focus({ preventScroll: true })
+  }, [detailScope, isLoading, !!workspace])
+
   if (isLoading && !workspace) {
     return (
-      <div className="space-y-4">
+      <div className="case-workspace case-stack">
+        <Link className="case-back" to={returnUrl}>← {backLabel}</Link>
         <SkeletonLayout variant="detail" />
       </div>
     )
@@ -819,7 +833,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   )
 
   return (
-    <div className={workspace ? 'min-w-0 space-y-2' : 'case-workspace space-y-[18px]'} onChangeCapture={workspace ? () => workspace.onDraftChange(true) : undefined}>
+    <div className={workspace ? 'min-w-0 space-y-2' : 'case-workspace case-stack'} onChangeCapture={workspace ? () => workspace.onDraftChange(true) : undefined}>
       {/* Error Banner minh bạch nếu API trả lỗi */}
       {apiError && (
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start justify-between gap-3 text-xs">
@@ -862,7 +876,10 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       {workspace ? form : <>
         <DefectVerifyHeader
           defect={defect}
-          title={formatDefectTypeLabel(defect.defect_type)}
+          title={formatDefectTypeLabel(activeRecord?.rawTypeCode || defect.defect_type)}
+          headingRef={heading}
+          backLabel={backLabel}
+          locationLink={knownDefect && projectId ? '/pm/map?' + new URLSearchParams({ projectId, defectId: defect.id }) : undefined}
           severity={severity}
           viewMode={viewMode}
           setViewMode={setViewMode}
@@ -873,8 +890,14 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
           linkedPriorCode={linkedPriorCode}
         />
 
-        <div className="case-split">
-          <div className="case-panel">
+        <div className="case-defect-split">
+          <section className="case-panel case-list" aria-labelledby="defect-evidence-title">
+            <header className="case-section-head">
+              <h2 id="defect-evidence-title">
+                {viewMode === 'GIS_MAP' ? 'Vị trí hư hỏng' : viewMode === 'TEMPORAL' ? 'So sánh ảnh' : 'Ảnh hiện trường'}
+              </h2>
+            </header>
+            <div className="case-panel-body">
             {viewMode === 'GIS_MAP' && (
               <React.Suspense fallback={<SkeletonLayout variant="detail" />}>
                 <DefectGisMapViewer
@@ -887,8 +910,9 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
               </React.Suspense>
             )}
 
-            {viewMode === 'SINGLE' && (
-              <DefectBoundingBoxViewer
+            {viewMode === 'SINGLE' && (showSources
+              ? <DefectSourcesPanel projectId={projectId} defectId={defect.id} />
+              : <DefectBoundingBoxViewer
                 defect={defectWithAuthImage || defect}
                 currentType={effectiveTypeCode || defect.defect_type}
                 customTypeLabel={typeCatalogName}
@@ -896,15 +920,24 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
             )}
 
             {viewMode === 'TEMPORAL' && <DefectTemporalComparison defect={defectWithAuthImage || defect} />}
-          </div>
+            </div>
+          </section>
 
-          <div className="min-w-0 space-y-4">
+          <div className="case-stack">
+            {knownDefect && <section className="case-panel case-list" aria-labelledby="defect-facts-title">
+              <header className="case-section-head"><h2 id="defect-facts-title">Thông tin hư hỏng</h2></header>
+              <dl className="case-panel-body case-defect-facts">
+                {defect.project_name && <div><dt>Dự án</dt><dd>{defect.project_name}</dd></div>}
+                <div><dt>Loại lỗi</dt><dd>{formatDefectTypeLabel(activeRecord?.rawTypeCode || defect.defect_type)}</dd></div>
+                <div><dt>Tọa độ</dt><dd className="font-mono">
+                  {Number.isFinite(defect.gps_lat) && Number.isFinite(defect.gps_lng)
+                    ? defect.gps_lat.toFixed(6) + ', ' + defect.gps_lng.toFixed(6) : 'Chưa xác định'}
+                </dd></div>
+              </dl>
+            </section>}
             {form}
-            {user?.role === RoleCode.PROJECT_MANAGER && activeRecord?.kind === 'DEFECT' && defect.id.toLowerCase() === targetId && defect.project_id && (
-              <>
-                <div className="case-panel"><DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} /></div>
-                <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
-              </>
+            {showSources && (
+              <DefectRecurrenceHistory key={JSON.stringify([authEpoch, projectId, defect.id])} projectId={projectId} defectId={defect.id} />
             )}
           </div>
         </div>

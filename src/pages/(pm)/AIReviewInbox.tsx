@@ -1,7 +1,7 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
 import React, { useEffect, useLayoutEffect, useRef, Suspense, lazy } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Skeleton as ArcSkeleton } from '@/components/arc/skeleton/skeleton'
@@ -37,29 +37,32 @@ function InboxEntry() {
   const user = useAuthStore(state => state.user)
   const session = useAuthStore(useShallow(flightSession))
   const [params] = useSearchParams()
+  const { caseId: pathCaseId } = useParams()
   const isPm = user?.role === RoleCode.PROJECT_MANAGER
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   if (!isPm && !isSupervisor) return null
 
   const tab = params.get('tab')
+  if ((isSupervisor && (tab === 'history' || pathCaseId)) || (isPm && tab === 'case-publication')) {
+    const next = new URLSearchParams(params)
+    for (const key of ['tab', 'pointId', 'record', 'historicalRecord']) next.delete(key)
+    if (pathCaseId) next.set('caseId', pathCaseId)
+    return <Navigate to={{ pathname: isSupervisor ? '/sup/history' : '/pm/publication', search: next.toString() }} replace />
+  }
   const queueParams = new URLSearchParams(params)
   for (const key of ['tab', 'caseId', 'reportId', 'pointId', 'record', 'historicalRecord']) queueParams.delete(key)
 
-  if (tab === 'ai-candidates' && !params.has('caseId')) {
+  if (isSupervisor && tab === 'ai-candidates') {
+    return <Navigate to={{ pathname: '/sup/cases', search: queueParams.toString() }} replace />
+  }
+  if (isPm && tab === 'ai-candidates' && !params.has('caseId')) {
     return <section className="case-workspace space-y-4">
       <Link className="rg-row-title inline-block" to={{ search: queueParams.toString() }}>
-        ← {isPm ? 'Xác minh phản ánh' : 'Định tuyến phản ánh'}
+        ← Xác minh phản ánh
       </Link>
       {session ? <Suspense fallback={<p role="status">Đang mở thẩm định AI…</p>}>
         <FlightCandidateWorkspace key={JSON.stringify(session)} session={session} />
-      </Suspense> : isSupervisor ? <>
-        <h1 className="case-workspace-title">Thẩm định AI</h1>
-        <div className="case-panel space-y-3">
-          <h2>Ứng viên AI B6</h2>
-          <p>Chưa có nguồn đọc ứng viên AI B6 cho vai trò Giám sát.</p>
-          <Link className="rg-row-title" to="/sup/surveys">Xem khảo sát</Link>
-        </div>
-      </> : <p role="alert">Phiên hiện tại chưa thể đọc ứng viên AI.</p>}
+      </Suspense> : <p role="alert">Phiên hiện tại chưa thể đọc ứng viên AI.</p>}
     </section>
   }
 
@@ -69,16 +72,18 @@ function InboxEntry() {
     return <InboxContent />
   }
 
-  const alternate = new URLSearchParams(queueParams)
-  alternate.set('tab', isPm ? 'field-observations' : 'legacy-cases')
+  const field = new URLSearchParams(queueParams)
+  field.set('tab', 'field-observations')
   const ai = new URLSearchParams(queueParams)
   ai.set('tab', 'ai-candidates')
+  const history = new URLSearchParams()
+  for (const projectId of params.getAll('projectId')) history.append('projectId', projectId)
   return <OperationsCaseInbox workspaceLinks={
     <nav className="flex flex-wrap items-center gap-2" aria-label="Hàng chờ nghiệp vụ">
-      <Link className="rg-btn" to={{ search: ai.toString() }}>Thẩm định AI</Link>
-      <Link className="rg-btn" to={{ search: alternate.toString() }}>
-        {isPm ? 'Lỗi phát sinh hiện trường' : 'Hồ sơ tiếp nhận trước đây'}
-      </Link>
+      {isPm ? <>
+        <Link className="rg-btn" to={{ search: ai.toString() }}>Thẩm định AI</Link>
+        <Link className="rg-btn" to={{ search: field.toString() }}>Lỗi phát sinh hiện trường</Link>
+      </> : <Link className="rg-btn" to={{ pathname: '/sup/history', search: history.toString() }}>Lịch sử phản ánh</Link>}
     </nav>
   } />
 }

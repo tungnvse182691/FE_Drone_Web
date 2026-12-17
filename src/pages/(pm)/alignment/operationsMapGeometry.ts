@@ -13,10 +13,25 @@ function line(coordinates: MapPosition[], kind: string, active = false): Feature
   return { type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: { kind, active } }
 }
 
+export function publishedSectionRange(
+  sections: RouteWidth[], sectionId: string, versionId: string | undefined,
+): StationRange | undefined {
+  if (!versionId) return undefined
+  const matching = sections.filter(row =>
+    row?.sectionId === sectionId && row.roadSectionVersionId === versionId)
+  const first = matching[0]
+  if (!first || !matching.every((row, index) => Number.isFinite(row.fromM) && Number.isFinite(row.toM) &&
+    row.fromM < row.toM && (!index || row.fromM === matching[index - 1].toM))) return undefined
+  return { fromM: first.fromM, toM: matching[matching.length - 1].toM }
+}
+
 export function operationsRouteGeometry(centerline: MapPosition[], sections: RouteWidth[], selected?: StationRange) {
+  const validLine = centerline.length >= 2 && centerline.every(isMapPosition) &&
+    centerline.some(point => point[0] !== centerline[0][0] || point[1] !== centerline[0][1])
   const data: FeatureCollection<LineString> = {
-    type: 'FeatureCollection', features: [line(centerline, 'centerline')],
+    type: 'FeatureCollection', features: validLine ? [line(centerline, 'centerline')] : [],
   }
+  if (!validLine) return { data, canDrawEdges: false, selectedLine: undefined, crossSection: undefined }
   const end = sections[sections.length - 1]?.toM
   // W39 exposes section chainage and WGS84 vertices without measures at each vertex.
   const validProfile = end > 0 && sections.every((section, index) =>

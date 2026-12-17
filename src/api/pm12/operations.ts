@@ -1,6 +1,10 @@
 import type * as Dto from './dto'
 
-// Operation IDs, paths and query names follow the PM12 OpenAPI overlay.
+type SortBy<Field extends string> = `${Field}${'Asc' | 'Desc'}`
+type ChronologicalSort = 'oldest' | 'newest'
+type InboxSort = SortBy<'queuedAt' | 'caseCode' | 'reportCode' | 'reportCount'>
+
+// The PM29 overlay adds query options to the existing PM12 operations.
 export interface Pm12Operations {
   ReadProjects: {
     input: {
@@ -31,6 +35,7 @@ export interface Pm12Operations {
       includeHistory?: boolean
       limit?: number
       cursor?: string
+      sort?: 'name'
     }
     response: Dto.ProjectMemberResponseDtoStaffPageResponseDto
   }
@@ -57,6 +62,7 @@ export interface Pm12Operations {
       search?: string
       limit?: number
       cursor?: string
+      sort?: SortBy<'code' | 'dueAt'>
     }
     response: Dto.OperationsTaskOperationsPage
   }
@@ -74,6 +80,8 @@ export interface Pm12Operations {
       search?: string
       limit?: number
       cursor?: string
+      /** fromM ordering requires routeId and uses the first matching section's start. */
+      sort?: SortBy<'code' | 'severity' | 'fromM'>
     }
     response: Dto.OperationsDefectOperationsPage
   }
@@ -85,6 +93,7 @@ export interface Pm12Operations {
       search?: string
       limit?: number
       cursor?: string
+      sort?: SortBy<'name'>
     }
     response: Dto.OperationsRouteOperationsPage
   }
@@ -99,6 +108,8 @@ export interface Pm12Operations {
       history?: 'ACTIVE' | 'HISTORICAL' | 'ALL'
       limit?: number
       cursor?: string
+      ready?: boolean
+      sort?: InboxSort
     }
     response: Dto.VerificationOperationsPage
   }
@@ -115,6 +126,8 @@ export interface Pm12Operations {
       search?: string
       limit?: number
       cursor?: string
+      queue?: 'pendingApproval' | 'newPlans' | 'resubmittedPlans' | 'pendingAcceptance'
+      sort?: SortBy<'code' | 'submittedAt'>
     }
     response: Dto.OperationsPackageOperationsPage
   }
@@ -127,6 +140,7 @@ export interface Pm12Operations {
       search?: string
       cursor?: string
       limit?: number
+      sort?: ChronologicalSort
     }
     response: Dto.NotificationPageDto
   }
@@ -136,6 +150,7 @@ export interface Pm12Operations {
       limit?: number
       cursor?: string
       search?: string
+      sort?: ChronologicalSort
     }
     response: Dto.OfflinePackageSummaryCollectionPage
   }
@@ -145,6 +160,7 @@ export interface Pm12Operations {
       limit?: number
       cursor?: string
       search?: string
+      sort?: ChronologicalSort
     }
     response: Dto.RetentionEvaluationSummaryCollectionPage
   }
@@ -190,6 +206,9 @@ export interface Pm12Operations {
       state?: string
       cursor?: string
       limit?: number | string
+      needsSupplement?: boolean
+      aiState?: Dto.DroneMissionAiState
+      sort?: SortBy<'code' | 'dueAt'>
     }
     response: Dto.DroneMissionOperationsPage
   }
@@ -221,6 +240,7 @@ export interface Pm12Operations {
       cursor?: string
       pageSize?: number
       search?: string
+      sort?: ChronologicalSort | SortBy<'code'>
     }
     response: Dto.ReportingItemsPageDto
   }
@@ -235,7 +255,9 @@ export interface Pm12Operations {
       pageSize?: number
       search?: string
       sourceType?: string
-      sort?: 'newest' | 'oldest'
+      sort?: ChronologicalSort
+      /** Exact, case-sensitive action for Project history. */
+      action?: string
     }
     response: Dto.ReportingTimelinePageDto
   }
@@ -265,6 +287,7 @@ export interface Pm12Operations {
       search?: string
       limit?: number
       cursor?: string
+      sort?: SortBy<'code' | 'receivedAt' | 'acceptedAt'>
     }
     response: Dto.OperationsResultOperationsPage
   }
@@ -273,6 +296,7 @@ export interface Pm12Operations {
       search?: string
       limit?: number
       cursor?: string
+      sort?: InboxSort
     }
     response: Dto.RoutingOperationsPage
   }
@@ -362,25 +386,25 @@ export type Pm12Response<O extends Pm12Operation> = Pm12Operations[O]['response'
 export const pm12Routes = {
   ReadProjects: ['/projects', ['search', 'status', 'cursor', 'limit', 'sort']],
   ListOperationsProjectMembers: ['/projects/{projectId}/operations/members', ['search', 'role', 'limit', 'cursor']],
-  ListProjectMembers: ['/projects/{projectId}/members', ['search', 'role', 'status', 'includeHistory', 'limit', 'cursor']],
+  ListProjectMembers: ['/projects/{projectId}/members', ['search', 'role', 'status', 'includeHistory', 'limit', 'cursor', 'sort']],
   ListEligibleProjectMembers: ['/projects/{projectId}/members/eligible', ['search', 'role', 'limit', 'cursor']],
-  SearchOperationsTasks: ['/projects/{projectId}/operations/tasks', ['routeId', 'crewId', 'kind', 'state', 'from', 'to', 'priority', 'search', 'limit', 'cursor']],
-  SearchOperationsDefects: ['/projects/{projectId}/operations/defects', ['routeId', 'roadSectionId', 'segmentId', 'typeCode', 'severity', 'status', 'from', 'to', 'search', 'limit', 'cursor']],
-  SearchOperationsRoutes: ['/projects/{projectId}/operations/routes', ['holdingTaskId', 'locked', 'search', 'limit', 'cursor']],
-  searchProjectVerificationInbox: ['/projects/{projectId}/operations/verification-inbox', ['search', 'routeId', 'from', 'to', 'status', 'history', 'limit', 'cursor']],
-  SearchOperationsPackages: ['/projects/{projectId}/operations/packages', ['routeId', 'caseId', 'defectId', 'kind', 'state', 'fromM', 'toM', 'search', 'limit', 'cursor']],
-  ListOperationsNotifications: ['/notifications/operations', ['projectId', 'read', 'from', 'to', 'search', 'cursor', 'limit']],
-  ReadProjectsOfflinePackages: ['/projects/{projectId}/offline/packages', ['limit', 'cursor', 'search']],
-  ReadProjectsRetentionEvaluations: ['/projects/{projectId}/retention/evaluations', ['limit', 'cursor', 'search']],
+  SearchOperationsTasks: ['/projects/{projectId}/operations/tasks', ['routeId', 'crewId', 'kind', 'state', 'from', 'to', 'priority', 'search', 'limit', 'cursor', 'sort']],
+  SearchOperationsDefects: ['/projects/{projectId}/operations/defects', ['routeId', 'roadSectionId', 'segmentId', 'typeCode', 'severity', 'status', 'from', 'to', 'search', 'limit', 'cursor', 'sort']],
+  SearchOperationsRoutes: ['/projects/{projectId}/operations/routes', ['holdingTaskId', 'locked', 'search', 'limit', 'cursor', 'sort']],
+  searchProjectVerificationInbox: ['/projects/{projectId}/operations/verification-inbox', ['search', 'routeId', 'from', 'to', 'status', 'history', 'limit', 'cursor', 'ready', 'sort']],
+  SearchOperationsPackages: ['/projects/{projectId}/operations/packages', ['routeId', 'caseId', 'defectId', 'kind', 'state', 'fromM', 'toM', 'search', 'limit', 'cursor', 'queue', 'sort']],
+  ListOperationsNotifications: ['/notifications/operations', ['projectId', 'read', 'from', 'to', 'search', 'cursor', 'limit', 'sort']],
+  ReadProjectsOfflinePackages: ['/projects/{projectId}/offline/packages', ['limit', 'cursor', 'search', 'sort']],
+  ReadProjectsRetentionEvaluations: ['/projects/{projectId}/retention/evaluations', ['limit', 'cursor', 'search', 'sort']],
   ReadProjectsAiMockRuns: ['/projects/{projectId}/ai-mock-runs', ['limit', 'cursor', 'search', 'datasetId', 'surveyTaskId']],
   ReadProjectsSurveyPlans: ['/projects/{projectId}/survey-plans', ['limit', 'cursor', 'search', 'routeVersionId', 'stationM']],
   ReadProjectsSurveyTasks: ['/projects/{projectId}/survey-tasks', ['limit', 'cursor', 'search', 'routeVersionId', 'stationM']],
-  searchProjectDroneMissions: ['/projects/{projectId}/operations/drone-missions', ['search', 'routeId', 'operatorId', 'state', 'cursor', 'limit']],
-  ReadProjectsReportsItems: ['/projects/{projectId}/reports/items', ['metric', 'from', 'to', 'routeVersionId', 'segmentSetId', 'segmentIds', 'cursor', 'pageSize', 'search']],
-  ReadProjectsReportsTimeline: ['/projects/{projectId}/reports/timeline', ['aggregateType', 'aggregateId', 'from', 'to', 'cursor', 'pageSize', 'search', 'sourceType', 'sort']],
+  searchProjectDroneMissions: ['/projects/{projectId}/operations/drone-missions', ['search', 'routeId', 'operatorId', 'state', 'cursor', 'limit', 'needsSupplement', 'aiState', 'sort']],
+  ReadProjectsReportsItems: ['/projects/{projectId}/reports/items', ['metric', 'from', 'to', 'routeVersionId', 'segmentSetId', 'segmentIds', 'cursor', 'pageSize', 'search', 'sort']],
+  ReadProjectsReportsTimeline: ['/projects/{projectId}/reports/timeline', ['aggregateType', 'aggregateId', 'from', 'to', 'cursor', 'pageSize', 'search', 'sourceType', 'sort', 'action']],
   ReadUsers: ['/users', ['search', 'role', 'status', 'limit', 'cursor', 'projectId', 'sort']],
-  SearchOperationsResults: ['/projects/{projectId}/operations/results', ['taskId', 'defectId', 'crewId', 'routeId', 'kind', 'canReview', 'from', 'to', 'search', 'limit', 'cursor']],
-  searchRoutingInbox: ['/operations/routing-inbox', ['search', 'limit', 'cursor']],
+  SearchOperationsResults: ['/projects/{projectId}/operations/results', ['taskId', 'defectId', 'crewId', 'routeId', 'kind', 'canReview', 'from', 'to', 'search', 'limit', 'cursor', 'sort']],
+  searchRoutingInbox: ['/operations/routing-inbox', ['search', 'limit', 'cursor', 'sort']],
   searchProjectAiCandidates: ['/projects/{projectId}/operations/ai-candidates', ['missionId', 'search', 'sourceStatus', 'decision', 'cursor', 'limit']],
   W12: ['/projects/{projectId}/ai-candidates', ['missionId', 'cursor', 'limit']],
   W40: ['/projects/{projectId}/assignees', ['routeId', 'role', 'cursor', 'limit', 'search', 'sort']],

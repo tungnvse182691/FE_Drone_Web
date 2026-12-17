@@ -4,9 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Bell, Check } from 'lucide-react'
 import { notificationError, notificationService, type NotificationDto } from '../../api/services/notificationService'
 import { reportingMenuService } from '../../api/services/reportingMenuService'
-import { applyNotificationRead, refreshNotificationInbox, useNotificationHead } from '../../hooks/useNotificationInbox'
+import { isCurrentNotificationScope, refreshNotificationInbox, useNotificationHead } from '../../hooks/useNotificationInbox'
 import { notificationTime, notificationTitle } from '../../pages/(pm)/notifications/notificationLabels'
-import { useAuthStore } from '../../store/authStore'
 import { useToastStore } from '../../store/toastStore'
 import { PanelButton } from '../ui/PanelKit'
 
@@ -22,9 +21,19 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
   const markInFlight = useRef(false)
   const { key: locationKey } = useLocation()
   const recent = page?.items ?? []
-  const hasUnread = recent.some(item => !item.read)
-  const pendingBatch = open && notificationService.hasPendingBatch()
-  const canMarkAll = pendingBatch || (head.isSuccess && (hasUnread || !!page?.nextCursor))
+  const visibleItems = unreadOnly ? recent.filter(item => !item.read) : recent
+  const snapshot = head.isSuccess ? page : undefined
+  const unreadCount = snapshot?.unreadCount
+  const hasUnread = unreadCount !== undefined && unreadCount > 0
+  const unreadStatus = unreadCount === undefined ? 'Chưa có số mục chưa đọc' : `${unreadCount} mục chưa đọc`
+  const pendingBatch = open && isCurrentNotificationScope(queryKey) && notificationService.hasPendingBatch()
+  const canMarkAll = pendingBatch || (hasUnread && !!snapshot?.serverTime)
+  let emptyMessage = 'Chưa có thông báo gần đây.'
+  if (unreadOnly) {
+    if (hasUnread) emptyMessage = `Còn ${unreadCount} mục chưa đọc ngoài danh sách gần đây.`
+    else if (unreadCount === 0) emptyMessage = 'Không có thông báo chưa đọc.'
+    else emptyMessage = 'Danh sách gần đây không có mục chưa đọc. Chưa có số mục chưa đọc trong hộp thư.'
+  }
   const [ , epoch, userId, role] = queryKey
   const projects = client.getQueryData<Awaited<ReturnType<typeof reportingMenuService.projects>>>(
     ['notification-projects', `${epoch}:${userId}:${role}`],
@@ -56,33 +65,28 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
   }, [open])
 
   const markRead = async (item?: NotificationDto) => {
-    if (markInFlight.current) return
+    const current = () => isCurrentNotificationScope(queryKey)
+    if (markInFlight.current || !current() || (!item && !canMarkAll)) return
     markInFlight.current = true
     setBusy(true)
     setError('')
-    const current = () => {
-      const state = useAuthStore.getState()
-      return state.authEpoch === epoch && state.user?.id === userId && state.user?.role === role
-    }
+    let verifiedRead: NotificationDto | undefined
     try {
       if (item) {
-        const verified = await notificationService.markRead(item.id, item.version ?? '')
-        if (!current()) return
-        await client.cancelQueries({ queryKey })
-        if (current()) applyNotificationRead(client, queryKey, verified)
+        verifiedRead = await notificationService.markRead(item.id, item.version ?? '')
       } else {
-        const updated = await notificationService.markAllRead(page?.serverTime)
+        const updated = await notificationService.markAllRead(snapshot?.serverTime)
         if (current()) useToastStore.getState().show('success', `Đã đánh dấu ${updated} thông báo đã đọc.`, 'amber')
       }
     } catch (err) {
-      if (current()) {
-        setError(notificationError(err))
-        if (item) void client.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false })
-      }
+      if (current()) setError(notificationError(err))
     } finally {
-      if (!item && current()) await refreshNotificationInbox(client, queryKey)
-      markInFlight.current = false
-      if (current()) setBusy(false)
+      try {
+        await refreshNotificationInbox(client, queryKey, verifiedRead)
+      } finally {
+        markInFlight.current = false
+        if (current()) setBusy(false)
+      }
     }
   }
 
@@ -90,7 +94,7 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
     <button
       ref={button}
       type="button"
-      aria-label={hasUnread ? 'Thông báo, có mục chưa đọc' : 'Thông báo'}
+      aria-label={`Thông báo. ${unreadStatus}`}
       aria-expanded={open}
       aria-controls={open ? 'recent-notifications' : undefined}
       onClick={() => setOpen(value => !value)}
@@ -120,6 +124,7 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
                 key={String(unread)}
                 type="button"
                 aria-pressed={unreadOnly === unread}
+                aria-label={unread ? `Chưa đọc. ${unreadStatus}` : undefined}
                 className={`cursor-pointer rounded-lg px-2.5 py-1.5 font-semibold transition-colors ${
                   unreadOnly === unread
                     ? 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
@@ -127,14 +132,14 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
                 }`}
                 onClick={() => setUnreadOnly(unread)}
               >
-                {unread ? 'Chưa đọc' : 'Tất cả'}
+                {unread ? `Chưa đọc (${unreadCount ?? '—'})` : 'Tất cả'}
               </button>
             ))}
           </div>
         </div>
         <div className="px-4 pb-3">
           <PanelButton disabled={busy || !canMarkAll} onClick={() => markRead()}>
-            {pendingBatch ? 'Đối soát đọc tất cả' : 'Đánh dấu tất cả đã đọc'}
+            {pendingBatch ? 'Đối soát đọc cả hộp thư' : 'Đánh dấu cả hộp thư đã đọc'}
           </PanelButton>
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain border-y border-[var(--border-subtle)]">
@@ -150,12 +155,12 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
             </div>
           )}
           {error && <p role="alert" className="px-4 py-2 text-sm text-[var(--danger)]">{error}</p>}
-          {page && !head.isError && !recent.some(item => !unreadOnly || !item.read) && (
+          {snapshot && visibleItems.length === 0 && (
             <p className="px-4 py-3 text-sm text-[var(--text-secondary)]">
-              {unreadOnly ? 'Chưa có thông báo chưa đọc trong danh sách gần đây.' : 'Chưa có thông báo.'}
+              {emptyMessage}
             </p>
           )}
-          {recent.filter(item => !unreadOnly || !item.read).map(item => {
+          {visibleItems.map(item => {
             const context = projects?.find(project => project.projectId === item.metadata?.projectId)?.name || item.metadata?.taskCode
             const title = notificationTitle(item.metadata ?? undefined)
             const pending = notificationService.hasPendingRead(item.id)
@@ -201,7 +206,7 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
           onClick={() => setOpen(false)}
           className="px-4 py-3 text-center text-sm font-semibold text-[var(--accent-ink)] hover:underline"
         >
-          Xem tất cả thông báo
+          Mở hộp thông báo
         </Link>
       </section>
     )}

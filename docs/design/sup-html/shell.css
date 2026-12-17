@@ -1,0 +1,45 @@
+/* Shared Hoàng Hải controls use the PM B tokens above. */
+#sidebar svg,.sg-rows svg,.sg-metrics svg,.sg-back svg{flex:none}
+#scenario:hover,.sg-back a:hover{color:var(--brand)}
+#picker:disabled{opacity:1;cursor:default}
+#sg-matches{max-height:55dvh;overflow:auto;margin-top:12px}
+.sg-rows>:is(button,a){display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:14px 18px;line-height:1.5;min-height:46px}
+.sg-rows>:is(button,a)+:is(button,a){border-top:1px solid var(--line)}
+.sg-rows>:is(button,a):hover,.sg-metrics button:hover{background:var(--soft)}
+.sg-rows>:is(button,a)>:last-child,.sg-time{margin-left:auto}
+.sg-rows .sg-time+svg{margin-left:0}
+.sg-rows>:is(button,a)>span{min-width:0}
+.sg-rows small,.sg-rows b{display:block}
+.sg-rows b{font-weight:620}
+.sg-rows svg:last-child,.sg-rows>button>small{color:var(--muted)}
+.sg-rows small{font-variant-numeric:tabular-nums}
+.sg-time{text-align:right;white-space:nowrap;font-size:13px}
+.sg-back,.sup-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--muted)}
+.sg-back .btn{color:var(--ink)}
+.sup-tabs{gap:18px;border-bottom:1px solid var(--line)}
+.sup-tabs>:is(button,a){padding:8px 0 10px;border-bottom:2px solid transparent;font-weight:600}
+.sup-tabs>[aria-current],.sup-tabs>:hover{color:var(--brand);border-color:currentColor}
+.sg-columns{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+.sg-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden}
+.sg-metrics button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:3px 12px;padding:16px 18px}
+.sg-metrics button+button{border-left:1px solid var(--line)}
+.sg-metrics .ico-box{grid-row:1/3}
+.sg-metrics strong{grid-column:2;font-size:26px;line-height:1.2;letter-spacing:-.03em}
+.sg-metrics button>span:nth-child(2){color:var(--muted);font-size:13px;font-weight:550}
+.sg-metrics button>svg{grid-row:1/3;grid-column:3;color:var(--muted)}
+#sg-user{max-width:600px}
+#notice-form input[type=search]{width:min(300px,100%)}
+#sg-state{font-size:12px;text-decoration:underline;text-underline-offset:3px}
+@container workspace (max-width:950px){
+ .sg-columns{grid-template-columns:minmax(0,1fr)}
+ .sg-metrics button{padding:12px;gap:5px;grid-template-columns:1fr auto}
+ .sg-metrics .ico-box{display:none}.sg-metrics strong{grid-column:1}.sg-metrics button>svg{grid-column:2}
+}
+@container workspace (max-width:630px){
+ .sg-metrics{grid-template-columns:1fr 1fr}
+ .sg-metrics button:nth-child(3){border-left:0}.sg-metrics button:nth-child(n+3){border-top:1px solid var(--line)}
+ .sg-rows>:is(button,a){gap:8px;padding:12px}
+ .sg-rows>:is(button,a)>svg:last-child{display:none}
+ .sup-tabs{gap:4px 14px}
+ .sg-rows b{font-size:13px}
+}

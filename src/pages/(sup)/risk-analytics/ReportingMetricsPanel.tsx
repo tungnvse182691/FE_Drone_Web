@@ -2,7 +2,8 @@ import './officeReporting.css'
 import React, { useEffect, useState } from 'react'
 import { type QueryFunctionContext, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { pm12InfiniteQueryOptions, selectPm12Session, type Pm12Input } from '../../../api/pm12'
-import { collectReportItems, collectTimeline, timelineEventKey } from '../audit-trail/reportingPages'
+import { collectReportItems, collectTimeline, timelineActorName, timelineEventKey } from '../audit-trail/reportingPages'
+import { reportTime } from './ReportScope'
 import { useAuthStore } from '../../../store/authStore'
 import { readProjectSummary } from '../../../api/services/projectSummaryQuery'
 import {
@@ -76,17 +77,42 @@ export const reportGeometryQuery = (epoch: number, projectId: string, actor?: st
 })
 
 type ReportMetric = Pm12Input<'ReadProjectsReportsItems'>['metric']
-const defaultMetric: ReportMetric = 'reportsReceived'
+export type ReportItemOrder = NonNullable<Pm12Input<'ReadProjectsReportsItems'>['sort']> | ''
+
+export function ReportItemSort({ value, onChange }: {
+  value: ReportItemOrder
+  onChange: (value: ReportItemOrder) => void
+}) {
+  return <label className="office-report-sort">Thứ tự dòng chỉ số
+    <select className="rg-field" value={value} onChange={event => onChange(event.target.value as ReportItemOrder)}>
+      <option value="">Mặc định</option>
+      <option value="newest">Mới nhất trước</option>
+      <option value="oldest">Cũ nhất trước</option>
+      <option value="codeAsc">Mã tăng dần</option>
+      <option value="codeDesc">Mã giảm dần</option>
+    </select>
+  </label>
+}
+
+const defaultReportingSettings: {
+  filters: ReportingFilters; metric: ReportMetric; itemSearch: string; itemSort: ReportItemOrder
+  timelineSearch: string; timelineAction: string
+} = {
+  filters: {},
+  metric: 'reportsReceived',
+  itemSearch: '',
+  itemSort: '',
+  timelineSearch: '',
+  timelineAction: '',
+}
 
 export function useProjectReporting(project: string) {
   const epoch = useAuthStore(s => s.authEpoch), actor = useAuthStore(s => s.user?.id), role = useAuthStore(s => s.user?.role)
   const session = selectPm12Session(useAuthStore.getState())
   const base = JSON.stringify([epoch, actor, role, project])
-  const [settings, setSettings] = useState<{ base: string; filters: ReportingFilters; metric: ReportMetric; itemSearch: string; timelineSearch: string }>({
-    base, filters: {}, metric: defaultMetric, itemSearch: '', timelineSearch: '',
-  })
-  const active = settings.base === base ? settings : { base, filters: {}, metric: defaultMetric, itemSearch: '', timelineSearch: '' }
-  const { filters, metric, itemSearch, timelineSearch } = active
+  const [settings, setSettings] = useState({ base, ...defaultReportingSettings })
+  const active = settings.base === base ? settings : { base, ...defaultReportingSettings }
+  const { filters, metric, itemSearch, itemSort, timelineSearch, timelineAction } = active
   const [revision, setRevision] = useState(0)
   const [itemRevision, setItemRevision] = useState(0)
   const [timelineRevision, setTimelineRevision] = useState(0)
@@ -95,11 +121,11 @@ export function useProjectReporting(project: string) {
   const [summary, setSummary] = useState<Snapshot<Summary>>({ scope: '', loading: false })
   const allowed = role === 'PROJECT_MANAGER' || role === 'SUPERVISOR'
   const itemsOptions = pm12InfiniteQueryOptions(allowed ? session : null, 'ReadProjectsReportsItems', {
-    projectId: project, metric, ...filters, search: itemSearch, pageSize: 50,
+    projectId: project, metric, ...filters, search: itemSearch, sort: itemSort || undefined, pageSize: 50,
   })
   const timelineOptions = pm12InfiniteQueryOptions(allowed ? session : null, 'ReadProjectsReportsTimeline', {
     projectId: project, aggregateType: 'Project', aggregateId: project,
-    from: filters.from, to: filters.to, sort: 'newest', search: timelineSearch, pageSize: 50,
+    from: filters.from, to: filters.to, sort: 'newest', search: timelineSearch, action: timelineAction.trim() || undefined, pageSize: 50,
   })
   const items = useInfiniteQuery({
     queryKey: [...itemsOptions.queryKey, revision, itemRevision] as const,
@@ -149,8 +175,12 @@ export function useProjectReporting(project: string) {
     setMetric: (value: ReportMetric) => { setSettings({ ...active, metric: value }); setItemRevision(n => n + 1) },
     itemSearch,
     setItemSearch: (value: string) => { setSettings({ ...active, itemSearch: value }); setItemRevision(n => n + 1) },
+    itemSort,
+    setItemSort: (value: ReportItemOrder) => { setSettings({ ...active, itemSort: value }); setItemRevision(n => n + 1) },
     timelineSearch,
     setTimelineSearch: (value: string) => { setSettings({ ...active, timelineSearch: value }); setTimelineRevision(n => n + 1) },
+    timelineAction,
+    setTimelineAction: (value: string) => { setSettings({ ...active, timelineAction: value }); setTimelineRevision(n => n + 1) },
     refresh: () => {
       setRevision(n => n + 1)
       if (project !== 'ALL') void geometry.refetch({ cancelRefetch: false })
@@ -548,6 +578,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                 <input type="search" aria-label="Tìm dòng chỉ số" placeholder="Tìm theo mã, loại hoặc trạng thái"
                   className="rg-field w-full sm:w-auto" maxLength={255} value={data.itemSearch}
                   onChange={e => data.setItemSearch(e.target.value)} />
+                <ReportItemSort value={data.itemSort} onChange={data.setItemSort} />
                 {state(data.items, 'chi tiết')}
                 {data.items.value && (
                   <>
@@ -569,6 +600,8 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                               <td className="p-2.5 tabular-nums">{index + 1}</td>
                               <td className="break-all p-2.5 font-medium text-[var(--foreground)]">
                                 <span>{r.type}</span>
+                                {r.displayCode && <span className="block">{r.displayCode}</span>}
+                                {r.sourceTime && <small className="block text-[var(--text-muted)]">{reportTime(r.sourceTime)} (UTC+7)</small>}
                                 <details className="mt-0.5">
                                   <summary className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--accent-ink)]">Tham chiếu</summary>
                                   <span className="font-mono text-[10px] text-[var(--text-secondary)]">{r.id}</span>
@@ -612,9 +645,15 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                 <summary className="font-bold text-xs text-[var(--foreground)] cursor-pointer hover:text-[var(--accent-ink)] transition select-none">
                   Lịch sử nguồn báo cáo
                 </summary>
-                <input type="search" aria-label="Tìm lịch sử nguồn báo cáo" placeholder="Tìm người thực hiện, hành động hoặc mã nguồn"
-                  className="rg-field w-full sm:w-auto" maxLength={255} value={data.timelineSearch}
-                  onChange={e => data.setTimelineSearch(e.target.value)} />
+                <div className="flex flex-wrap gap-2">
+                  <input type="search" aria-label="Tìm lịch sử nguồn báo cáo" placeholder="Tìm người thực hiện, hành động hoặc mã nguồn"
+                    className="rg-field w-full sm:w-auto" maxLength={255} value={data.timelineSearch}
+                    onChange={e => data.setTimelineSearch(e.target.value)} />
+                  <label>Mã hành động (đúng hoa thường)
+                    <input className="rg-field" maxLength={100} autoCapitalize="none" spellCheck={false}
+                      value={data.timelineAction} onChange={e => data.setTimelineAction(e.target.value)} />
+                  </label>
+                </div>
                 {state(data.timeline, 'lịch sử')}
                 {data.timeline.value && (
                   <div className="pt-2 space-y-2">
@@ -630,14 +669,17 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                       <div className="divide-y divide-[var(--border-subtle)]">
                         {data.timeline.value.items.map((r, index) => (
                           <div key={timelineEventKey(r)} className="py-2.5 text-xs text-[var(--foreground)] flex flex-col gap-0.5">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="w-7 shrink-0 tabular-nums text-[var(--text-muted)]" aria-label={`STT ${index + 1}`}>{index + 1}.</span>
-                              <span className="font-mono text-[11px] text-[var(--text-muted)]">{r.occurredAt}</span>
-                              <span className="font-semibold text-[var(--foreground)]">· {r.actorDisplay || 'Chưa có tên người thực hiện'}</span>
+                              <span className="font-mono text-[11px] text-[var(--text-muted)]">{reportTime(r.occurredAt)} (UTC+7)</span>
+                              <span className="font-semibold text-[var(--foreground)]">{timelineActorName(r)}</span>
                               <span className="px-1.5 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-secondary)] border border-[var(--border)] text-[10px] font-bold">
                                 {r.action}
                               </span>
                             </div>
+                            {r.displayCode && <span>{r.displayCode}</span>}
+                            {r.previousState && <span>Trạng thái trước · {r.previousState}</span>}
+                            {r.nextState && <span>Trạng thái sau · {r.nextState}</span>}
                             <span className="text-[var(--text-secondary)] pl-2">
                               {r.summary || 'Chưa có mô tả'} · <span className="font-mono text-[11px]">{r.source.type}: {r.source.id}</span>
                             </span>

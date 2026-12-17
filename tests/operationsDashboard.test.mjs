@@ -76,17 +76,24 @@ test('route warranties retain project and section dates and disregard unrelated 
   assert.deepEqual(routeWarranties({ warranties }, []), [{ warranty: warranties[0], section: undefined }])
 })
 
-test('work targets use role-specific routes and fall back when detail IDs are absent', () => {
+test('work targets use role-specific routes and require valid crew task scope', () => {
   const item = { projectId: 'p1', id: 'row', targetId: 'item-1' }
-  const task = { ...item, sourceKind: 'CREW_TASK' }
+  const projectId = '11111111-1111-4111-8111-111111111111'
+  const crewTaskId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  const task = { ...item, projectId, targetId: crewTaskId, sourceKind: 'CREW_TASK' }
   const pack = { ...item, sourceKind: 'REPAIR_PACKAGE', kind: 'NORMAL', state: 'SUBMITTED' }
   const result = { ...item, sourceKind: 'CREW_RESULT' }
-  assert.equal(workDestination('pm', task), '/pm/field-tasks?projectId=p1&crewTaskId=item-1')
-  assert.equal(workDestination('sup', task), '/sup/field-tasks?projectId=p1&taskId=item-1')
+  assert.equal(workDestination('pm', task), `/pm/field-tasks?projectId=${projectId}&crewTaskId=${crewTaskId}`)
+  assert.equal(workDestination('sup', task), `/sup/field-tasks?projectId=${projectId}&crewTaskId=${crewTaskId}`)
   assert.equal(workDestination('pm', pack), '/pm/proposals?projectId=p1&repairPackageId=item-1')
   assert.equal(workDestination('sup', pack), '/sup/proposals/item-1?projectId=p1&source=r4')
   assert.equal(workDestination('sup', { ...pack, state: 'APPROVED' }), '/sup/acceptance/item-1?projectId=p1&source=r4')
   assert.equal(workDestination('pm', result), '/pm/fast-track?projectId=p1&view=results')
   assert.equal(workDestination('sup', result), undefined)
-  assert.equal(workDestination('pm', { ...task, targetId: undefined }), undefined)
+  for (const role of ['pm', 'sup']) {
+    assert.equal(workDestination(role, { ...task, targetId: undefined }), undefined)
+    assert.equal(workDestination(role, { ...task, targetId: item.targetId }), undefined)
+    assert.equal(workDestination(role, { ...task, projectId: undefined }), undefined)
+    assert.equal(workDestination(role, { ...task, projectId: item.projectId }), undefined)
+  }
 })

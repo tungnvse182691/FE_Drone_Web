@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
+import { isAxiosError } from 'axios'
 import { pm12InfiniteQueryOptions, selectPm12Session } from '../../api/pm12'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { mapRoleCodeToBackendRole } from '../../api/services/personnelService'
@@ -24,9 +25,11 @@ import { usePersonnelState } from './system-control/usePersonnelState'
 
 export const PersonnelManagement: React.FC = () => {
   const session = useAuthStore(useShallow(selectPm12Session))
+  const { pathname } = useLocation()
   if (!session) return null
   const key = JSON.stringify(session)
   if (session[2] === RoleCode.PROJECT_MANAGER) return <PmPersonnel key={key} session={session} />
+  if (session[2] === RoleCode.SUPERVISOR && pathname === '/sup/team') return <SupervisorProjectTeam key={key} session={session} />
   if (session[2] === RoleCode.SUPERVISOR) return <SupervisorPersonnel key={key} session={session} />
   return null
 }
@@ -53,10 +56,58 @@ function PmPersonnel({ session }: SessionProps) {
       {catalog.isSuccess && (!catalog.data.length ? <EmptyState title="Không có dự án trong phạm vi được cấp" /> : (
         <>
           {!project && <EmptyState title="Chọn dự án trên thanh đầu trang để xem nhân sự" />}
-          {project && <ProjectMemberDirectory projectId={project.id} projectName={project.name}
-            projectActive={project.status === 'ACTIVE'} showToast={message => useToastStore.getState().success(message)} />}
+          {project && (
+            <>
+              <ProjectMemberDirectory projectId={project.id} projectName={project.name}
+                projectActive={project.status === 'ACTIVE'} showToast={message => useToastStore.getState().success(message)} />
+              <nav className="office-line" aria-label="Công việc liên quan">
+                <Link className="rg-btn office-ghost" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id })}>Công việc</Link>
+                <Link className="rg-btn office-ghost" to={'/pm/surveys?' + new URLSearchParams({ projectId: project.id, flightMode: 'b6' })}>Chuyến bay</Link>
+                <Link className="rg-btn office-ghost" to={'/pm/dashboard?' + new URLSearchParams({ projectId: project.id }) + '#work-calendar'}>Lịch công việc</Link>
+              </nav>
+            </>
+          )}
         </>
       ))}
+    </div>
+  )
+}
+
+function SupervisorProjectTeam({ session }: SessionProps) {
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const catalog = useQuery(projectCatalogQuery(...session))
+  const projectId = params.get('projectId') || ''
+  const project = catalog.isSuccess ? catalog.data.find(row => row.id.toLowerCase() === projectId.toLowerCase()) : undefined
+  return (
+    <div className="office-projects-ui">
+      <header className="page-head">
+        <div>
+          <h1>Nhân sự dự án</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">Chọn dự án để xem thành viên được phân công</p>
+        </div>
+        <Link className="rg-btn office-ghost" to="/sup/projects">Danh mục dự án</Link>
+      </header>
+      {catalog.isPending && <p role="status">Đang tải danh mục dự án…</p>}
+      {catalog.isError && <ErrorState title="Không tải được danh mục dự án"
+        message={personnelMessage(catalog.error)} onRetry={() => { void catalog.refetch() }} />}
+      {catalog.isSuccess && (
+        <section className="office-panel office-line" aria-label="Chọn dự án">
+          <label className="grid gap-1 text-sm min-w-[16rem]">Dự án
+            <select className="rg-field" value={projectId} onChange={event => {
+              const next = new URLSearchParams(params)
+              next.set('projectId', event.target.value)
+              navigate('/sup/team?' + next.toString(), { replace: true })
+            }}>
+              <option value="">Chọn dự án</option>
+              {catalog.data.map(row => <option key={row.id} value={row.id}>{row.name} · {row.code}</option>)}
+            </select>
+          </label>
+        </section>
+      )}
+      {project && <ProjectMemberDirectory projectId={project.id} projectName={project.name}
+        view="memberships" projectActive={project.status === 'ACTIVE'} showToast={message => useToastStore.getState().success(message)} />}
+      {!project && catalog.isSuccess && <EmptyState title="Chọn dự án để xem nhân sự" />}
     </div>
   )
 }
@@ -70,23 +121,55 @@ function SupervisorPersonnel({ session }: SessionProps) {
   }, [show])
 
   const p = usePersonnelState(triggerNotice)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const inEditor = location.state?.personnelEditor === true
+  const editorWasOpen = useRef(false)
+  const requestedAccount = useRef<Parameters<typeof p.handleOpenEdit>[0] | null>(null)
+  const { userToEdit, closeEdit, commandBusy, handleOpenEdit } = p
+
+  const openEditor = (account: NonNullable<typeof requestedAccount.current>) => {
+    if (commandBusy) return
+    requestedAccount.current = account
+    navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, {
+      state: { ...location.state, personnelEditor: true },
+    })
+  }
+
+  useEffect(() => {
+    if (inEditor && requestedAccount.current) {
+      const account = requestedAccount.current
+      requestedAccount.current = null
+      void handleOpenEdit(account)
+      return
+    }
+    if (!inEditor && userToEdit && !commandBusy) closeEdit()
+    if (inEditor && !userToEdit && editorWasOpen.current) navigate(-1)
+    editorWasOpen.current = inEditor && Boolean(userToEdit)
+  }, [inEditor, userToEdit, commandBusy, closeEdit, handleOpenEdit, navigate])
+
+  const queryClient = useQueryClient()
   const [params] = useSearchParams()
   const projectId = params.get('projectId') === 'ALL' ? '' : params.get('projectId') ?? ''
   const [status, setStatus] = useState('')
-  const directory = useInfiniteQuery(pm12InfiniteQueryOptions(session, 'ReadUsers', {
+  const options = pm12InfiniteQueryOptions(session, 'ReadUsers', {
     projectId: projectId || undefined,
     status: status || undefined,
     search: p.userSearchTerm,
     role: p.userRoleFilter === 'all' ? undefined : mapRoleCodeToBackendRole(p.userRoleFilter as RoleCode),
     sort: projectId ? undefined : 'name',
     limit: 20,
-  }))
-  const { refetch } = directory
+  })
+  const directory = useInfiniteQuery({ ...options, gcTime: 0 })
+  const directoryDenied = isAxiosError(directory.error) && [401, 403].includes(directory.error.response?.status ?? 0)
+  const resetDirectory = useCallback(() => queryClient.resetQueries({
+    queryKey: ['pm12', ...session, 'ReadUsers', 'infinite'],
+  }), [queryClient, session])
   const wasLoading = useRef(false)
   useEffect(() => {
-    if (wasLoading.current && !p.isLoading) void refetch()
+    if (wasLoading.current && !p.isLoading) void resetDirectory()
     wasLoading.current = p.isLoading
-  }, [p.isLoading, refetch])
+  }, [p.isLoading, resetDirectory])
 
   const rows = useMemo(() => {
     const assignments = new Map(p.usersList.map(row => [row.id, row]))
@@ -156,12 +239,12 @@ function SupervisorPersonnel({ session }: SessionProps) {
         <AccountsTab
           isSupervisor
           currentUser={user}
-          filteredUsers={directory.isError && !directory.isFetchNextPageError ? [] : rows.items}
+          filteredUsers={directoryDenied || (directory.isError && !directory.isFetchNextPageError) ? [] : rows.items}
           isLoading={directory.isPending}
           error={directory.isError ? personnelMessage(directory.error) : rows.error || p.error}
           onRetry={() => {
-            if (directory.isFetchNextPageError) void directory.fetchNextPage()
-            else { void refetch(); void p.loadUsers() }
+            if (directory.isFetchNextPageError && !directoryDenied) void directory.fetchNextPage()
+            else { void resetDirectory(); void p.loadUsers() }
           }}
           userSearchTerm={p.userSearchTerm}
           setUserSearchTerm={value => p.setUserSearchTerm(value.slice(0, 255))}
@@ -171,7 +254,7 @@ function SupervisorPersonnel({ session }: SessionProps) {
           setAccountStatus={setStatus}
           onResetFilters={() => { setStatus(''); p.setUserSearchTerm(''); p.setUserRoleFilter('all') }}
           setSelectedUserDetail={p.openDetail}
-          handleOpenEdit={p.handleOpenEdit}
+          handleOpenEdit={openEditor}
           handleRestoreUser={p.handleRestoreUser}
           setUserToSuspend={p.setUserToSuspend}
           setShowSuspendModal={p.setShowSuspendModal}
@@ -209,7 +292,7 @@ function SupervisorPersonnel({ session }: SessionProps) {
         selectedUserDetail={p.selectedUserDetail}
         setSelectedUserDetail={p.openDetail}
         isSupervisor
-        handleOpenEdit={p.handleOpenEdit}
+        handleOpenEdit={openEditor}
         history={p.history}
         historyError={p.historyError}
         historyLoading={p.historyLoading}
@@ -218,7 +301,7 @@ function SupervisorPersonnel({ session }: SessionProps) {
       />
 
       <EditUserModal
-        userToEdit={p.userToEdit}
+        userToEdit={inEditor ? p.userToEdit : null}
         detailLoading={p.detailLoading}
         snapshotReady={p.snapshotReady}
         detailError={p.detailError}
@@ -233,7 +316,6 @@ function SupervisorPersonnel({ session }: SessionProps) {
         editFullName={p.editFullName}
         setEditFullName={p.setEditFullName}
         editEmail={p.editEmail}
-        setEditEmail={p.setEditEmail}
         editPhone={p.editPhone}
         setEditPhone={p.setEditPhone}
         editRole={p.editRole}

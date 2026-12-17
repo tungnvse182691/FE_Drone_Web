@@ -1,6 +1,7 @@
+import { ChevronDown } from 'lucide-react'
 import './officeSupport.css'
-import { useSearchParams } from 'react-router-dom'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type QueryFunctionContext, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { pm12InfiniteQueryOptions, selectPm12Session } from '../../api/pm12'
 import { RgSearchField } from '../../components/ui/FormControls'
@@ -22,8 +23,8 @@ import { OfflinePackagePrepare } from './OfflinePackagePrepare'
 import { OfflineSyncResults } from './OfflineSyncResults'
 
 const KIND_LABEL: Record<OfflineKind, string> = { devices: 'Thiết bị', packages: 'Gói ngoại tuyến', grants: 'Cấp quyền bàn giao' }
-const TABS = { ...KIND_LABEL, sync: 'Trạng thái đồng bộ', retention: 'Đánh giá lưu trữ' }
-const when = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleString('vi-VN') : '')
+const TABS = { packages: KIND_LABEL.packages, devices: KIND_LABEL.devices, grants: KIND_LABEL.grants, sync: 'Trạng thái đồng bộ', retention: 'Đánh giá lưu trữ' }
+const when = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '')
 const short = (v: unknown) => (typeof v === 'string' ? v.slice(0, 8) : '—')
 const NO_DATA = 'Chưa có dữ liệu'
 
@@ -38,6 +39,7 @@ const effectTone = (e: GrantEffect) => (e === 'ACTIVE' ? 'ok' : e === 'MISSING' 
 const fmtField = (v: unknown, t?: 'time' | 'id') => (v === undefined ? NO_DATA : v === null ? 'Chưa có' : t === 'time' ? (when(v) || NO_DATA) : String(v))
 
 interface Pending { reason: string; key: string; phase: 'sent' | 'received'; status?: number }
+interface OfflineVisit { ctx: string; id: string; scrollY: number }
 const journalKey = (actor: string, project: string, kind: string, id: string) => `rg.offline.revoke.${actor}.${project}.${kind}.${id}`
 
 /**
@@ -51,17 +53,20 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   const queryClient = useQueryClient()
   const isPM = role === RoleCode.PROJECT_MANAGER, isSup = role === RoleCode.SUPERVISOR
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   const selectedProjectId = params.get('projectId')?.toLowerCase()
   const tab = params.get('tab')
-  const kind: OfflineKind = tab === 'packages' || tab === 'grants' ? tab : 'devices'
-  const showSync = tab === 'sync' || (tab === null && initialSync)
+  const kind: OfflineKind = tab === 'devices' || tab === 'grants' ? tab : 'packages'
+  const showSync = tab === 'sync' || tab === 'conflicts' || tab === 'conflict-center' || (tab === null && initialSync)
   const showRetention = tab === 'retention'
   const activeTab = showSync ? 'sync' : showRetention ? 'retention' : kind
   const [packageSearch, setPackageSearch] = useState('')
+  const [packageSort, setPackageSort] = useState<'' | 'newest' | 'oldest'>('')
   const [packageRevision, setPackageRevision] = useState(0)
   const [actionError, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [selected, setSelected] = useState<{ id: string; detail?: OfflineDetail; loading: boolean; error?: string } | null>(null)
+  const [detailState, setSelected] = useState<{ id: string; detail?: OfflineDetail; loading: boolean; error?: string } | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -82,8 +87,15 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
 
   // Ngữ cảnh của mọi lệnh bất đồng bộ: đổi phiên/tài khoản/dự án/tab → kết quả cũ bị bỏ.
   const ctx = `${epoch}|${actorId}|${role}|${projectId}|${activeTab}`
+  const visit = location.state?.offlineVisit as OfflineVisit | undefined
+  const activeVisit = visit?.ctx === ctx ? visit : undefined
+  const selected = activeVisit
+    ? (detailState?.id === activeVisit.id ? detailState : { id: activeVisit.id, loading: true })
+    : null
   const ctxRef = useRef(ctx); ctxRef.current = ctx
   const openSeq = useRef(0)
+  const returnToRow = useRef<{ id: string; scrollY: number } | null>(null)
+  const detailPanel = useRef<HTMLDivElement>(null)
   const detailAbort = useRef<AbortController | null>(null)
 
   const listQueryKey = ['offline-coordination', epoch, actorId, role, projectId, kind] as const
@@ -96,7 +108,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   const session = selectPm12Session(useAuthStore.getState())
   const packageOptions = pm12InfiniteQueryOptions(
     (isPM || isSup) && !showSync && !showRetention && kind === 'packages' ? session : null,
-    'ReadProjectsOfflinePackages', { projectId, search: packageSearch },
+    'ReadProjectsOfflinePackages', { projectId, search: packageSearch, sort: packageSort || undefined },
   )
   const packages = useInfiniteQuery({
     queryKey: [...packageOptions.queryKey, packageRevision] as const,
@@ -137,6 +149,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   }
 
   useEffect(() => {
+    returnToRow.current = null
     setSelected(null); setPending(null); setReason(''); setMessage(''); setError('')
     return () => { detailAbort.current?.abort() }
   }, [ctx])
@@ -155,15 +168,39 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
     setPending(kind === 'packages' || !actorId ? null : intentJournal.get<Pending>(journalKey(actorId, projectId, kind, id)))
     try { const detail = await readDetail(id); if (detail) setSelected({ id, loading: false, detail }) } catch (e) { if (openSeq.current === seq && ctxRef.current === c && !detailAbort.current?.signal.aborted) setSelected({ id, loading: false, error: `Không đọc được chi tiết: ${offlineError(e)}` }) }
   }
-  const closeDetail = () => {
-    detailAbort.current?.abort()
-    openSeq.current += 1
-    setSelected(null)
-    setPending(null)
-    setReason('')
-    setMessage('')
-    setError('')
-  }
+  const openRef = useRef(open)
+  openRef.current = open
+  useEffect(() => {
+    if (!activeVisit) return
+    void openRef.current(activeVisit.id)
+    return () => {
+      detailAbort.current?.abort()
+      openSeq.current += 1
+      setSelected(null)
+      setPending(null)
+      setReason('')
+      setMessage('')
+      setError('')
+    }
+  }, [activeVisit])
+
+  useEffect(() => {
+    if (activeVisit) {
+      returnToRow.current = activeVisit
+      detailPanel.current?.focus({ preventScroll: true })
+      return
+    }
+    if (!returnToRow.current) return
+    const { id, scrollY } = returnToRow.current
+    returnToRow.current = null
+    const summary = document.getElementById('offline-summary-' + id)
+    if (summary?.parentElement instanceof HTMLDetailsElement) summary.parentElement.open = true
+    const trigger = document.getElementById('offline-open-' + id) ?? summary
+    trigger?.focus({ preventScroll: true })
+    window.scrollTo(0, scrollY)
+  }, [activeVisit])
+
+  const closeDetail = useCallback(() => navigate(-1), [navigate])
 
   const detail = selected?.detail?.data
   // PM chỉ thu hồi đăng ký của chính actor + đúng vai trò; Giám sát thu hồi cấp quyền. BE vẫn là nơi kiểm quyền cuối.
@@ -249,7 +286,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
               }}
               disabled={!projects?.length}
             >
-              {!projectId && <option value="">Chọn dự án</option>}
+              {!projectId && <option value="">{selectedProjectId && selectedProjectId !== 'all' ? 'Dự án ngoài phạm vi' : 'Chọn dự án'}</option>}
               {(projects || []).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.code} · {p.name}
@@ -302,6 +339,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
             ) : undefined
           }
         >
+          <div ref={detailPanel} tabIndex={-1}>
           <PanelShell
             icon="info"
             title={`Hồ sơ ${KIND_LABEL[kind].toLowerCase()} ${short(selected.id)}`}
@@ -383,18 +421,33 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
               </div>
             )}
           </PanelShell>
+          </div>
         </PageSubView>
       ) : (
         <PanelShell icon="sync_alt" title={showSync ? 'Trạng thái đồng bộ ngoại tuyến' : `Danh sách ${KIND_LABEL[kind].toLowerCase()}`}>
           <Feedback error={error} message={message} />
           {projects === null && <SkeletonLayout variant="table" />}
           {projects && projects.length === 0 && !error && <Empty icon="folder_off">Chưa có dự án trong phạm vi của bạn.</Empty>}
-          {showSync && projectId && <OfflineSyncResults key={ctx} projectId={projectId} isPM={isPM} />}
-          {!showSync && kind === 'packages' && projectId && <RgSearchField
-            label="Tìm gói ngoại tuyến" placeholder="Mã gói, lô hoặc người tạo"
-            value={packageSearch} maxLength={255}
-            onValueChange={value => { setPackageSearch(value); setPackageRevision(n => n + 1) }}
-          />}
+          {showSync && projectId && <>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {isPM
+                ? 'Tra cứu một lô hoặc lệnh theo mã để xem kết quả và lý do xung đột.'
+                : 'Tra cứu tệp ngoại tuyến theo mã trong dự án đã chọn.'}
+            </p>
+            <OfflineSyncResults key={ctx} projectId={projectId} isPM={isPM} />
+          </>}
+          {!showSync && kind === 'packages' && projectId && <div className="office-support-tools">
+            <RgSearchField label="Tìm gói ngoại tuyến" placeholder="ID gói, lô hoặc người tạo"
+              value={packageSearch} maxLength={255}
+              onValueChange={value => { setPackageSearch(value); setPackageRevision(n => n + 1) }} />
+            <select className="rg-input max-w-full sm:!w-auto" value={packageSort}
+              aria-label="Sắp xếp gói ngoại tuyến"
+              onChange={event => setPackageSort(event.target.value as typeof packageSort)}>
+              <option value="">Thứ tự mặc định</option>
+              <option value="newest">Đăng ký mới nhất</option>
+              <option value="oldest">Đăng ký cũ nhất</option>
+            </select>
+          </div>}
           {!showSync && rows === null && projectId && <SkeletonLayout variant="table" />}
           {!showSync && rows && rows.length === 0 && !error && (
             <Empty icon="sync_disabled">
@@ -404,49 +457,60 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
           {!showSync && rows && rows.length > 0 && (
             <div className="office-support-panel">
               <div className="office-support-row office-support-columns" aria-hidden="true">
-                <span>STT</span><span>{KIND_LABEL[kind]}</span><span>Thao tác</span>
+                <span>STT</span><span>{KIND_LABEL[kind]}</span><span>Trạng thái</span>
               </div>
               <ul>
                 {rows.map((r, idx) => {
                   const eff = grantEffect(r)
                   const dev = deviceState(r)
                   return (
-                    <li key={r.id} className="office-support-row">
-                      <span className="office-support-number" aria-label={`STT ${idx + 1}`}>{idx + 1}</span>
-                      <div>
-                        <strong className="office-support-code">{short(r.id)}</strong>
-                        {kind === 'devices' && (
-                          <span className="office-support-meta">
-                            Thiết bị {short(r.deviceId)} · vai trò {String(r.role || '—')} · rev {String(r.revision ?? '—')}
-                            {r.actorId === actorId ? ' · của bạn' : ''}
+                    <li key={r.id} className="office-archive-entry">
+                      <details open={idx === 0}>
+                        <summary id={'offline-summary-' + r.id} className="office-support-row">
+                          <span className="office-support-number" aria-label={`STT ${idx + 1}`}>{idx + 1}</span>
+                          <span>
+                            <strong className="office-support-code">{kind === 'packages' ? `ID ${r.id}` : r.id}</strong>
+                            {kind === 'devices' && (
+                              <span className="office-support-meta">
+                                Thiết bị {short(r.deviceId)} · vai trò {String(r.role || '—')} · rev {String(r.revision ?? '—')}
+                                {r.actorId === actorId ? ' · của bạn' : ''}
+                              </span>
+                            )}
+                            {kind === 'packages' && (
+                              <span className="office-support-meta">
+                                Nguồn: thiết bị {short(r.sourceDeviceRegistrationId)} · lô {short(r.sourceBatchId)}
+                              </span>
+                            )}
+                            {kind === 'grants' && (
+                              <span className="office-support-meta">
+                                Gói {short(r.packageId)} · cấp {when(r.issuedAt) || '—'} · hết hạn {when(r.expiresAt) || '—'}
+                              </span>
+                            )}
                           </span>
-                        )}
-                        {kind === 'packages' && (
-                          <span className="office-support-meta">
-                            Nguồn: thiết bị {short(r.sourceDeviceRegistrationId)} · lô {short(r.sourceBatchId)}
+                          <span className="office-support-actions">
+                            {kind === 'grants' && (
+                              <Pill tone={effectTone(eff)}>
+                                {eff === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : GRANT_EFFECT_LABEL[eff]}
+                              </Pill>
+                            )}
+                            {kind === 'devices' && (
+                              <Pill tone={dev === 'REVOKED' ? 'bad' : dev === 'NOT_REVOKED' ? 'ok' : 'neutral'}>
+                                {dev === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : dev === 'NOT_REVOKED' ? 'Chưa thu hồi' : 'Thiếu thông tin'}
+                              </Pill>
+                            )}
+                            <ChevronDown size={16} className="office-archive-chevron" aria-hidden="true" />
                           </span>
-                        )}
-                        {kind === 'grants' && (
-                          <span className="office-support-meta">
-                            Gói {short(r.packageId)} · cấp {when(r.issuedAt) || '—'} · hết hạn {when(r.expiresAt) || '—'}
-                          </span>
-                        )}
-                      </div>
-                      <div className="office-support-actions">
-                        {kind === 'grants' && (
-                          <Pill tone={effectTone(eff)}>
-                            {eff === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : GRANT_EFFECT_LABEL[eff]}
-                          </Pill>
-                        )}
-                        {kind === 'devices' && (
-                          <Pill tone={dev === 'REVOKED' ? 'bad' : dev === 'NOT_REVOKED' ? 'ok' : 'neutral'}>
-                            {dev === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : dev === 'NOT_REVOKED' ? 'Chưa thu hồi' : 'Thiếu thông tin'}
-                          </Pill>
-                        )}
-                        <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={() => { void open(r.id) }}>
-                          Chi tiết
-                        </ArcButton>
-                      </div>
+                        </summary>
+                        <div>
+                          <span>{KIND_LABEL[kind]} {short(r.id)}</span>
+                          <ArcButton id={'offline-open-' + r.id} type="button" variant="secondary" size="sm" disabled={busy} onClick={() => {
+                            const offlineVisit: OfflineVisit = { ctx, id: r.id, scrollY: window.scrollY }
+                            navigate({ pathname: location.pathname, search: location.search }, { state: { offlineVisit } })
+                          }}>
+                            Mở chi tiết
+                          </ArcButton>
+                        </div>
+                      </details>
                     </li>
                   )
                 })}

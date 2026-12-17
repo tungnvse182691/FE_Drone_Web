@@ -77,16 +77,15 @@ test('readProjectCatalog validates duplicate IDs, empty nextCursor, repeated cur
   await assert.rejects(() => mod4.readProjectCatalog(), /bị lặp/)
 })
 
-test('the Supervisor dashboard uses the B02 summary and the clock widget gates its empty state', async () => {
+test('the Supervisor dashboard uses the live portfolio summary and the clock widget gates its empty state', async () => {
   const supDashSrc = await readFile(new URL('../src/pages/(sup)/SupDashboard.tsx', import.meta.url), 'utf8')
-  const dashboardSrc = await readFile(new URL('../src/pages/(pm)/dashboard/OperationsDashboard.tsx', import.meta.url), 'utf8')
   const dashboardStateSrc = await readFile(new URL('../src/pages/(pm)/dashboard/useOperationsDashboardState.ts', import.meta.url), 'utf8')
   const clocksSrc = await readFile(new URL('../src/pages/(pm)/dashboard/OperationalClocksWidget.tsx', import.meta.url), 'utf8')
 
-  assert.ok(supDashSrc.includes('<OperationsDashboard role="sup"'))
+  assert.match(supDashSrc, /useOperationsDashboardState\('sup'[,)]/)
   assert.ok(dashboardStateSrc.includes("'GetPortfolioOperationsSummary'"))
-  assert.ok(dashboardSrc.includes('count(data?.totals?.[field])'))
-  assert.ok(dashboardSrc.includes('new Date(data.asOf)'))
+  assert.ok(supDashSrc.includes('data?.totals?.supervisor'))
+  assert.ok(supDashSrc.includes('new Date(data.asOf)'))
   assert.ok(clocksSrc.includes('!loading && !error'))
 })
 

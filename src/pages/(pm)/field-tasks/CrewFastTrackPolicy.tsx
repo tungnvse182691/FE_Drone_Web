@@ -16,6 +16,8 @@ import {
   CrewError, crewInput, crewPanel, crewPolicyUrl, crewTaskUrl, crewTime, useCrewCommand, useCrewProjects, useCrewSession,
 } from './crewWorkflow'
 
+import { CrewActionDialog, CrewDialogActions } from './CrewActionDialog'
+
 // Keep an ambiguous write recoverable after reload, when the auth epoch resets.
 const policyActor = (scope: string) => scope.slice(scope.indexOf(':') + 1)
 
@@ -216,6 +218,30 @@ function PolicyRules({ content, labels }: { content?: PolicyContent | null; labe
   </>
 }
 
+export function CrewPinnedPolicy({ projectId, revisionId, scope, label = 'Xem phiên bản' }: {
+  projectId: string; revisionId: string; scope: string; label?: string
+}) {
+  return <CrewActionDialog title="Phiên bản chính sách ghim" label={label}>
+    {() => <PinnedPolicyContent projectId={projectId} revisionId={revisionId} scope={scope} />}
+  </CrewActionDialog>
+}
+
+function PinnedPolicyContent({ projectId, revisionId, scope }: { projectId: string; revisionId: string; scope: string }) {
+  const revision = useQuery({
+    queryKey: ['project-fast-track-policy', scope, projectId, 'revision', revisionId],
+    queryFn: ({ signal }) => policies.revision(projectId, revisionId, signal), retry: false,
+  })
+  const labels = new Map(Object.entries(DEFECT_TYPE_LABELS))
+  return <>
+    {revision.isPending && <p role="status">Đang đọc phiên bản chính sách…</p>}
+    <CrewError error={revision.error} retry={() => void revision.refetch()} />
+    {revision.isSuccess && <>
+      <p>V{revision.data.revisionNo} · Hiệu lực từ {crewTime(revision.data.effectiveAt)}</p>
+      <PolicyRules content={revision.data} labels={labels} />
+    </>}
+  </>
+}
+
 type DraftReceipt = Awaited<ReturnType<typeof policies.createDraft>>
 
 function PolicyEditor({ projectId, scope, labels, editorKey, seed, baseRevisionId, headRevisionId, canSave, onSaved, onConflict }: {
@@ -351,21 +377,25 @@ function PublishPolicy({ projectId, scope, draftId, client, draft, etag, canPubl
     }
   }
 
-  return <form className="grid gap-2 border-t border-[var(--border)] pt-3" onSubmit={event => { event.preventDefault(); void submit() }}>
-    <CrewError error={publish.error} />
-    {!etag && draft && !pending && <p role="alert">Thiếu ETag của bản nháp. <button className="rg-btn" type="button"
-      onClick={() => void onConflict()}>Đọc lại bản nháp</button></p>}
-    <label className="grid gap-1">Lý do phát hành
-      <textarea className={crewInput} value={pending?.command.body.reason ?? reason.value} required maxLength={2000} disabled={publish.busy || !!pending}
-        onChange={event => reason.update(() => event.target.value)} />
-    </label>
-    <label className="flex items-start gap-2">
-      <input type="checkbox" className="mt-1" checked={confirmed || !!pending} disabled={publish.busy || !!pending}
-        onChange={event => setConfirmed(event.target.checked)} />
-      <span>Áp dụng cho công việc giao sau khi phát hành. Công việc đã giao giữ phiên bản đã ghim.</span>
-    </label>
-    <button type="submit" className="rg-btn rg-btn-primary" disabled={publish.busy || (!pending && (!canPublish || !etag || !confirmed || !reason.value.trim()))}>
-      {publish.busy ? 'Đang kiểm tra phát hành…' : pending ? 'Kiểm tra lại lần phát hành' : 'Phát hành chính sách'}
-    </button>
-  </form>
+  return <CrewActionDialog title="Phát hành chính sách" primary label={pending ? 'Kiểm tra lại lần phát hành' : undefined}>
+    {() => <form className="stack" onSubmit={event => { event.preventDefault(); void submit() }}>
+      <CrewError error={publish.error} />
+      {!etag && draft && !pending && <p role="alert">Thiếu ETag của bản nháp. <button className="rg-btn" type="button"
+        onClick={() => void onConflict()}>Đọc lại bản nháp</button></p>}
+      <label className="grid gap-1">Lý do phát hành
+        <textarea className={crewInput} value={pending?.command.body.reason ?? reason.value} required maxLength={2000} disabled={publish.busy || !!pending}
+          onChange={event => reason.update(() => event.target.value)} />
+      </label>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" checked={confirmed || !!pending} disabled={publish.busy || !!pending}
+          onChange={event => setConfirmed(event.target.checked)} />
+        <span>Áp dụng cho công việc giao sau khi phát hành. Công việc đã giao giữ phiên bản đã ghim.</span>
+      </label>
+      <CrewDialogActions>
+        <button type="submit" className="rg-btn rg-btn-primary" disabled={publish.busy || (!pending && (!canPublish || !etag || !confirmed || !reason.value.trim()))}>
+          {publish.busy ? 'Đang kiểm tra phát hành…' : pending ? 'Kiểm tra lại lần phát hành' : 'Phát hành'}
+        </button>
+      </CrewDialogActions>
+    </form>}
+  </CrewActionDialog>
 }

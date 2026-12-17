@@ -6,7 +6,7 @@ import { getMapLibreStyle } from '../../../utils/maplibre'
 import { ExportRecord, AsyncExportJob, Rpt06RiskSegment, ProjectConfig } from './types'
 import {useAuthStore} from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
-import {projectExportService,exportError,exportPeriod,type ExportJob,type ExportManifest} from '../../../api/services/projectExportService'
+import {projectExportService,exportError,exportPeriod,type ExportJob,type ExportManifest,type ExportSort} from '../../../api/services/projectExportService'
 import { applyProjectOverviewToHub, projectCatalogQuery, projectOverviewsQuery } from '../../../api/services/projectQueries'
 import { filterAndSortRecords } from './riskAnalyticsCalculations'
 import type { HubProject } from '../../../types/domain'
@@ -33,6 +33,7 @@ export function useRiskAnalyticsState(requestedProject = 'ALL') {
     'as_of_timestamp' | 'code' | 'scope_display' | 'file_size_mb' | 'status'
   >('as_of_timestamp')
   const [sortAsc, setSortAsc] = useState(false)
+  const exportSort: ExportSort = sortField === 'as_of_timestamp' && sortAsc ? 'oldest' : 'newest'
 
   const currentScope=useRef(`${actorScope}:${selectedProject}`);currentScope.current=`${actorScope}:${selectedProject}`
   const detailId=useRef(0),exportController=useRef<AbortController|null>(null),downloadController=useRef<AbortController|null>(null)
@@ -85,10 +86,11 @@ export function useRiskAnalyticsState(requestedProject = 'ALL') {
   const record=useCallback((job:ExportJob,manifest?:ExportManifest):ExportRecord=>({id:job.id,code:job.id,project_id:job.projectId,project_code:projects.find(p=>p.id===job.projectId)?.code||job.projectId,quarter:`Q${Math.floor(new Date(job.createdAt).getMonth()/3)+1}_${new Date(job.createdAt).getFullYear()}`,track:'ALL',type:job.kind==='DOSSIER'?'Hồ sơ kỹ thuật':'Dữ liệu huấn luyện',type_badge_color:'',type_category_name:job.kind,dossier_no:job.snapshotId||'Đọc chi tiết để lấy snapshot',scope_display:job.projectId,as_of_time:job.createdAt,as_of_timestamp:Date.parse(job.createdAt),file_size:'Đọc nội dung để xác định',file_size_mb:NaN,format_display:job.format,status:job.status==='SUCCEEDED'?'COMPLETED':job.status==='FAILED'?'FAILED':'PROCESSING',error_message:job.errorCode||undefined,hash_sha256:job.snapshotHash,total_items:manifest?.files.length,server:job,manifest}),[projects])
 
   const exportsQuery = useQuery({
-    queryKey: ['risk-analytics-exports', epoch, userId, role, selectedProject] as const,
+    queryKey: ['risk-analytics-exports', epoch, userId, role, selectedProject, exportSort] as const,
     enabled: !!userId && selectedProject !== 'ALL',
     staleTime: 60_000,
-    queryFn: ({ signal }) => projectExportService.list(selectedProject, signal),
+    gcTime: 0,
+    queryFn: ({ signal }) => projectExportService.list(selectedProject, signal, exportSort),
     refetchInterval: (query) =>
       query.state.data?.some((r) => r.status === 'QUEUED' || r.status === 'RUNNING') ? 10_000 : false,
   })
@@ -96,11 +98,11 @@ export function useRiskAnalyticsState(requestedProject = 'ALL') {
   const [detailOverrides, setDetailOverrides] = useState<Record<string, ExportRecord>>({})
   const exportRecords: ExportRecord[] = useMemo(() => {
     if (selectedProject === 'ALL') return []
-    return (exportsQuery.data ?? []).map((r) => detailOverrides[r.id] ?? record(r))
-  }, [selectedProject, exportsQuery.data, detailOverrides, record])
+    return (exportsQuery.isSuccess ? exportsQuery.data : []).map((r) => detailOverrides[r.id] ?? record(r))
+  }, [selectedProject, exportsQuery.isSuccess, exportsQuery.data, detailOverrides, record])
 
   const activeJob: AsyncExportJob | null = useMemo(() => {
-    const running = (exportsQuery.data ?? []).find((r) => r.status === 'QUEUED' || r.status === 'RUNNING')
+    const running = exportsQuery.isSuccess && exportsQuery.data.find((r) => r.status === 'QUEUED' || r.status === 'RUNNING')
     if (!running || selectedProject === 'ALL') return null
     return {
       id: running.id,
@@ -112,7 +114,7 @@ export function useRiskAnalyticsState(requestedProject = 'ALL') {
       tempSizeMb: NaN,
       status: 'PROCESSING',
     }
-  }, [exportsQuery.data, selectedProject])
+  }, [exportsQuery.isSuccess, exportsQuery.data, selectedProject])
 
   const queryError =
     actionError ||

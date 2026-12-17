@@ -1,26 +1,30 @@
 import { drawerName } from "./drawerPresentation"
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../../utils/maplibre'
-import { routingMapService, routingError, type RoutingMapSnapshot, type RoutingMapFeature, type RoutingRouteInfo } from '../../../api/services/routingMapService'
-import { alignmentService, utm48NToWgs84 } from '../../../api/services/alignmentService'
+import { routingMapService, routingError, type RoutingMapSnapshot, type RoutingMapFeature, type RoutingRouteInfo, type RoutingVersionKey, sameRoutingVersion } from '../../../api/services/routingMapService'
+import { utm48NToWgs84 } from '../../../api/services/alignmentService'
 import { ErrorState, MediaLoadingOverlay } from '../../../components/ui/StateBlocks'
 import { useAuthStore } from '../../../store/authStore'
+
+import { routingVersionWidths } from './routingVersionWidths'
 
 type DisplayRoute = Omit<RoutingMapFeature, 'properties'> & { properties: RoutingRouteInfo }
 
 const PALETTE = ['#2563eb', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#db2777', '#65a30d', '#b45309', '#4f46e5', '#0d9488']
 const BASE_SOURCE = 'streets-tiles'
+const versionKey = (route: RoutingVersionKey) => `${route.projectId}:${route.roadSectionId}:${route.routeVersionId}`
 
 // Bản đồ tuyến của mọi dự án công ty (GET /company/road-map, chỉ Giám sát). Chỉ điều hướng tới GPS của ảnh/evidence đang chọn.
-export function RoutingMapView({ gps, company, selectionKey, focus, candidate }: {
+export function RoutingMapView({ gps, company, selectionKey, focus, candidate, w07 = false }: {
   gps: { lat: number; lng: number } | null
   company: boolean
   selectionKey: string
   focus: { serial: number; route?: RoutingRouteInfo } | null
-  candidate?: { projectId: string; routeId: string }
+  candidate?: RoutingVersionKey
+  w07?: boolean
 }) {
   const epoch = useAuthStore(s => s.authEpoch)
   const actorId = useAuthStore(s => s.user?.id)
@@ -36,11 +40,24 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
   const [routeState, setRouteState] = useState<{ key: string; feature?: DisplayRoute; error?: string } | null>(null)
   const [highlight, setHighlight] = useState<{ key: string; id: string } | null>(null)
   const handled = useRef(''), focusGeneration = useRef(0)
-  const scope = `${epoch}:${historical}:${reload}`
+  const scope = `${epoch}:${actorId}:${role}:${w07}:${historical}:${reload}`
   const data = snap?.scope === scope ? snap.data : undefined
   const extra = routeState?.key === selectionKey ? routeState.feature : undefined
   const routeError = routeState?.key === selectionKey ? routeState.error : undefined
-  const routes = useMemo(() => extra && !data?.features.some(f => f.properties.routeVersionId === extra.properties.routeVersionId) ? [...(data?.features || []), extra] : data?.features || [], [data, extra])
+  const matched = candidate && data?.features.find(feature => sameRoutingVersion(feature.properties, candidate))
+  const geometry = useQuery({
+    queryKey: ['w07-route-geometry', epoch, actorId, role, scope, selectionKey, candidate],
+    enabled: w07 && !!matched, retry: false,
+    queryFn: ({ signal }) => routingMapService.readVersionGeometry(candidate!, signal),
+  })
+  const width = useMemo(() => matched && !geometry.isError && !geometry.isFetching && geometry.data ? routingVersionWidths(geometry.data) : undefined,
+    [matched, geometry.isError, geometry.isFetching, geometry.data])
+  const routes = useMemo(() => {
+    const visible = (data?.features ?? []).filter(feature =>
+      !w07 || historical || feature.properties.isCurrent || feature === matched)
+    return extra && !visible.some(feature => sameRoutingVersion(feature.properties, extra.properties))
+      ? [...visible, extra] : visible
+  }, [data, extra, historical, matched, w07])
   const colorOf = useMemo(() => {
     const ids = [...new Set((data?.features || []).map(f => f.properties.projectId))].sort()
     return (projectId: string) => PALETTE[Math.max(0, ids.indexOf(projectId)) % PALETTE.length]
@@ -50,11 +67,11 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
     const controller = new AbortController()
     if (!company) return () => controller.abort()
     setProgress('Đang đọc trang 1…')
-    routingMapService.readMap({ includeHistorical: historical, signal: controller.signal, onProgress: (p, f) => setProgress(`Đã đọc ${p} trang, ${f} tuyến…`) })
+    routingMapService.readMap({ includeHistorical: w07 || historical, signal: controller.signal, onProgress: (p, f) => setProgress(`Đã đọc ${p} trang, ${f} tuyến…`) })
       .then(d => { if (!controller.signal.aborted) { setSnap({ scope, data: d }) } })
       .catch(e => { if (!controller.signal.aborted) { setSnap({ scope, error: routingError(e) }) } })
     return () => controller.abort()
-  }, [scope, company])
+  }, [scope, company, historical, w07])
 
   useEffect(() => {
     const container = box.current
@@ -79,7 +96,10 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
         instance.addLayer({ id: 'routes-casing', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } })
         instance.addLayer({ id: 'routes-line', type: 'line', source: 'routes', filter: ['==', ['get', 'isCurrent'], true], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4 } })
         instance.addLayer({ id: 'routes-hist', type: 'line', source: 'routes', filter: ['==', ['get', 'isCurrent'], false], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [2, 2] } })
-        instance.addLayer({ id: 'routes-hi', type: 'line', source: 'routes', filter: ['==', ['get', 'routeVersionId'], ''], paint: { 'line-color': '#facc15', 'line-width': 9, 'line-opacity': 0.8 } }, 'routes-line')
+        instance.addLayer({ id: 'routes-hi', type: 'line', source: 'routes', filter: ['==', ['get', 'versionKey'], ''], paint: { 'line-color': '#facc15', 'line-width': 9, 'line-opacity': 0.8 } }, 'routes-line')
+        instance.addSource('w07-road-edges', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+        instance.addLayer({ id: 'w07-road-edges', type: 'line', source: 'w07-road-edges',
+          paint: { 'line-color': '#9a4106', 'line-width': 1.5 } })
         setReady(true)
       })
       instance.on('sourcedata', event => {
@@ -92,7 +112,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
       instance.on('error', (event: { error: unknown; sourceId?: string }) => {
         console.error('Lỗi bản đồ đối chiếu vị trí ảnh', event.error)
         if (event.sourceId === BASE_SOURCE) setBaseStatus('error')
-        else if (!event.sourceId || event.sourceId === 'routes') setMapError('Không thể hiển thị bản đồ. Vui lòng tải lại.')
+        else if (!event.sourceId || event.sourceId === 'routes' || event.sourceId === 'w07-road-edges') setMapError('Không thể hiển thị bản đồ. Vui lòng tải lại.')
       })
       instance.on('webglcontextlost', () => {
         console.warn('Bản đồ đối chiếu vị trí ảnh mất kết nối WebGL')
@@ -141,7 +161,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
     const source = map?.getSource<maplibregl.GeoJSONSource>('routes')
     if (!map || !ready || !source) return
     labels.current.forEach(m => m.remove()); labels.current = []
-    const features = routes.map(f => ({ type: 'Feature' as const, geometry: f.geometry, properties: { routeVersionId: f.properties.routeVersionId, isCurrent: f.properties.isCurrent, color: colorOf(f.properties.projectId) } }))
+    const features = routes.map(f => ({ type: 'Feature' as const, geometry: f.geometry, properties: { versionKey: versionKey(f.properties), isCurrent: f.properties.isCurrent, color: colorOf(f.properties.projectId) } }))
     source.setData({ type: 'FeatureCollection', features })
     for (const f of routes) {
       const c = f.geometry.coordinates, mid = c[Math.floor(c.length / 2)]
@@ -179,20 +199,24 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
     focusGeneration.current++
     const bounds = new maplibregl.LngLatBounds()
     for (const p of feature.geometry.coordinates) bounds.extend([p[0], p[1]])
+    if (w07 && gps) bounds.extend([gps.lng, gps.lat])
     fitted.current = true
-    setHighlight({ key: selectionKey, id: feature.properties.routeVersionId })
+    setHighlight({ key: selectionKey, id: versionKey(feature.properties) })
     map.fitBounds(bounds, { padding: 40, maxZoom: 17, duration: 400 })
   }
   useEffect(() => {
     const map = mapRef.current
-    if (map && ready && map.getLayer('routes-hi')) map.setFilter('routes-hi', ['==', ['get', 'routeVersionId'], highlight?.key === selectionKey ? highlight.id : ''])
+    if (map && ready && map.getLayer('routes-hi')) map.setFilter('routes-hi', ['==', ['get', 'versionKey'], highlight?.key === selectionKey ? highlight.id : ''])
   }, [highlight, selectionKey, ready])
   useEffect(() => {
-    if (!candidate || !ready) return
-    const feature = routes.find(route => route.properties.projectId === candidate.projectId &&
-      route.properties.routeVersionId === candidate.routeId)
-    if (feature) fitRoute(feature)
-  }, [candidate, ready, routes])
+    if (matched && ready) fitRoute(matched)
+  }, [matched, ready, selectionKey])
+
+  useEffect(() => {
+    if (!ready) return
+    mapRef.current?.getSource<maplibregl.GeoJSONSource>('w07-road-edges')
+      ?.setData({ type: 'FeatureCollection', features: width?.features ?? [] })
+  }, [ready, width])
 
   useEffect(() => {
     if (!focus || !ready || !mapRef.current) return
@@ -210,19 +234,13 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
       }
       return
     }
-    const found = routes.find(f => f.properties.routeVersionId === route.routeVersionId)
+    const found = routes.find(f => sameRoutingVersion(f.properties, route))
     if (found) { fitRoute(found); return }
     let active = true
     setRouteState({ key: selectionKey })
     queryClient.fetchQuery({
       queryKey: ['route-geometry-version', epoch, actorId, role, route.projectId, route.roadSectionId, route.routeVersionId],
-      queryFn: async ({ signal }) => {
-        const geometry = await alignmentService.readConfirmedGeometry(route.projectId, route.roadSectionId, route.routeVersionId, signal)
-        if (geometry.projectId !== route.projectId || geometry.roadSectionId !== route.roadSectionId || geometry.routeVersionId !== route.routeVersionId) {
-          throw new Error('Geometry không khớp phiên bản tuyến đã chọn.')
-        }
-        return geometry
-      },
+      queryFn: ({ signal }) => routingMapService.readVersionGeometry(route, signal),
     }).then(g => {
       if (!active || generation !== focusGeneration.current || useAuthStore.getState().authEpoch !== epoch) return
       const coordinates = g.wgs84Centerline?.type === 'LineString' ? g.wgs84Centerline.coordinates
@@ -281,6 +299,25 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
       </div>
     )}
     {!company && renderError && <button type="button" onClick={reloadMap} className="rg-btn text-xs">Tải lại bản đồ</button>}
+    {w07 && candidate && !loading && !matched &&
+      <p className="case-workspace-meta">Chưa nối được đúng phiên bản đoạn đường trên bản đồ.</p>}
+    {matched && geometry.isFetching && <p role="status">Đang đọc bề rộng phiên bản đoạn đường…</p>}
+    {matched && geometry.isError && <ErrorState title="Không đọc được bề rộng đoạn đường"
+      message={routingError(geometry.error)} onRetry={() => void geometry.refetch()} />}
+    {matched && geometry.data && !geometry.isError && !geometry.isFetching && !width &&
+      <p className="case-workspace-meta">Phiên bản này chưa có đủ dữ liệu để vẽ mép đường.</p>}
+    {width && <details className="case-workspace-meta">
+      <summary>Bề rộng đoạn đường · Phiên bản {matched?.properties.versionNo}</summary>
+      <ul className="ml-4 list-disc">
+        {width.intervals.map(({ fromOffsetMeters, toOffsetMeters, widthMeters, fromStation, toStation }) =>
+          <li key={fromOffsetMeters}>
+            {fromStation !== undefined && toStation !== undefined
+              ? `Lý trình ${fromStation.toLocaleString('vi-VN')}–${toStation.toLocaleString('vi-VN')} m`
+              : `${fromOffsetMeters.toLocaleString('vi-VN')}–${toOffsetMeters.toLocaleString('vi-VN')} m từ đầu đoạn`}
+            {' · '}{widthMeters.toLocaleString('vi-VN')} m
+          </li>)}
+      </ul>
+    </details>}
     {routeError && <ErrorState title="Không dựng được hình học tuyến" message={routeError} />}
     {loading && <MediaLoadingOverlay label={progress || 'Đang tải danh sách tuyến hành lang...'} />}
     {snap?.scope === scope && snap.error && (

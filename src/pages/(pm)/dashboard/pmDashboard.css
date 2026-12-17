@@ -1,4 +1,4 @@
-﻿.pm-dashboard-workspace {
+.pm-dashboard-workspace {
   container: pm-dashboard-workspace / inline-size;
   min-width: 0;
 }
@@ -8,6 +8,7 @@
   --operations-stt: 28px;
   font-size: 14px;
   line-height: 1.52;
+  font-variant-numeric: tabular-nums;
 }
 
 .pm-dashboard .operations-heading {
@@ -15,6 +16,7 @@
 }
 
 .pm-dashboard .operations-heading h1 {
+  line-height: 1.25;
   font-size: clamp(23px, 2.05vw, 32px);
   font-weight: 730;
   letter-spacing: -.04em;
@@ -66,6 +68,11 @@
   border-radius: 16px;
 }
 
+.pm-dashboard .operations-panel:has(> .operations-metrics),
+.pm-dashboard .pm-priorities {
+  box-shadow: none;
+}
+
 .pm-dashboard :is(.pm-projects, .pm-dashboard-map, .pm-progress) {
   box-shadow: var(--shadow-resting);
 }
@@ -106,6 +113,11 @@
 
 .pm-dashboard .operations-metrics > :is(a, button) + :is(a, button) {
   border-inline-start: 1px solid var(--rg-border);
+}
+
+.pm-dashboard .operations-metrics > button:disabled {
+  cursor: default;
+  background: transparent;
 }
 
 .pm-dashboard .operations-metrics strong {
@@ -185,10 +197,15 @@
   width: calc(100% - 2 * var(--operations-padding));
 }
 
+.pm-project-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
 .pm-project-row .pm-warranty {
-  flex-basis: 100%;
   color: var(--rg-text-muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .pm-project-columns {
@@ -278,11 +295,17 @@
 .pm-progress-row {
   display: block;
   padding: 9px var(--operations-padding);
-  border-radius: 0 0 16px 16px;
 }
 
-.pm-progress-row:last-child {
-  padding-bottom: 14px;
+.pm-progress-filters {
+  border-top: 1px solid var(--rg-border);
+}
+
+.pm-progress-filters summary {
+  padding: 10px var(--operations-padding);
+  color: var(--rg-text-muted);
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .pm-progress-label {
@@ -315,6 +338,10 @@
   scroll-margin-top: 6rem;
 }
 
+.pm-quick-dialog {
+  width: min(390px, 92vw);
+}
+
 .pm-quick-actions,
 .pm-quick-actions label {
   display: grid;
@@ -323,7 +350,12 @@
 
 .pm-quick-actions .rg-btn {
   justify-content: flex-start;
+  gap: 12px;
   min-height: 44px;
+}
+
+.pm-quick-actions .rg-btn > svg:first-child {
+  color: var(--accent-ink);
 }
 
 .pm-quick-actions .rg-btn > svg:last-child {
@@ -379,6 +411,14 @@
   .pm-dashboard .operations-row {
     grid-template-columns: var(--operations-stt) minmax(0, 1fr) 16px;
     gap: 4px 8px;
+  }
+
+  .pm-dashboard .operations-rows > [data-crew-preview] > .operations-row {
+    grid-template-columns: var(--operations-stt) minmax(0, 1fr) auto 16px;
+  }
+
+  .pm-dashboard .operations-rows > [data-crew-preview] > .operations-row > svg {
+    grid-column: 4;
   }
 
   .pm-dashboard .operations-row-number,

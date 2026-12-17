@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { ChevronDown, Image, Map, Scan, Video } from 'lucide-react'
 import type { AiCandidateOperationsItemDto, AiCandidateTraceDto, Pm12Session } from '../../../api/pm12'
 import { readFlightFrame, verifyFlightCandidateFiles } from '../../../api/services/pm12FlightMedia'
 import { candidateDecisionTag, currentCandidateClip, flightError, flightMissionLabel, isFlightSourceNotReady, matchesCandidateSource, readFlightMission,
@@ -71,7 +72,7 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
     ? [...clipFrames].reverse().find(item => item.trace!.timestampMs! / 1000 <= visibleTime) : row
 
   return <div className="pm-flight-ai-grid">
-    <section className="rg-panel min-w-0 p-4 space-y-3" aria-label="Bằng chứng ứng viên AI">
+    <section className="rg-panel pm-flight-panel" aria-label="Bằng chứng ứng viên AI">
       <div className="pm-flight-head">
         <dl className="pm-flight-ai-sources text-sm">
           <div><dt className="pm-flight-meta">Chuyến bay</dt><dd>{flightMissionLabel(evidence?.mission.missionCode)}</dd></div>
@@ -80,10 +81,10 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
             <dd className="font-mono">{mode === 'photo' ? evidence.trace.frameFileId : evidence.clip.clipId}</dd>
           </div>}
         </dl>
-        {evidence && <div className="flex flex-wrap gap-2" role="group" aria-label="Chế độ xem nguồn AI">
-          <button type="button" className="rg-btn pm-flight-choice" aria-pressed={mode === 'video'}
-            onClick={() => { setTime(undefined); setMode('video') }}>Đoạn quay</button>
-          <button type="button" className="rg-btn pm-flight-choice" aria-pressed={mode === 'photo'} onClick={() => setMode('photo')}>Ảnh</button>
+        {evidence && <div className="pm-flight-segment" role="group" aria-label="Chế độ xem nguồn AI">
+          <button type="button" aria-pressed={mode === 'video'}
+            onClick={() => { setTime(undefined); setMode('video') }}><Video size={16} aria-hidden="true" />Đoạn quay</button>
+          <button type="button" aria-pressed={mode === 'photo'} onClick={() => setMode('photo')}><Image size={16} aria-hidden="true" />Ảnh</button>
         </div>}
       </div>
       {row.sourceStatus !== 'READY' ? <p role="status">{row.sourceStatus === 'HISTORICAL'
@@ -106,9 +107,9 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
           {navigation}
           {evidence && <div className="flex flex-wrap gap-2">
             <button type="button" className="rg-btn pm-flight-choice" disabled={!region(evidence.trace)} aria-pressed={showRegion}
-              onClick={toggleRegion}>Vùng AI</button>
+              onClick={toggleRegion}><Scan size={16} aria-hidden="true" />Vùng AI</button>
             {located && <button type="button" className="rg-btn" aria-expanded={mapOpen} aria-controls={mapId}
-              onClick={() => setMapOpen(value => !value)}>Bản đồ</button>}
+              onClick={() => setMapOpen(value => !value)}><Map size={16} aria-hidden="true" />Bản đồ<ChevronDown size={14} aria-hidden="true" /></button>}
           </div>}
         </div>
         {evidence && <>
@@ -123,17 +124,23 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
             </div>
           </>}
           {clipFrames.length > 0 && <div className="space-y-2">
-            <h2 className="font-semibold">Khung hình</h2>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Khung hình trong clip hiện hành">
+            <div className="pm-flight-head">
+              <h2 className="pm-flight-list-title">Khung hình</h2>
+              <span className="pm-flight-meta">{clipFrames.length} khung đã tải</span>
+            </div>
+            <div className="pm-flight-filmstrip" role="group" aria-label="Khung hình trong clip hiện hành">
               {clipFrames.map(item => <button type="button" key={item.candidateId} className="rg-btn pm-flight-choice"
               aria-current={playbackFrame?.candidateId === item.candidateId ? 'true' : undefined}
               aria-pressed={item.candidateId === row.candidateId}
-              onClick={() => onSelect(item)}>{flightTime(item.trace!.timestampMs! / 1000)} · {item.code || 'AI'}</button>)}
+              onClick={() => onSelect(item)}>
+                <strong>{flightTime(item.trace!.timestampMs! / 1000)}</strong>
+                <span className="pm-flight-meta">{item.code || 'AI'}</span>
+              </button>)}
             </div>
           </div>}
         </>}
     </section>
-    <aside className="rg-panel min-w-0 p-4 space-y-3">
+    <aside className="rg-panel pm-flight-panel" aria-label="Quyết định thẩm định">
       <div className="border-b border-[var(--border)] pb-3">
         <p className="pm-flight-meta font-mono">{row.candidateId}</p>
         <h2 className="text-lg font-semibold">{row.code === 'REPAIR_PATCH' ? 'Vết vá' : row.code || 'Ứng viên AI'}</h2>

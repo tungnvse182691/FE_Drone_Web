@@ -1,5 +1,5 @@
 import React from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Defect } from '../../../types/domain'
 import { Severity } from '../../../types/enums'
@@ -12,6 +12,9 @@ interface DefectVerifyHeaderProps {
   viewMode: 'SINGLE' | 'TEMPORAL' | 'GIS_MAP'
   setViewMode: (mode: 'SINGLE' | 'TEMPORAL' | 'GIS_MAP') => void
   onBack: () => void
+  headingRef: React.Ref<HTMLHeadingElement>
+  backLabel: string
+  locationLink?: string
   availableItems?: Array<{ id: string; label: string }>
   basePath?: string
   isRecurrent?: boolean
@@ -25,6 +28,9 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
   viewMode,
   setViewMode,
   onBack,
+  headingRef,
+  backLabel,
+  locationLink,
   availableItems = [],
   basePath = '/pm',
   isRecurrent = false,
@@ -34,16 +40,16 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
   const location = useLocation()
 
   return (
-    <header className="space-y-3 font-body">
-      <div className="min-w-0 space-y-1.5">
-        <button type="button" onClick={onBack} className="rg-row-title inline-flex items-center gap-1.5">
+    <header className="case-stack">
+      <div className="case-page-head">
+        <button type="button" onClick={onBack} className="case-back">
           <Icon name="arrow_back" size={16} />
-          Quay lại danh sách
+          {backLabel}
         </button>
         <div className="min-w-0">
-          <h1 className="case-workspace-title">{title || 'Chi tiết hư hỏng'}</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="case-workspace-title">{title || 'Chi tiết hư hỏng'}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            <span className="break-all font-mono text-[var(--accent-ink)]">{defect.code}</span>
+            <span className="case-code">{defect.code}</span>
             <StatusBadge status={defect.status} />
             {severity && <StatusBadge status={severity} />}
             {defect.decision_kind === 'LINK_EXISTING' && (
@@ -95,7 +101,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
             )}
           </div>
           <p className="text-xs text-[var(--text-muted)] mt-1">
-            Dự án: <span className="font-semibold text-[var(--text-secondary)]">{defect.project_name}</span>
+            {defect.project_name && <>Dự án: <span className="font-semibold text-[var(--text-secondary)]">{defect.project_name}</span></>}
             {Number.isFinite(defect.chainage_km) && <>
               {' '}• Lý trình:{' '}
               <strong className="text-[var(--foreground)] font-mono">
@@ -112,55 +118,31 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
         </div>
       </div>
 
-      {/* Cột phải: View Mode Toggle */}
-      <div role="group" aria-label="Bằng chứng và vị trí" className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[11px] border border-[var(--border)] bg-[var(--surface-subtle)] p-1">
-        <button
-          type="button"
-          aria-pressed={viewMode === 'SINGLE'}
-          onClick={() => {
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div role="group" aria-label="Bằng chứng và vị trí" className="case-segment">
+          <button type="button" aria-pressed={viewMode === 'SINGLE'} onClick={() => {
             setViewMode('SINGLE')
-            navigate(`${basePath}/defects/${defect.id}/verify-a${location.search}`, { replace: true, state: location.state })
-          }}
-          className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
-            viewMode === 'SINGLE'
-              ? 'bg-[var(--surface-raised)] text-[var(--foreground)] shadow-2xs border border-[var(--border)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
-          }`}
-        >
-          <Icon name="layers" size={16} className={viewMode === 'SINGLE' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'} />
-          <span>Khung bao AI (Đơn kỳ)</span>
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={viewMode === 'TEMPORAL'}
-          onClick={() => {
+            navigate(basePath + '/defects/' + defect.id + '/verify-a' + location.search, { replace: true, state: location.state })
+          }}>
+            <Icon name="layers" size={16} />
+            {defect.source_kind === 'DEFECT' ? 'Ảnh hiện trường' : 'Khung bao AI'}
+          </button>
+          <button type="button" aria-pressed={viewMode === 'TEMPORAL'} onClick={() => {
             setViewMode('TEMPORAL')
-            navigate(`${basePath}/defects/${defect.id}/verify-b${location.search}`, { replace: true, state: location.state })
-          }}
-          className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
-            viewMode === 'TEMPORAL'
-              ? 'bg-[var(--surface-raised)] text-[var(--accent-ink)] shadow-2xs border border-[var(--border)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
-          }`}
-        >
-          <Icon name="compare" size={16} className={viewMode === 'TEMPORAL' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'} />
-          <span>So sánh đa kỳ (Trước / Sau)</span>
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={viewMode === 'GIS_MAP'}
-          onClick={() => setViewMode('GIS_MAP')}
-          className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
-            viewMode === 'GIS_MAP'
-              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
-              : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
-          }`}
-        >
-          <Icon name="map" size={16} className={viewMode === 'GIS_MAP' ? 'text-[var(--cta-fg)]' : 'text-[var(--text-muted)]'} />
-          <span>Vị trí GIS & Không gian</span>
-        </button>
+            navigate(basePath + '/defects/' + defect.id + '/verify-b' + location.search, { replace: true, state: location.state })
+          }}>
+            <Icon name="compare" size={16} />
+            So sánh ảnh
+          </button>
+          <button type="button" aria-pressed={viewMode === 'GIS_MAP'} onClick={() => setViewMode('GIS_MAP')}>
+            <Icon name="map" size={16} />
+            Vị trí GIS
+          </button>
+        </div>
+        {locationLink && <Link className="case-action" to={locationLink}>
+          <Icon name="map" size={16} />
+          Xem vị trí trên bản đồ
+        </Link>}
       </div>
     </header>
   )

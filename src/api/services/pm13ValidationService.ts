@@ -5,6 +5,11 @@ export interface ValidationOffsets {
   pairOffset: number
 }
 
+export interface ValidationCatalogRequest extends ValidationOffsets {
+  runSort?: 'datasetAsc' | 'datasetDesc'
+  pairSort?: 'sampleAsc' | 'sampleDesc'
+}
+
 export interface ValidationRunRow {
   runId: string
   modelVersionId: string
@@ -48,17 +53,17 @@ const isCount = (value: number) => Number.isSafeInteger(value) && value >= 0
 export const validationPairKey = (pair: ValidationPairRow) => pair.groundTruthId + '/' + pair.derivedMeasurementId
 
 export function nextValidationOffsets(
-  current: ValidationOffsets,
+  current: ValidationCatalogRequest,
   block: 'runs' | 'pairs',
   next: number | null,
-): ValidationOffsets | null {
+): ValidationCatalogRequest | null {
   if (next === null) return null
   return block === 'runs' ? { ...current, runOffset: next } : { ...current, pairOffset: next }
 }
 
 export const pm13ValidationService = {
-  async list(projectId: string, offsets: ValidationOffsets, signal?: AbortSignal, limit = 25) {
-    const { runOffset, pairOffset } = offsets
+  async list(projectId: string, request: ValidationCatalogRequest, signal?: AbortSignal, limit = 25) {
+    const { runOffset, pairOffset } = request
     const maxOffset = 2_147_483_647 - limit
     if (!Number.isInteger(limit) || limit < 1 || limit > 100 ||
         !isCount(runOffset) || runOffset > maxOffset || !isCount(pairOffset) || pairOffset > maxOffset) {
@@ -66,7 +71,7 @@ export const pm13ValidationService = {
     }
     const { data } = await apiClient.get<ValidationCatalogPage>(
       '/projects/' + encodeURIComponent(projectId) + '/validation-runs',
-      { params: { limit, runOffset, pairOffset }, signal },
+      { params: { limit, ...request }, signal },
     )
     const validNext = (next: number | null, offset: number, length: number) =>
       length <= limit && (next === null || (length === limit && next === offset + limit))

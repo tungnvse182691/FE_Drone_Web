@@ -1,9 +1,10 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
+import { ChevronDown, ImageIcon } from 'lucide-react'
 import type { Pm12Session, ReporterRoutingPoint } from '../../../api/pm12'
 import {
-  caseProblem, verificationCaseService, verificationDispatchRoutes, verificationRouteProblem, type ReporterVerificationTarget, type RoutingCandidate, type VerificationPoint,
+  caseProblem, isCaseId, verificationCaseService, verificationDispatchRoutes, verificationRouteProblem, type ReporterVerificationTarget, type RoutingCandidate, type VerificationPoint,
 } from '../../../api/services/verificationCaseService'
 import { readFlightRoute } from '../../../api/services/pm12FlightService'
 import { refreshCaseReportProgress } from '../../../api/services/caseReportQueries'
@@ -16,6 +17,8 @@ import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { useCaseNavigationState } from './CaseNavigationGuard'
 import { CaseReportProgressPanel } from './CaseReportProgressPanel'
 import { isMapPosition, operationsRouteGeometry } from '../alignment/operationsMapGeometry'
+
+import { ReporterPhoto } from './ReporterPhoto'
 
 const RoutingMapView = lazy(() => import('./RoutingMapView').then(module => ({ default: module.RoutingMapView })))
 const OperationsMapCanvas = lazy(() => import('../project-overview/OperationsMapCanvas').then(module => ({ default: module.OperationsMapCanvas })))
@@ -36,9 +39,7 @@ interface DetailProps {
 }
 
 function routeIsEligible(candidate: RoutingCandidate) {
-  return candidate.eligible && candidate.insideEnds &&
-    candidate.centerlineDistanceM != null && Number.isFinite(candidate.centerlineDistanceM) &&
-    candidate.centerlineDistanceM >= 0 && candidate.centerlineDistanceM <= 60
+  return candidate.eligible === true
 }
 
 function reportHasGps(point?: ReporterRoutingPoint): point is ReporterRoutingPoint & { latitude: number; longitude: number } {
@@ -60,9 +61,9 @@ function CaseHeading({ caseCode, title }: { caseCode?: string | null; title: str
     heading.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
   }, [])
-  return <header>
+  return <header className="case-page-head">
     <h1 ref={heading} tabIndex={-1} className="case-workspace-title">{title}</h1>
-    <p className="break-all font-mono text-xs text-[var(--text-secondary)]">{caseCode?.trim() ? `Hồ sơ ${caseCode}` : 'Hồ sơ'}</p>
+    <p className="case-code">{caseCode?.trim() ? `Hồ sơ ${caseCode}` : 'Hồ sơ'}</p>
   </header>
 }
 
@@ -95,17 +96,33 @@ function CasePhoto({ session, scope, fileId, label }: {
   </div>
 }
 
-export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }: DetailProps & { reportId: string }) {
+function useRoutingAssessment(session: Pm12Session, caseId: string, reportId: string) {
+  return useQuery({
+    queryKey: ['case-operations', session, 'routing', caseId, reportId], retry: false, staleTime: 0, refetchOnWindowFocus: true,
+    queryFn: ({ signal }) => verificationCaseService.routing(session, caseId, reportId, signal),
+  })
+}
+
+export function RoutingCaseDetail({ session, caseId, reportId, reportPicker, onRefreshInbox }:
+  DetailProps & { reportId: string; reportPicker: ReactNode }) {
+  const assessment = useRoutingAssessment(session, caseId, reportId)
+  return <>
+    <CaseHeading caseCode={assessment.isError ? undefined : assessment.data?.data.caseCode} title="Định tuyến hồ sơ" />
+    {reportPicker}
+    <RoutingReportDetail key={reportId} session={session} caseId={caseId} reportId={reportId}
+      onRefreshInbox={onRefreshInbox} assessment={assessment} />
+  </>
+}
+
+function RoutingReportDetail({ session, caseId, reportId, onRefreshInbox, assessment }:
+  DetailProps & { reportId: string; assessment: ReturnType<typeof useRoutingAssessment> }) {
   const queryClient = useQueryClient()
   const [route, setRoute] = useState<{ candidate: RoutingCandidate; evaluationVersion: string; etag: string }>()
   const [message, setMessage] = useState('')
   const [confirm, setConfirm] = useState<{ action: 'route' | 'supplement'; etag: string; evaluationVersion: string }>()
-  const [showMap, setShowMap] = useState(false)
+  const previewTrigger = useRef<HTMLButtonElement>(null)
+  const supplementTrigger = useRef<HTMLButtonElement>(null)
   const [refreshError, setRefreshError] = useState<unknown>()
-  const assessment = useQuery({
-    queryKey: ['case-operations', session, 'routing', caseId, reportId], retry: false, staleTime: 0,
-    queryFn: ({ signal }) => verificationCaseService.routing(session, caseId, reportId, signal),
-  })
   async function refreshRouting(action: 'route' | 'supplement') {
     await Promise.all([
       refreshCaseReportProgress(queryClient, session[0], [caseId]),
@@ -139,6 +156,11 @@ export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }:
   const reportName = data?.reportCode?.trim() ? 'Phản ánh ' + data.reportCode : 'Phản ánh'
   const enabled = !assessment.isError && !assessment.isFetching && !command.isPending
   const confirmationCurrent = confirm && confirm.etag === assessment.data?.etag && confirm.evaluationVersion === data?.evaluationVersion
+  function closePreview() {
+    const trigger = confirm?.action === 'route' ? previewTrigger : supplementTrigger
+    setConfirm(undefined)
+    requestAnimationFrame(() => trigger.current?.focus())
+  }
   function confirmAction(action: 'route' | 'supplement') {
     if (action === 'route' && (!hasGps || !selected || !routeIsEligible(selected))) return
     if (assessment.data) {
@@ -149,6 +171,10 @@ export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }:
   const selected = route && route.etag === assessment.data?.etag && route.evaluationVersion === data?.evaluationVersion
     ? data?.candidates.find(candidate => candidate.routeId === route.candidate.routeId && candidate.projectId === route.candidate.projectId)
     : undefined
+  const candidateVersion = selected && isCaseId(selected.roadSectionId) && isCaseId(selected.routeVersionId) &&
+    selected.routeVersionId.toLowerCase() === selected.routeId.toLowerCase()
+    ? { projectId: selected.projectId, roadSectionId: selected.roadSectionId, routeVersionId: selected.routeVersionId }
+    : undefined
   const retryAssessment = () => {
     setRoute(undefined)
     setConfirm(undefined)
@@ -156,7 +182,6 @@ export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }:
   }
 
   return <>
-    <CaseHeading caseCode={assessment.isError ? undefined : data?.caseCode} title="Định tuyến hồ sơ" />
     {command.isSuccess ? <div className={panel}>
       <p role="status">{reportName} · {command.variables === 'route' ? 'Đã định tuyến.' : 'Đã gửi yêu cầu bổ sung cho người báo.'}</p>
       {!!refreshError && <ReadError error={refreshError} retry={() => {
@@ -164,37 +189,40 @@ export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }:
       }} />}
     </div> : assessment.isError ? <ReadError error={assessment.error} retry={retryAssessment} />
       : !data ? <p role="status">Đang đọc hồ sơ…</p> : <div className="case-split">
-        <section className={panel} aria-label="Nguồn phản ánh">
-          <h2 className="font-semibold">Báo cáo nguồn</h2>
+        <section className={panel} aria-label="Ảnh người báo">
+          <h2 className="font-semibold">Ảnh người báo</h2>
           <p className="break-all font-mono text-xs">{reportName}</p>
-          <CaseLocation point={data.point} />
-          {data.photoFileIds.length ? <div className="flex flex-wrap gap-2">
-            {data.photoFileIds.map((fileId, index) => <CasePhoto key={fileId} session={session}
-              scope={{ caseId, reportId }} fileId={fileId} label={`Ảnh phản ánh ${index + 1}`} />)}
-          </div> : <p>Không có ảnh trong báo cáo nguồn.</p>}
-          <Button variant="outline" size="sm" aria-expanded={showMap} onClick={() => setShowMap(value => !value)}>
-            {showMap ? 'Ẩn bản đồ' : 'Mở bản đồ'}
-          </Button>
-          {showMap && <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}>
-            <RoutingMapView gps={gps} company
-              selectionKey={`${caseId}:${reportId}:${data.evaluationVersion}:${selected?.routeId ?? ''}`}
-              focus={null} candidate={selected} />
-          </Suspense>}
+          {!assessment.isFetching && (data.photoFileIds.length ? <div className="flex flex-wrap gap-2">
+            {data.photoFileIds.map((fileId, index) => <ReporterPhoto key={`${data.evaluationVersion}:${fileId}`} session={session}
+              scope={{ kind: 'routing', caseId, reportId, fileId }} label={`Ảnh phản ánh ${index + 1}`} />)}
+          </div> : <p>Không có ảnh trong báo cáo nguồn.</p>)}
         </section>
-        <section className={panel} aria-label="Quyết định định tuyến">
+        <section className={panel} aria-label="Đối chiếu vị trí">
+          <h2 className="font-semibold">Đối chiếu vị trí</h2>
+          <CaseLocation point={data.point} />
+          <Suspense fallback={<p className="case-map-empty" role="status">Đang tải bản đồ…</p>}>
+            <RoutingMapView gps={gps} company w07
+              selectionKey={JSON.stringify([caseId, reportId, data.evaluationVersion, candidateVersion])}
+              focus={null} candidate={candidateVersion} />
+          </Suspense>
+          {selected && !candidateVersion && <p className="case-workspace-meta">Ứng viên chưa có đủ mã phiên bản để hiển thị bề rộng.</p>}
           <h2 className="font-semibold">Tuyến ứng viên</h2>
           {!data.candidates.length && <p>Máy chủ chưa trả tuyến ứng viên.</p>}
-          <fieldset className="space-y-2" disabled={!enabled || !!confirm}>
-            <legend className="case-workspace-meta pb-2">Chọn tuyến đủ điều kiện</legend>
+          <fieldset className="case-candidates" disabled={!enabled || !!confirm}>
+            <legend className="case-workspace-meta pb-2">Chọn tuyến để đối chiếu</legend>
             {data.candidates.map(candidate => <label key={`${candidate.projectId}:${candidate.routeId}`}
-              className="flex items-start gap-2 rounded-lg border border-[var(--border)] p-2">
-              <input className="mt-1" name="routing-candidate" type="radio" disabled={!hasGps || !routeIsEligible(candidate)}
+              className="case-candidate">
+              <input className="mt-1" name="routing-candidate" type="radio"
                 checked={selected === candidate} onChange={() => {
                   if (assessment.data) setRoute({ candidate, etag: assessment.data.etag, evaluationVersion: data.evaluationVersion })
                 }} />
               <span className="min-w-0">
-                <span className="block break-all font-mono text-xs">Tuyến {candidate.routeId}</span>
-                <span className="block break-all font-mono text-xs">Dự án {candidate.projectId}</span>
+                <span className="block break-words font-semibold">
+                  {candidate.roadSectionName || candidate.roadSectionCode || 'Đoạn đường'}
+                </span>
+                <span className="block break-words text-xs">
+                  {[candidate.projectName, candidate.roadSectionName && candidate.roadSectionCode].filter(Boolean).join(' · ')}
+                </span>
                 <span className="block text-sm">
                   {candidate.centerlineDistanceM == null ? 'Chưa đo được khoảng cách' : `${candidate.centerlineDistanceM.toFixed(1)} m đến tim tuyến`}
                   <br />{hasGps && routeIsEligible(candidate) ? 'Đủ điều kiện' : !hasGps ? 'Thiếu GPS hợp lệ' :
@@ -204,19 +232,24 @@ export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }:
               </span>
             </label>)}
           </fieldset>
-          <Button disabled={!enabled || !hasGps || !selected || !routeIsEligible(selected)} onClick={() => confirmAction('route')}>Kiểm tra trước khi định tuyến</Button>
+          <button type="button" className="case-action case-action-primary" ref={previewTrigger}
+            disabled={!enabled || !hasGps || !selected || !routeIsEligible(selected)}
+            onClick={() => confirmAction('route')}>Kiểm tra trước khi định tuyến</button>
           <div className="space-y-2 border-t border-[var(--border)] pt-3">
-            <RgTextarea label="Nội dung bổ sung gửi người báo" value={message} maxLength={1000} rows={3}
+            <RgTextarea label="Nội dung cần bổ sung" value={message} maxLength={1000} rows={3}
               disabled={!enabled} onValueChange={setMessage} />
-            <Button variant="outline" disabled={!enabled || !message.trim()} onClick={() => confirmAction('supplement')}>Xem trước yêu cầu bổ sung</Button>
+            <button type="button" className="case-action" ref={supplementTrigger} disabled={!enabled || !message.trim()}
+              onClick={() => confirmAction('supplement')}>Xem trước yêu cầu bổ sung</button>
           </div>
         </section>
       </div>}
-    {confirm && <AppDialog open onOpenChange={open => { if (!open) setConfirm(undefined) }} size="sm"
-      title={confirm.action === 'route' ? 'Xem trước định tuyến' : 'Xem trước yêu cầu bổ sung'}
+    {confirm && <AppDialog open onOpenChange={open => { if (!open) closePreview() }} className="case-dialog"
+      title={confirm.action === 'route' ? 'Xem trước định tuyến' : 'Nội dung người báo sẽ nhận'}
       preventClose={command.isPending} footer={<>
-        <Button variant="outline" disabled={command.isPending} onClick={() => setConfirm(undefined)}>Quay lại</Button>
-        <Button disabled={!enabled || !confirmationCurrent} onClick={() => command.mutate(confirm.action)}>Xác nhận</Button>
+        <Button variant="outline" disabled={command.isPending} onClick={closePreview}>Quay lại</Button>
+        <Button disabled={!enabled || !confirmationCurrent} onClick={() => command.mutate(confirm.action)}>
+          {confirm.action === 'route' ? 'Xác nhận định tuyến' : 'Gửi yêu cầu bổ sung'}
+        </Button>
       </>}>
       <p className="break-all font-mono text-xs">{reportName}</p>
       {confirm.action === 'supplement' ? <p className="whitespace-pre-wrap break-words">{message.trim()}</p> :
@@ -229,7 +262,6 @@ export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }:
       {command.isPending && <p role="status">Đang gửi lệnh…</p>}
     </AppDialog>}
     {command.isPending && !confirm && <p role="status">Đang đọc lại hàng chờ…</p>}
-    {!assessment.isError && data && <CaseReportProgressPanel session={session} caseId={caseId} />}
   </>
 }
 
@@ -260,10 +292,10 @@ function VerificationDispatch({ session, projectId, target, validatingCase }: {
   if (point.isPending || point.isFetching) return <p role="status">Đang đọc điểm trong hàng chờ…</p>
   if (!routeIds.length) return <p role="status">Điểm chưa có tuyến đủ điều kiện giao xác minh.</p>
 
-  return <div className="space-y-2">
+  return <div className="case-dispatch case-stack">
     {point.data?.routeId ? <p className="break-all">Tuyến {point.data.routeId}</p> :
       <RgSelect label="Chọn tuyến xác minh" value={allowed ? chosenRoute : ''} onValueChange={setSelectedRouteId}
-        placeholder="Chọn một tuyến để xem bản đồ" options={routeIds.map(id => ({ value: id, label: id }))} />}
+        placeholder="Chọn tuyến để xem trước" options={routeIds.map(id => ({ value: id, label: id }))} />}
     {allowed && preview.isFetching && <p role="status">Đang đọc hình học tuyến…</p>}
     {allowed && preview.isError && <ReadError error={preview.error} retry={() => void preview.refetch()} />}
     {allowed && routeProblem && <p role="alert">{routeProblem}</p>}
@@ -273,10 +305,10 @@ function VerificationDispatch({ session, projectId, target, validatingCase }: {
         <OperationsMapCanvas data={map.data} focusLine={route.centerline} pins={map.pins} selectedId={target.pointId} onSelect={() => {}} />
       </Suspense>
       {!validatingCase && !preview.isFetching && !routeProblem && <div className="flex flex-wrap gap-2">
-        <Link className="rg-btn" to={'/pm/field-tasks?' + new URLSearchParams({ ...params, view: 'create', geometryVersion: route.geometryVersion })}>
+        <Link className="case-action case-action-primary" to={'/pm/field-tasks?' + new URLSearchParams({ ...params, view: 'create', geometryVersion: route.geometryVersion })}>
           Giao xác minh hiện trường
         </Link>
-        <Link className="rg-btn" to={'/pm/surveys/create?' + new URLSearchParams({ ...params, mode: 'b6' })}>
+        <Link className="case-action" to={'/pm/surveys/create?' + new URLSearchParams({ ...params, mode: 'b6' })}>
           Giao chuyến bay xác minh
         </Link>
       </div>}
@@ -293,6 +325,8 @@ function SourceDecisionForm({ session, verification, point, onSaved }: {
   point: VerificationPoint
   onSaved: (defectId: string) => Promise<void>
 }) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
   const [action, setAction] = useState<SourceAction>(point.defectIds.length ? 'SPLIT' : 'LINK')
   const [cursor, setCursor] = useState<string>()
   const [previous, setPrevious] = useState<(string | undefined)[]>([])
@@ -302,11 +336,11 @@ function SourceDecisionForm({ session, verification, point, onSaved }: {
   const [reason, setReason] = useState('')
   const routeId = verification.routeId!
   const worklist = useQuery({
-    queryKey: ['case-operations', session, 'worklist', verification.projectId, routeId, cursor], retry: false, staleTime: 0,
+    queryKey: ['case-operations', session, 'worklist', verification.projectId, routeId, cursor], retry: false, staleTime: 0, enabled: open,
     queryFn: ({ signal }) => verificationCaseService.worklist(session, verification.projectId, routeId, cursor, signal),
   })
   const types = useQuery({
-    queryKey: ['case-operations', session, 'defect-types'], enabled: action !== 'LINK', retry: false,
+    queryKey: ['case-operations', session, 'defect-types'], enabled: open && action !== 'LINK', retry: false,
     queryFn: ({ signal }) => defectTypeCatalog.read(signal),
   })
   const candidates = worklist.data?.data.items ?? []
@@ -324,7 +358,7 @@ function SourceDecisionForm({ session, verification, point, onSaved }: {
       await onSaved(receipt.defectId)
     },
   })
-  useCaseNavigationState(!!reason.trim(), mutation.isPending)
+  useCaseNavigationState(open, mutation.isPending)
   const saving = mutation.isPending
   const disabled = saving || worklist.isFetching || worklist.isError || !worklist.data
   const incomplete = !reason.trim() || (action === 'LINK' ? !candidates.some(item => item.defectId === target) :
@@ -332,10 +366,22 @@ function SourceDecisionForm({ session, verification, point, onSaved }: {
 
   if (mutation.isSuccess) return <p role="status">Máy chủ đã nhận quyết định nguồn.</p>
 
-  return <form className="space-y-2" onSubmit={event => {
-    event.preventDefault()
-    if (!disabled && !incomplete) mutation.mutate()
-  }}>
+  function closeSource() {
+    setOpen(false)
+    requestAnimationFrame(() => trigger.current?.focus())
+  }
+
+  return <>
+    <button type="button" className={point.defectIds.length ? 'case-action' : 'case-action case-action-primary'}
+      ref={trigger} onClick={() => setOpen(true)}>
+      {point.defectIds.length ? 'Tách thành lỗi mới' : 'Gắn hoặc tạo lỗi'}
+    </button>
+    {open && <AppDialog open className="case-dialog" title="Xử lý điểm phản ánh"
+      onOpenChange={next => { if (!next) closeSource() }} preventClose={saving}>
+      <form className="case-stack" onSubmit={event => {
+        event.preventDefault()
+        if (!disabled && !incomplete) mutation.mutate()
+      }}>
     <RgSelect label="Xử lý nguồn lỗi" disabled={saving} value={action}
       options={point.defectIds.length ? [{ value: 'SPLIT', label: 'Tách thành lỗi mới' }] :
         [{ value: 'LINK', label: 'Gắn vào lỗi hiện có' }, { value: 'CREATE', label: 'Tạo lỗi mới' }]}
@@ -363,9 +409,14 @@ function SourceDecisionForm({ session, verification, point, onSaved }: {
           { value: 'HIGH', label: 'Nghiêm trọng' }, { value: 'CRITICAL', label: 'Khẩn cấp' }]} />
     </>}
     <RgTextarea label="Lý do xử lý nguồn" value={reason} onValueChange={setReason} maxLength={1000} rows={2} required disabled={saving} />
-    <Button type="submit" disabled={disabled || incomplete}>Lưu quyết định nguồn</Button>
     {mutation.isError && <ReadError error={mutation.error} retry={() => void worklist.refetch()} />}
-  </form>
+    <div className="case-dialog-actions">
+      <Button variant="outline" disabled={saving} onClick={closeSource}>Quay lại</Button>
+      <Button type="submit" disabled={disabled || incomplete}>Xác nhận xử lý</Button>
+    </div>
+      </form>
+    </AppDialog>}
+  </>
 }
 
 export function VerificationCaseDetail({ session, projectId, caseId, pointId, reportId, historical, onRefreshInbox }: DetailProps & {
@@ -377,7 +428,8 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
   const queryClient = useQueryClient()
   const location = useLocation()
   const [reason, setReason] = useState('')
-  const [confirm, setConfirm] = useState<string>()
+  const [confirm, setConfirm] = useState<{ etag: string; version: string }>()
+  const conclusionTrigger = useRef<HTMLButtonElement>(null)
   const [readbackError, setReadbackError] = useState<unknown>()
   const [sourceNotice, setSourceNotice] = useState('')
   const [dispatchPoint, setDispatchPoint] = useState<ReporterVerificationTarget>()
@@ -412,7 +464,8 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
   }
   const conclusion = useMutation({
     mutationFn: async () => {
-      if (!verification.data || !status.data || verification.isFetching || status.isFetching || verification.isError || status.isError) {
+      if (!verification.data || !status.data || !confirmationCurrent || !writable || !canConclude || !!sourceReadback ||
+          verification.isFetching || status.isFetching || verification.isError || status.isError) {
         throw new Error('Hãy đọc lại hồ sơ.')
       }
       return verificationCaseService.conclude(session, verification.data, status.data, reason)
@@ -432,6 +485,15 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
   const canConclude = data && (data.suggestedOutcome === 'NEEDS_EVIDENCE' || data.ready &&
     !!data.evidenceIds.length && (data.suggestedOutcome === 'NO_DEFECT' || !!data.defectIds.length))
   const pending = conclusion.isPending || verification.isFetching || status.isFetching
+  const confirmationCurrent = !!confirm && confirm.etag === verification.data?.etag && confirm.version === status.data?.version
+  const conclusionLabel = data?.suggestedOutcome === 'NEEDS_EVIDENCE' ? 'Yêu cầu bổ sung' : 'Kết luận hồ sơ'
+  const firstPendingReport = data?.reports.find(report => report.points.some(point => !point.ready))?.reportId
+
+  function closeConclusion() {
+    setConfirm(undefined)
+    setReason('')
+    requestAnimationFrame(() => conclusionTrigger.current?.focus())
+  }
   async function confirmSource(pointId: string, defectId: string, routeId: string) {
     const receipt = { pointId, defectId, routeId }
     setSourceReadback(receipt)
@@ -458,18 +520,30 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
     {verification.isError ? <ReadError error={verification.error} retry={() => void verification.refetch()} />
       : !data ? <p role="status">Đang đọc hồ sơ…</p>
       : <div className="case-split">
-        <section className={panel} aria-label="Báo cáo trong hồ sơ">
-          <h2 className="font-semibold">Báo cáo trong hồ sơ ({data.reports.length})</h2>
+        <section className="case-panel case-list" aria-labelledby="case-reports">
+          <header className="case-section-head">
+            <h2 id="case-reports">Báo cáo trong hồ sơ</h2>
+            <span className="case-workspace-meta">{data.reports.length} báo cáo</span>
+          </header>
           {activePoints.isError && <ReadError error={activePoints.error} retry={() => void activePoints.refetch()} />}
           {sourceNotice && <p role="status">{sourceNotice}</p>}
           {historical && <p role="status">Hồ sơ lịch sử chỉ đọc.</p>}
           {!selectionMatches && <p role="alert">Không tìm thấy phản ánh hoặc điểm đã chọn trong hồ sơ.</p>}
+          {!!data.reports.length && <p className="case-report-columns">STT</p>}
           {data.reports.map((report, index) => <details key={report.reportId}
-            open={reportId ? report.reportId === reportId || undefined : index === 0 || undefined}
+            open={report.reportId === (reportId ?? firstPendingReport ?? data.reports[0]?.reportId) || undefined}
             className="case-report">
-            <summary className="cursor-pointer break-all text-sm">
-              <span className="case-list-stt mr-2">{index + 1}.</span>
-              <span className="font-mono">{report.reportCode?.trim() ? `Phản ánh ${report.reportCode}` : 'Phản ánh'}</span>
+            <summary>
+              <span className="case-list-stt">{index + 1}</span>
+              <span className="case-report-icon" aria-hidden="true"><ImageIcon size={18} /></span>
+              <span className="case-report-label">
+                <strong>{report.reportCode?.trim() ? 'Phản ánh ' + report.reportCode : 'Phản ánh'}</strong>
+                <small>{report.points.length} điểm · {report.points.reduce((total, point) => total + point.evidenceRefs.length, 0)} ảnh</small>
+              </span>
+              <span className="case-state" data-state={!report.points.length ? undefined : report.points.every(point => point.ready) ? 'CONCLUDED' : 'AWAITING_EVIDENCE'}>
+                {report.points.some(point => !point.ready) ? 'Chờ xác minh' : report.points.length ? 'Sẵn sàng' : 'Chưa có điểm'}
+              </span>
+              <ChevronDown size={16} aria-hidden="true" />
             </summary>
             {report.points.map(point => {
                 const queuePoint = activePoints.isError ? undefined : activePoints.data?.find(item =>
@@ -487,18 +561,18 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
                 <p>{point.ready ? 'Sẵn sàng kết luận' : reasonLabels[point.missingReason ?? ''] ?? point.missingReason ?? 'Chờ xác minh'}</p>
                 {point.outcome && <p>{outcomeLabels[point.outcome] ?? point.outcome}</p>}
                 {point.reason && <p className="break-words">{point.reason}</p>}
+                {point.evidenceRefs.length > 0 ? <div className="flex flex-wrap gap-2">
+                  {point.evidenceRefs.map((ref, i) => <CasePhoto key={ref.evidenceId} session={session}
+                    scope={{ projectId, sourceId: ref.sourceId }} fileId={ref.fileId} label={`Ảnh xác minh ${i + 1}`} />)}
+                </div> : <p className="case-workspace-meta">Chưa có ảnh xác minh cho điểm này.</p>}
                 {canDispatch && <Button type="button" variant="outline" aria-expanded={dispatchOpen} disabled={pending}
                   onClick={() => setDispatchPoint(dispatchOpen ? undefined : { caseId, reportId: report.reportId, pointId: point.pointId })}>
                   Chọn tuyến và giao xác minh
                 </Button>}
                 {canDispatch && dispatchOpen && <VerificationDispatch session={session} projectId={projectId}
                   target={dispatchPoint} validatingCase={pending} />}
-                {point.evidenceRefs.length > 0 ? <div className="flex flex-wrap gap-2">
-                  {point.evidenceRefs.map((ref, i) => <CasePhoto key={ref.evidenceId} session={session}
-                    scope={{ projectId, sourceId: ref.sourceId }} fileId={ref.fileId} label={`Ảnh xác minh ${i + 1}`} />)}
-                </div> : <p className="case-workspace-meta">Chưa có ảnh xác minh cho điểm này.</p>}
                 {point.defectIds.map(defectId => <Link key={defectId} className="rg-row-title block break-all font-mono text-xs"
-                  state={{ from: location.pathname + location.search }} to={`/pm/defects/${defectId}/verify?projectId=${encodeURIComponent(projectId)}`}>Lỗi {defectId}</Link>)}
+                  state={{ from: location.pathname + location.search }} to={`/pm/defects/${defectId}/verify?projectId=${encodeURIComponent(projectId)}`}>Mở hồ sơ lỗi</Link>)}
                 {writable && !sourceReadback && point.resultId && point.outcome === 'CONFIRMED' && !!point.evidenceRefs.length &&
                   (!point.missingReason || point.missingReason === 'needs_link') &&
                   (sourceRouteId ? <SourceDecisionForm key={`${data.version}:${point.pointId}`} session={session}
@@ -508,40 +582,51 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
             })}
           </details>)}
         </section>
-        <aside className={panel} aria-label="Kết luận hồ sơ">
-          <h2 className="font-semibold">Kết luận hồ sơ</h2>
-          <p>{data.readyPoints} / {data.totalPoints} điểm sẵn sàng</p>
+        <aside className="case-panel case-list" aria-labelledby="case-conclusion">
+          <header className="case-section-head"><h2 id="case-conclusion">Kết luận hồ sơ</h2></header>
+          <div className="case-panel-body space-y-3">
+          <p className="case-score"><strong>{data.readyPoints} / {data.totalPoints}</strong> điểm sẵn sàng</p>
           {status.isError && <ReadError error={status.error} retry={() => void status.refetch()} />}
           {status.data?.conclusion && <>
             <p>{outcomeLabels[status.data.conclusion.outcome]}</p>
             <p className="break-words">{status.data.conclusion.reason}</p>
           </>}
           {!status.data?.conclusion && status.data?.status === 'AWAITING_EVIDENCE' && <p>Đang chờ bổ sung bằng chứng.</p>}
-          {writable && !sourceReadback && canConclude && <form className="space-y-3" onSubmit={event => {
-            event.preventDefault()
-            if (!pending && reason.trim() && verification.data && (!confirm || confirm === verification.data.etag)) {
-              if (confirm) conclusion.mutate()
-              else setConfirm(verification.data.etag)
-            }
-          }}>
-            <p>{outcomeLabels[data.suggestedOutcome]}</p>
-            <RgTextarea label="Lý do" value={reason} onValueChange={setReason} rows={3} maxLength={1000}
-              required disabled={pending || !!confirm} />
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={pending || !reason.trim() || !!confirm && confirm !== verification.data?.etag}>
-                {confirm ? 'Xác nhận gửi' : data.suggestedOutcome === 'NEEDS_EVIDENCE' ? 'Yêu cầu bổ sung' : 'Lưu kết luận'}
-              </Button>
-              {confirm && <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirm(undefined)}>Quay lại</Button>}
-            </div>
-            {confirm && confirm !== verification.data?.etag && <p role="alert">Bằng chứng vừa thay đổi. Quay lại để kiểm tra trước khi xác nhận.</p>}
-          </form>}
+          {writable && !sourceReadback && <>
+            {!canConclude && <p className="case-workspace-meta">Hoàn tất xác minh các điểm còn thiếu.</p>}
+            <button type="button" className="case-action case-action-primary" ref={conclusionTrigger}
+              disabled={pending || !canConclude} onClick={() => {
+                if (verification.data && status.data) setConfirm({ etag: verification.data.etag, version: status.data.version })
+              }}>{conclusionLabel}</button>
+          </>}
+          {confirm && <AppDialog open className="case-dialog" title={conclusionLabel}
+            onOpenChange={open => { if (!open) closeConclusion() }} preventClose={conclusion.isPending}>
+            <form className="case-stack" onSubmit={event => {
+              event.preventDefault()
+              if (!pending && confirmationCurrent && writable && canConclude && !sourceReadback && reason.trim()) conclusion.mutate()
+            }}>
+              <p>{outcomeLabels[data.suggestedOutcome]}</p>
+              <RgTextarea label={data.suggestedOutcome === 'NEEDS_EVIDENCE' ? 'Bằng chứng cần bổ sung' : 'Lý do kết luận'}
+                value={reason} onValueChange={setReason} rows={3} maxLength={1000} required disabled={pending || !confirmationCurrent} />
+              {!confirmationCurrent && <p role="alert">Hồ sơ vừa thay đổi. Quay lại để kiểm tra trước khi xác nhận.</p>}
+              {conclusion.isPending && <p role="status">Đang xử lý kết luận…</p>}
+              {conclusion.isError && <ReadError error={conclusion.error} retry={() => void readback().catch(setReadbackError)} />}
+              <div className="case-dialog-actions">
+                <Button variant="outline" disabled={conclusion.isPending} onClick={closeConclusion}>Quay lại</Button>
+                <Button type="submit" disabled={pending || !confirmationCurrent || !writable || !canConclude || !!sourceReadback || !reason.trim()}>
+                  {data.suggestedOutcome === 'NEEDS_EVIDENCE' ? 'Gửi yêu cầu' : 'Xác nhận kết luận'}
+                </Button>
+              </div>
+            </form>
+          </AppDialog>}
           {conclusion.isPending && <p role="status">Đang xử lý kết luận…</p>}
-          {conclusion.isError && <ReadError error={conclusion.error} retry={() => void readback().catch(setReadbackError)} />}
+          {!confirm && conclusion.isError && <ReadError error={conclusion.error} retry={() => void readback().catch(setReadbackError)} />}
           {conclusion.isSuccess && !readbackError && <p role="status">Đã đọc lại kết luận hồ sơ.</p>}
           {!!readbackError && <ReadError error={readbackError} retry={() => {
             const receipt = conclusion.data
             void (receipt ? completeConclusion(receipt) : readback().then(() => setReadbackError(undefined))).catch(setReadbackError)
           }} />}
+          </div>
         </aside>
       </div>}
     {!verification.isError && data && <CaseReportProgressPanel session={session} caseId={caseId} projectScope={projectId} />}

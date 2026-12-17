@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios'
 import { apiClient } from '../client'
+import { alignmentService } from './alignmentService'
 import { useAuthStore } from '../../store/authStore'
 
 // Contract: deploy/fe-handoff/REPORTER-ROUTING-MAP.md (BE 7148088). Chỉ đọc/ghi qua API hiện có; không suy diễn.
@@ -8,6 +9,12 @@ export interface RoutingMapProperties {
   projectId: string; projectName: string; projectStatus: string; roadSectionId: string; roadSectionCode: string; roadSectionName?: string | null
   routeVersionId: string; versionNo: number; isCurrent: boolean; effectiveFrom: string; geometryHash: string
   segmentSets?: RoutingSegmentSetPin[]; metadataTruncated?: boolean; geometryUsage?: string; geometryStatus?: string
+}
+export type RoutingVersionKey = Pick<RoutingMapProperties, 'projectId' | 'roadSectionId' | 'routeVersionId'>
+export function sameRoutingVersion(a: RoutingVersionKey, b: RoutingVersionKey) {
+  return a.projectId.toLowerCase() === b.projectId.toLowerCase() &&
+    a.roadSectionId.toLowerCase() === b.roadSectionId.toLowerCase() &&
+    a.routeVersionId.toLowerCase() === b.routeVersionId.toLowerCase()
 }
 export interface RoutingMapFeature { id: string; type: 'Feature'; geometry: { type: 'LineString'; coordinates: number[][] }; properties: RoutingMapProperties }
 export interface RoutingUnavailableRoute { routeVersionId: string; projectId: string; roadSectionId: string; missingReasons: string[]; bboxRelation: string }
@@ -80,6 +87,20 @@ const actorScope = () => { const s = useAuthStore.getState(); return `${s.authEp
 const assertActive = (scope: string, signal?: AbortSignal) => { if (signal?.aborted || actorScope() !== scope) throw new Error('Phiên hoặc ngữ cảnh đã đổi; bỏ kết quả cũ.') }
 
 export const routingMapService = {
+  async readVersionGeometry(version: RoutingVersionKey, signal?: AbortSignal) {
+    const { projectId, roadSectionId, routeVersionId } = version
+    const scope = actorScope()
+    if (![projectId, roadSectionId, routeVersionId].every(id => UUID.test(id))) {
+      throw new Error('Phiên bản đoạn đường không hợp lệ.')
+    }
+    const geometry = await alignmentService.readConfirmedGeometry(projectId, roadSectionId, routeVersionId, signal)
+    assertActive(scope, signal)
+    if (!geometry?.projectId || !geometry.roadSectionId || !geometry.routeVersionId || !sameRoutingVersion(version, {
+      projectId: geometry.projectId, roadSectionId: geometry.roadSectionId, routeVersionId: geometry.routeVersionId,
+    })) throw new Error('Hình học không khớp phiên bản đoạn đường đã chọn.')
+    return geometry
+  },
+
   /** GET /company/road-map — Giám sát. Đọc đủ mọi trang (trang rỗng vẫn có thể còn nextCursor). */
   async readMap(opts: { includeHistorical?: boolean; bbox?: string; signal?: AbortSignal; onProgress?: (pages: number, features: number) => void } = {}): Promise<RoutingMapSnapshot> {
     const scope = actorScope(), seen = new Set<string>()
@@ -116,7 +137,8 @@ export const routingMapService = {
       else if (typeof res.headers?.etag === 'string') mapCache.set(key, { etag: res.headers.etag, data: page })
       if (page?.type !== 'FeatureCollection' || !Array.isArray(page.features) || !Array.isArray(page.unavailableRoutes ?? []) || page.nextCursor != null && (typeof page.nextCursor !== 'string' || !page.nextCursor)) throw new Error('Bản đồ tuyến trả sai contract; không coi là rỗng.')
       for (const f of page.features as RoutingMapFeature[]) {
-        if (!f?.id || f.geometry?.type !== 'LineString' || !Array.isArray(f.geometry.coordinates) || !f.properties?.projectName) throw new Error('Feature tuyến thiếu ID/hình học/tên dự án.')
+        if (!f?.id || !UUID.test(f.properties?.projectId) || !UUID.test(f.properties?.roadSectionId) ||
+          !UUID.test(f.properties?.routeVersionId) || f.geometry?.type !== 'LineString' || !Array.isArray(f.geometry.coordinates) || !f.properties?.projectName) throw new Error('Feature tuyến thiếu ID/hình học/tên dự án.')
         features.set(f.id, f)
       }
       for (const u of (page.unavailableRoutes || []) as RoutingUnavailableRoute[]) unavailable.set(u.routeVersionId, u)

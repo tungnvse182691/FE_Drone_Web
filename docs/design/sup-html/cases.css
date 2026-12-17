@@ -1,0 +1,38 @@
+﻿.cases-workspace { min-width: 0; overflow-wrap: anywhere; }
+.cases-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.cases-filters .field:first-child { flex: 1 1 15rem; }
+.cases-filters .field:not(:first-child) { flex: 1 1 9rem; }
+.cases-footer { padding: 12px 19px; justify-content: flex-end; }
+.cases-footer:empty { display: none; }
+.cases-table { max-width: 100%; overflow: auto; }
+.cases-table th, .cases-table td { padding-inline: 11px; }
+.cases-table td:first-child, .cases-table th:first-child { width: 1%; white-space: nowrap; text-align: end; }
+.cases-detail, .cases-comparison { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 16px; align-items: start; }
+.cases-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cases-comparison ul, .cases-events { padding-inline-start: 1.25rem; }
+.cases-events { margin-top: 10px; }
+.cases-events li + li { margin-top: 12px; }
+.cases-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr)); gap: 10px; }
+.cases-photo, .cases-photo-fail { display: grid; gap: 6px; overflow: hidden; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); text-align: start; }
+.cases-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.cases-photo span, .cases-photo figcaption, .cases-photo-fail { padding: 8px 10px; }
+.cases-photo-fail { align-content: center; min-height: 100px; }
+.cases-full-photo { display: block; max-width: 100%; max-height: 65vh; object-fit: contain; margin-inline: auto; }
+.cases-map { position: relative; min-height: 130px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.cases-road { position: absolute; inset: 54% 18% auto 9%; height: 20px; display: flex; justify-content: space-between; border-block: 1px solid var(--line); background: var(--surface); }
+.cases-road::before { content: ""; position: absolute; inset: 50% 0 auto; border-top: 2px dashed var(--muted); }
+.cases-road span { position: relative; top: 24px; font-size: 12px; color: var(--muted); }
+.cases-pin { display: grid; justify-items: center; position: absolute; inset: 9px auto auto 47%; color: var(--brand); }
+.cases-pin-outside { left: auto; right: 2%; }
+.cases-test summary { cursor: pointer; font-weight: 600; }
+.cases-test .line { margin-top: 12px; }
+.cases-check { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 900px) {
+  .cases-detail { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .cases-comparison { grid-template-columns: minmax(0, 1fr); }
+  .cases-table th, .cases-table td { padding-inline: 7px; }
+  .cases-table .btn { padding-inline: 7px; }
+  .cases-table td:nth-child(2) { white-space: nowrap; }
+}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { Button } from '../../../components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState, PermissionDeniedState, SkeletonLayout } from '../../../components/ui/StateBlocks'
@@ -30,11 +30,14 @@ function PlanContents({ project, plan, editable, disabled, draft, change }: {
   return (
     <>
       {plan.items.length > 0 && <section className="repair-panel">
-        <div className="repair-section-head"><h2>Phương án kỹ thuật</h2><span className="repair-muted">{plan.items.length} lỗi</span></div>
+        <div className="repair-section-head"><h2>{editable ? 'Đánh giá từng lỗi sửa chữa thường' : 'Phương án kỹ thuật'}</h2><span className="repair-muted">{plan.items.length} lỗi</span></div>
         <div className="repair-sequence">STT</div>
         {plan.items.map((item, index) => {
           const defect = plan.defects.find(row => row.defectId === item.defectId)
           const row = draft[item.defectId] ?? { reason: '' }
+          const reasonLength = row.reason.trim().length
+          const invalidReason = row.decision === 'RETURN' && (reasonLength < 1 || reasonLength > 2000)
+          const reasonErrorId = `return-reason-${item.defectId}`
           const evidence = plan.evidenceRefs.filter(ref => defect?.photoFileIds.includes(ref.fileId))
           return <article key={item.defectId} className="repair-item repair-technical">
             <div className="repair-stack">
@@ -47,14 +50,21 @@ function PlanContents({ project, plan, editable, disabled, draft, change }: {
               <div><span className="repair-badge" data-tone={item.feasible ? 'good' : 'warn'}>{item.feasible ? 'Khả thi' : 'Chưa xác nhận khả thi'}</span></div>
               {item.checkIds.length > 0 && <p className="repair-muted">Hạng mục kiểm tra {item.checkIds.join(', ')}</p>}
               {editable && <fieldset className="space-y-2" disabled={disabled}>
-                <legend className="text-sm font-medium">Đánh giá {defect?.code || 'lỗi ' + (index + 1)}</legend>
-                <div className="flex flex-wrap gap-4 text-sm">
-                  <label><input type="radio" name={item.defectId} checked={row.decision === 'PASS'} onChange={() => change(item.defectId, { ...row, decision: 'PASS' })} /> Đạt</label>
-                  <label><input type="radio" name={item.defectId} checked={row.decision === 'RETURN'} onChange={() => change(item.defectId, { ...row, decision: 'RETURN' })} /> Trả lại</label>
-                </div>
+                <label className="block text-sm font-medium">Đánh giá {defect?.code || 'lỗi ' + (index + 1)}
+                  <select className={control + ' mt-1'} value={row.decision ?? ''} onChange={event => {
+                    const value = event.target.value
+                    change(item.defectId, { ...row, decision: value === 'PASS' || value === 'RETURN' ? value : undefined })
+                  }}>
+                    <option value="">Chọn đánh giá</option>
+                    <option value="PASS">Đạt</option>
+                    <option value="RETURN">Trả lại</option>
+                  </select>
+                </label>
                 {row.decision === 'RETURN' && <label className="block text-sm">Lý do trả lại
-                  <textarea className={control + " mt-1"} rows={3} maxLength={2000}
+                  <textarea className={control + " mt-1"} rows={3}
+                    aria-invalid={invalidReason} aria-describedby={invalidReason ? reasonErrorId : undefined}
                     value={row.reason} onChange={e => change(item.defectId, { ...row, reason: e.target.value })} />
+                  {invalidReason && <span id={reasonErrorId} className="block text-sm">Nhập lý do từ 1 đến 2.000 ký tự.</span>}
                 </label>}
               </fieldset>}
             </div>
@@ -63,7 +73,7 @@ function PlanContents({ project, plan, editable, disabled, draft, change }: {
         })}
       </section>}
       {plan.fastTrackResultIds.length > 0 && <section className="repair-panel">
-        <div className="repair-section-head"><h2>Kết quả Fast Track</h2><span className="repair-muted">{plan.fastTrackResultIds.length} kết quả</span></div>
+        <div className="repair-section-head"><h2>Kết quả Fast Track đã được PM chấp nhận</h2><span className="repair-muted">{plan.fastTrackResultIds.length} kết quả</span></div>
         <div className="repair-sequence">STT</div>
         {plan.fastTrackResultIds.map((id, index) => {
           const row = plan.fastTrackSummary.find(result => result.resultId === id)
@@ -81,10 +91,10 @@ function PlanContents({ project, plan, editable, disabled, draft, change }: {
   )
 }
 
-function PackageDocument({ project, screen, plan, execution, pending, busy, send, executionError }: {
+function PackageDocument({ project, screen, history, plan, execution, pending, busy, send, executionError }: {
   project: string; screen: Screen; plan: Versioned<PackagePlan>
   execution?: Awaited<ReturnType<typeof supervisorPackageService.execution>>
-  pending: boolean; busy: boolean; send: (command: Command) => Promise<void>; executionError: boolean
+  history: boolean; pending: boolean; busy: boolean; send: (command: Command) => Promise<void>; executionError: boolean
 }) {
   const [draft, setDraft] = useState<Record<string, Draft>>({})
   const [confirmed, setConfirmed] = useState<Command>()
@@ -97,14 +107,13 @@ function PackageDocument({ project, screen, plan, execution, pending, busy, send
         return row?.decision ? [{ defectId, decision: row.decision, reason: row.reason }] : []
       })
       command = planDecision(plan, decisions)
-    } else if (screen === 'closeout' && !executionError) {
+    } else if (screen === 'closeout' && !history && !executionError) {
       command = finalConfirmation(plan, execution)
     }
   } catch { /* Form remains inactive until its requirements are met. */ }
-  const title = screen === 'closeout' ? 'Xác nhận cuối'
-    : confirmed?.state === 'RETURNED' ? 'Trả cả đợt' : 'Duyệt cả đợt'
-  const reviewLabel = editable ? 'Xem lại quyết định'
-    : plan.data.kind === 'FAST_TRACK_ONLY' ? 'Xác nhận đợt sửa nhanh' : 'Xác nhận cuối'
+  const title = screen === 'closeout' ? 'Xác nhận cuối' : 'Kiểm tra quyết định'
+  const confirmLabel = screen === 'closeout' ? 'Xác nhận nghiệm thu'
+    : confirmed?.state === 'RETURNED' ? 'Trả lại lần trình' : 'Duyệt lần trình'
   const close = () => { if (!busy) setConfirmed(undefined) }
 
   return (
@@ -114,25 +123,30 @@ function PackageDocument({ project, screen, plan, execution, pending, busy, send
           {execution && <PackageExecutionPanel project={project} execution={execution.data} defects={plan.data.defects} />}
           <PlanContents project={project} plan={plan.data} editable={editable} disabled={busy || pending} draft={draft}
             change={(id, row) => setDraft(previous => ({ ...previous, [id]: row }))} />
+          {editable && !pending && <section className="repair-panel repair-pad repair-stack">
+            <h2>Quyết định toàn đợt</h2>
+            <p className="text-sm">{command
+              ? command.state === 'RETURNED' ? 'Có lỗi cần trả lại. Quyết định sẽ trả cả đợt.' : 'Tất cả lỗi sửa thường đã đạt.'
+              : 'Chấm đủ lỗi sửa thường và nhập lý do cho mỗi lỗi trả lại.'}</p>
+            <div><Button disabled={!command || busy} onClick={() => setConfirmed(command)}>Xem lại quyết định</Button></div>
+          </section>}
         </div>
         <aside className="repair-stack">
           <section className="repair-panel repair-pad repair-stack">
-            <h2>{editable || screen === 'closeout' ? 'Quyết định toàn đợt' : 'Trạng thái bản trình'}</h2>
+            <h2>{screen === 'closeout' && plan.data.kind === 'FAST_TRACK_ONLY' ? 'Xác nhận gói chỉ Fast Track' : (screen === 'closeout' && plan.data.state !== 'CLOSED') ? 'Quyết định toàn đợt' : 'Trạng thái bản trình'}</h2>
             <div><SupervisorPackageStatus value={plan.data.state} /></div>
-            {(editable || (screen === 'closeout' && plan.data.state !== 'CLOSED')) && !pending && <>
-              <p className="text-sm">{editable
-                ? command ? (command.state === 'RETURNED' ? 'Có lỗi cần trả lại. Quyết định sẽ trả cả đợt.' : 'Tất cả lỗi sửa thường đã đạt.') : 'Chấm đủ lỗi sửa thường và nhập lý do cho mỗi lỗi trả lại.'
-                : command ? 'Kết quả được công bố cho các phản ánh đủ điều kiện khi xác nhận.' : 'Hồ sơ hiện hành chưa đủ điều kiện xác nhận cuối.'}</p>
-              <div><Button disabled={!command || busy} onClick={() => setConfirmed(command)}>{reviewLabel}</Button></div>
+            {screen === 'closeout' && !history && plan.data.state !== 'CLOSED' && !pending && <>
+              <p className="text-sm">{command ? 'Kết quả được công bố cho các phản ánh đủ điều kiện khi xác nhận.' : 'Hồ sơ hiện hành chưa đủ điều kiện xác nhận cuối.'}</p>
+              <div><Button disabled={!command || busy} onClick={() => setConfirmed(command)}>Xác nhận cuối</Button></div>
             </>}
           </section>
-          {plan.data.comments.length > 0 && <section className="repair-panel repair-pad repair-stack">
-            <h2>Lịch sử trả bản trình</h2>
+          {plan.data.comments.length > 0 && <details className="repair-panel repair-pad repair-round">
+            <summary>Lần trình trước</summary>
             <ul className="space-y-2">{plan.data.comments.map(comment => <li key={`${comment.planRevisionId}:${comment.defectId}`} className="text-sm">
               <p className="repair-muted">{comment.planRevisionId} · {comment.defectId}</p>
               <p className="whitespace-pre-wrap">{comment.reason}</p>
             </li>)}</ul>
-          </section>}
+          </details>}
         </aside>
       </div>
       <PageModalSlot title={title} isOpen={!!confirmed} onClose={close} presentation="dialog" preventClose={busy}>
@@ -141,9 +155,17 @@ function PackageDocument({ project, screen, plan, execution, pending, busy, send
           {confirmed?.body.items && <p className="text-sm">
             {confirmed.body.items.filter(row => row.decision === 'PASS').length} đạt · {confirmed.body.items.filter(row => row.decision === 'RETURN').length} trả lại
           </p>}
+          {confirmed?.body.items && <ul className="space-y-2 text-sm">
+            {confirmed.body.items.map(row => <li key={row.defectId}>
+              <strong>{plan.data.defects.find(defect => defect.defectId === row.defectId)?.code ?? 'Lỗi hiện trạng'}</strong>
+              {' · '}{row.decision === 'PASS' ? 'Đạt' : 'Trả lại'}
+              {row.reason && <p className="whitespace-pre-wrap break-words">{row.reason}</p>}
+            </li>)}
+          </ul>}
+          {confirmed?.state === 'RETURNED' && <p>Toàn bộ lần trình sẽ được trả để PM chỉnh sửa.</p>}
           {confirmed?.action === 'final-confirmation' && <p className="text-sm">
-            {confirmed.body.round !== undefined ? `Chốt vòng ${confirmed.body.round} và nhả tuyến. ` : 'Đóng đợt chỉ Fast Track. '}
-            Kết quả được công bố cho các phản ánh đủ điều kiện.
+            {confirmed.body.round !== undefined ? `Vòng ${confirmed.body.round} · PM đã hậu kiểm đủ. ` : 'Chỉ Fast Track. '}
+            Các phản ánh đủ điều kiện sẽ được cập nhật sau khi xác nhận.
           </p>}
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" disabled={busy} onClick={close}>Quay lại</Button>
@@ -152,7 +174,7 @@ function PackageDocument({ project, screen, plan, execution, pending, busy, send
               const requested = confirmed
               setConfirmed(undefined)
               void send(requested)
-            }}>{title}</Button>
+            }}>{confirmLabel}</Button>
           </div>
         </div>
       </PageModalSlot>
@@ -162,14 +184,17 @@ function PackageDocument({ project, screen, plan, execution, pending, busy, send
 
 export function SupervisorPackageDetail({ project, id, screen }: { project: string | null; id: string; screen: Screen }) {
   const session = useAuthStore(useShallow(selectPm12Session))
+  const [params] = useSearchParams()
   if (session?.[2] !== RoleCode.SUPERVISOR) return <PermissionDeniedState />
   if (!project || !id) return <ErrorState title="Thiếu mã dự án hoặc mã đợt" message="Mở hồ sơ từ danh sách bản trình." />
   const scope = `${session[0]}:${session[1]}`
-  return <PackageDetail key={JSON.stringify([scope, project, id, screen])} {...{ scope, project, id, screen, session }} />
+  const history = screen === 'closeout' && params.get('tab') === 'history'
+  return <PackageDetail key={JSON.stringify([scope, project, id, screen, history])} {...{ scope, project, id, screen, history, session }} />
 }
 
-function PackageDetail({ scope, project, id, screen, session }: {
-  scope: string; project: string; id: string; screen: Screen; session: NonNullable<ReturnType<typeof selectPm12Session>>
+function PackageDetail({ scope, project, id, screen, history, session }: {
+  scope: string; project: string; id: string; screen: Screen; history: boolean
+  session: NonNullable<ReturnType<typeof selectPm12Session>>
 }) {
   const { state } = useLocation()
   const queryClient = useQueryClient()
@@ -183,16 +208,18 @@ function PackageDetail({ scope, project, id, screen, session }: {
     queryKey: [...key, 'plan'], queryFn: ({ signal }) => supervisorPackageService.plan(project, id, signal), retry: false,
   })
   const data = plan.data?.data
-  const readExecution = screen === 'closeout' && data?.kind === 'NORMAL' && ['DISPATCHED', 'CLOSED'].includes(data.state)
+  const outsideHistory = history && data !== undefined && data.state !== 'CLOSED'
+  const readExecution = screen === 'closeout' && !outsideHistory && data?.kind === 'NORMAL' && ['DISPATCHED', 'CLOSED'].includes(data.state)
   const execution = useQuery({
     queryKey: [...key, 'execution', data?.planRevisionId, data?.version],
     enabled: readExecution,
     queryFn: ({ signal }) => supervisorPackageService.execution(project, id, signal), retry: false,
   })
   const action = screen === 'approval' ? 'decision' : 'final-confirmation'
-  const pending = supervisorPackageService.pending(project, id, action)
+  const pending = history || (screen === 'approval' && data?.kind !== 'NORMAL')
+    ? undefined : supervisorPackageService.pending(project, id, action)
   const send = async (command?: Command) => {
-    if (!guard.acquire()) return
+    if (history || (!command && !pending) || !guard.acquire()) return
     setBusy(true)
     setError('')
     setMessage('')
@@ -222,35 +249,44 @@ function PackageDetail({ scope, project, id, screen, session }: {
       guard.release()
     }
   }
-  const search = typeof state?.acceptanceListSearch === 'string' ? state.acceptanceListSearch : new URLSearchParams({ projectId: project }).toString()
+  const listPath = state?.acceptanceListPath === '/sup/closed' ||
+    state?.acceptanceListPath === '/sup/acceptance' || state?.acceptanceListPath === '/sup/proposals'
+    ? state.acceptanceListPath : history ? '/sup/closed' : screen === 'approval' ? '/sup/proposals' : '/sup/acceptance'
+  const search = typeof state?.acceptanceListSearch === 'string'
+    ? state.acceptanceListSearch : new URLSearchParams({ projectId: project }).toString()
   const listRecord = state?.repairPackage
   const sameRecord = listRecord?.id === id && listRecord.projectId === project
-  const packageCode = sameRecord ? displayCode(listRecord.code) : undefined
+  const packageCode = displayCode(data && 'packageCode' in data && typeof data.packageCode === 'string'
+    ? data.packageCode : sameRecord ? listRecord.code : undefined)
   const revision = sameRecord && data?.planRevisionId === listRecord.planRevisionId &&
     Number.isSafeInteger(listRecord.revision) ? listRecord.revision : undefined
   const peerParams = new URLSearchParams({ projectId: project, source: 'r4' })
   const other = screen === 'approval' ? 'acceptance' : 'proposals'
   const executionMismatch = !!execution.data && (execution.data.etag !== plan.data?.etag ||
     execution.data.data.planRevisionId !== data?.planRevisionId || execution.data.data.state !== data?.state)
+  if (!plan.error && screen === 'approval' && data?.kind === 'FAST_TRACK_ONLY') {
+    return <Navigate replace state={state} to={`/sup/acceptance/${encodeURIComponent(id)}?${peerParams}`} />
+  }
 
   return (
     <div className="repair-package repair-stack">
       <header className="repair-heading">
         <div className="space-y-1">
-          <h1>{screen === 'approval' ? 'Xét bản trình sửa chữa' : 'Nghiệm thu đợt sửa chữa'}</h1>
-          {data && <p className="repair-muted">
+          <h1>{history ? 'Hồ sơ sửa chữa đã đóng' : screen === 'approval' ? 'Xét bản trình sửa chữa' : 'Nghiệm thu đợt sửa chữa'}</h1>
+          {data && !outsideHistory && <p className="repair-muted">
             {packageCode && <><span className="font-mono">{packageCode}</span> · </>}
             {packageKind(data, data.fastTrackResultIds.length)}{revision ? ` · Bản ${revision}` : ''}
           </p>}
-          {data && <dl className="repair-muted">
+          {data && !outsideHistory && <dl className="repair-muted">
             <div><dt className="inline">Bản trình </dt><dd className="inline">{data.planRevisionId}</dd></div>
             <div><dt className="inline">Tuyến </dt><dd className="inline">{data.routeId}</dd></div>
             {data.closedAt && <div><dt className="inline">Thời điểm đóng </dt><dd className="inline">{fmtTime(data.closedAt)}</dd></div>}
           </dl>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link className="repair-button" to={`/sup/acceptance?${search}`} state={{ acceptanceCursor: state?.acceptanceCursor }}>Về danh sách</Link>
-          {data && <Link className="repair-button" state={state} to={`/sup/${other}/${encodeURIComponent(id)}?${peerParams}`}>
+          <Link className="repair-button" to={`${listPath}?${search}`} state={{ acceptanceCursor: state?.acceptanceCursor }}>Về danh sách</Link>
+          {!history && data?.kind === 'NORMAL' && (screen === 'closeout' || ['APPROVED', 'DISPATCHED', 'CLOSED'].includes(data.state)) &&
+            <Link className="repair-button" state={state} to={`/sup/${other}/${encodeURIComponent(id)}?${peerParams}`}>
             {screen === 'approval' ? 'Mở nghiệm thu' : 'Xem bản trình'}
           </Link>}
         </div>
@@ -263,14 +299,15 @@ function PackageDetail({ scope, project, id, screen, session }: {
       </section>}
       {plan.error ? <ErrorState title="Không tải được bản trình" message={beErrorText(plan.error)} onRetry={() => void plan.refetch()} />
         : plan.isPending ? <SkeletonLayout variant="detail" />
+        : outsideHistory ? <ErrorState title="Gói sửa chữa chưa đóng" message="Lịch sử chỉ hiển thị hồ sơ đã đóng." />
         : plan.data && <PackageDocument key={`${plan.data.data.planRevisionId}:${plan.data.etag}:${reset}`}
-          project={project} plan={plan.data} screen={screen} execution={readExecution && !executionMismatch ? execution.data : undefined}
+          project={project} plan={plan.data} screen={screen} history={history} execution={readExecution && !executionMismatch ? execution.data : undefined}
           pending={!!pending} busy={busy || plan.isFetching || (readExecution && execution.isFetching)} send={send}
           executionError={readExecution && (execution.isError || executionMismatch)} />}
       {readExecution && execution.isPending && <p role="status">Đang tải các vòng thi công…</p>}
       {readExecution && (execution.error || executionMismatch) && <ErrorState title="Không tải được vòng thi công hiện hành"
         message={execution.error ? beErrorText(execution.error) : 'Bản trình và thi công khác phiên bản.'}
-        onRetry={() => void (executionMismatch ? plan.refetch() : execution.refetch())} />}
+        onRetry={() => void (executionMismatch ? queryClient.invalidateQueries({ queryKey: key }) : execution.refetch())} />}
     </div>
   )
 }

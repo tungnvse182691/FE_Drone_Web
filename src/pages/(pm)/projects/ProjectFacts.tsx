@@ -5,7 +5,7 @@ import { ProjectLegalHoldBadge } from './ProjectLegalHoldBadge'
 import { projectClosureLabel } from './projectClosureQuery'
 import type { HubProject } from './types'
 
-export function ProjectFacts({ project, showName = true }: { project: HubProject; showName?: boolean }) {
+export function ProjectFacts({ project, showName = true, showIcon = true }: { project: HubProject; showName?: boolean; showIcon?: boolean }) {
   const closed = project.operationalClosure === 'CONFIRMED' || project.status === 'CLOSED'
   const closureLabel = project.operationalClosure === 'UNKNOWN'
     ? undefined : projectClosureLabel(project.operationalClosure)
@@ -15,7 +15,7 @@ export function ProjectFacts({ project, showName = true }: { project: HubProject
   return <>
     <div className="office-line office-project-identity">
       <div className="office-line min-w-0">
-        <span className="office-project-icon" aria-hidden="true"><FolderOpen size={18} /></span>
+        {showIcon && <span className="office-project-icon" aria-hidden="true"><FolderOpen size={18} /></span>}
         <div className="min-w-0">
           {showName && <h3>{project.name}</h3>}
           <span className="office-record-code">{project.code}</span>

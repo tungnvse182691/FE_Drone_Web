@@ -19,11 +19,18 @@ export function readDenied(error: unknown) {
 }
 
 export function operationError(error: unknown) {
-  if (readDenied(error)) return 'Phiên hiện tại không có quyền đọc dữ liệu này.'
-  return status(error) ? 'Máy chủ trả lỗi HTTP ' + status(error) + '.' : 'Kiểm tra kết nối và thử lại.'
+  const response = (error as { response?: {
+    status?: number
+    data?: { correlationId?: string; traceId?: string }
+    headers?: Record<string, string | undefined>
+  } } | null)?.response
+  const reference = response?.data?.correlationId || response?.headers?.['x-correlation-id'] || response?.data?.traceId
+  const message = readDenied(error) ? 'Phiên hiện tại không có quyền đọc dữ liệu này.'
+    : response?.status ? 'Máy chủ trả lỗi HTTP ' + response.status + '.' : 'Kiểm tra kết nối và thử lại.'
+  return reference ? `${message} Mã đối chiếu ${reference}.` : message
 }
 
-export function useOperationsDashboardState(role: OfficeRole, showCalendar = true) {
+export function useOperationsDashboardState(role: OfficeRole, showCalendar = false, priorityMode: boolean | 'project' = true) {
   const actor = useAuthStore(useShallow(selectPm12Session))
   const session = actor?.[2] === (role === 'pm' ? RoleCode.PROJECT_MANAGER : RoleCode.SUPERVISOR) ? actor : null
   const { pathname, search } = useLocation()
@@ -31,10 +38,11 @@ export function useOperationsDashboardState(role: OfficeRole, showCalendar = tru
   const queryClient = useQueryClient()
   const projectIds = readOfficeProjectIds(pathname, search)
   const projectId = projectIds.length === 1 ? projectIds[0] : undefined
+  const showPriorities = priorityMode === 'project' ? !!projectId : priorityMode
   const portfolio = { projectIds: projectIds.length ? projectIds : undefined }
   const today = calendarDay(null)
-  const day = calendarDay(params.get('day'))
-  const mode: CalendarMode = params.get('period') === 'month' ? 'month' : 'week'
+  const day = calendarDay(params.get('day') ?? params.get('date'))
+  const mode: CalendarMode = (params.get('period') ?? params.get('mode')) === 'week' ? 'week' : 'month'
   const priorityFilter = params.get('priority') ?? 'all'
   const { days, from, to } = calendarPeriod(day, mode)
 
@@ -49,7 +57,7 @@ export function useOperationsDashboardState(role: OfficeRole, showCalendar = tru
   )
   const schedule = useInfiniteQuery({ ...scheduleOptions, enabled: showCalendar && scheduleOptions.enabled, getNextPageParam: nextOperationsCursor })
   const priorities = useInfiniteQuery({ ...priorityOptions,
-    enabled: priorityOptions.enabled && (role !== 'pm' || !!projectId || summary.isError),
+    enabled: showPriorities && priorityOptions.enabled,
     getNextPageParam: nextOperationsCursor })
 
   function updateFilters(changes: Record<string, string | undefined>) {
@@ -75,12 +83,14 @@ export function useOperationsDashboardState(role: OfficeRole, showCalendar = tru
     }
   }
 
-  const scopeDenied = readDenied(summary.error) || (projectId && ((showCalendar && readDenied(schedule.error)) || readDenied(priorities.error)))
+  const scopeDenied = readDenied(summary.error) || (projectId && ((showCalendar && readDenied(schedule.error)) || (showPriorities && readDenied(priorities.error))))
   return {
     session, projectId, projectIds, day, today, days, mode, priorityFilter, updateFilters,
-    summary, schedule, priorities, retryPage,
+    summary, schedule, priorities, retryPage, calendarSource: params.get('source') ?? '', calendarKind: params.get('kind') ?? '',
     scopeDenied: !!scopeDenied,
+    scheduleDayCounts: scopeDenied || readDenied(schedule.error) ? undefined : schedule.data?.pages[0]?.dayCounts,
     scheduleItems: scopeDenied || readDenied(schedule.error) ? [] : scheduleRows(role, schedule.data?.pages, projectIds),
-    priorityItems: scopeDenied || readDenied(priorities.error) ? [] : uniqueRows(priorities.data?.pages),
+    priorityItems: scopeDenied || readDenied(priorities.error) ? [] : uniqueRows(priorities.data?.pages).filter(item =>
+      !projectIds.length || projectIds.some(id => id.toLowerCase() === item.projectId?.toLowerCase())),
   }
 }

@@ -1,4 +1,5 @@
 import React from 'react'
+import { ControlFilterDialog } from './ControlFilterDialog'
 import { Ban, Eye, KeyRound, Mail, Pencil, Phone, RotateCcw } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
@@ -59,40 +60,45 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       </div>
       <div className="office-filter grid gap-2">
         <div className="office-line">
-          <div className="w-full sm:w-56">
-            <RgSearchField
-              label="Tìm kiếm nhân sự"
-              value={userSearchTerm}
-              onValueChange={setUserSearchTerm}
-              placeholder="Tìm tên, email, dự án..."
-            />
-          </div>
+          <ControlFilterDialog id="accounts" title="Bộ lọc tài khoản"
+            value={{ search: userSearchTerm, role: userRoleFilter, status: accountStatus }}
+            defaults={{ search: '', role: 'all', status: '' }}
+            onApply={({ search, role, status }) => {
+              setUserSearchTerm(search)
+              setUserRoleFilter(role)
+              setAccountStatus(status)
+            }}>
+            {(draft, setDraft) => <>
+              <RgSearchField
+                label="Tìm kiếm nhân sự"
+                value={draft.search}
+                onValueChange={search => setDraft({ ...draft, search })}
+                placeholder="Tìm theo tên"
+                maxLength={255}
+              />
 
-          <div className="w-52 max-w-full">
-            <RgSelect
-              label="Lọc theo vai trò"
-              hideLabel
-              value={userRoleFilter}
-              onValueChange={setUserRoleFilter}
-              options={[
-                { value: 'all', label: 'Tất cả vai trò' },
-                { value: RoleCode.SUPERVISOR, label: 'Giám sát (Supervisor)' },
-                { value: RoleCode.PROJECT_MANAGER, label: 'Chỉ huy trưởng' },
-                { value: RoleCode.DRONE_OPERATOR, label: 'Kỹ sư Drone' },
-                { value: RoleCode.REPAIR_CREW, label: 'Đội trưởng thi công' },
-                { value: RoleCode.REPORTER, label: 'Người phản ánh' },
-              ]}
-            />
-          </div>
-          <div className="w-52 max-w-full">
-            <RgSelect label="Trạng thái tài khoản" hideLabel value={accountStatus}
-              onValueChange={setAccountStatus} options={[
-                { value: '', label: 'Mọi trạng thái tài khoản' },
-                { value: 'ACTIVE', label: 'Đang hoạt động' },
-                { value: 'PENDING', label: 'Chờ kích hoạt' },
-                { value: 'SUSPENDED', label: 'Đã đình chỉ' },
-              ]} />
-          </div>
+              <RgSelect
+                label="Lọc theo vai trò"
+                value={draft.role}
+                onValueChange={role => setDraft({ ...draft, role })}
+                options={[
+                  { value: 'all', label: 'Tất cả vai trò' },
+                  { value: RoleCode.SUPERVISOR, label: 'Giám sát (Supervisor)' },
+                  { value: RoleCode.PROJECT_MANAGER, label: 'Chỉ huy trưởng' },
+                  { value: RoleCode.DRONE_OPERATOR, label: 'Kỹ sư Drone' },
+                  { value: RoleCode.REPAIR_CREW, label: 'Đội trưởng thi công' },
+                  { value: RoleCode.REPORTER, label: 'Người phản ánh' },
+                ]}
+              />
+              <RgSelect label="Trạng thái tài khoản" value={draft.status}
+                onValueChange={status => setDraft({ ...draft, status })} options={[
+                  { value: '', label: 'Mọi trạng thái tài khoản' },
+                  { value: 'ACTIVE', label: 'Đang hoạt động' },
+                  { value: 'PENDING', label: 'Chờ kích hoạt' },
+                  { value: 'SUSPENDED', label: 'Đã đình chỉ' },
+                ]} />
+            </>}
+          </ControlFilterDialog>
           <ArcButton type="button" size="sm" variant="secondary" onClick={onResetFilters}
             disabled={!accountStatus && !userSearchTerm && userRoleFilter === 'all'}>Đặt lại</ArcButton>
         </div>
@@ -132,12 +138,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
           <table className="rg-table w-full min-w-[540px] text-left border-collapse text-xs">
             <thead className="office-column-label">
               <tr>
-                <th className="w-12 text-center">STT</th>
-                <th>Thành viên</th>
-                <th>Liên hệ</th>
-                <th>Vai trò &amp; Dự án phụ trách</th>
-                <th>Trạng thái tài khoản</th>
-                <th className="text-right">Thao tác</th>
+                <th scope="col" className="w-12 text-center">STT</th>
+                <th scope="col">Thành viên</th>
+                <th scope="col">Vai trò</th>
+                <th scope="col">Trạng thái tài khoản</th>
+                <th scope="col" className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -184,23 +189,19 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                               </span>
                             )}
                           </div>
+                          <div className="flex items-start gap-1.5 font-mono text-xs opacity-85">
+                            <Mail aria-hidden="true" className="w-3.5 h-3.5 opacity-60 shrink-0 mt-0.5" />
+                            <span className="min-w-0 max-w-[260px] [overflow-wrap:anywhere] select-all">
+                              <span className="sr-only">Email: </span>{u.email || 'Chưa có thông tin'}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex items-start gap-1.5 font-mono text-xs opacity-85">
+                            <Phone aria-hidden="true" className="w-3.5 h-3.5 opacity-60 shrink-0 mt-0.5" />
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                              <span className="sr-only">Số điện thoại: </span>{u.phone || 'Chưa có thông tin'}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-
-                    {/* Liên hệ */}
-                    <td>
-                      <div className="flex items-start gap-1.5 font-mono text-xs opacity-85">
-                        <Mail aria-hidden="true" className="w-3.5 h-3.5 opacity-60 shrink-0 mt-0.5" />
-                        <span className="min-w-0 max-w-[260px] [overflow-wrap:anywhere] select-all">
-                          <span className="sr-only">Email: </span>{u.email || 'Chưa có thông tin'}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex items-start gap-1.5 font-mono text-xs opacity-85">
-                        <Phone aria-hidden="true" className="w-3.5 h-3.5 opacity-60 shrink-0 mt-0.5" />
-                        <span className="min-w-0 [overflow-wrap:anywhere]">
-                          <span className="sr-only">Số điện thoại: </span>{u.phone || 'Chưa có thông tin'}
-                        </span>
                       </div>
                     </td>
 
@@ -267,11 +268,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           variant="secondary"
                           size="sm"
                           onClick={() => setSelectedUserDetail(u)}
-                          className="h-8 w-8 p-0"
+                          aria-haspopup="dialog"
                           title="Xem hồ sơ nhân sự"
                           aria-label="Xem hồ sơ nhân sự"
                         >
-                          <Eye className="w-4 h-4" />
+                          <Eye className="w-4 h-4" aria-hidden="true" /> Xem
                         </ArcButton>
 
                         {isSupervisor && (
@@ -281,11 +282,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                               variant="secondary"
                               size="sm"
                               onClick={() => handleOpenEdit(u)}
-                              className="h-8 w-8 p-0"
+                              aria-haspopup="dialog"
                               title="Chỉnh sửa phân quyền và tuyến phụ trách"
                               aria-label="Chỉnh sửa phân quyền và tuyến phụ trách"
                             >
-                              <Pencil className="w-4 h-4" />
+                              <Pencil className="w-4 h-4" aria-hidden="true" /> Chỉnh sửa
                             </ArcButton>
 
                             <ArcButton

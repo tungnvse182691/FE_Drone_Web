@@ -5,6 +5,10 @@ const isScheduleItem = (item: DashboardItem): item is OperationsScheduleItem => 
 export type OfficeRole = 'pm' | 'sup'
 export type CalendarMode = 'week' | 'month'
 
+export function isCrewWork(item: DashboardItem) {
+  return item.sourceKind === 'CREW_TASK' || item.sourceKind === 'CREW_RESULT'
+}
+
 export const sourceNames: Record<string, string> = {
   CREW_TASK: 'Nhiệm vụ hiện trường',
   DRONE_MISSION: 'Chuyến bay',
@@ -43,6 +47,7 @@ const officeDay = new Intl.DateTimeFormat('sv-SE', { timeZone: officeTimeZone, y
 const dayKey = (date: Date) => date.toISOString().slice(0, 10)
 const midnight = (day: string) => new Date(day + 'T00:00:00Z')
 const validIsoDay = /^\d{4}-\d{2}-\d{2}$/
+const resourceId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 export function itemDay(value?: string | null) {
   return value && Number.isFinite(Date.parse(value)) ? officeDay.format(new Date(value)) : undefined
@@ -152,8 +157,8 @@ export function workDestination(role: OfficeRole, item: DashboardItem) {
       return officePath(role, 'drone-mission/' + encodeURIComponent(missionId), params)
     }
     case 'CREW_TASK':
-      if (!targetId) return undefined
-      params.set(role === 'pm' ? 'crewTaskId' : 'taskId', targetId)
+      if (!targetId || !resourceId.test(targetId) || !resourceId.test(projectId)) return undefined
+      params.set('crewTaskId', targetId)
       return officePath(role, 'field-tasks', params)
     case 'CREW_RESULT':
       // The result detail also needs a task ID, which the priority DTO does not identify.
@@ -167,7 +172,7 @@ export function workDestination(role: OfficeRole, item: DashboardItem) {
         return officePath(role, 'proposals', params)
       }
       params.set('source', 'r4')
-      return officePath(role, (state === 'SUBMITTED' && kind === 'NORMAL' ? 'proposals/' : 'acceptance/') + encodeURIComponent(targetId), params)
+      return officePath(role, (state === 'SUBMITTED' && kind !== 'FAST_TRACK_ONLY' ? 'proposals/' : 'acceptance/') + encodeURIComponent(targetId), params)
     default:
       return undefined
   }

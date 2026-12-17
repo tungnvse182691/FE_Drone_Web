@@ -1,101 +1,121 @@
-import React from 'react'
-import { BarChart3, AlarmClock, TriangleAlert, Route as RouteIcon, TrendingUp, Bug } from 'lucide-react'
-import { CountUpNumber, StaggerReveal } from '../../../components/ui/StateBlocks'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowUpRight, BadgeCheck, ClipboardCheck, FilePlus2, RotateCcw } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { pm12InfiniteQueryOptions, type OperationsPackage, type OperationsRoleTotals, type Pm12Session } from '../../../api/pm12'
+import { Dialog, DialogContent, DialogTrigger } from '../../../components/arc/dialog/dialog'
+import { EmptyState, ErrorState } from '../../../components/ui/StateBlocks'
+import { displayCode, isCount, nextOperationsCursor, officePath } from '../../(pm)/dashboard/operationsDashboardModel'
+import { operationError, readDenied } from '../../(pm)/dashboard/useOperationsDashboardState'
 
-export interface DashboardTopMetricsProps {
-  /** Số dự án ACTIVE (GET /projects); null khi chưa tải được. */
-  totalActiveProjects: number | null
-  /** Tổng chiều dài các tuyến hiện hành (mét) từ GET /projects/overviews; null nếu BE chưa đủ dữ liệu. */
-  totalLengthMeters: number | null
-  lengthIncomplete: boolean
-  /** Số dự án có hồ sơ bảo hành hết hạn trong 30 ngày tới (từ warranties[].endDate); null khi chưa tải được. */
-  expiringSoon: number | null
-  /** Tổng số khiếm khuyết mở (OpenDefectMetric defect.open.v2); null nếu có dự án INCOMPLETE. */
-  openDefects: number | null
-  isLoading: boolean
+type SupervisorCounts = NonNullable<OperationsRoleTotals['supervisor']>
+type Metric = keyof SupervisorCounts
+
+const metrics = {
+  pendingApproval: { label: 'Chờ duyệt', icon: ClipboardCheck },
+  newPlans: { label: 'Kế hoạch mới', icon: FilePlus2 },
+  resubmittedPlans: { label: 'Trình lại', icon: RotateCcw },
+  pendingAcceptance: { label: 'Chờ nghiệm thu', icon: BadgeCheck },
+} as const
+
+const number = new Intl.NumberFormat('vi-VN')
+
+function PackageQueue({ metric, projectId, session }: { metric: Metric; projectId: string; session: Pm12Session }) {
+  const acceptance = metric === 'pendingAcceptance'
+  const queryClient = useQueryClient()
+  const options = pm12InfiniteQueryOptions(session, 'SearchOperationsPackages', { projectId, queue: metric, limit: 25 })
+  const queue = useInfiniteQuery({
+    ...options,
+    getNextPageParam: nextOperationsCursor,
+    refetchOnMount: 'always',
+  })
+  function retry() {
+    const response = (queue.error as { response?: { status?: number } } | null)?.response
+    if (response?.status === 400 && queue.data) {
+      void queryClient.resetQueries({ queryKey: options.queryKey, exact: true })
+    } else if (queue.isFetchNextPageError) {
+      void queue.fetchNextPage()
+    } else {
+      void queue.refetch()
+    }
+  }
+  const rows = new Map<string, OperationsPackage>()
+  if (!readDenied(queue.error)) {
+    for (const page of queue.data?.pages ?? []) {
+      for (const row of page.items ?? []) {
+        if (!row.packageId || row.projectId?.toLowerCase() !== projectId.toLowerCase()) continue
+        rows.set(row.packageId, row)
+      }
+    }
+  }
+
+  return <>
+    {queue.isPending && <p role="status">Đang tải danh sách…</p>}
+    {queue.isError && <ErrorState title="Không tải được danh sách gói" message={operationError(queue.error)} onRetry={retry} />}
+    {queue.isSuccess && !rows.size && <EmptyState embedded
+      title={queue.data?.pages.at(-1)?.nextCursor ? 'Chưa có gói phù hợp trong phần đã tải' : 'Không có gói phù hợp'} />}
+    {rows.size > 0 && <>
+      <div className="operations-column-label">STT</div>
+      <ol className="operations-rows">
+        {[...rows].map(([id, row], index) => {
+          const section = acceptance || row.kind === 'FAST_TRACK_ONLY' ? 'acceptance' : 'proposals'
+          return <li key={id}>
+            <Link className="operations-row operations-counter-row"
+              to={officePath('sup', section + '/' + encodeURIComponent(id), new URLSearchParams({ projectId, source: 'r4' }))}>
+              <span className="operations-row-number">{String(index + 1).padStart(2, '0')}</span>
+              <span className="operations-row-copy">
+                <strong>{displayCode(row.packageCode) ?? 'Gói sửa chữa'}</strong>
+                {isCount(row.revision) && <small>Bản {row.revision}</small>}
+              </span>
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </li>
+        })}
+      </ol>
+    </>}
+    {queue.hasNextPage && !queue.isError && <button type="button" className="rg-btn" disabled={queue.isFetching}
+      onClick={() => void queue.fetchNextPage()}>
+      {queue.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm'}
+    </button>}
+  </>
 }
 
-const Card: React.FC<{
-  index: number
-  title: string
-  icon: React.ReactNode
-  tone: string
-  value: number | null
-  isLoading: boolean
-  note: string
-  noteIcon: React.ReactNode
-}> = ({ index, title, icon, tone, value, isLoading, note, noteIcon }) => (
-  <StaggerReveal index={index}>
-    <div className="rg-holo-card p-5 h-full flex flex-col justify-between transition-all hover:border-[#f97316]/50">
-      <div className="flex items-start justify-between gap-3">
-        <span className="text-xs font-bold uppercase tracking-wider text-[var(--rg-text-secondary)]">
-          {title}
+function MetricQueue({ metric, projectId, session, value, progress }: {
+  metric: Metric
+  projectId: string
+  session: Pm12Session
+  value?: number
+  progress?: boolean
+}) {
+  const { label, icon: Icon } = metrics[metric]
+  return <Dialog>
+    <DialogTrigger asChild>
+      {progress ? <button type="button" className="pm-progress-row sup-progress-row" disabled={!isCount(value)}>
+        <span className="pm-progress-label">
+          <b><Icon size={15} aria-hidden="true" />{label}</b>
+          <small>{isCount(value) ? number.format(value) + ' gói' : '—'}</small>
         </span>
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${tone}`}>
-          {icon}
-        </div>
-      </div>
-      <div className="mt-4">
-        <div className="font-display text-3xl font-extrabold text-[var(--rg-text)] tracking-tight">
-          {value != null ? (
-            <CountUpNumber value={value} />
-          ) : (
-            <span className="tabular-nums">{isLoading ? '…' : '—'}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5 mt-2 text-xs text-[var(--rg-text-muted)] font-medium leading-relaxed">
-          <span className="shrink-0">{noteIcon}</span>
-          <span>{note}</span>
-        </div>
-      </div>
-    </div>
-  </StaggerReveal>
-)
+      </button> : <button type="button" disabled={!isCount(value)}>
+        <span className="operations-metric-icon"><Icon size={16} aria-hidden="true" /></span>
+        <strong>{isCount(value) ? number.format(value) : '—'}</strong>
+        <span>{label}</span>
+        <ArrowUpRight size={15} aria-hidden="true" className="operations-external" />
+      </button>}
+    </DialogTrigger>
+    <DialogContent title={label} className="operations-counter-dialog sup-queue-dialog">
+      <PackageQueue metric={metric} session={session} projectId={projectId} />
+    </DialogContent>
+  </Dialog>
+}
 
-export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
-  totalActiveProjects,
-  totalLengthMeters,
-  lengthIncomplete,
-  expiringSoon,
-  openDefects,
-  isLoading,
-}) => {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <Card
-        index={0}
-        title="Dự án đang bảo hành"
-        icon={<BarChart3 className="w-4 h-4" />}
-        tone="text-[var(--accent-ink)] bg-[var(--accent-subtle)] border-[var(--accent-border)]"
-        value={totalActiveProjects}
-        isLoading={isLoading}
-        note={
-          totalLengthMeters != null
-            ? `Tổng chiều dài tuyến hiện hành: ${(totalLengthMeters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 3 })} km${lengthIncomplete ? ' (chưa đủ dự án)' : ''}`
-            : 'Chưa có chiều dài tuyến từ máy chủ'
-        }
-        noteIcon={<RouteIcon className="w-3.5 h-3.5 text-[var(--accent-ink)]" />}
-      />
-      <Card
-        index={1}
-        title="Dự án sắp hết hạn (≤30 ngày)"
-        icon={<AlarmClock className="w-4 h-4" />}
-        tone="text-[var(--text-secondary)] bg-[var(--surface-subtle)] border-[var(--border)]"
-        value={expiringSoon}
-        isLoading={isLoading}
-        note="Theo ngày kết thúc hồ sơ bảo hành do máy chủ trả"
-        noteIcon={<TriangleAlert className="w-3.5 h-3.5 text-rose-500" />}
-      />
-      <Card
-        index={2}
-        title="Khiếm khuyết đang mở"
-        icon={<Bug className="w-4 h-4" />}
-        tone="text-[var(--text-secondary)] bg-[var(--surface-subtle)] border-[var(--border)]"
-        value={openDefects}
-        isLoading={isLoading}
-        note="Trạng thái OPEN/VERIFIED (defect.open.v2)"
-        noteIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--accent-ink)]" />}
-      />
-    </div>
-  )
+export function DashboardTopMetrics({ counts, projectId, session, progress }: {
+  counts?: SupervisorCounts | null
+  projectId: string
+  session: Pm12Session
+  progress?: boolean
+}) {
+  const fields: Metric[] = progress ? ['pendingApproval', 'pendingAcceptance'] : Object.keys(metrics) as Metric[]
+  return <div className={progress ? undefined : 'operations-metrics'} role="group" aria-label="Tình hình sửa chữa">
+    {fields.map(metric =>
+      <MetricQueue key={metric} {...{ metric, projectId, session, progress }} value={counts?.[metric]} />)}
+  </div>
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useDeferredValue, useMemo, useRef } from 'react'
-import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { useAuthStore } from '../../store/authStore'
@@ -24,28 +24,29 @@ import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
 import { flightError, flightId, flightSession } from '../../api/services/pm12FlightService'
 import type { Pm12Session } from '../../api/pm12'
 import { FlightOperationsList } from './surveys/FlightOperationsList'
+import { SurveyWorkspaceNav } from './surveys/SurveyWorkspaceNav'
 
 const emptyMissions: SurveyMission[] = []
 
 export const SurveyRequests: React.FC = () => {
   const [params] = useSearchParams()
   const session = flightSession(useAuthStore())
-  if (session && params.get('flightMode') === 'b6' && !params.has('surveyRecordId')) {
-    return <FlightRequests key={JSON.stringify(session)} session={session} />
-  }
-  return <CaseNavigationGuard recordParameter="surveyRecordId"><SurveyRequestsContent /></CaseNavigationGuard>
+  const showTabs = !!session && !params.has('surveyRecordId')
+  const flights = showTabs && params.get('flightMode') === 'b6'
+  return <div className="pm-flight-stack">
+    {showTabs && <SurveyWorkspaceNav flights={flights} />}
+    {session && flights
+      ? <FlightRequests key={JSON.stringify(session)} session={session} />
+      : <CaseNavigationGuard recordParameter="surveyRecordId"><SurveyRequestsContent /></CaseNavigationGuard>}
+  </div>
 }
 
 function FlightRequests({ session }: { session: Pm12Session }) {
-  const [params] = useSearchParams()
   const catalog = useQuery(projectCatalogQuery(...session))
-  const previous = surveyListSearch(params)
-  return <div className="space-y-4">
-    <Link className="rg-link" to={'/pm/surveys?' + previous}>Kế hoạch và nhiệm vụ khảo sát</Link>
-    {catalog.isError ? <ErrorState title="Không đọc được dự án" message={flightError(catalog.error)} onRetry={() => void catalog.refetch()} />
-      : catalog.data ? <FlightOperationsList session={session} projects={catalog.data} />
-        : <p role="status">Đang đọc dự án…</p>}
-  </div>
+  if (catalog.isError) return <ErrorState title="Không đọc được dự án" message={flightError(catalog.error)}
+    onRetry={() => void catalog.refetch()} />
+  return catalog.data ? <FlightOperationsList session={session} projects={catalog.data} />
+    : <p role="status">Đang đọc dự án…</p>
 }
 
 const SurveyRequestsContent: React.FC = () => {
@@ -332,8 +333,6 @@ const SurveyRequestsContent: React.FC = () => {
           basePath={basePath}
           isSupervisor={isSupervisor}
           onNavigate={navigate}
-          flightAction={isPM && <Link className="rg-btn" state={location.state}
-            to={'/pm/surveys?' + new URLSearchParams([...surveyListSearch(searchParams), ['flightMode', 'b6']])}>Chuyến bay B6</Link>}
         />
 
         {/* 2. KPI Metrics Summary Cards */}

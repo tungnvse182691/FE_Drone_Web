@@ -5,10 +5,15 @@ import { offlineError } from '../../api/services/offlineCoordinationService'
 import { RgSearchField } from '../../components/ui/FormControls'
 import { Empty, Feedback, Loading, PanelButton } from '../../components/ui/PanelKit'
 
-export function OfflineRetentionEvaluations({ projectId, session }: { projectId: string; session: Pm12Session | null }) {
+export function OfflineRetentionEvaluations({ projectId, session, onViewEvaluation }: {
+  projectId: string
+  session: Pm12Session | null
+  onViewEvaluation?: (id: string) => void
+}) {
   const [search, setSearch] = useState('')
+  const [sort, setSort] = useState<'' | 'newest' | 'oldest'>('')
   const [revision, setRevision] = useState(0)
-  const options = pm12InfiniteQueryOptions(session, 'ReadProjectsRetentionEvaluations', { projectId, search })
+  const options = pm12InfiniteQueryOptions(session, 'ReadProjectsRetentionEvaluations', { projectId, search, sort: sort || undefined })
   const evaluations = useInfiniteQuery({
     queryKey: [...options.queryKey, revision] as const,
     enabled: options.enabled === true,
@@ -33,10 +38,16 @@ export function OfflineRetentionEvaluations({ projectId, session }: { projectId:
   })
   const data = evaluations.isSuccess ? evaluations.data : undefined
   return <section className="office-support-panel" aria-labelledby="retention-evaluations-title">
-    <div className="office-support-head"><h2 id="retention-evaluations-title">Đánh giá lưu trữ</h2></div>
+    <div className="office-support-head"><h2 id="retention-evaluations-title">Đợt đánh giá lưu trữ</h2></div>
     <div className="office-support-tools items-end">
-      <RgSearchField label="Tìm đánh giá lưu trữ" placeholder="Mã, trạng thái hoặc phiên bản chính sách"
+      <RgSearchField label="Tìm đánh giá lưu trữ" placeholder="ID, trạng thái hoặc phiên bản chính sách"
         maxLength={255} value={search} onValueChange={value => { setSearch(value); setRevision(n => n + 1) }} />
+      <select className="rg-input max-w-full sm:!w-auto" value={sort}
+        aria-label="Sắp xếp các đợt đánh giá" onChange={event => setSort(event.target.value as typeof sort)}>
+        <option value="">Thứ tự mặc định</option>
+        <option value="newest">Tạo mới nhất</option>
+        <option value="oldest">Tạo cũ nhất</option>
+      </select>
       <PanelButton disabled={evaluations.isFetching} onClick={() => setRevision(n => n + 1)}>Tải lại</PanelButton>
     </div>
     {evaluations.isLoading && <Loading />}
@@ -50,13 +61,18 @@ export function OfflineRetentionEvaluations({ projectId, session }: { projectId:
       <ol>{data.rows.map((row, index) => <li className="office-support-row" key={row.id}>
         <span className="office-support-number" aria-label={`STT ${index + 1}`}>{index + 1}</span>
         <div>
-          <strong className="office-support-code">{row.id}</strong>
+          <strong>Phiên bản {row.policyVersion ?? '—'}</strong>
           <div className="office-support-meta">
-            <span>Phiên bản {row.policyVersion ?? '—'}</span>
-            {row.evaluatedAt && <time dateTime={row.evaluatedAt}>{new Date(row.evaluatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</time>}
+            {row.createdAt && <time dateTime={row.createdAt}>Tạo {new Date(row.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</time>}
+            {row.evaluatedAt && <time dateTime={row.evaluatedAt}>Đánh giá {new Date(row.evaluatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</time>}
           </div>
         </div>
-        <span className="office-support-actions text-xs">{row.status ?? '—'}</span>
+        <div className="office-support-actions text-xs">
+          <span>{row.status ?? '—'}</span>
+          {onViewEvaluation && <PanelButton aria-haspopup="dialog" onClick={() => onViewEvaluation(row.id)}>
+            Xem đánh giá
+          </PanelButton>}
+        </div>
       </li>)}</ol>
     </>}
     {data && evaluations.hasNextPage && !data.repeatedCursor && <PanelButton className="m-3" disabled={evaluations.isFetching}

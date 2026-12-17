@@ -6,7 +6,8 @@ import { verificationCaseService, type ReporterVerificationTarget } from '../../
 import type { Pm12Session } from '../../../api/pm12'
 import { clearFieldDraft, fieldDraftIssue, saveFieldDraft } from './fieldDraftIdentity'
 import { fieldTimeInput, parseFieldDueAt } from '../../../utils/fieldDueAt'
-import { CrewError, CrewPolicyLink, crewInput, crewPanel, crewTaskUrl, routeName, useCrewCommand, useCrewSession } from './crewWorkflow'
+import { CrewError, CrewPolicyLink, crewInput, crewTaskUrl, routeName, useCrewCommand, useCrewSession } from './crewWorkflow'
+import { CrewActionDialog, CrewDialogActions } from './CrewActionDialog'
 
 type DraftReceipt = Awaited<ReturnType<typeof crewTaskService.create>>
 type OfferReceipt = Awaited<ReturnType<typeof crewTaskService.assign>>
@@ -130,15 +131,16 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
     ])
   }
 
-  async function dispatch() {
-    if (inFlight.current || (!pendingOffer && !pendingCreate && (!readyToOffer || !canCreate || restart))
-      || (field && !offer.entry?.receipt && (fieldIssue || (pendingOffer && !readyToOffer)))) return
+  async function dispatch(step: 'draft' | 'offer', close?: () => void) {
+    if (inFlight.current) return
+    if (step === 'draft' && (draft || (!pendingCreate && !canCreate))) return
+    if (step === 'offer' && (!draft || (!pendingOffer && (!readyToOffer || !match || draftExpired || restart))
+      || (field && !offer.entry?.receipt && (fieldIssue || (pendingOffer && !readyToOffer))))) return
     inFlight.current = true
     setSubmitting(true)
     setAssignError(null)
-    let confirmed = draft
     try {
-      if (!confirmed) {
+      if (step === 'draft') {
         const body: CreateCrewTask = pendingCreate ?? {
           kind: field ? 'FIELD' : 'MEASURE', routeId, defectIds: field ? [] : ids,
           verificationTargets: reporter ? [reporter.target] : followUp ? [followUp] : [], endsAt: new Date(dueAt).toISOString(),
@@ -153,15 +155,15 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
         await create.run({ body }, command => crewTaskService.create(projectId, command), async (receipt, command) => {
           if (!receipt?.taskId || receipt.state !== 'DRAFT') throw new Error('Máy chủ chưa xác nhận đã tạo bản nháp.')
           return () => {
-            confirmed = { taskId: receipt.taskId, expected: command.body }
             if (command.body.kind === 'FIELD') saveFieldDraft(scope, projectId, receipt.taskId, command.body)
-            setDraft(confirmed)
+            setDraft({ taskId: receipt.taskId, expected: command.body })
           }
         })
         void client.invalidateQueries({ queryKey: [...prefix, 'tasks'] })
+        return
       }
-      if (!confirmed || !mounted.current || (!pendingOffer && !readyToOffer)) return
-      const { taskId, expected } = confirmed
+      if (!draft || !mounted.current) return
+      const { taskId, expected } = draft
       const detail = pendingOffer && (!field || offer.entry?.receipt) ? undefined : await crewTaskService.detail(projectId, taskId)
       if (!mounted.current) return
       if (detail && field) {
@@ -185,14 +187,15 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
             }
             if (field) clearFieldDraft(scope, projectId, taskId)
             form.clear()
+            close?.()
             onAssigned(taskId)
           }
         })
     } catch (error) {
       if (!mounted.current) return
       const problem = crewProblem(error)
-      if (reporter || confirmed) setAssignError(error)
-      if (confirmed) {
+      setAssignError(error)
+      if (draft) {
         if (['task_scope_changed', 'snapshot_outdated'].includes(problem.code ?? '') || problem.issues.some(issue => issue.section === 'schedule')) {
           setRestart(true)
         }
@@ -217,9 +220,7 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
   }
 
   const selectionLocked = !!draft || !!create.entry || submitting
-  return <div className={crewPanel}>
-    <h2 className="text-lg font-semibold">{reporter ? 'Xác minh phản ánh tại hiện trường' : followUp ? 'Xác minh kết quả hiện trường' : 'Thông tin công việc đo đạc'}</h2>
-    <p>{routeName(route)}</p>
+  return <div className="stack">
     {route.locked && <p role="status">Tuyến đang bận. {route.heldByTaskId &&
       <Link className="rg-btn" to={crewTaskUrl(projectId, route.heldByTaskId)}>
         {route.heldByTaskCode ? <>Việc <span className="mono">{route.heldByTaskCode}</span> giữ tuyến</> : 'Xem công việc giữ tuyến'}
@@ -279,31 +280,49 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
       <input className={crewInput} ref={deadline} type="datetime-local" required disabled={selectionLocked && !(restart && scheduleIssue)}
         value={pendingCreate ? fieldTimeInput(pendingCreate.endsAt) : due} onChange={event => { const value = event.target.value; form.update(previous => ({ ...previous, due: value })) }} />
     </label>
-    <label className="grid max-w-md gap-1">Đội hiện trường
-      <select className={crewInput} disabled={submitting || !!pendingOffer || crews.isFetching}
-        value={pendingOffer?.crewId ?? (revision?.revisionId === revisionId ? crewId : '')}
-        onChange={event => {
-          const value = event.target.value
-          form.update(previous => ({ ...previous, crewId: value, revisionId: revision?.revisionId ?? '' }))
-        }}>
-        <option value="">Chọn một đội</option>
-        {crews.data?.map(crew => <option key={crew.userId} value={crew.userId}>{crew.displayName || crew.userId}</option>)}
-        {pendingOffer && !crews.data?.some(crew => crew.userId === pendingOffer.crewId)
-          && <option value={pendingOffer.crewId}>{pendingOffer.crewId}</option>}
-      </select>
-    </label>
-    {revision && <p>Chính sách hiện hành V{revision.revisionNo}</p>}
-    {crewId && revision?.revisionId !== revisionId && <p role="status">Chính sách đã đổi. Chọn lại đội để xác nhận.</p>}
-    {crews.isSuccess && !crews.data.length && <p>Tuyến chưa có đội đủ điều kiện.</p>}
-    <button type="button" className="rg-btn rg-btn-primary"
-      disabled={submitting || (field && !offer.entry?.receipt && (!!fieldIssue || (!!pendingOffer && !readyToOffer)))
-        || (!pendingCreate && !pendingOffer && (!canCreate || !readyToOffer || restart || (!!knownDraft && !match)))}
-      onClick={() => dispatch()}>
-      {pendingOffer ? 'Kiểm tra lại phân công' : pendingCreate ? 'Khôi phục bản nháp'
-        : field ? 'Giao xác minh' : 'Giao đo đạc (' + ids.length + ' lỗi)'}
-    </button>
+    {!draft && <div className="actions"><button type="button" className="rg-btn rg-btn-primary"
+      disabled={submitting || (!pendingCreate && !canCreate)} onClick={() => void dispatch('draft')}>
+      {pendingCreate ? 'Khôi phục bản nháp' : 'Tạo bản nháp'}
+    </button></div>}
     {draft && <>
-      <Link className="rg-btn" to={crewTaskUrl(projectId, draft.taskId)}>Bản nháp {detail.data?.task.taskCode}</Link>
+      <div className="crew-callout between">
+        <strong>Bản nháp đã lưu</strong>
+        {!pendingOffer && !submitting && <Link className="rg-btn" to={crewTaskUrl(projectId, draft.taskId)}>
+          {knownDraft?.taskCode ? 'Mở ' + knownDraft.taskCode : 'Mở bản nháp'}
+        </Link>}
+      </div>
+      {detail.isPending && <p role="status">Đang đối chiếu bản nháp…</p>}
+      {(pendingOffer || (match && !restart && !draftExpired)) &&
+        <div className="actions"><CrewActionDialog primary title="Giao việc cho đội"
+          label={pendingOffer ? 'Kiểm tra lại phân công' : 'Giao việc'}>
+          {close => <form className="stack" onSubmit={event => { event.preventDefault(); void dispatch('offer', close) }}>
+            <p>{routeName(route)}</p>
+            <CrewError error={offer.error || assignError || crews.error} projectId={projectId} />
+            <label className="grid max-w-md gap-1">Đội đủ điều kiện
+              <select className={crewInput} disabled={submitting || !!pendingOffer || crews.isFetching}
+                value={pendingOffer?.crewId ?? (revision?.revisionId === revisionId ? crewId : '')}
+                onChange={event => {
+                  const value = event.target.value
+                  form.update(previous => ({ ...previous, crewId: value, revisionId: revision?.revisionId ?? '' }))
+                }}>
+                <option value="">Chọn một đội</option>
+                {crews.data?.map(crew => <option key={crew.userId} value={crew.userId}>{crew.displayName || crew.userId}</option>)}
+                {pendingOffer && !crews.data?.some(crew => crew.userId === pendingOffer.crewId)
+                  && <option value={pendingOffer.crewId}>{pendingOffer.crewId}</option>}
+              </select>
+            </label>
+            {revision && <p>Chính sách hiện hành V{revision.revisionNo}</p>}
+            {crewId && revision?.revisionId !== revisionId && <p role="status">Chính sách đã đổi. Chọn lại đội để xác nhận.</p>}
+            {crews.isSuccess && !crews.data.length && <p>Tuyến chưa có đội đủ điều kiện.</p>}
+            <CrewDialogActions>
+              <button type="submit" className="rg-btn rg-btn-primary"
+                disabled={submitting || (field && !offer.entry?.receipt && (!!fieldIssue || (!!pendingOffer && !readyToOffer)))
+                  || (!pendingOffer && (!readyToOffer || restart || !match || draftExpired))}>
+                {pendingOffer ? 'Kiểm tra lại phân công' : 'Xác nhận giao'}
+              </button>
+            </CrewDialogActions>
+          </form>}
+        </CrewActionDialog></div>}
       <CrewError error={detail.error} retry={() => void detail.refetch()} />
       {knownDraft && !match && !offer.entry?.receipt && <p role="alert" className="break-words">{fieldIssue || 'Phạm vi hoặc hạn trên bản nháp đã thay đổi. Kiểm tra lại trước khi giao.'}</p>}
       {field && <button type="button" className="rg-btn" disabled={detail.isFetching} onClick={() => void reload()}>Đọc lại bản nháp</button>}

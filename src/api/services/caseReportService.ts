@@ -24,13 +24,15 @@ export interface CaseReportDetail {
   supplements: Array<{ id: string; description: string; receivedAt: string; evidence: CaseReportEvidence[] }>
 }
 
+export type CaseReportSort = 'receivedAtAsc' | 'receivedAtDesc' | 'reportCodeAsc' | 'reportCodeDesc'
+
 interface CaseReportPage {
   items: CaseReportDetail[]
   nextCursor?: string | null
 }
 
 async function readReportPage(
-  caseId: string, epoch: number, params: { limit: number; search?: string; cursor?: string }, signal?: AbortSignal,
+  caseId: string, epoch: number, params: { limit: number; search?: string; cursor?: string; sort?: CaseReportSort }, signal?: AbortSignal,
 ): Promise<CaseReportPage> {
   const { data } = await apiClient.get<CaseReportPage>(`/cases/${caseId}/reports`, { params, signal })
   if (signal?.aborted || useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đọc phản ánh đã thay đổi.')
@@ -70,9 +72,9 @@ export async function assertCaseReportMember(caseId: string, reportId: string) {
 }
 
 export const caseReportService = {
-  readPage(caseId: string, criteria: { search?: string; cursor?: string }, signal?: AbortSignal): Promise<CaseReportPage> {
+  readPage(caseId: string, criteria: { search?: string; cursor?: string; sort?: CaseReportSort }, signal?: AbortSignal): Promise<CaseReportPage> {
     return readReportPage(caseId, useAuthStore.getState().authEpoch, {
-      limit: 25, search: criteria.search?.trim() || undefined, cursor: criteria.cursor,
+      limit: 25, search: criteria.search?.trim() || undefined, cursor: criteria.cursor, sort: criteria.sort,
     }, signal)
   },
 

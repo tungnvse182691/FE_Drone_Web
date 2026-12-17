@@ -133,7 +133,7 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
       {
         id: 'pm-calendar',
         label: 'Lịch công việc',
-        path: '/pm/dashboard#work-calendar',
+        path: '/pm/calendar',
         iconId: 'fieldTasks',
         keywords: ['lich', 'calendar'],
       },
@@ -217,12 +217,21 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
       },
       {
         id: 'pm-acceptance',
-        label: 'Nghiệm thu',
+        label: 'Nghiệm thu sửa chữa',
         path: '/pm/acceptance',
         matchPrefixes: ['/pm/acceptance', '/pm/evidence-closeout', '/pm/work-orders'],
         iconId: 'acceptance',
         keywords: ['nghiem thu', 'dong dot', 'hoan thanh', 'minh chung'],
         description: 'Hồ sơ minh chứng trước/sau & đóng đợt sửa chữa',
+      },
+      {
+        id: 'pm-publication',
+        label: 'Công bố tiến độ',
+        path: '/pm/publication',
+        matchPrefixes: ['/pm/publication'],
+        iconId: 'reports',
+        keywords: ['cong bo', 'tien do', 'nguoi dan'],
+        description: 'Theo dõi tiến độ công bố theo từng phản ánh',
       },
     ],
   },
@@ -233,7 +242,7 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
     items: [
       {
         id: 'pm-reports',
-        label: 'Báo cáo KPI',
+        label: 'Báo cáo chỉ số',
         path: '/pm/reports',
         matchPrefixes: ['/pm/reports', '/pm/risk-analytics'],
         iconId: 'reports',
@@ -288,196 +297,42 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
 ]
 
 export const SUP_NAV_GROUPS: NavGroupCore[] = [
-  {
-    id: 'dashboard',
-    title: 'Tổng quan',
-    iconId: 'dashboard',
-    directPath: '/sup/dashboard',
-  },
-  {
-    id: 'projects',
-    title: 'Dự án & tuyến',
-    iconId: 'projects',
-    items: [
-      {
-        id: 'sup-projects',
-        label: 'Danh mục dự án',
-        path: '/sup/projects',
-        iconId: 'projects',
-        keywords: ['du an', 'bao hanh', 'giam sat'],
-        description: 'Danh sách dự án bảo hành thuộc quyền giám sát',
-      },
-      {
-        id: 'sup-map',
-        label: 'Bản đồ tuyến',
-        path: '/sup/map',
-        iconId: 'alignment',
-      },
-      {
-        id: 'sup-alignment',
-        label: 'Thẩm duyệt tim tuyến',
-        path: '/sup/alignment',
-        matchPrefixes: ['/sup/alignment'],
-        iconId: 'alignment',
-        keywords: ['gis', 'tim tuyen', 'tham duyet', 'ly trinh'],
-        description: 'Kiểm tra hình học tim tuyến & phân đoạn đường',
-      },
-    ],
-  },
-  {
-    id: 'surveys',
-    title: 'Khảo sát & Tiếp nhận',
-    iconId: 'surveys',
-    items: [
-      {
-        id: 'sup-cases',
-        label: 'Tiếp nhận phản ánh',
-        path: '/sup/cases',
-        matchPrefixes: ['/sup/cases', '/sup/ai-inbox'],
-        iconId: 'inbox',
-        keywords: ['phan anh', 'vu viec', 'tiep nhan', 'case'],
-        description: 'Tổng hợp phản ánh hiện trường & đề xuất xử lý',
-      },
-      {
-        id: 'sup-surveys',
-        label: 'Giám sát Drone',
-        path: '/sup/surveys',
-        matchPrefixes: ['/sup/surveys', '/sup/drone-mission'],
-        iconId: 'surveys',
-        keywords: ['giam sat', 'drone', 'khao sat', 'bay'],
-        description: 'Theo dõi các đợt bay khảo sát & dữ liệu ảnh',
-      },
-      {
-        id: 'sup-fast-track',
-        label: 'Xử lý cấp bách',
-        path: '/sup/fast-track',
-        matchPrefixes: ['/sup/fast-track', '/sup/dispatch'],
-        iconId: 'dispatch',
-        keywords: ['cap bach', 'khan cap', 'fast track'],
-        description: 'Theo dõi xử lý tình huống hư hỏng khẩn cấp',
-      },
-    ],
-  },
-  {
-    id: 'approval',
-    title: 'Duyệt & nghiệm thu',
-    iconId: 'proposals',
-    items: [
-      {
-        id: 'sup-proposals',
-        label: 'Phê duyệt gói',
-        path: '/sup/proposals',
-        matchPrefixes: ['/sup/proposals', '/sup/work-packages', '/sup/repair-batches', '/sup/approvals'],
-        iconId: 'proposals',
-        keywords: ['phe duyet', 'goi sua chua', 'tu choi', 'api-142'],
-        description: 'Thẩm duyệt, phê duyệt hoặc trả về gói sửa chữa',
-      },
-      {
-        id: 'sup-acceptance',
-        label: 'Nghiệm thu đóng đợt',
-        path: '/sup/acceptance',
-        matchPrefixes: ['/sup/acceptance', '/sup/evidence-closeout', '/sup/field-acceptance', '/sup/signoff'],
-        iconId: 'acceptance',
-        keywords: ['nghiem thu', 'dong dot', 'ky xac nhan'],
-        description: 'Kiểm tra minh chứng hoàn thành & ký đóng đợt',
-      },
-      {
-        id: 'sup-field-tasks',
-        label: 'Nghiệm thu hiện trường',
-        path: '/sup/field-tasks',
-        iconId: 'fieldTasks',
-        keywords: ['hien truong', 'kiem tra', 'do dac'],
-        description: 'Đối chiếu số liệu đo đạc thực địa khi nghiệm thu',
-      },
-      {
-        id: 'sup-offline',
-        label: 'Điều phối ngoại tuyến',
-        path: '/sup/offline',
-        matchPrefixes: ['/sup/offline', '/sup/conflicts', '/sup/conflict-center'],
-        iconId: 'offline',
-        keywords: ['offline', 'dong bo', 'xung dot'],
-        description: 'Giám sát xung đột đồng bộ dữ liệu thực địa',
-      },
-    ],
-  },
-  {
-    id: 'reports',
-    title: 'Báo cáo & Quản trị',
-    iconId: 'reports',
-    items: [
-      {
-        id: 'sup-risk',
-        label: 'Báo cáo KPI & Rủi ro',
-        path: '/sup/risk-analytics',
-        matchPrefixes: ['/sup/risk-analytics', '/sup/reports'],
-        iconId: 'reports',
-        keywords: ['rui ro', 'kpi', 'bao cao', 'sla'],
-        description: 'Phân tích điểm nóng hư hỏng & chỉ số bảo hành',
-      },
-      {
-        id: 'sup-research',
-        label: 'Kiểm định mô hình',
-        path: '/sup/research-validation',
-        matchPrefixes: ['/sup/research-validation', '/sup/rpt-09'],
-        iconId: 'research',
-        keywords: ['kiem dinh', 'mo hinh', 'ai', 'rpt-09'],
-        description: 'Kiểm định độ tin cậy mô hình đánh giá AI',
-      },
-      {
-        id: 'sup-audit',
-        label: 'Nhật ký hoạt động',
-        path: '/sup/audit-trail',
-        matchPrefixes: ['/sup/audit-trail', '/sup/rpt-10'],
-        iconId: 'audit',
-        keywords: ['nhat ky', 'audit', 'lich su', 'rpt-10'],
-        description: 'Truy vết lịch sử phê duyệt & thay đổi hồ sơ',
-      },
-      {
-        id: 'sup-personnel',
-        label: 'Nhân sự & Phân quyền',
-        path: '/sup/personnel',
-        matchPrefixes: ['/sup/personnel', '/sup/team'],
-        iconId: 'personnel',
-        keywords: ['nhan su', 'phan quyen', 'vai tro'],
-        description: 'Quản lý danh sách nhân sự & quyền truy cập',
-      },
-      {
-        id: 'sup-drones',
-        label: 'Quản lý thiết bị Drone',
-        path: '/sup/drones',
-        iconId: 'drones',
-        keywords: ['drone', 'thiet bi', 'uav', 'registry'],
-        description: 'Danh bạ thiết bị bay, kiểm định & bảo dưỡng UAV',
-      },
-      {
-        id: 'sup-system-control',
-        label: 'Cấu hình hệ thống',
-        path: '/sup/system-control',
-        matchPrefixes: ['/sup/system-control', '/sup/admin', '/sup/retention', '/sup/wf-12', '/sup/legal-hold'],
-        iconId: 'retention',
-        keywords: ['cau hinh', 'quan tri', 'luu tru', 'wf-12'],
-        description: 'Cấu hình ngưỡng quy trình & lưu trữ hồ sơ',
-      },
-      {
-        id: 'sup-notifications',
-        label: 'Thông báo bàn giao',
-        path: '/sup/notifications',
-        iconId: 'notifications',
-        keywords: ['thong bao', 'ban giao', 'nhac viec'],
-        description: 'Thông báo yêu cầu thẩm duyệt & đóng đợt',
-      },
-      {
-        id: 'sup-profile',
-        label: 'Hồ sơ cá nhân',
-        path: '/sup/profile',
-        iconId: 'profile',
-        keywords: ['ho so', 'tai khoan', 'ca nhan'],
-        description: 'Thông tin tài khoản Kỹ sư Giám sát',
-      },
-    ],
-  },
+  { id: 'dashboard', title: 'Tổng quan', iconId: 'dashboard', directPath: '/sup/dashboard' },
+  { id: 'projects', title: 'Dự án & tuyến', iconId: 'projects', items: [
+    { id: 'sup-projects', label: 'Danh mục dự án', path: '/sup/projects', iconId: 'projects' },
+    { id: 'sup-map', label: 'Bản đồ tuyến', path: '/sup/map', iconId: 'alignment' },
+    { id: 'sup-alignment', label: 'Tim tuyến & phân đoạn', path: '/sup/alignment', matchPrefixes: ['/sup/alignment'], iconId: 'alignment' },
+    { id: 'sup-personnel-project', label: 'Nhân sự dự án', path: '/sup/team', matchPrefixes: ['/sup/team'], iconId: 'personnel' },
+  ] },
+  { id: 'field', title: 'Điều phối hiện trường', iconId: 'surveys', items: [
+    { id: 'sup-calendar', label: 'Lịch công việc', path: '/sup/calendar', iconId: 'fieldTasks' },
+    { id: 'sup-field-tasks', label: 'Nhiệm vụ đội', path: '/sup/field-tasks', iconId: 'fieldTasks' },
+    { id: 'sup-defects', label: 'Kho lỗi', path: '/sup/defects', iconId: 'inbox' },
+    { id: 'sup-fast-track', label: 'Kết quả sửa nhanh', path: '/sup/fast-track', matchPrefixes: ['/sup/fast-track', '/sup/dispatch'], iconId: 'dispatch' },
+    { id: 'sup-offline', label: 'Đồng bộ ngoại tuyến', path: '/sup/offline', matchPrefixes: ['/sup/offline', '/sup/conflicts', '/sup/conflict-center'], iconId: 'offline' },
+  ] },
+  { id: 'cases', title: 'Xử lý hư hỏng', iconId: 'inbox', items: [
+    { id: 'sup-cases', label: 'Điều phối', path: '/sup/cases', matchPrefixes: ['/sup/cases', '/sup/ai-inbox'], iconId: 'inbox' },
+    { id: 'sup-case-history', label: 'Lịch sử phản ánh', path: '/sup/history', iconId: 'audit' },
+  ] },
+  { id: 'repairs', title: 'Sửa chữa', iconId: 'proposals', items: [
+    { id: 'sup-proposals', label: 'Duyệt kế hoạch', path: '/sup/proposals', matchPrefixes: ['/sup/proposals', '/sup/work-packages', '/sup/repair-batches', '/sup/approvals'], iconId: 'proposals' },
+    { id: 'sup-acceptance', label: 'Nghiệm thu', path: '/sup/acceptance', matchPrefixes: ['/sup/acceptance', '/sup/evidence-closeout', '/sup/field-acceptance', '/sup/signoff'], iconId: 'acceptance' },
+    { id: 'sup-closed', label: 'Lịch sử sửa chữa', path: '/sup/closed', matchPrefixes: ['/sup/closed'], iconId: 'audit' },
+  ] },
+  { id: 'reports', title: 'Báo cáo & hồ sơ', iconId: 'reports', items: [
+    { id: 'sup-reports', label: 'Báo cáo chỉ số', path: '/sup/reports', matchPrefixes: ['/sup/reports', '/sup/risk-analytics'], iconId: 'reports' },
+    { id: 'sup-audit', label: 'Nhật ký hoạt động', path: '/sup/audit-trail', matchPrefixes: ['/sup/audit-trail', '/sup/rpt-10'], iconId: 'audit' },
+    { id: 'sup-research', label: 'Kiểm định', path: '/sup/research-validation', matchPrefixes: ['/sup/research-validation', '/sup/rpt-09'], iconId: 'research' },
+    { id: 'sup-exports', label: 'Xuất hồ sơ', path: '/sup/exports', matchPrefixes: ['/sup/exports'], iconId: 'reports' },
+  ] },
+  { id: 'admin', title: 'Quản trị', iconId: 'retention', items: [
+    { id: 'sup-personnel', label: 'Tài khoản', path: '/sup/personnel', matchPrefixes: ['/sup/personnel'], iconId: 'personnel' },
+    { id: 'sup-drones', label: 'Thiết bị Drone', path: '/sup/drones', iconId: 'drones' },
+    { id: 'sup-defect-catalog', label: 'Danh mục lỗi', path: '/sup/system-control?tab=defect-catalog', iconId: 'inbox' },
+    { id: 'sup-retention', label: 'Lưu trữ hồ sơ', path: '/sup/system-control?tab=retention-legal-hold', matchPrefixes: ['/sup/retention', '/sup/wf-12', '/sup/legal-hold'], iconId: 'retention' },
+  ] },
 ]
-
 const FULL_BLEED_PATTERNS = [
   /^\/(pm|sup)\/alignment(\/|$)/i,
   /^\/(pm|sup)\/projects\/[^/]+\/alignment(\/|$)/i,
@@ -503,14 +358,28 @@ export function isSubItemActive(
   pathname: string,
   item: Pick<NavSubItemCore, 'path' | 'matchPrefixes'>,
 ): boolean {
+  const [itemPath, itemQuery] = item.path.split('?')
+  const [currentPath, currentQuery] = pathname.split('?')
+  if (itemQuery) {
+    if (currentPath !== itemPath) return false
+    const expected = new URLSearchParams(itemQuery)
+    const actual = new URLSearchParams(currentQuery ?? '')
+    for (const [key, value] of expected) if (actual.get(key) !== value) return false
+    return true
+  }
+  if (currentPath === '/pm/ai-inbox' && itemPath === '/pm/ai-inbox' &&
+    new URLSearchParams(currentQuery).get('tab') === 'ai-candidates') return false
+  if (currentPath === '/sup/system-control' && item.path === '/sup/system-control') {
+    return !currentQuery
+  }
   if (item.path.endsWith('/projects') && /^\/(pm|sup)\/projects\/[^/]+\/alignment/i.test(pathname)) {
     return false
   }
   if (item.path.endsWith('/alignment') && /^\/(pm|sup)\/projects\/[^/]+\/alignment/i.test(pathname)) {
     return true
   }
-  if (pathname === item.path || pathname.startsWith(`${item.path}/`)) return true
-  if (item.matchPrefixes?.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+  if (currentPath === itemPath || currentPath.startsWith(`${itemPath}/`)) return true
+  if (item.matchPrefixes?.some((prefix) => currentPath === prefix || currentPath.startsWith(`${prefix}/`))) {
     return true
   }
   return false

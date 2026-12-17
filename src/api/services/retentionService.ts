@@ -195,9 +195,11 @@ export const retentionService = {
   /**
    * Đọc danh sách đánh giá lưu trữ hồ sơ (GET /api/v1/projects/{projectId}/retention/evaluations)
    */
-  async getRetentionEvaluations(projectId: string, signal?: AbortSignal): Promise<any[]> {
+  async getRetentionEvaluations(projectId: string, signal?: AbortSignal,
+    params?: { sort?: 'newest' | 'oldest'; limit?: number },
+  ): Promise<any[]> {
     if (!projectId || projectId === 'ALL') return []
-    const res = await apiClient.get(`/projects/${projectId}/retention/evaluations`, { signal })
+    const res = await apiClient.get(`/projects/${projectId}/retention/evaluations`, { params, signal })
     return res.data?.items || []
   },
 

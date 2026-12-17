@@ -10,6 +10,7 @@ export const droneStatusLabels = {
   RETIRED: 'Ngừng sử dụng',
 }
 export type DroneStatus = keyof typeof droneStatusLabels
+export type DroneRegistrySort = 'serialNoAsc' | 'serialNoDesc' | 'modelAsc' | 'modelDesc'
 
 export interface DroneRegistryRow {
   id: string
@@ -202,12 +203,26 @@ async function submit(command?: DroneCommand) {
 }
 
 export const droneRegistryService = {
-  async list(status?: DroneStatus, cursor?: string, signal?: AbortSignal): Promise<DronePage> {
-    supervisorSession()
+  async list(status?: DroneStatus, cursor?: string, signal?: AbortSignal,
+    filters: { search?: string; sort?: DroneRegistrySort } = {},
+  ): Promise<DronePage> {
+    const session = supervisorSession()
+    const search = filters.search?.trim()
     const { data } = await apiClient.get<DronePage>('/drones', {
-      params: { ...(status ? { status } : {}), ...(cursor !== undefined ? { cursor } : {}), limit: 25 },
+      params: {
+        ...(status ? { status } : {}),
+        ...(cursor !== undefined ? { cursor } : {}),
+        ...(search ? { search } : {}),
+        ...(filters.sort ? { sort: filters.sort } : {}),
+        limit: 25,
+      },
       signal,
     })
+    signal?.throwIfAborted()
+    const current = supervisorSession()
+    if (current.authEpoch !== session.authEpoch || current.storage !== session.storage) {
+      throw new Error('Phiên Giám sát đã thay đổi.')
+    }
     if (!Array.isArray(data?.items) || !data.items.every(isDrone) ||
       (data.nextCursor !== null && (typeof data.nextCursor !== 'string' || !data.nextCursor))) {
       throw new Error('Danh sách thiết bị Drone sai cấu trúc.')

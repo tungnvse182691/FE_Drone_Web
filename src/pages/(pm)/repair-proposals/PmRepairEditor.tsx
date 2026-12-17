@@ -76,12 +76,18 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
   }
 
   const selectedItems = Object.values(items)
+  const normalIds = previous ? selectedItems.map(item => item.defectId)
+    : [...new Set([...normal.map(row => row.defectId!), ...selectedItems.map(item => item.defectId)])]
+  const blocked = write.busy || (write.interrupted && !write.readbackOnly)
+  const cancel = () => { if (!previous || !dirty || window.confirm('Bỏ nội dung đang nhập?')) onCancel() }
   return <div className="repair-stack">
     <Heading title={previous ? 'Chỉnh kế hoạch sửa chữa' : 'Lập kế hoạch sửa chữa'}
-      actions={<Button variant="secondary" onClick={() => { if (!previous || !dirty || window.confirm('Bỏ nội dung đang nhập?')) onCancel() }} disabled={write.busy || (write.interrupted && !write.readbackOnly)}>Quay lại</Button>} />
+      actions={<button type="button" className="repair-button" onClick={cancel} disabled={blocked}>
+        {previous ? 'Về kế hoạch' : 'Về danh sách'}
+      </button>} />
     <form className="repair-stack" onSubmit={event => { event.preventDefault(); submit() }}>
       <fieldset className="repair-stack" disabled={write.busy || write.interrupted}>
-        {previous ? <section className={panel}><h2 className="font-semibold">Góp ý của Giám sát</h2>
+        {previous ? <section className={panel + " repair-callout"}><h2 className="font-semibold">Góp ý của Giám sát</h2>
           {previous.comments.length ? previous.comments.map(comment =>
             <p key={comment.planRevisionId + comment.defectId}><span className={mono}>{comment.defectId}</span> · {comment.reason}</p>)
             : <p className={muted}>Chưa có nhận xét.</p>}
@@ -104,16 +110,11 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
             onClick={() => void routes.fetchNextPage()}>Tải thêm tuyến</Button>}
         </section>}
         {route && !previous && <section className={panel}>
-          <h2 className="font-semibold">Kết quả đã hậu kiểm</h2>
+          <h2 className="font-semibold">Chọn kết quả đã hậu kiểm</h2>
           {candidates.error && <Failure error={candidates.error} retry={() => void candidates.refetch()} />}
           {candidates.isLoading && <p role="status">Đang tải kết quả…</p>}
           {!candidates.isFetching && !candidates.error && !normal.length && !fastTrack.length &&
             <p className={muted}>Chưa có kết quả phù hợp trong các trang đã tải.</p>}
-          {normal.map(row => <label key={row.defectId} className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1" checked={!!items[row.defectId!]} onChange={event =>
-              setItem(row.defectId!, event.target.checked ? { defectId: row.defectId!, method: '', feasible: false, checkIds: [] } : undefined)} />
-            <span>Lỗi{row.code ? ' · ' + row.code : ''}{displayCode(row.resultCode) ? ' · Kết quả ' + row.resultCode : ''}</span>
-          </label>)}
           {fastTrack.map(row => <label key={row.resultId} className="flex items-start gap-3">
             <input type="checkbox" className="mt-1" checked={!!fast[row.resultId!]} onChange={event => {
               setDirty(true); setFast({ ...fast, [row.resultId!]: event.target.checked })
@@ -123,44 +124,63 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
           {candidates.hasNextPage && <Button type="button" variant="secondary" disabled={candidates.isFetching}
             onClick={() => void candidates.fetchNextPage()}>Tải thêm kết quả</Button>}
         </section>}
-        {selectedItems.length > 0 && <section className="repair-panel">
-          <div className="repair-section-head"><h2>Phương án kỹ thuật</h2><span className="repair-muted">{selectedItems.length} lỗi</span></div>
+        {normalIds.length > 0 && <section className="repair-panel">
+          <div className="repair-section-head"><h2>Phương án kỹ thuật</h2><span className="repair-muted">{selectedItems.length} lỗi đã chọn</span></div>
           <div className="repair-sequence">STT</div>
-          {selectedItems.map((item, index) => {
-            const defect = previous?.defects.find(row => row.defectId === item.defectId)
-            const source = normal.find(row => row.defectId === item.defectId)
+          {normalIds.map((id, index) => {
+            const item = items[id]
+            const defect = previous?.defects.find(row => row.defectId === id)
+            const source = normal.find(row => row.defectId === id)
             const code = defect?.code || source?.code
-            return <article className="repair-item repair-technical" key={item.defectId}>
-              <div className="repair-stack">
-                <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
-                  <h3 className="repair-id">{code || 'Lỗi hiện trạng'}</h3>
-                </div></div>
-                <label className="block">Phương án kỹ thuật<textarea className={control} required maxLength={2000}
-                value={item.method} onChange={event => setItem(item.defectId, { ...item, method: event.target.value })} /></label>
-                <label className="flex gap-2"><input type="checkbox" required checked={item.checkIds.includes('PROOF')}
-                  onChange={event => setItem(item.defectId, { ...item, checkIds: event.target.checked
-                    ? [...item.checkIds, 'PROOF'] : item.checkIds.filter(id => id !== 'PROOF') })} /> Đã đối chiếu bằng chứng hiện trường</label>
-                <label className="flex gap-2"><input type="checkbox" required checked={item.feasible}
-                  onChange={event => setItem(item.defectId, { ...item, feasible: event.target.checked })} /> Xác nhận phương án khả thi</label>
+            const resultCode = displayCode(source?.resultCode)
+            return <article className="repair-item repair-stack" key={id}>
+              <div className="repair-between">
+                <div className="repair-row-title">
+                  <span className="repair-stt">{String(index + 1).padStart(2, '0')}</span>
+                  <div>
+                    <h3 className="repair-id">{code || 'Lỗi hiện trạng'}</h3>
+                    {resultCode && <p className="repair-muted">Kết quả {resultCode}</p>}
+                  </div>
+                </div>
+                {!previous && <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={!!item} onChange={event =>
+                    setItem(id, event.target.checked ? { defectId: id, method: '', feasible: false, checkIds: [] } : undefined)} />
+                  Đưa vào gói
+                </label>}
               </div>
-              <div className="space-y-2">
-                {defect && previous && <Evidence {...scope} label="Ảnh hiện trạng" refs={previous.evidenceRefs} files={defect.photoFileIds} />}
-                {source?.taskId && <a className="block text-sm text-[var(--accent-ink)] underline" target="_blank" rel="noreferrer"
-                  href={'/pm/field-tasks?' + new URLSearchParams({ taskId: source.taskId, taskProjectId: project })}>Mở kết quả nguồn</a>}
-              </div>
+              {item && <div className="repair-technical">
+                <div className="repair-stack">
+                  <label className="block">Phương án kỹ thuật<textarea className={control} required maxLength={2000}
+                    value={item.method} onChange={event => setItem(id, { ...item, method: event.target.value })} /></label>
+                  <label className="flex gap-2"><input type="checkbox" required checked={item.checkIds.includes('PROOF')}
+                    onChange={event => setItem(id, { ...item, checkIds: event.target.checked
+                      ? [...item.checkIds, 'PROOF'] : item.checkIds.filter(check => check !== 'PROOF') })} /> Đã đối chiếu bằng chứng hiện trường</label>
+                  <label className="flex gap-2"><input type="checkbox" required checked={item.feasible}
+                    onChange={event => setItem(id, { ...item, feasible: event.target.checked })} /> Xác nhận phương án khả thi</label>
+                </div>
+                <div className="space-y-2">
+                  {defect && previous && <Evidence {...scope} label="Ảnh hiện trạng" refs={previous.evidenceRefs} files={defect.photoFileIds} />}
+                  {source?.taskId && <a className="block text-sm text-[var(--accent-ink)] underline" target="_blank" rel="noreferrer"
+                    href={'/pm/field-tasks?' + new URLSearchParams({ taskId: source.taskId, taskProjectId: project })}>Mở kết quả nguồn</a>}
+                </div>
+              </div>}
             </article>
           })}
         </section>}
         {previous?.fastTrackResultIds.length ? <p className={muted}>Giữ {previous.fastTrackResultIds.length} kết quả sửa nhanh đã trình.</p> : null}
       </fieldset>
-      {write.error != null && <Failure error={write.error} />}
-      <div className="flex flex-wrap justify-end gap-2">
-        {write.interrupted ? <Button type="button" disabled={write.busy} onClick={() => void write.run(undefined, refresh)}>
-          {write.readbackOnly ? 'Đối soát bản trình' : 'Đối soát và thử lại'}
-        </Button> : <Button type="submit" disabled={write.busy || !route || (!selectedItems.length && !included(fast).length)}>
-          {write.busy ? 'Đang trình…' : previous ? 'Trình lại toàn bộ' : 'Trình kế hoạch'}
-        </Button>}
-      </div>
+      <section className={panel} aria-label="Trình kế hoạch sửa chữa">
+        <p className={muted}>{selectedItems.length} lỗi sửa thường · {included(fast).length} kết quả sửa nhanh</p>
+        {write.error != null && <Failure error={write.error} />}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="repair-button" onClick={cancel} disabled={blocked}>Hủy</button>
+          {write.interrupted ? <Button type="button" disabled={write.busy} onClick={() => void write.run(undefined, refresh)}>
+            {write.readbackOnly ? 'Đối soát bản trình' : 'Đối soát và thử lại'}
+          </Button> : <Button type="submit" disabled={write.busy || !route || (!selectedItems.length && !included(fast).length)}>
+            {write.busy ? 'Đang trình…' : previous ? 'Trình lại toàn bộ' : 'Trình kế hoạch'}
+          </Button>}
+        </div>
+      </section>
     </form>
   </div>
 }

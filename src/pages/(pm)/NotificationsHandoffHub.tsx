@@ -1,24 +1,25 @@
 import './officeSupport.css'
-import React, { useState, useMemo, useRef, useEffect } from 'react'
+import React, { useCallback, useState, useMemo, useRef, useEffect } from 'react'
 import { useToastStore } from '../../store/toastStore'
 import { notificationTitle, notificationTime, notificationLink } from './notifications/notificationLabels'
 import { RoleCode } from '../../types/enums'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
-import { NotificationItem, NotificationPriorityFilter } from './notifications/types'
+import { NotificationItem } from './notifications/types'
 import { notificationService, notificationError, type NotificationDto } from '../../api/services/notificationService'
+import { NotificationFilters, type NotificationFilterValues } from './notifications/NotificationFilters'
 import { NotificationsFeed } from './notifications/NotificationsFeed'
 import { DutyPanel } from './notifications/DutyPanel'
 import { notificationClockLink, notificationSourceLabel } from './notifications/notificationLabels'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { PageSubView } from '../../components/ui/PageSubView'
-import { RgCheckbox, RgSearchField, RgSelect } from '../../components/ui/FormControls'
+import { RgSearchField } from '../../components/ui/FormControls'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { type QueryFunctionContext, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { applyNotificationRead } from '../../hooks/useNotificationInbox'
+import { applyNotificationRead, refreshNotificationInbox } from '../../hooks/useNotificationInbox'
 import { pm12InfiniteQueryOptions, selectPm12Session } from '../../api/pm12'
 import { fieldTaskReadService } from '../../api/services/fieldTaskReadService'
 import { repairWorkflowService } from '../../api/services/repairWorkflowService'
@@ -27,6 +28,18 @@ import { isAxiosError } from 'axios'
 import { safetyResolutionService } from '../../api/services/repairSafetyService'
 
 export type { NotificationItem }
+
+interface NotificationVisit {
+  session: string
+  project: string | null
+  id: string
+  scrollY: number
+  filters: NotificationFilterValues
+  search: string
+  sort: 'newest' | 'oldest'
+  periodEnd: number
+  revision: number
+}
 
 function lookupNote(error: unknown, subject: string) {
   const status = isAxiosError(error) ? error.response?.status : undefined
@@ -53,6 +66,11 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
   const user = useAuthStore((s) => s.user)
   const epoch = useAuthStore((s) => s.authEpoch)
   const sessionScope = `${epoch}:${user?.id}:${user?.role}`
+  const location = useLocation()
+  const navigate = useNavigate()
+  const visit = location.state?.notificationVisit as NotificationVisit | undefined
+  const activeVisit = visit?.session === sessionScope && visit.project === projectFilter ? visit : undefined
+  const expanded = activeVisit?.id
   const latest = useRef(sessionScope); latest.current = sessionScope
   const mounted = useRef(false)
   const currentSession = () => {
@@ -69,19 +87,22 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
   const [detailLoading, setDetailLoading] = useState('')
   const [detailError, setDetailError] = useState('')
   const pendingDetail = useRef<AbortController | null>(null)
-  const [priorityFilter, setPriorityFilter] = useState<NotificationPriorityFilter>('ALL')
-  const [searchQuery, setSearchQuery] = useState(''), [unreadOnly, setUnreadOnly] = useState(false)
+  const [filters, setFilters] = useState<NotificationFilterValues>(activeVisit?.filters ?? { priority: 'ALL', unreadOnly: false, period: 'ALL' })
+  const [searchQuery, setSearchQuery] = useState(activeVisit?.search ?? '')
+  const [sort, setSort] = useState<'newest' | 'oldest'>(activeVisit?.sort ?? 'newest')
+  const { priority: priorityFilter, unreadOnly, period } = filters
   const show = useToastStore(state => state.show)
-  const [expanded, setExpanded] = useState<string | null>(null)
+  const [detailNotification, setDetailNotification] = useState<NotificationDto | null>(null)
+  const detailPanel = useRef<HTMLDivElement>(null)
+  const returnToRow = useRef<{ id: string; scrollY: number } | null>(null)
   const role = user?.role
-  const [period, setPeriod] = useState('ALL')
-  const [periodEnd, setPeriodEnd] = useState(Date.now)
+  const [periodEnd, setPeriodEnd] = useState(activeVisit?.periodEnd ?? Date.now)
   const periodHours = Number(period) || 0
-  const [revision, setRevision] = useState(0)
+  const [revision, setRevision] = useState(activeVisit?.revision ?? 0)
   const session = selectPm12Session(useAuthStore.getState())
   const allowed = role === RoleCode.PROJECT_MANAGER || role === RoleCode.SUPERVISOR
   const options = pm12InfiniteQueryOptions(allowed ? session : null, 'ListOperationsNotifications', {
-    projectId: projectFilter || undefined, search: searchQuery, read: unreadOnly ? false : undefined,
+    projectId: projectFilter || undefined, search: searchQuery, read: unreadOnly ? false : undefined, sort,
     from: periodHours ? new Date(periodEnd - periodHours * 3600000).toISOString() : undefined,
     to: periodHours ? new Date(periodEnd).toISOString() : undefined,
   })
@@ -93,7 +114,6 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
     getNextPageParam: options.getNextPageParam,
     queryFn: (context: QueryFunctionContext<readonly unknown[], string | undefined>) =>
       options.queryFn!({ ...context, queryKey: options.queryKey }),
-    gcTime: 0,
     select: data => {
       const rows = new Map<string, NotificationDto>()
       for (const page of data.pages) {
@@ -114,7 +134,14 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
         }
       }
       const next = data.pages.at(-1)?.nextCursor
-      return { items: [...rows.values()], asOf: data.pages[0]?.asOf, repeatedCursor: !!next && data.pageParams.includes(next) }
+      const first = data.pages[0]
+      const count = first?.unreadCount
+      return {
+        items: [...rows.values()],
+        asOf: first?.asOf && Number.isFinite(Date.parse(first.asOf)) ? first.asOf : undefined,
+        unreadCount: typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined,
+        repeatedCursor: !!next && data.pageParams.includes(next),
+      }
     },
   })
   const items = head.isError ? [] : head.data?.items ?? []
@@ -125,7 +152,7 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
     if (!currentSession()) return
     setPeriodEnd(Date.now())
     setRevision(n => n + 1)
-    await client.invalidateQueries({ queryKey, exact: true })
+    await refreshNotificationInbox(client, queryKey)
   }
   const basePath = role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
   const projectQuery = useQuery({
@@ -161,29 +188,42 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
   }, [])
   const notifications = items.map(item => mapNotification(item, details[item.id]))
   const handleMarkAsRead = async (id: string) => {
-    const target = notifications.find(item => item.id === id)
+    const target = expanded === id && detailNotification?.id === id
+      ? mapNotification(detailNotification, details[id])
+      : notifications.find(item => item.id === id)
     if (!target || busy) return
+    const detailRequest = pendingDetail.current
     setBusy(true); setApiError('')
     try {
       const verified = await notificationService.markRead(id, target.version || '')
       if (!currentSession()) return
       await client.cancelQueries({ queryKey })
       if (currentSession()) {
+        setDetailNotification(previous => previous?.id === id ? verified : previous)
         applyNotificationRead(client, queryKey, verified)
         await refresh()
       }
     } catch (error) {
-      if (currentSession()) { setApiError(notificationError(error)); await refresh() }
+      if (currentSession()) {
+        setApiError(notificationError(error))
+        await refresh()
+        if (expanded === id && detailRequest && pendingDetail.current === detailRequest &&
+            !detailRequest.signal.aborted && currentSession()) {
+          void readDetailRef.current(id)
+        }
+      }
       throw error
     } finally {
       if (currentSession()) setBusy(false)
     }
   }
+  const batchProject = projectFilter || undefined
+  const pendingBatch = allowed && notificationService.hasPendingBatch(batchProject)
   const handleMarkAllAsRead = async () => {
     if (busy) return
     setBusy(true); setApiError('')
     try {
-      const updated = await notificationService.markAllRead(head.data?.asOf)
+      const updated = await notificationService.markAllRead(head.data?.asOf, batchProject)
       if (currentSession()) show('success', 'Đã đánh dấu ' + updated + ' thông báo đã đọc.', 'amber')
     } catch (error) {
       if (currentSession()) setApiError(notificationError(error))
@@ -191,33 +231,54 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
     }
     finally { if (currentSession()) { await refresh(); if (currentSession()) setBusy(false) } }
   }
-  const closeDetail = () => {
+  useEffect(() => {
+    if (!activeVisit) return
+    returnToRow.current = { id: activeVisit.id, scrollY: activeVisit.scrollY }
+    detailPanel.current?.focus({ preventScroll: true })
+  }, [activeVisit])
+
+  useEffect(() => {
+    if (activeVisit || !returnToRow.current || head.isPending) return
+    const { id, scrollY } = returnToRow.current
+    returnToRow.current = null
+    const trigger = document.getElementById('notification-row-' + id)
+    const target = trigger ?? document.getElementById('notifications-inbox-title')
+    target?.focus({ preventScroll: true })
+    window.scrollTo(0, scrollY)
+  }, [activeVisit, head.isPending])
+
+  const closeDetail = useCallback(() => {
     pendingDetail.current?.abort()
-    setDetailLoading('')
-    setDetailError('')
-    setExpanded(null)
+    navigate(-1)
+  }, [navigate])
+  const handleNavigateAction = (item: NotificationItem) => {
+    const notificationVisit: NotificationVisit = {
+      session: sessionScope, project: projectFilter, id: item.id, scrollY: window.scrollY,
+      filters, search: searchQuery, sort, periodEnd, revision,
+    }
+    navigate({ pathname: location.pathname, search: location.search }, { state: { notificationVisit } })
   }
-  const handleNavigateAction = async (item: NotificationItem) => {
+  const readDetail = async (id: string) => {
     pendingDetail.current?.abort()
-    setDetailError(''); setDetailLoading('')
-    if (expanded === item.id) { setExpanded(null); return }
-    setExpanded(item.id)
+    setDetailError('')
+    setDetailNotification(null)
     setDetails(previous => {
       const next = { ...previous }
-      delete next[item.id]
+      delete next[id]
       return next
     })
     const controller = new AbortController()
     pendingDetail.current = controller
-    setDetailLoading(item.id)
+    setDetailLoading(id)
     const current = () => !controller.signal.aborted && currentSession()
     try {
       const signal = controller.signal
       const [notification, scope] = await Promise.all([
-        notificationService.detail(item.id, signal),
-        notificationService.scope(item.id, signal),
+        notificationService.detail(id, signal),
+        notificationService.scope(id, signal),
       ])
       if (!current()) return
+      setDetailNotification(notification)
       const metadata = notification.metadata
       const taskCode = metadata?.taskId && metadata.taskId === scope.taskId && metadata.taskProjectId === scope.taskProjectId
         && metadata.taskCode?.trim() ? metadata.taskCode : undefined
@@ -322,18 +383,27 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
         resolved.actionUrl = undefined
         resolved.actionLabel = undefined
       }
-      if(current())setDetails(previous => ({...previous,[item.id]:resolved}))
+      if (current()) setDetails(previous => ({ ...previous, [id]: resolved }))
     } catch(error) { if(current())setDetailError(notificationError(error)) }
     finally { if(current())setDetailLoading('') }
   }
+  const readDetailRef = useRef(readDetail)
+  readDetailRef.current = readDetail
+  useEffect(() => {
+    if (!expanded) return
+    void readDetailRef.current(expanded)
+    return () => { pendingDetail.current?.abort() }
+  }, [expanded])
 
   const filtered = notifications.filter(n => priorityFilter === 'ALL' || n.priority === priorityFilter)
-  const unreadCount = notifications.filter((n) => !n.read).length
-  const selectedItem = expanded ? filtered.find((n) => n.id === expanded) || notifications.find((n) => n.id === expanded) : undefined
+  const unreadCount = head.isSuccess ? head.data.unreadCount : undefined
+  const selectedItem = expanded && detailNotification?.id === expanded
+    ? mapNotification(detailNotification, details[expanded])
+    : notifications.find(item => item.id === expanded)
 
   return (
     <div className="office-support" data-testid="notifications-hub">
-      {!selectedItem && <PageHeader
+      {!expanded && <PageHeader
         breadcrumbs={[
           { label: 'Trang chủ', to: `${basePath}/dashboard` },
           { label: 'Trung tâm thông báo' }
@@ -351,28 +421,28 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
               Tải lại
             </ArcButton>
             <ActionButton
-              label={notificationService.hasPendingBatch() ? 'Đối soát đọc tất cả' : projectFilter ? 'Đánh dấu đã đọc toàn bộ hộp thư' : 'Đánh dấu tất cả đã đọc'}
+              label={pendingBatch ? 'Đối soát đọc tất cả' : projectFilter ? 'Đánh dấu đã đọc toàn bộ dự án' : 'Đánh dấu tất cả đã đọc'}
               pendingLabel="Đang đánh dấu..."
               successLabel="Đã đọc tất cả"
               onAction={async () => { await handleMarkAllAsRead() }}
-              disabled={busy || (!notificationService.hasPendingBatch() && (!head.isSuccess || !head.data?.asOf))}
+              disabled={busy || !allowed || (!pendingBatch && (!head.isSuccess || !head.data.asOf))}
             />
           </div>
         }
       />}
 
-      {selectedItem ? (
+      {expanded ? (
         <PageSubView
           breadcrumbs={[
             { label: 'Trung tâm thông báo', onClick: closeDetail },
-            { label: selectedItem.code || selectedItem.title }
+            { label: selectedItem?.code || selectedItem?.title || 'Chi tiết thông báo' }
           ]}
-          title={selectedItem.title}
-          subtitle={`${selectedItem.projectName ? `${selectedItem.projectName} · ` : ''}${selectedItem.timeAgo}`}
+          title={selectedItem?.title ?? 'Chi tiết thông báo'}
+          subtitle={selectedItem ? `${selectedItem.projectName ? `${selectedItem.projectName} · ` : ''}${selectedItem.timeAgo}` : undefined}
           backLabel="Quay lại hộp thư thông báo"
           onBack={closeDetail}
           actions={
-            (!selectedItem.read || notificationService.hasPendingRead(selectedItem.id)) ? (
+            selectedItem && (!selectedItem.read || notificationService.hasPendingRead(selectedItem.id)) ? (
               <ActionButton
                 label={notificationService.hasPendingRead(selectedItem.id) ? 'Đối soát trạng thái đọc' : 'Đánh dấu đã đọc'}
                 pendingLabel="Đang lưu..."
@@ -383,8 +453,14 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
             ) : undefined
           }
         >
-          <div className="rg-holo-card p-6 space-y-4 text-xs">
+          <div ref={detailPanel} tabIndex={-1} className="office-support-panel p-4 sm:p-6 space-y-4 text-xs">
             {apiError && <p role="alert" className="text-[var(--danger)]">{apiError}</p>}
+            {detailError && <div className="space-y-2">
+              <p role="alert" className="text-[var(--danger)]">{detailError}</p>
+              <PanelButton onClick={() => { void readDetail(expanded) }}>Tải lại chi tiết</PanelButton>
+            </div>}
+            {!selectedItem && !detailError && <p role="status">Đang tải chi tiết thông báo…</p>}
+            {selectedItem && <>
             <div className="flex flex-wrap gap-2">
               <span className={`px-2.5 py-0.5 rounded-full font-semibold border ${
                 selectedItem.priority === 'HIGH'
@@ -398,7 +474,6 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{selectedItem.message}</p>
             <div className="space-y-2 border-t border-[var(--border)] pt-3">
               {detailLoading === selectedItem.id && <p role="status">Đang tải hồ sơ nguồn…</p>}
-              {detailError && <p role="alert" className="text-rose-600 dark:text-rose-400">{detailError}</p>}
               {selectedItem.sourceNotes?.map(note => <p key={note} className="text-[var(--text-secondary)]">{note}</p>)}
               {notificationSourceLabel(selectedItem.scope) && <p className="text-[var(--text-secondary)]">{notificationSourceLabel(selectedItem.scope)}</p>}
               {selectedItem.safetyMeasure && (
@@ -436,16 +511,17 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
                 <p className="text-[var(--text-muted)]">Chưa có liên kết hồ sơ nguồn.</p>
               )}
             </div>
+            </>}
           </div>
         </PageSubView>
       ) : (
         <>
           <section aria-labelledby="notifications-inbox-title" className="office-support-panel">
             <div className="office-support-head">
-              <h2 id="notifications-inbox-title">Hộp thông báo</h2>
+              <h2 id="notifications-inbox-title" tabIndex={-1}>Hộp thông báo</h2>
               {head.isSuccess && (
                 <p className="text-xs text-[var(--text-secondary)]">
-                  <strong>{unreadCount}</strong> chưa đọc / {notifications.length} đã tải
+                  {unreadCount === undefined ? 'Chưa có số mục chưa đọc' : <><strong>{unreadCount}</strong> chưa đọc</>} · {notifications.length} đã tải
                 </p>
               )}
             </div>
@@ -458,33 +534,22 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
                 onValueChange={value => { setSearchQuery(value); setRevision(n => n + 1) }}
                 className="w-64 max-w-full"
               />
-              <div className="w-44">
-                <RgSelect
-                  hideLabel
-                  label="Lọc theo ưu tiên"
-                  value={priorityFilter}
-                  onValueChange={(val) => { setPriorityFilter(val as NotificationPriorityFilter); setRevision(n => n + 1) }}
-                  options={[
-                    { value: 'ALL', label: 'Mọi mức ưu tiên' },
-                    { value: 'HIGH', label: 'Cao' },
-                    { value: 'NORMAL', label: 'Thường' },
-                    { value: 'UNKNOWN', label: 'Chưa xác định' },
-                  ]}
-                />
-              </div>
-              <RgCheckbox
-                checked={unreadOnly}
-                onCheckedChange={() => { setUnreadOnly(!unreadOnly); setRevision(n => n + 1) }}
-                label="Chỉ chưa đọc"
-              />
-              <div className="w-44">
-                <RgSelect hideLabel label="Khoảng thời gian thông báo" value={period}
-                  onValueChange={value => { setPeriod(value); setPeriodEnd(Date.now()); setRevision(n => n + 1) }}
-                  options={[
-                    { value: 'ALL', label: 'Mọi thời điểm' }, { value: '24', label: '24 giờ qua' },
-                    { value: '168', label: '7 ngày qua' }, { value: '720', label: '30 ngày qua' },
-                  ]} />
-              </div>
+              <NotificationFilters value={filters} onApply={next => {
+                if (next.period !== period) setPeriodEnd(Date.now())
+                if (next.period !== period || next.unreadOnly !== unreadOnly) setRevision(n => n + 1)
+                setFilters(next)
+              }} />
+              <select className="rg-input max-w-full sm:!w-auto" aria-label="Sắp xếp thông báo" value={sort}
+                onChange={event => {
+                  setSort(event.target.value === 'oldest' ? 'oldest' : 'newest')
+                  setRevision(n => n + 1)
+                }}>
+                <option value="newest">Mới nhất trước</option>
+                <option value="oldest">Cũ nhất trước</option>
+              </select>
+              {(priorityFilter !== 'ALL' || searchQuery.trim() || periodHours > 0) && (
+                <span className="text-[var(--text-muted)]">Đánh dấu tất cả áp dụng cho {projectFilter ? 'toàn dự án' : 'toàn hộp thư'}.</span>
+              )}
               {priorityFilter !== 'ALL' && <span className="text-[var(--text-muted)]">Mức ưu tiên trong thông báo đã tải</span>}
               {projectQuery.isError && <span className="text-rose-600 dark:text-rose-400" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
             </div>
