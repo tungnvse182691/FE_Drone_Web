@@ -221,7 +221,9 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
     <h2 className="text-lg font-semibold">{reporter ? 'Xác minh phản ánh tại hiện trường' : followUp ? 'Xác minh kết quả hiện trường' : 'Thông tin công việc đo đạc'}</h2>
     <p>{routeName(route)}</p>
     {route.locked && <p role="status">Tuyến đang bận. {route.heldByTaskId &&
-      <Link className="rg-btn" to={crewTaskUrl(projectId, route.heldByTaskId)}>Xem công việc giữ tuyến</Link>}</p>}
+      <Link className="rg-btn" to={crewTaskUrl(projectId, route.heldByTaskId)}>
+        {route.heldByTaskCode ? <>Việc <span className="mono">{route.heldByTaskCode}</span> giữ tuyến</> : 'Xem công việc giữ tuyến'}
+      </Link>}</p>}
     {geometry.data?.sourceCurrent === false && <p role="status">Nguồn hình học đã thay đổi. Cần cập nhật tuyến trước khi giao.</p>}
     {reporterDraft && source.isFetching && <p role="status">Đang đối chiếu điểm xác minh…</p>}
     {routeChanged && <p role="alert">Hình học tuyến đã thay đổi. Hãy xem lại tuyến của điểm xác minh.</p>}
@@ -297,7 +299,7 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
         : field ? 'Giao xác minh' : 'Giao đo đạc (' + ids.length + ' lỗi)'}
     </button>
     {draft && <>
-      <Link className="rg-btn" to={crewTaskUrl(projectId, draft.taskId)}>Bản nháp {draft.taskId}</Link>
+      <Link className="rg-btn" to={crewTaskUrl(projectId, draft.taskId)}>Bản nháp {detail.data?.task.taskCode}</Link>
       <CrewError error={detail.error} retry={() => void detail.refetch()} />
       {knownDraft && !match && !offer.entry?.receipt && <p role="alert" className="break-words">{fieldIssue || 'Phạm vi hoặc hạn trên bản nháp đã thay đổi. Kiểm tra lại trước khi giao.'}</p>}
       {field && <button type="button" className="rg-btn" disabled={detail.isFetching} onClick={() => void reload()}>Đọc lại bản nháp</button>}

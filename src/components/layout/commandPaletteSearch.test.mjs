@@ -111,3 +111,17 @@ test('rejects invalid scope and records instead of constructing mismatched route
     { projectId, caseId, reportId: id, pointId, isHistorical: true })
   assert.equal(historical.rows[0].path, undefined)
 })
+
+test('PM13 short codes are searchable while detail URLs retain UUIDs', async () => {
+  const task = await run(pm, 'task', 'SearchOperationsTasks', { projectId, taskId: id, taskCode: 'K7M3P' }, ' k7m3p ')
+  assert.equal(uniqueExactResult(task.rows, 'k7m3p')?.id, id)
+  assert.equal(uniqueExactResult([...task.rows, ...task.rows], 'k7m3p'), undefined)
+  const page = await run(pm, 'result', 'SearchOperationsResults', {
+    projectId, taskId: id, resultId: pointId, resultCode: 'X3D7P',
+  }, 'x3d7p')
+  const url = new URL(page.rows[0].path, 'https://web.test')
+  assert.equal(url.searchParams.get('resultTaskId'), id)
+  assert.equal(url.searchParams.get('resultId'), pointId)
+  assert.equal(url.searchParams.get('view'), 'results')
+  await assert.rejects(run(sup, 'result', 'SearchOperationsResults', { projectId }))
+})

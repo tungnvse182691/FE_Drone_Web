@@ -1,7 +1,82 @@
 import { Dialog, DialogContent, DialogTrigger } from '../../../components/arc/dialog/dialog'
-import { useEffect, useState } from 'react'
-import { crewTaskService, resultETag, type CrewIncident } from '../../../api/services/crewTaskService'
+import { useEffect, useRef, useState } from 'react'
+import { crewProblem, crewTaskService, resultETag, type CrewIncident, type CrewResultPhoto } from '../../../api/services/crewTaskService'
+import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { CrewError, crewInput, crewPanel, crewTime, useCrewCommand } from '../field-tasks/crewWorkflow'
+
+type PhotoLoad = { attempt: number; blob?: Blob; error?: unknown }
+
+function useResultPhoto(projectId: string, { fileId, sourceId }: CrewResultPhoto, thumbnail: boolean, enabled: boolean) {
+  const [attempt, setAttempt] = useState(0)
+  const [loaded, setLoaded] = useState<PhotoLoad>()
+  useEffect(() => {
+    if (!enabled) return
+    const controller = new AbortController()
+    void crewTaskService.resultPhoto(projectId, { fileId, sourceId }, thumbnail, controller.signal)
+      .then(blob => { if (!controller.signal.aborted) setLoaded({ attempt, blob }) })
+      .catch(error => { if (!controller.signal.aborted) setLoaded({ attempt, error }) })
+    return () => {
+      controller.abort()
+      setLoaded(undefined)
+    }
+  }, [attempt, enabled, fileId, projectId, sourceId, thumbnail])
+  const current = enabled && loaded?.attempt === attempt ? loaded : undefined
+  return {
+    blob: current?.blob, error: current?.error,
+    retry: () => setAttempt(value => value + 1),
+    imageError: () => setLoaded({ attempt, error: new Error('Trình duyệt không hiển thị được ảnh.') }),
+  }
+}
+
+export function ResultSourcePhoto({ projectId, photo, label, preview = false }: {
+  projectId: string; photo: CrewResultPhoto; label: string; preview?: boolean
+}) {
+  const anchor = useRef<HTMLElement>(null)
+  const [visible, setVisible] = useState(false)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (!preview || !anchor.current || visible) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setVisible(true)
+    })
+    observer.observe(anchor.current)
+    return () => observer.disconnect()
+  }, [preview, visible])
+
+  const thumbnail = useResultPhoto(projectId, photo, true, preview && visible)
+  const original = useResultPhoto(projectId, photo, false, open)
+  const denied = [thumbnail.error, original.error].some(error =>
+    [401, 403, 404, 410].includes(crewProblem(error).status ?? 0))
+  const thumbnailUrl = useBlobUrl(denied ? undefined : thumbnail.blob)
+  const originalUrl = useBlobUrl(denied ? undefined : original.blob)
+  if (denied) return null
+
+  return <figure ref={anchor} className="crew-result-evidence" aria-label={label}>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <button type="button" className={preview ? 'crew-photo-trigger crew-result-preview' : 'rg-btn'} aria-label={'Mở ảnh gốc · ' + label}>
+          {thumbnailUrl ? <img src={thumbnailUrl} alt="" onError={thumbnail.imageError} />
+            : <span>{preview ? label : 'Mở ảnh · ' + label}</span>}
+        </button>
+      </DialogTrigger>
+      {thumbnailUrl && <figcaption className="muted">{label}</figcaption>}
+      {thumbnail.error != null && <div role="status">
+        <p>{crewProblem(thumbnail.error).message}</p>
+        <button type="button" className="rg-btn" onClick={thumbnail.retry}>Thử lại ảnh thu nhỏ</button>
+      </div>}
+      <DialogContent title={label} description="Ảnh hiện trường">
+        {original.error != null ? <CrewError error={original.error} retry={original.retry} /> : originalUrl
+          ? <img className="mx-auto max-h-[65vh] max-w-full rounded-lg object-contain" src={originalUrl} alt={label} onError={original.imageError} />
+          : <p role="status">Đang tải ảnh…</p>}
+      </DialogContent>
+    </Dialog>
+  </figure>
+}
 
 export function CrewEvidence({ projectId, taskId, fileId, label, preview = false }: {
   projectId: string; taskId: string; fileId: string; label: string; preview?: boolean

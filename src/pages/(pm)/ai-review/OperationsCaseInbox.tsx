@@ -40,8 +40,8 @@ function dayStart(value: string | null) {
     ? `${value}T00:00:00+07:00` : undefined
 }
 
-function Code({ value, title }: { value: string; title: string }) {
-  return <span className="block break-all font-mono text-xs" title={value}>{title} {value}</span>
+function Code({ value, title }: { value?: string | null; title: string }) {
+  return <span className="block break-all font-mono text-xs">{value?.trim() ? `${title} ${value}` : title}</span>
 }
 
 function PointProgress({ points }: { points: Row[] }) {
@@ -183,7 +183,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
         <div className="case-panel case-list">
           <div className="case-list-tools space-y-3">
             <PmListToolbar search={{ value: search, onValueChange: value => changeFilter('q', value),
-              label: 'Tìm mã hồ sơ hoặc báo cáo', placeholder: 'Nhập toàn bộ hoặc một phần mã UUID' }}>
+              label: 'Tìm mã hồ sơ hoặc phản ánh', placeholder: 'Mã 5 ký tự hoặc toàn bộ / một phần UUID' }}>
               {pm && <>
                 <RgSelect label="Trạng thái" value={status} options={statusOptions} onValueChange={v => changeFilter('status', v)} />
                 <RgSelect label="Phạm vi" value={history} options={historyOptions} onValueChange={v => changeFilter('history', v)} />
@@ -229,16 +229,16 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
                     <td className="case-list-stt">{(supervisor ? cursor.offset : 0) + index + 1}</td>
                     <td>
                       <Link to={rowUrl(row, false)} className="rg-row-title inline-block text-[var(--accent-ink)]">
-                        <Code value={row.caseId!} title="Hồ sơ" />
-                        {supervisor && <Code value={row.reportId!} title="Báo cáo" />}
+                        <Code value={row.caseCode} title="Hồ sơ" />
+                        <Code value={row.reportCode} title="Phản ánh" />
                       </Link>
                       {pm && <details className="mt-1">
                         <summary className="cursor-pointer">{1 + otherPoints.length} điểm trên trang</summary>
                         <ul className="space-y-2 pt-1">
                           {[row, ...otherPoints].map(point => <li key={`${point.reportId}:${point.pointId}`}>
                             <Link to={rowUrl(point)} className="rg-row-title block">
-                              <Code value={point.reportId!} title="Báo cáo" />
-                              <Code value={point.pointId!} title="Điểm" />
+                              <Code value={point.reportCode} title="Phản ánh" />
+                              <Code value={point.pointId} title="Điểm" />
                             </Link>
                           </li>)}
                         </ul>

@@ -32,6 +32,12 @@ export function routeName(route: RouteReservation) {
   return route.sections?.map(section => section.name || section.code).filter(Boolean).join(' · ') || route.routeId
 }
 
+export function routeHolders(route: RouteReservation) {
+  const holders = new Map((route.holds ?? []).map(hold => [hold.taskId, hold.taskCode]))
+  if (route.heldByTaskId) holders.set(route.heldByTaskId, route.heldByTaskCode || holders.get(route.heldByTaskId))
+  return Array.from(holders, ([taskId, taskCode]) => ({ taskId, taskCode }))
+}
+
 export function CrewError({ error, retry, projectId }: { error: unknown; retry?: () => void; projectId?: string }) {
   if (!error) return null
   const problem = crewProblem(error)
@@ -40,7 +46,9 @@ export function CrewError({ error, retry, projectId }: { error: unknown; retry?:
     {problem.issues.some(issue => !issue.defectId) && <ul className="list-disc ps-5">
       {problem.issues.filter(issue => !issue.defectId).map((issue, index) => <li key={index}>{issue.section} · {issue.field} · {issue.reason}</li>)}
     </ul>}
-    {problem.holder && projectId && <Link className="rg-btn" to={crewTaskUrl(projectId, problem.holder)}>Xem công việc giữ tuyến</Link>}
+    {problem.holder && projectId && <Link className="rg-btn" to={crewTaskUrl(projectId, problem.holder)}>
+      {problem.holderCode ? <>Việc <span className="mono">{problem.holderCode}</span> giữ tuyến</> : 'Xem công việc giữ tuyến'}
+    </Link>}
     {retry && <button className="rg-btn" type="button" onClick={retry}>Đọc lại dữ liệu</button>}
   </div>
 }

@@ -60,6 +60,150 @@ test('W23 reads the matching task and result before using the per-result version
   ])
 })
 
+const evidenceFileId = '1f3519e0-2315-4d71-90da-1cae0e0cf5e1'
+const evidenceSourceId = '57bc0d6e-67ba-41ce-b8af-566be218b54b'
+const secondSourceId = '32eee1bd-e447-4d5f-b484-8fdd00ee0860'
+
+test('PM13 task, route and result lists retain display codes and delegate search before pagination', async () => {
+  const captured = []
+  const photo = { fileId: evidenceFileId, sourceId: evidenceSourceId }
+  const measurements = { lengthMm: 0, volumeM3: '0.0180' }
+  const { crewTaskService } = await load('api/services/crewTaskService.ts', {
+    readPm12: async (operation, input) => {
+      captured.push([operation, input])
+      return {
+        nextCursor: operation === 'SearchOperationsRoutes' ? null : 'server-token',
+        items: [{
+          projectId: 'project', taskId: 'task', taskCode: 'K7M3P', routeId: 'route', locked: true,
+          heldByTaskId: 'task', heldByTaskCode: 'K7M3P', holds: [{ taskId: 'task', taskCode: 'K7M3P' }],
+          resultId: 'result', resultCode: 'A2B3C', code: 'POTHOLE', revisionId: 'pinned', measurements,
+          before: [{ fileId: evidenceFileId, captureOriginId: secondSourceId }, photo], after: [],
+        }],
+      }
+    },
+  })
+  const routes = await crewTaskService.routes('project')
+  assert.equal(routes[0].heldByTaskCode, 'K7M3P')
+  assert.deepEqual(routes[0].holds, [{ taskId: 'task', taskCode: 'K7M3P' }])
+  const tasks = await crewTaskService.tasks('project', { search: 'k7m3p' })
+  assert.equal(tasks.items[0].taskCode, 'K7M3P')
+  assert.equal(tasks.nextCursor, 'server-token')
+  const results = await crewTaskService.resultList('project', { search: 'a2b3c', canReview: true, cursor: 'server-token' })
+  assert.equal(results.items[0].resultCode, 'A2B3C')
+  assert.equal(results.items[0].revisionId, 'pinned')
+  assert.deepEqual(results.items[0].measurements, measurements)
+  assert.deepEqual(results.items[0].before, [photo])
+  assert.deepEqual(results.items[0].after, [])
+  assert.deepEqual(captured.slice(1), [
+    ['SearchOperationsTasks', { projectId: 'project', search: 'k7m3p', limit: 25 }],
+    ['SearchOperationsResults', { projectId: 'project', search: 'a2b3c', canReview: true, cursor: 'server-token', limit: 25 }],
+  ])
+})
+
+test('a canReview deep link loads all reviewable kinds and search clears the existing server cursor', async () => {
+  const params = new URLSearchParams({ projectId: 'project', canReview: 'true', cursor: 'old-token' })
+  let nextParams
+  let read
+  let query
+  const nullComponent = () => null
+  const { CrewResults } = await load('pages/(pm)/fast-track/CrewResults.tsx', {
+    React, useSearchParams: () => [params, value => { nextParams = value }],
+    useCrewProjects: () => ({ allowed: true, catalog: {}, scope: 'session' }),
+    useQuery: value => {
+      query = value
+      return { isSuccess: true, data: { items: [], nextCursor: null } }
+    },
+    crewTaskService: { resultList: (...args) => { read = args } },
+    crewInput: 'crew-input', crewPanel: 'panel', CrewError: nullComponent, Link: nullComponent,
+    crewTaskUrl: () => '', crewPolicyUrl: () => '', SlidersHorizontal: nullComponent,
+  })
+  function findSearch(node) {
+    if (!React.isValidElement(node)) return undefined
+    if (node.props.onSearch) return node
+    return React.Children.toArray(node.props.children).map(findSearch).find(Boolean)
+  }
+  const view = CrewResults()
+  assert.equal(query.enabled, true)
+  const signal = new AbortController().signal
+  query.queryFn({ signal })
+  assert.deepEqual(read, ['project', {
+    kind: undefined, taskId: undefined, cursor: 'old-token', search: undefined, canReview: true,
+  }, signal])
+  findSearch(view).props.onSearch('k7m3p')
+  assert.equal(nextParams.get('search'), 'k7m3p')
+  assert.equal(nextParams.get('canReview'), 'true')
+  assert.equal(nextParams.has('cursor'), false)
+})
+
+test('W22 photos resolve only through a unique exact-file evidence reference', async () => {
+  const { resultDetailPhoto } = await load('api/services/crewTaskService.ts')
+  const raw = { fileId: evidenceFileId, captureOriginId: secondSourceId }
+  const ref = { fileId: evidenceFileId, sourceId: evidenceSourceId }
+  assert.equal(resultDetailPhoto(raw), null)
+  assert.equal(resultDetailPhoto(raw, [{ ...ref, fileId: secondSourceId }]), null)
+  assert.equal(resultDetailPhoto(raw, [ref, { ...ref, sourceId: secondSourceId }]), null)
+  assert.deepEqual(resultDetailPhoto(raw, [ref]), { ...raw, sourceId: evidenceSourceId })
+})
+
+test('W35 reauthorizes thumbnail retry and original through the same exact source', async () => {
+  const path = '/projects/project/evidence/' + evidenceFileId
+  const photo = { fileId: evidenceFileId, sourceId: evidenceSourceId }
+  const signal = new AbortController().signal
+  const calls = []
+  let grants = 0
+  const { crewTaskService } = await load('api/services/crewTaskService.ts', {
+    window: { location: { origin: 'https://roadguard.example' } }, isAxiosError,
+    apiClient: {
+      defaults: { baseURL: '/api/v1' },
+      get: async (url, options) => {
+        calls.push([url, options])
+        assert.equal(options.signal, signal)
+        if (url === path) return { data: {
+          contentUrl: '/api/v1' + path + '/content?sourceId=' + evidenceSourceId + '&proof=proof%2B' + (++grants),
+          mediaType: 'image/jpeg',
+        } }
+        if (grants === 1) throw new AxiosError('Unavailable', undefined, undefined, undefined, {
+          status: 503, data: new Blob([JSON.stringify({ code: 'thumbnail_unavailable' })], { type: 'application/problem+json' }),
+        })
+        return { data: new Blob(['image body'], { type: url.includes('thumbnail=true') ? 'image/webp' : 'image/jpeg' }) }
+      },
+    },
+  })
+  await assert.rejects(crewTaskService.resultPhoto('project', photo, true, signal), /thu nhỏ/)
+  assert.equal((await crewTaskService.resultPhoto('project', photo, true, signal)).type, 'image/webp')
+  assert.equal((await crewTaskService.resultPhoto('project', photo, false, signal)).type, 'image/jpeg')
+  assert.equal(calls.length, 6)
+  for (const [index, [url, options]] of calls.entries()) {
+    if (index % 2 === 0) assert.deepEqual(options.params, { sourceId: evidenceSourceId })
+    else assert.equal(url, path + '/content?sourceId=' + evidenceSourceId + '&proof=proof%2B' +
+      Math.ceil(index / 2) + (index === 5 ? '' : '&thumbnail=true'))
+  }
+})
+
+test('W35 rejects a content grant for another source or project and does not fall back', async () => {
+  const path = '/projects/project/evidence/' + evidenceFileId
+  const photo = { fileId: evidenceFileId, sourceId: evidenceSourceId }
+  const signal = new AbortController().signal
+  for (const contentUrl of [
+    '/api/v1' + path + '/content?sourceId=' + secondSourceId + '&proof=ok',
+    '/api/v1' + path.replace('/project/', '/another-project/') + '/content?sourceId=' + evidenceSourceId + '&proof=ok',
+    'https://different.example/api/v1' + path + '/content?sourceId=' + evidenceSourceId + '&proof=ok',
+    '/api/v1' + path + '/content?sourceId=' + evidenceSourceId + '&sourceId=' + secondSourceId + '&proof=ok',
+  ]) {
+    const { crewTaskService } = await load('api/services/crewTaskService.ts', {
+      window: { location: { origin: 'https://roadguard.example' } },
+      apiClient: {
+        defaults: { baseURL: '/api/v1' },
+        get: async url => {
+          assert.equal(url, path)
+          return { data: { contentUrl, mediaType: 'image/jpeg' } }
+        },
+      },
+    })
+    await assert.rejects(crewTaskService.resultPhoto('project', photo, true, signal), /không khớp nguồn/)
+  }
+})
+
 test('W28 dispatches the entire plan with both revision IDs and the package ETag', async () => {
   const packageBody = { crewId: 'crew', planRevisionId: 'plan', expectedRevisionId: 'policy', endsAt }
   await crewTaskService.dispatch('project', 'package', { body: packageBody, key: 'dispatch-key', etag: '"plan-2"' })

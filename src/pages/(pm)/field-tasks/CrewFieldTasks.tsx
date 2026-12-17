@@ -9,7 +9,7 @@ import { isCaseId } from '../../../api/services/verificationCaseService'
 import { useAuthStore } from '../../../store/authStore'
 import { CrewMeasureForm } from './CrewMeasureForm'
 import { CrewTaskDetails } from './CrewTaskDetail'
-import { CrewError, CrewPolicyLink, crewInput, crewPanel, crewTaskUrl, crewTime, routeName, taskKinds, taskStates, useCrewProjects } from './crewWorkflow'
+import { CrewError, CrewPolicyLink, crewInput, crewPanel, crewTaskUrl, crewTime, routeHolders, routeName, taskKinds, taskStates, useCrewProjects } from './crewWorkflow'
 
 export function CrewFieldTasks() {
   const [params, setParams] = useSearchParams()
@@ -133,8 +133,10 @@ export function CrewFieldTasks() {
               <strong>{routeName(row)}</strong>
               {!row.locked ? <span className="pill good">Còn trống</span> : <div className="line">
                 <span className="pill warn">Tuyến đang bận</span>
-                {[...new Set([row.heldByTaskId, ...(row.holds ?? []).map(hold => hold.taskId)])].map(id =>
-                  id && <Link key={id} className="rg-btn crew-record-id" to={crewTaskUrl(projectId, id)}>Xem {id}</Link>)}
+                {routeHolders(row).map(({ taskId, taskCode }) =>
+                  <Link key={taskId} className="rg-btn crew-record-id" to={crewTaskUrl(projectId, taskId)}>
+                    {taskCode ? <>Việc <span className="mono">{taskCode}</span></> : 'Xem công việc'}
+                  </Link>)}
               </div>}
             </div>)}
           </section>
@@ -161,7 +163,7 @@ function CrewTaskList({ projectId, scope, routeNames }: {
   projectId: string; scope: string; routeNames: Map<string, string>
 }) {
   const [params, setParams] = useSearchParams()
-  const search = params.get('search') ?? ''
+  const search = params.get('search')?.trim() ?? ''
   const state = params.get('state') ?? ''
   const cursor = params.get('cursor') ?? undefined
   const [text, setText] = useState(search)
@@ -177,7 +179,7 @@ function CrewTaskList({ projectId, scope, routeNames }: {
     setParams(next)
   }
   const kind = params.get('kind') ?? ''
-  const rows = list.data?.items.filter(row => !kind || row.kind === kind) ?? []
+  const rows = list.isSuccess ? list.data.items.filter(row => !kind || row.kind === kind) : []
   const openUrl = (taskId: string) => {
     const next = new URLSearchParams(params)
     next.set('crewTaskId', taskId)
@@ -219,7 +221,7 @@ function CrewTaskList({ projectId, scope, routeNames }: {
       <tbody role="rowgroup">{rows.map((row, index) => <tr key={row.taskId} role="row">
         <td className="crew-stt-col"><span className="pm-stt">{index + 1}</span></td>
         <th scope="row">
-          <Link className="crew-id mono crew-record-id" to={openUrl(row.taskId)}>{row.taskId}</Link>
+          <Link className="crew-id mono crew-record-id" to={openUrl(row.taskId)}>{row.taskCode || 'Công việc'}</Link>
           <div>{taskKinds[row.kind] ?? row.kind}</div>
         </th>
         <td><strong>{routeNames.get(row.routeId) ?? row.routeId}</strong><p className="muted">{row.crewName || 'Chưa phân công'}</p></td>
@@ -230,7 +232,7 @@ function CrewTaskList({ projectId, scope, routeNames }: {
           <span className={'pill ' + (row.state === 'ACCEPTED' || row.state === 'COMPLETED' ? 'good' : row.state === 'SUBMITTED' ? 'info' : '')}>{taskStates[row.state] ?? row.state}</span>
           {row.priority === 'OVERDUE' && <span className="pill bad">Trễ hạn</span>}
         </div></td>
-        <td className="crew-open"><Link className="rg-btn" to={openUrl(row.taskId)} aria-label={'Mở ' + row.taskId}>Mở</Link></td>
+        <td className="crew-open"><Link className="rg-btn" to={openUrl(row.taskId)} aria-label={row.taskCode ? 'Mở ' + row.taskCode : 'Mở công việc'}>Mở</Link></td>
       </tr>)}</tbody>
     </table>}
     {(cursor || list.data?.nextCursor) && <nav className="line crew-page-links" aria-label="Trang công việc">

@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
+import { useLocation } from 'react-router-dom'
+import { useAuthStore } from '../../../store/authStore'
 import { TriageCase } from './types'
 import { useToastStore } from '../../../store/toastStore'
 import { useCaseIntake } from './useCaseIntake'
@@ -10,7 +12,11 @@ import { useAIReviewLinkActions } from './useAIReviewLinkActions'
 import { useCaseNavigationState } from './CaseNavigationGuard'
 
 export const useAIReviewState = () => {
-  const intake = useCaseIntake('ALL')
+  const { state: locationState } = useLocation()
+  const userId = useAuthStore(state => state.user?.id)
+  const saved = locationState?.caseInboxFilters
+  const [searchQuery, setSearchQuery] = useState<string>(saved?.userId === userId ? saved?.searchQuery ?? '' : '')
+  const intake = useCaseIntake('ALL', searchQuery)
   const { cases, setCases } = intake
   const selectedCaseId = intake.caseId
   const setSelectedCaseId = (id: string) => intake.openCase(id)
@@ -105,7 +111,7 @@ export const useAIReviewState = () => {
   }
 
   // Sub-hook: Filters & Search
-  const filters = useAIReviewFilters({ cases, citizenOnly: intake.isProjectManager })
+  const filters = useAIReviewFilters({ cases, citizenOnly: intake.isProjectManager, searchQuery })
 
   // Sub-hook: Drawer & GIS maps
   const drawer = useAIReviewDrawer({ selectedCase })
@@ -193,8 +199,8 @@ export const useAIReviewState = () => {
     setProjectFilter: filters.setProjectFilter,
     priorityFilter: filters.priorityFilter,
     setPriorityFilter: filters.setPriorityFilter,
-    searchQuery: filters.searchQuery,
-    setSearchQuery: filters.setSearchQuery,
+    searchQuery,
+    setSearchQuery,
     filteredCases: filters.filteredCases,
     pendingCount: filters.pendingCount,
     criticalCount: filters.criticalCount,

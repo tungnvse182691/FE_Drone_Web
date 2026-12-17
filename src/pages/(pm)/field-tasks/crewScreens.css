@@ -174,6 +174,11 @@
 .pm-crew .crew-proof.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .pm-crew .crew-proof-label{margin:0;font-size:13px;font-weight:650}
 .pm-crew .crew-photo-trigger{overflow:hidden;border-radius:6px;background:var(--soft)}
+.pm-crew .crew-card-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(100%,360px)}
+.pm-crew .crew-result-facts .mono{overflow-wrap:anywhere}
+.pm-crew .crew-result-preview{display:grid;place-items:center;inline-size:100%;aspect-ratio:4 / 3;padding:0;color:var(--muted)}
+.pm-crew .crew-result-preview span{padding:8px}
+.pm-crew .crew-result-preview img{inline-size:100%;block-size:100%;object-fit:contain}
 .pm-crew .policy-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,29%);align-items:start;gap:16px}
 .pm-crew .policy-rules{grid-column:1;grid-row:1;display:grid;gap:12px;min-width:0}
 .pm-crew .policy-version{grid-column:2;grid-row:1;display:grid;gap:12px;padding:17px}

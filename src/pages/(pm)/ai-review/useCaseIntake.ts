@@ -27,7 +27,7 @@ export function caseIntakeError(error: any): string {
   if (status === 400 || status === 422) return 'Thông tin yêu cầu chưa hợp lệ. Vui lòng kiểm tra lại.'
   return 'Không thể xử lý yêu cầu về hồ sơ. Vui lòng thử lại.'
 }
-export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
+export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED', searchQuery = '') {
   const [params,setParams] = useSearchParams(), auth = useAuthStore()
   const location = useLocation(), navigate = useNavigate()
   const isSupervisor = auth.user?.role === RoleCode.SUPERVISOR
@@ -61,15 +61,22 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
     data: catalogProjects,
   }
   const projectIds = catalogProjects?.map((project) => project.id).sort()
-  const listKey = [...listPrefix, projectFilter, statusFilter, projectIds] as const
+  const search = searchQuery.trim()
+  const [serverSearch, setServerSearch] = useState(search)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setServerSearch(search), 250)
+    return () => window.clearTimeout(timer)
+  }, [search])
+  const searching = search !== serverSearch
+  const listKey = [...listPrefix, projectFilter, statusFilter, projectIds, ...(search ? [search] : [])] as const
   const list = useQuery({
     queryKey: listKey,
-    enabled: !!catalogProjects,
+    enabled: !!catalogProjects && !searching,
     queryFn: async ({ signal }) => {
       if (statusFilter !== 'ALL' && !CASE_STATUSES.includes(statusFilter)) throw new Error('Bộ lọc trạng thái không hợp lệ.')
       const projects = catalogProjects!
       try {
-        const items = await triageService.getCases({ projectId: projectFilter, status: statusFilter }, signal, projects, false)
+        const items = await triageService.getCases({ projectId: projectFilter, status: statusFilter, searchQuery: search }, signal, projects, false)
         return { items, projects, partial: false }
       } catch (error) {
         if (!(error instanceof CaseListReadError)) throw error
@@ -80,7 +87,7 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
       }
     },
   })
-  const listLoading = catalog.isLoading || list.isLoading
+  const listLoading = searching || catalog.isLoading || list.isLoading
   const listError = catalog.isError || list.data?.partial || list.isError ? 'Không thể tải đầy đủ danh sách hồ sơ. Vui lòng thử lại.' : ''
   const [snapshot,setSnapshot] = useState<{scope:string;value:TriageCase} | null>(null), [detailLoading,setDetailLoading] = useState(false), [detailError,setDetailError] = useState('')
   const [triageOpen,setTriageOpen] = useState(false), [projectId,setProjectId] = useState(''), [baseVersion,setBaseVersion] = useState('')

@@ -163,10 +163,12 @@ export function SupervisorPackageDetail({ project, id, screen }: { project: stri
   if (session?.[2] !== RoleCode.SUPERVISOR) return <PermissionDeniedState />
   if (!project || !id) return <ErrorState title="Thiếu mã dự án hoặc mã đợt" message="Mở hồ sơ từ danh sách bản trình." />
   const scope = `${session[0]}:${session[1]}`
-  return <PackageDetail key={JSON.stringify([scope, project, id, screen])} {...{ scope, project, id, screen }} />
+  return <PackageDetail key={JSON.stringify([scope, project, id, screen])} {...{ scope, project, id, screen, session }} />
 }
 
-function PackageDetail({ scope, project, id, screen }: { scope: string; project: string; id: string; screen: Screen }) {
+function PackageDetail({ scope, project, id, screen, session }: {
+  scope: string; project: string; id: string; screen: Screen; session: NonNullable<ReturnType<typeof selectPm12Session>>
+}) {
   const { state } = useLocation()
   const queryClient = useQueryClient()
   const guard = useSubmitGuard()
@@ -199,6 +201,9 @@ function PackageDetail({ scope, project, id, screen }: { scope: string; project:
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: key }),
         queryClient.invalidateQueries({ queryKey: submissionKey(scope, project), refetchType: 'none' }),
+        queryClient.invalidateQueries({ queryKey: ['pm12', ...session, 'SearchOperationsPackages'] }),
+        queryClient.invalidateQueries({ queryKey: ['pm12', ...session, 'GetPortfolioOperationsSummary'] }),
+        queryClient.invalidateQueries({ queryKey: ['pm13-dashboard-counter', ...session, project] }),
       ])
     } catch (reason) {
       const issue = reason as { response?: { status?: number; data?: { code?: string } } }
@@ -216,6 +221,9 @@ function PackageDetail({ scope, project, id, screen }: { scope: string; project:
     }
   }
   const search = typeof state?.acceptanceListSearch === 'string' ? state.acceptanceListSearch : new URLSearchParams({ projectId: project }).toString()
+  const listRecord = state?.repairPackage
+  const packageCode = data && listRecord?.id === id && listRecord.projectId === project &&
+    typeof listRecord.code === 'string' && /^[A-HJ-NP-Z2-9]{5}$/.test(listRecord.code) ? listRecord.code : undefined
   const peerParams = new URLSearchParams({ projectId: project, source: 'r4' })
   const other = screen === 'approval' ? 'acceptance' : 'proposals'
   const executionMismatch = !!execution.data && (execution.data.etag !== plan.data?.etag ||
@@ -226,7 +234,10 @@ function PackageDetail({ scope, project, id, screen }: { scope: string; project:
       <header className="repair-heading">
         <div className="space-y-1">
           <h1>{screen === 'approval' ? 'Xét bản trình sửa chữa' : 'Nghiệm thu đợt sửa chữa'}</h1>
-          <p className="repair-muted">{id}{data && <> · {packageKind(data, data.fastTrackResultIds.length)}</>}</p>
+          {data && <p className="repair-muted">
+            {packageCode && <><span className="font-mono">{packageCode}</span> · </>}
+            {packageKind(data, data.fastTrackResultIds.length)}
+          </p>}
           {data && <dl className="repair-muted">
             <div><dt className="inline">Bản trình </dt><dd className="inline">{data.planRevisionId}</dd></div>
             <div><dt className="inline">Tuyến </dt><dd className="inline">{data.routeId}</dd></div>

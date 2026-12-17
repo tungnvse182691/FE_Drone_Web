@@ -25,7 +25,7 @@
 .repair-stt { font-weight: 550; font-variant-numeric: tabular-nums; }
 .repair-row-title { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 8px; align-items: start; }
 .repair-technical { display: grid; grid-template-columns: minmax(0,1fr) minmax(112px,26%); align-items: start; gap: 16px; }
-.repair-id { color: var(--repair-brand); font-weight: 700; text-underline-offset: 3px; }
+.repair-id { font-family: var(--font-mono, monospace); color: var(--repair-brand); font-weight: 700; text-underline-offset: 3px; }
 a.repair-id:hover { text-decoration: underline; }
 .repair-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .repair-table :is(th, td) { padding: 11px 9px; border-bottom: 1px solid var(--repair-line); text-align: left; vertical-align: middle; font-size: 13px; }

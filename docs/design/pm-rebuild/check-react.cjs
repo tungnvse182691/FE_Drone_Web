@@ -5,7 +5,8 @@ const fs=require('node:fs')
 const assert=require('node:assert/strict')
 const origin='https://pm-test.invalid'
 const projectId='00000000-0000-4000-8000-000000000001'
-const project={projectId,projectCode:'KD-01',name:'Kênh Đông',status:'ACTIVE',openDefects:3}
+const pm={verificationCases:4,verifiedDefects:3,pendingResults:2,returnedPackages:1,acceptedCrews:3,submittedCrews:2,missions:4,completeMissions:1}
+const project={projectId,pm,projectCode:'KD-01',name:'Kênh Đông',status:'ACTIVE',openDefects:3}
 const out=path.resolve(process.argv[2])
 fs.mkdirSync(out,{recursive:true})
 async function run(){
@@ -20,19 +21,26 @@ async function run(){
   await page.route('**/*',r=>{
    const url=new URL(r.request().url()), p=url.pathname
    if(/^mt[0-3]\.google\.com$/.test(url.hostname))return r.fulfill({contentType:'image/png',headers:{'access-control-allow-origin':'*'},body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==','base64')})
-   if(url.origin!==origin)return r.abort()
-   if(!p.startsWith('/api/'))return r.fulfill({path:path.resolve('dist',p.startsWith('/assets/')?p.slice(1):'index.html')})
+   if(url.origin!==origin && !p.startsWith('/api/'))return r.abort()
+   if(!p.startsWith('/api/'))return r.fulfill({path:path.resolve(process.argv[3] || 'dist',p.startsWith('/assets/')?p.slice(1):'index.html')})
    calls.push(p)
    const now=new Date().toISOString()
    const json=p.endsWith('/auth/web/session')?{user:{id:'demo-pm',displayName:'Hoàng Anh',role:'PROJECT_MANAGER'},issuedAt:now,absoluteExpiresAt:null,idleExpiresAt:null,renewable:false,ticketLifetimeSeconds:900,mustChangePassword:false}
-    :p.endsWith('/operations/summary')?{asOf:now,projects:[project],totals:{projects:1,routes:4,openCrewTasks:2,openDefects:3,openPackages:1}}
+    :p.endsWith('/operations/summary')?{asOf:now,projects:[project],totals:{pm,projects:1,routes:4,openCrewTasks:2,openDefects:3,openPackages:1}}
     :p.endsWith('/operations/priorities')?{asOf:now,nextCursor:null,items:['CREW_TASK','CREW_RESULT','REPAIR_PACKAGE','CREW_TASK','DEADLINE_CLOCK','CREW_RESULT'].map((sourceKind,i)=>({id:'CV-0'+(31+i),targetId:'CV-0'+(31+i),projectId,sourceKind,overdue:i===0}))}
     :p.endsWith('/operations/tasks')?{items:[{projectId,taskId:'1',state:'SUBMITTED'},{projectId,taskId:'2',state:'OFFERED'}],nextCursor:null}
-    :{asOf:now,nextCursor:null,items:p.endsWith('/projects')?[project]:p.endsWith('/operations/defects')?[{projectId,defectId:'DF-01',typeName:'Ổ gà',coordinates:[106.7,10.77]}]:[]}
-   return r.fulfill({json})
+    :{asOf:now,nextCursor:null,items:p.endsWith('/projects')?[project]:p.endsWith('/operations/defects')?[{projectId,defectId:'10000000-0000-4000-8000-000000000010',defectCode:'D4R7N',typeName:'Ổ gà',coordinates:[106.7,10.77]}]:[]}
+   return r.fulfill({json,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'}})
   })
   await page.goto(origin+'/pm/dashboard?projectId='+projectId)
-  await page.locator('.pm-dashboard .operations-metrics').waitFor()
+  const counters=page.locator('[aria-label="Công việc theo vai trò"] button')
+  await counters.first().waitFor()
+  assert.equal(await counters.count(),4)
+  assert.equal(await page.locator('.pm-dashboard .operations-metrics').count(),1)
+  await counters.nth(1).click()
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({state:'hidden'})
   await page.locator('[data-map-expand]').waitFor()
   await page.locator('.pm-progress').waitFor()
   assert.equal(await page.locator('html').getAttribute('data-theme'),theme)
@@ -80,7 +88,7 @@ async function run(){
   for (const section of ['map', 'defects']) {
     await page.goto(origin+'/pm/'+section+'?projectId='+projectId)
     await page.getByRole('heading',{name:section==='map'?'Bản đồ tuyến':'Kho lỗi',exact:true}).first().waitFor()
-    await page.getByText('DF-01',{exact:true}).first().waitFor()
+    await page.getByText('D4R7N',{exact:true}).first().waitFor()
     for (const width of [1280,768,390]) {
       await page.setViewportSize({width,height:844})
       await page.evaluate(()=>document.fonts.ready)

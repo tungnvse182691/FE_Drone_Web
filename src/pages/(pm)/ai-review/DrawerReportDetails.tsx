@@ -5,6 +5,7 @@ import { triageService } from '../../../api/services/triageService'
 import { useAuthStore } from '../../../store/authStore'
 import { useCaseReportMedia, evidenceGps, reportError } from './useCaseReportMedia'
 import { useCaseNavigationState } from './CaseNavigationGuard'
+import { ReportProgress } from './CaseReportProgressPanel'
 
 export function ReportEvidence({ reportId, evidence }: { caseId: string; reportId: string; evidence: CaseReportEvidence }) {
   const media = useCaseReportMedia()
@@ -111,6 +112,7 @@ export function DrawerReportDetails({
         return (
           <article key={report.reportId} data-report-id={report.reportId} className="min-w-0 break-words border-t border-[var(--border-subtle)] pt-3 space-y-2 text-xs">
             <p className="font-mono text-[var(--text-muted)] break-all">{drawerReportLabel(reports, report.reportId)}</p>
+            <ReportProgress progress={report.progress} />
             <div className="flex flex-wrap gap-x-6 gap-y-2">
               <div>
                 <p className="text-[var(--text-muted)]">Người phản ánh</p>

@@ -2,9 +2,9 @@ import { ArrowRight, ClipboardCheck, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { crewTaskService, resultETag, type CrewResult, type ReviewCrewResult } from '../../../api/services/crewTaskService'
+import { crewTaskService, resultDetailPhoto, resultETag, type CrewMeasurements, type CrewResult, type ReviewCrewResult } from '../../../api/services/crewTaskService'
 import { CrewError, crewInput, crewPanel, crewPolicyUrl, crewTaskUrl, crewTime, useCrewCommand, useCrewProjects } from '../field-tasks/crewWorkflow'
-import { CrewEvidence } from './CrewResultEvidence'
+import { ResultSourcePhoto } from './CrewResultEvidence'
 
 const resultStates: Record<string, string> = {
   PENDING_PM: 'Chờ hậu kiểm', ACCEPTED: 'Đã xác nhận', VERIFICATION_REQUIRED: 'Cần xác minh lại', TO_NORMAL: 'Chuyển sang kế hoạch',
@@ -13,6 +13,27 @@ const resultKinds: Record<string, string> = { FAST_TRACK: 'Sửa nhanh', OBSERVA
 const severities: Record<string, string> = { LOW: 'Nhẹ', MEDIUM: 'Trung bình', HIGH: 'Nặng', CRITICAL: 'Nghiêm trọng' }
 const decisions = { ACCEPT: 'Xác nhận kết quả', VERIFY_AGAIN: 'Xác minh lại', TO_NORMAL: 'Chuyển sang kế hoạch' } as const
 
+const measurementFields = [
+  ['lengthMm', 'Dài', 'mm'], ['widthMm', 'Rộng', 'mm'], ['depthMm', 'Sâu', 'mm'],
+  ['lengthM', 'Dài', 'm'], ['maxOpeningMm', 'Độ mở', 'mm'], ['areaM2', 'Diện tích', 'm²'], ['volumeM3', 'Thể tích', 'm³'],
+] as const
+
+function measurementValues(measurements?: CrewMeasurements | null) {
+  return measurementFields.flatMap(([field, label, unit]) => {
+    const value = measurements?.[field]
+    return value == null || value === '' ? [] : [{ field, label, text: String(value) + ' ' + unit }]
+  })
+}
+
+function ResultSearch({ search, onSearch }: { search: string; onSearch: (value: string) => void }) {
+  const [text, setText] = useState(search)
+  return <form role="search" onSubmit={event => { event.preventDefault(); onSearch(text.trim()) }}>
+    <input type="search" aria-label="Tìm mã kết quả" placeholder="Tìm mã kết quả"
+      className={crewInput} maxLength={255} value={text} onChange={event => setText(event.target.value)} />
+    <button className="rg-btn" type="submit">Tìm</button>
+  </form>
+}
+
 export function CrewResults() {
   const [params, setParams] = useSearchParams()
   const projectId = params.get('projectId') ?? ''
@@ -20,12 +41,16 @@ export function CrewResults() {
   const resultId = params.get('resultId') ?? ''
   const resultTask = params.get('resultTaskId') ?? selectedTask
   const cursor = params.get('cursor') ?? undefined
-  const fastOnly = params.get('view') !== 'results'
+  const search = params.get('search')?.trim() ?? ''
+  const canReview = params.get('canReview') === 'true'
+  const view = params.get('view')
+  const fastOnly = view === 'fast' || (view !== 'results' && !canReview)
   const { catalog, allowed, scope } = useCrewProjects(projectId)
   const list = useQuery({
-    queryKey: ['crew-workflow', scope, projectId, 'result-list', fastOnly, selectedTask, cursor],
+    queryKey: ['crew-workflow', scope, projectId, 'result-list', fastOnly, selectedTask, search, canReview, cursor],
     queryFn: ({ signal }) => crewTaskService.resultList(projectId, {
       kind: fastOnly ? 'FAST_TRACK' : undefined, taskId: selectedTask || undefined, cursor,
+      search: search || undefined, canReview: canReview ? true : undefined,
     }, signal),
     enabled: allowed && !resultId, retry: false,
   })
@@ -38,7 +63,7 @@ export function CrewResults() {
     setParams(next)
   }
   const state = params.get('resultState') ?? ''
-  const rows = list.data?.items.filter(row => !state || row.state === state) ?? []
+  const rows = list.isSuccess ? list.data.items.filter(row => !state || row.state === state) : []
   const detail = !!resultId && !!resultTask
   const backToList = () => update({ resultId: '', resultTaskId: '' })
   const listPanel = <section className="panel">
@@ -46,6 +71,10 @@ export function CrewResults() {
       <h2>{fastOnly ? 'Kết quả sửa nhanh' : list.isSuccess ? rows.length + ' kết quả' : 'Kết quả'}</h2>
       <div className="line">
         {fastOnly && list.isSuccess && <span className="crew-label">{rows.length} hồ sơ</span>}
+        <ResultSearch key={scope + ':' + projectId + ':' + search} search={search} onSearch={value => update({ search: value, cursor: '' })} />
+        <label className="line"><input type="checkbox" checked={canReview} onChange={event => update({
+          canReview: event.target.checked ? 'true' : '', view: fastOnly ? 'fast' : 'results', cursor: '', resultState: '',
+        })} /> Chờ hậu kiểm</label>
         <select className={crewInput} aria-label="Lọc trạng thái trong trang hiện tại" value={state} onChange={event => update({ resultState: event.target.value })}>
           <option value="">Tất cả trạng thái</option>
           {Object.entries(resultStates).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
@@ -55,23 +84,35 @@ export function CrewResults() {
     <CrewError error={list.error} retry={() => void list.refetch()} />
     {resultId && !resultTask && <p className="pad" role="alert">Liên kết thiếu mã nhiệm vụ của kết quả.</p>}
     {!resultId && list.isPending && <p className="empty" role="status">Đang đọc kết quả…</p>}
-    {list.isSuccess && !rows.length && <p className="empty">{state ? 'Không có kết quả khớp trong trang hiện tại.' : 'Chưa có kết quả đồng bộ phù hợp.'}</p>}
+    {list.isSuccess && !rows.length && <p className="empty">{state ? 'Không có kết quả khớp trong trang hiện tại.' : search || canReview ? 'Không có kết quả phù hợp với bộ lọc.' : 'Chưa có kết quả đồng bộ phù hợp.'}</p>}
     {!!rows.length && <div className="crew-results">
       <div className="crew-stt-head crew-result-head"><span>STT</span><span>Hồ sơ</span></div>
       {rows.map((row, index) => {
         const next = new URLSearchParams(params)
         next.set('resultId', row.resultId)
         next.set('resultTaskId', row.taskId)
-        return <article key={row.resultId} className="item crew-result-card">
+        const photos = [
+          { photo: row.before[0], label: row.kind === 'FAST_TRACK' ? 'Trước sửa' : 'Hiện trạng' },
+          { photo: row.after[0], label: 'Sau sửa' },
+        ]
+        const measurements = measurementValues(row.measurements)
+        const title = row.resultCode || 'Kết quả hiện trường'
+        return <article key={[scope, projectId, row.resultId].join(':')} className="item crew-result-card">
           <span className="pm-stt" aria-label={'STT ' + (index + 1)}>{index + 1}</span>
           <div className="crew-summary">
-            <div className="crew-result-title"><h3 className="mono">{row.code || row.resultId}</h3><span className="muted">{resultKinds[row.kind] ?? row.kind}</span></div>
+            <div className="crew-result-title"><h3 className="mono">{title}</h3><span className="muted">{resultKinds[row.kind] ?? row.kind}</span></div>
             <span className={'pill ' + resultTone(row.state)}>{resultStates[row.state] ?? row.state}</span>
             <dl className="crew-result-facts">
-              <div><dt>Nhiệm vụ</dt><dd className="mono">{row.taskId}</dd></div>
-              {row.defectId && <div><dt>Hư hỏng</dt><dd className="mono">{row.defectId}</dd></div>}
+              {measurements.length ? measurements.map(({ field, label, text }) => <div key={field}><dt>{label}</dt><dd>{text}</dd></div>)
+                : <div><dt>Số đo</dt><dd>Chưa có số đo</dd></div>}
+              <div><dt>Chính sách</dt><dd>{row.revisionId ? <Link className="mono" to={crewPolicyUrl(projectId, { revisionId: row.revisionId })}
+                state={{ crewPolicyBack: '/pm/fast-track?' + params }}>{row.revisionId}</Link> : 'Chưa ghi nhận'}</dd></div>
             </dl>
-            <Link className="crew-result-action" to={'/pm/fast-track?' + next} aria-label={'Mở kết quả ' + (row.code || row.resultId)}>
+            {photos.some(({ photo }) => photo) && <div className="crew-card-photos">
+              {photos.map(({ photo, label }) => photo && <ResultSourcePhoto key={[label, photo.fileId, photo.sourceId].join(':')}
+                projectId={projectId} photo={photo} label={label} preview />)}
+            </div>}
+            <Link className="crew-result-action" to={'/pm/fast-track?' + next} aria-label={row.resultCode ? 'Mở kết quả ' + row.resultCode : 'Mở kết quả'}>
               Mở kết quả <ArrowRight aria-hidden="true" />
             </Link>
           </div>
@@ -139,7 +180,7 @@ function ResultDetail({ projectId, taskId, resultId, scope, fastOnly, onBack }: 
   })
   const row = result.data
   const back = <button type="button" className="rg-btn" onClick={onBack}>{fastOnly ? 'Về kết quả sửa nhanh' : 'Danh sách kết quả'}</button>
-  if (!row) return <>
+  if (!row || result.isError) return <>
     <header className="page-head"><h1>Kết quả hiện trường</h1>{back}</header>
     {result.isPending && <p>Đang đọc kết quả…</p>}
     <CrewError error={result.error} retry={() => void result.refetch()} />
@@ -148,7 +189,10 @@ function ResultDetail({ projectId, taskId, resultId, scope, fastOnly, onBack }: 
     <header className="page-head"><h1>Kết quả hiện trường</h1>{back}</header>
     <p role="alert">Kết quả này không thuộc danh sách sửa nhanh.</p>
   </>
-  const measurements = row.measurements
+  const measurements = measurementValues(row.measurements)
+  const before = (row.before ?? []).flatMap(photo => resultDetailPhoto(photo, row.evidenceRefs) ?? [])
+  const after = (row.after ?? []).flatMap(photo => resultDetailPhoto(photo, row.evidenceRefs) ?? [])
+  const beforeLabel = row.kind === 'FAST_TRACK' ? 'Trước sửa' : 'Hiện trạng'
   const followUp = row.state === 'VERIFICATION_REQUIRED' && row.pointId
     ? { sourceResultId: row.resultId, pointId: row.pointId }
     : null
@@ -157,40 +201,39 @@ function ResultDetail({ projectId, taskId, resultId, scope, fastOnly, onBack }: 
     SAFE: 'An toàn', METHOD_READY: 'Sẵn sàng biện pháp',
   }
   return <>
-    <header className="page-head"><h1>{row.code || row.resultId} – {resultKinds[row.kind] ?? row.kind}</h1>{back}</header>
+    <header className="page-head"><h1>{row.resultCode || 'Kết quả hiện trường'} – {resultKinds[row.kind] ?? row.kind}</h1>{back}</header>
     <div className="split crew-layout">
       <div className="stack">
         <section className="panel">
           <div className="section-head">
-            <h2>{row.defectId ? 'Hư hỏng – ' + row.defectId : 'Thông tin kết quả'}</h2>
+            <h2>{row.defectCode ? 'Hư hỏng – ' + row.defectCode : 'Thông tin kết quả'}</h2>
             <span className={'pill ' + resultTone(row.state)}>{resultStates[row.state] ?? row.state}</span>
           </div>
           <dl className="crew-facts">
-            <div><dt>Nhiệm vụ</dt><dd className="mono">{row.taskId}</dd></div>
-            <div><dt>Kích thước (dài × rộng × sâu)</dt><dd>{measurements
-              ? [measurements.lengthMm, measurements.widthMm, measurements.depthMm].map(value => value ?? '—').join(' × ') + ' mm'
-              : 'Chưa có số đo'}</dd></div>
-            <div><dt>Thể tích</dt><dd>{measurements?.volumeM3 ? measurements.volumeM3.replace('.', ',') + ' m³' : 'Chưa ghi nhận'}</dd></div>
+            <div><dt>Nhiệm vụ</dt><dd><Link className={row.taskCode ? 'mono' : undefined} to={crewTaskUrl(projectId, taskId)}>
+              {row.taskCode || 'Xem công việc'}</Link></dd></div>
+            {measurements.length ? measurements.map(({ field, label, text }) => <div key={field}><dt>{label}</dt><dd>{text}</dd></div>)
+              : <div><dt>Số đo</dt><dd>Chưa có số đo</dd></div>}
             <div><dt>Mức độ</dt><dd>{severities[row.severity ?? ''] ?? (row.severity || 'Chưa đánh giá')}</dd></div>
             <div><dt>GPS hiện trạng</dt><dd>{row.point ? row.point.latitude + ', ' + row.point.longitude + ' ±' + row.point.accuracyMeters + ' m' : 'Chưa ghi nhận'}</dd></div>
           </dl>
-          {measurements?.checklist && <div className="pad stack"><h3>Điều kiện sửa tại chỗ</h3><ul className="space-y-1">
-            {Object.entries(measurements.checklist).map(([code, passed]) => <li key={code}>{checklist[code] || code} · {passed == null ? 'Chưa ghi nhận' : passed ? 'Đạt' : 'Chưa đạt'}</li>)}
+          {row.measurements?.checklist && <div className="pad stack"><h3>Điều kiện sửa tại chỗ</h3><ul className="space-y-1">
+            {Object.entries(row.measurements.checklist).map(([code, passed]) => <li key={code}>{checklist[code] || code} · {passed == null ? 'Chưa ghi nhận' : passed ? 'Đạt' : 'Chưa đạt'}</li>)}
           </ul></div>}
         </section>
         <section className="panel">
-          <div className="section-head"><h2>Ảnh hiện trường</h2><span className="crew-label">{row.before.length + row.after.length} ảnh</span></div>
+          <div className="section-head"><h2>Ảnh hiện trường</h2><span className="crew-label">{before.length + after.length} ảnh</span></div>
           <div className={'pad crew-proof' + (row.kind === 'FAST_TRACK' ? ' grid-cols-2' : '')}>
-            <section aria-label={row.kind === 'FAST_TRACK' ? 'Trước sửa' : 'Hiện trạng'} className="stack">
-              <h3 className="crew-proof-label">{row.kind === 'FAST_TRACK' ? 'Trước sửa' : 'Hiện trạng'}</h3>
-              {row.before.length ? row.before.map((photo, index) => <CrewEvidence key={photo.fileId} projectId={projectId}
-                taskId={taskId} fileId={photo.fileId} preview={index === 0}
-                label={(row.kind === 'FAST_TRACK' ? 'Trước sửa ' : 'Hiện trạng ') + (index + 1) + ' · ' + crewTime(photo.capture?.capturedAt)} />) : <p>Chưa có ảnh.</p>}
+            <section aria-label={beforeLabel} className="stack">
+              <h3 className="crew-proof-label">{beforeLabel}</h3>
+              {before.length ? before.map((photo, index) => <ResultSourcePhoto key={[index, photo.fileId, photo.sourceId].join(':')}
+                projectId={projectId} photo={photo} preview={index === 0}
+                label={beforeLabel + ' ' + (index + 1) + ' · ' + crewTime(photo.capture?.capturedAt)} />) : <p>Chưa có ảnh.</p>}
             </section>
             {row.kind === 'FAST_TRACK' && <section aria-label="Sau sửa" className="stack">
               <h3 className="crew-proof-label">Sau sửa</h3>
-              {row.after.length ? row.after.map((photo, index) => <CrewEvidence key={photo.fileId} projectId={projectId}
-                taskId={taskId} fileId={photo.fileId} preview={index === 0}
+              {after.length ? after.map((photo, index) => <ResultSourcePhoto key={[index, photo.fileId, photo.sourceId].join(':')}
+                projectId={projectId} photo={photo} preview={index === 0}
                 label={'Sau sửa ' + (index + 1) + ' · ' + crewTime(photo.capturedAt)} />) : <p>Chưa có ảnh.</p>}
             </section>}
           </div>
@@ -204,7 +247,15 @@ function ResultDetail({ projectId, taskId, resultId, scope, fastOnly, onBack }: 
             if (receipt.resultId !== resultId || current.state !== receipt.state) throw new Error('Chưa đối soát được quyết định của kết quả.')
           }
           client.setQueryData(queryKey, current)
-          await Promise.all(['result-list', 'detail', 'worklist'].map(key => client.invalidateQueries({ queryKey: [...prefix, key] })))
+          await Promise.all([
+            ...['result-list', 'detail', 'worklist'].map(key => client.invalidateQueries({ queryKey: [...prefix, key] })),
+            client.invalidateQueries({ predicate: ({ queryKey }) =>
+              String(queryKey[1]) + ':' + String(queryKey[2]) === scope && (
+                (queryKey[0] === 'pm12' && queryKey[4] === 'GetPortfolioOperationsSummary') ||
+                (queryKey[0] === 'pm13-dashboard-counter' && queryKey[4] === projectId && queryKey[5] === 'pendingResults')
+              ),
+            }),
+          ])
         }} />
         {followUp && <Link className="rg-btn" to={'/pm/field-tasks?' + new URLSearchParams({
           projectId, view: 'create', sourceTaskId: taskId, ...followUp,

@@ -6,9 +6,10 @@ import { TriageCase, ViewSourceMode, ActiveTabFilter } from './types'
 export interface UseAIReviewFiltersProps {
   cases: TriageCase[]
   citizenOnly: boolean
+  searchQuery: string
 }
 
-export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersProps) => {
+export const useAIReviewFilters = ({ cases, citizenOnly, searchQuery }: UseAIReviewFiltersProps) => {
   const [searchParams, setSearchParams] = useSearchParams()
   const { state } = useLocation()
   const userId = useAuthStore(store => store.user?.id)
@@ -24,7 +25,6 @@ export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersPro
   const [projectFilter, setProjectFilter] = useState<string>(saved?.projectFilter ?? 'ALL')
   const [priorityFilter, setPriorityFilter] = useState<string>(saved?.priorityFilter ?? 'ALL')
   const [lineTypeFilter, setLineTypeFilter] = useState<string>(saved?.lineTypeFilter ?? 'ALL')
-  const [searchQuery, setSearchQuery] = useState<string>(saved?.searchQuery ?? '')
 
   useEffect(() => {
     if (!userId || searchParams.has('caseId')) return
@@ -77,22 +77,9 @@ export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersPro
       if (!['ALL', 'UNASSIGNED', 'ASSIGNED'].includes(projectFilter) && c.project_name !== projectFilter && c.project_id !== projectFilter) return false
       if (priorityFilter !== 'ALL' && c.severity !== priorityFilter) return false
 
-      // 6. Search Query
-      if (searchQuery.trim()) {
-        const q = searchQuery.trim().toLowerCase()
-        return (
-          c.code.toLowerCase().includes(q) ||
-          c.defect_title.toLowerCase().includes(q) ||
-          c.stationing.toLowerCase().includes(q) ||
-          c.project_name.toLowerCase().includes(q) ||
-          (c.reporter_name && c.reporter_name.toLowerCase().includes(q)) ||
-          (c.reporter_phone && c.reporter_phone.toLowerCase().includes(q)) ||
-          (c.description && c.description.toLowerCase().includes(q))
-        )
-      }
       return true
     })
-  }, [visibleCases, viewSourceMode, activeTab, sourceFilter, citizenOnly, lineTypeFilter, projectFilter, priorityFilter, searchQuery])
+  }, [visibleCases, viewSourceMode, activeTab, sourceFilter, citizenOnly, lineTypeFilter, projectFilter, priorityFilter])
 
   // Count stats
   const pendingCount = visibleCases.filter((c) => c.status === 'PENDING').length
@@ -120,8 +107,6 @@ export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersPro
     setProjectFilter,
     priorityFilter,
     setPriorityFilter,
-    searchQuery,
-    setSearchQuery,
     filteredCases,
     pendingCount,
     criticalCount,

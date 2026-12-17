@@ -1,9 +1,9 @@
-import { useDeferredValue, useEffect, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useState } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { pm12InfiniteQueryOptions, type AiCandidateOperationsItemDto, type Pm12Session } from '../../../api/pm12'
-import { flightError, flightId } from '../../../api/services/pm12FlightService'
+import { flightError, flightId, isFlightSourceNotReady } from '../../../api/services/pm12FlightService'
 import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { flightListReturnSearch } from '../surveys/surveyListNavigation'
@@ -64,7 +64,8 @@ function CandidateQueue({ session, projectId, missionId }: { session: Pm12Sessio
   const options = pm12InfiniteQueryOptions(session, 'searchProjectAiCandidates', {
     projectId, missionId, search: deferred || undefined, sourceStatus: sourceStatus || undefined, decision: decision || undefined, limit: 25,
   })
-  const query = useInfiniteQuery(options)
+  const query = useInfiniteQuery({ ...options, refetchOnMount: 'always', refetchOnWindowFocus: 'always' })
+  const retryQueue = () => void client.resetQueries({ queryKey: options.queryKey, exact: true })
   const rows = [...new Map(query.data?.pages.flatMap(page => page.items ?? [])
     .filter(row => flightId(row.candidateId) && flightId(row.missionId) && (!missionId || row.missionId === missionId))
     .map(row => [row.candidateId, row])).values()]
@@ -88,26 +89,32 @@ function CandidateQueue({ session, projectId, missionId }: { session: Pm12Sessio
       {select('candidateSource', 'Trạng thái nguồn', sourceStatus, candidateSourceLabels)}
       {select('candidateDecision', 'Quyết định', decision, decisionLabels)}
     </div>
-    {query.isError && <ErrorState title="Không đọc được ứng viên AI" message={flightError(query.error)}
-      onRetry={() => void client.resetQueries({ queryKey: options.queryKey, exact: true })} />}
+    {query.isError && <ErrorState title={isFlightSourceNotReady(query.error) ? 'Chưa có nguồn ứng viên AI' : 'Không đọc được ứng viên AI'}
+      message={flightError(query.error)} onRetry={retryQueue} />}
     {query.isPending || deferred !== search.trim() ? <p role="status">Đang đọc ứng viên AI…</p> :
-      !query.isError && rows.length ? <CandidateSelection key={JSON.stringify(options.queryKey)} rows={rows} projectId={projectId} session={session} />
+      !query.isError && rows.length ? <CandidateSelection key={JSON.stringify(options.queryKey)} rows={rows} projectId={projectId}
+        session={session} onRetry={retryQueue} />
         : !query.isError && <p className="rg-empty">Không có ứng viên phù hợp.</p>}
     {query.hasNextPage && !query.isError && <button type="button" className="rg-btn" disabled={query.isFetching}
       onClick={() => void query.fetchNextPage()}>Tải thêm ứng viên</button>}
   </section>
 }
 
-function CandidateSelection({ rows, projectId, session }: {
-  rows: AiCandidateOperationsItemDto[]; projectId: string; session: Pm12Session
+function CandidateSelection({ rows, projectId, session, onRetry }: {
+  rows: AiCandidateOperationsItemDto[]; projectId: string; session: Pm12Session; onRetry: () => void
 }) {
-  const [selected, setSelected] = useState(rows[0].candidateId)
+  const [selected, setSelected] = useState<string>()
+  const [sourceError, setSourceError] = useState<unknown>(null)
   const [mode, setMode] = useState<'photo' | 'video'>('photo')
   const [showRegion, setShowRegion] = useState(true)
-  const index = rows.findIndex(row => row.candidateId === selected)
-  const current = index >= 0 ? index : 0
+  const current = rows.findIndex(row => row.candidateId === selected)
   const row = rows[current]
+  const onSourceUnavailable = useCallback((error: unknown) => {
+    setSelected(undefined)
+    setSourceError(error)
+  }, [])
   useEffect(() => {
+    if (sourceError) return
     const step = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
           (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, button, video, [contenteditable]'))) return
@@ -119,14 +126,15 @@ function CandidateSelection({ rows, projectId, session }: {
     }
     window.addEventListener('keydown', step)
     return () => window.removeEventListener('keydown', step)
-  }, [current, rows])
+  }, [current, rows, sourceError])
   const navigation = <div className="pm-flight-ai-nav" role="group" aria-label="Chuyển ứng viên">
     <button type="button" className="rg-btn" aria-label="Ứng viên trước" aria-keyshortcuts="ArrowLeft"
-      disabled={!current} onClick={() => setSelected(rows[current - 1].candidateId)}><ChevronLeft size={16} aria-hidden="true" />Trước</button>
-    <span className="pm-flight-meta" aria-live="polite">{current + 1} / {rows.length} đã tải</span>
+      disabled={current <= 0} onClick={() => setSelected(rows[current - 1].candidateId)}><ChevronLeft size={16} aria-hidden="true" />Trước</button>
+    <span className="pm-flight-meta" aria-live="polite">{row ? current + 1 + ' / ' : ''}{rows.length} đã tải</span>
     <button type="button" className="rg-btn" aria-label="Ứng viên sau" aria-keyshortcuts="ArrowRight"
       disabled={current + 1 >= rows.length} onClick={() => setSelected(rows[current + 1].candidateId)}>Tiếp<ChevronRight size={16} aria-hidden="true" /></button>
   </div>
+  if (sourceError) return <ErrorState title="Chưa có nguồn ứng viên AI" message={flightError(sourceError)} onRetry={onRetry} />
   return <>
     <details className="rg-panel min-w-0 p-3 space-y-3">
       <summary className="font-semibold cursor-pointer">Hàng chờ thẩm định</summary>
@@ -150,8 +158,9 @@ function CandidateSelection({ rows, projectId, session }: {
         </section>)}
     </details>
     {navigation}
-    <FlightCandidateEvidence key={row.candidateId} row={row} rows={rows} session={session} projectId={projectId}
+    {row ? <FlightCandidateEvidence key={row.candidateId} row={row} rows={rows} session={session} projectId={projectId}
       mode={mode} setMode={setMode} showRegion={showRegion} toggleRegion={() => setShowRegion(value => !value)}
-      onSelect={next => setSelected(next.candidateId)} />
+      onSelect={next => setSelected(next.candidateId)} onSourceUnavailable={onSourceUnavailable} />
+      : <p className="rg-empty">Chọn ứng viên để xem bằng chứng.</p>}
   </>
 }

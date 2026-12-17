@@ -1,11 +1,13 @@
-import type { OperationsPriorityItem, OperationsScheduleItem, Pm12Page } from '../../../api/pm12'
+import type { OperationsPriorityItem, OperationsProjectTotals, OperationsScheduleItem, Pm12Page } from '../../../api/pm12'
 
 export type DashboardItem = OperationsPriorityItem | OperationsScheduleItem
+const isScheduleItem = (item: DashboardItem): item is OperationsScheduleItem => !('overdue' in item)
 export type OfficeRole = 'pm' | 'sup'
 export type CalendarMode = 'week' | 'month'
 
 export const sourceNames: Record<string, string> = {
   CREW_TASK: 'Nhiệm vụ hiện trường',
+  DRONE_MISSION: 'Chuyến bay',
   DEADLINE_CLOCK: 'Đồng hồ thời hạn',
   REPAIR_PACKAGE: 'Gói sửa chữa',
   CREW_RESULT: 'Kết quả hiện trường',
@@ -90,6 +92,37 @@ export function uniqueRows<T extends DashboardItem>(pages?: readonly Pm12Page<T>
   return [...rows.values()]
 }
 
+export function scheduleRows(role: OfficeRole, pages: readonly Pm12Page<OperationsScheduleItem>[] | undefined,
+  projectIds: readonly string[]) {
+  const scope = new Set(projectIds.map(id => id.toLowerCase()))
+  return uniqueRows(pages).filter(item =>
+    (scope.size === 0 || scope.has(item.projectId!.toLowerCase())) &&
+    (item.sourceKind !== 'DRONE_MISSION' || (role === 'pm' && ['OFFERED', 'ACCEPTED'].includes(item.state ?? ''))))
+}
+
+export function routeWarranties(project: OperationsProjectTotals, roadSectionIds?: readonly string[] | null) {
+  const sectionOrder = roadSectionIds && new Map(roadSectionIds.map((id, index) => [id.toLowerCase(), index + 1]))
+  return (project.warranties ?? []).flatMap(warranty => {
+    if (!warranty?.warrantyId) return []
+    const section = warranty.roadSectionId && sectionOrder?.get(warranty.roadSectionId.toLowerCase())
+    if (sectionOrder && warranty.scope !== 'PROJECT' && !(warranty.scope === 'ROAD_SECTION' && section)) return []
+    return [{ warranty, section: section || undefined }]
+  })
+}
+
+export function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+export function displayCode(value?: string | null) {
+  return value && /^[A-HJ-NP-Z2-9]{5}$/.test(value) ? value : undefined
+}
+
+export function scheduleCode(item: DashboardItem) {
+  return displayCode(item.sourceKind === 'DRONE_MISSION' && isScheduleItem(item) ? item.missionCode
+    : item.sourceKind === 'CREW_TASK' ? item.taskCode : undefined)
+}
+
 export function nextOperationsCursor(
   lastPage: { nextCursor?: string | null },
   _pages: unknown[],
@@ -103,11 +136,21 @@ export function nextOperationsCursor(
 export const officePath = (role: OfficeRole, section: string, params: URLSearchParams) =>
   '/' + role + '/' + section + (params.size ? '?' + params.toString() : '')
 
+export function missionResources(item: DashboardItem) {
+  return item.sourceKind === 'DRONE_MISSION' && isScheduleItem(item) ? item : undefined
+}
+
 export function workDestination(role: OfficeRole, item: DashboardItem) {
   const { projectId, targetId, sourceKind, state, kind } = item
   if (!projectId) return undefined
   const params = new URLSearchParams({ projectId })
   switch (sourceKind) {
+    case 'DRONE_MISSION': {
+      const missionId = (isScheduleItem(item) && item.missionId) || targetId
+      if (role !== 'pm' || !missionId) return undefined
+      params.set('mode', 'b6')
+      return officePath(role, 'drone-mission/' + encodeURIComponent(missionId), params)
+    }
     case 'CREW_TASK':
       if (!targetId) return undefined
       params.set(role === 'pm' ? 'crewTaskId' : 'taskId', targetId)

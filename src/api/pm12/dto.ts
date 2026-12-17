@@ -49,6 +49,7 @@ export interface OperationsTaskOperationsPage extends Pm12Page<OperationsTask> {
 }
 
 export interface OperationsTask {
+  taskCode?: string | null
   taskId?: string
   projectId?: string
   routeId?: string
@@ -67,6 +68,7 @@ export interface OperationsDefectOperationsPage extends Pm12Page<OperationsDefec
 }
 
 export interface OperationsDefect {
+  defectCode?: string | null
   defectId?: string
   projectId?: string
   roadSectionId?: string | null
@@ -86,6 +88,7 @@ export interface OperationsRouteOperationsPage extends Pm12Page<OperationsRoute>
 }
 
 export interface OperationsRoute {
+  heldByTaskCode?: string | null
   routeId?: string
   projectId?: string
   geometryVersion?: string | null
@@ -107,6 +110,7 @@ export interface OperationsRouteSection {
 }
 
 export interface OperationsRouteHold {
+  taskCode?: string | null
   taskId?: string
   holdingRouteId?: string
   sharedRoadSectionIds?: string[] | null
@@ -115,6 +119,8 @@ export interface OperationsRouteHold {
 export type VerificationOperationsPage = Pm12Page<VerificationOperationsItem>
 
 export interface VerificationOperationsItem {
+  caseCode?: string | null
+  reportCode?: string | null
   pointId?: string
   caseId?: string
   reportId?: string
@@ -142,6 +148,7 @@ export interface OperationsPackageOperationsPage extends Pm12Page<OperationsPack
 }
 
 export interface OperationsPackage {
+  packageCode?: string | null
   packageId?: string
   projectId?: string
   routeId?: string
@@ -280,6 +287,7 @@ export interface SurveyTaskSummary {
 export type DroneMissionOperationsPage = Pm12Page<DroneMissionOperationsItem>
 
 export interface DroneMissionOperationsItem {
+  missionCode?: string | null
   missionId?: string
   projectId?: string
   routeId?: string
@@ -369,7 +377,14 @@ export interface OperationsResultOperationsPage extends Pm12Page<OperationsResul
   asOf?: string
 }
 
+export interface OperationsPhoto { fileId: string; sourceId: string }
+
 export interface OperationsResult {
+  resultCode?: string | null
+  revisionId?: string | null
+  measurements?: Record<string, unknown> | null
+  before?: OperationsPhoto[] | null
+  after?: OperationsPhoto[] | null
   resultId?: string
   projectId?: string
   taskId?: string
@@ -388,6 +403,8 @@ export interface OperationsResult {
 export type RoutingOperationsPage = Pm12Page<RoutingOperationsItem>
 
 export interface RoutingOperationsItem {
+  caseCode?: string | null
+  reportCode?: string | null
   reportId?: string
   caseId?: string
   point?: ReporterRoutingPoint
@@ -468,7 +485,15 @@ export interface OperationsSummary {
   projects?: OperationsProjectTotals[] | null
 }
 
-export interface OperationsTotals {
+export interface OperationsRoleTotals {
+  pm?: {
+    verificationCases: number; verifiedDefects: number; pendingResults: number; returnedPackages: number
+    submittedCrews: number; acceptedCrews: number; completeMissions: number; missions: number
+  } | null
+  supervisor?: { pendingApproval: number; newPlans: number; resubmittedPlans: number; pendingAcceptance: number } | null
+}
+
+export interface OperationsTotals extends OperationsRoleTotals {
   projects?: number
   routes?: number
   openCrewTasks?: number
@@ -476,7 +501,9 @@ export interface OperationsTotals {
   openPackages?: number
 }
 
-export interface OperationsProjectTotals {
+export interface OperationsProjectTotals extends OperationsRoleTotals {
+  mapRoutes?: Array<{ routeId: string; geometryVersion?: string | null; start?: [number, number] | null; roadSectionIds?: string[] | null }> | null
+  warranties?: Array<{ warrantyId: string; scope: string; roadSectionId?: string | null; warrantyEndDate: string; status: string }> | null
   projectId?: string
   projectCode?: string | null
   name?: string | null
@@ -491,6 +518,13 @@ export interface OperationsScheduleItemOperationsPage extends Pm12Page<Operation
 }
 
 export interface OperationsScheduleItem {
+  missionCode?: string | null
+  taskCode?: string | null
+  operatorId?: string | null
+  operatorName?: string | null
+  missionId?: string | null
+  droneName?: string | null
+  droneId?: string | null
   id?: string
   projectId?: string
   targetId?: string
@@ -506,6 +540,8 @@ export interface OperationsPriorityItemOperationsPage extends Pm12Page<Operation
 }
 
 export interface OperationsPriorityItem {
+  missionCode?: string | null
+  taskCode?: string | null
   id?: string
   projectId?: string
   targetId?: string

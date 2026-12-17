@@ -8,10 +8,13 @@ const source = await readFile(new URL('../src/api/services/caseReportQueries.ts'
 const { code } = await transform(source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'cjs' })
 const module = { exports: {} }
 new Function('module', 'queryOptions', code)(module, queryOptions)
-const { caseReportPhotoQuery, resetCaseReportMembership, refreshCaseInbox } = module.exports
+const {
+  caseReportPhotoQuery, caseReportProgressQuery, resetCaseReportMembership,
+  refreshCaseInbox, refreshCaseReportProgress,
+} = module.exports
 const drawer = await readFile(new URL('../src/pages/(pm)/ai-review/drawerPresentation.ts', import.meta.url), 'utf8')
 const { code: drawerCode } = await transform(drawer, { loader: 'ts', format: 'esm' })
-const { drawerReportPhone } = await import(`data:text/javascript,${encodeURIComponent(drawerCode)}`)
+const { drawerReportPhone, drawerReportLabel } = await import(`data:text/javascript,${encodeURIComponent(drawerCode)}`)
 
 test('an authorized phone value is shown regardless of the verification flag', () => {
   const reporterPhoneNumber = '0000000000'
@@ -35,6 +38,7 @@ test('membership changes clear old report and evidence data for affected Cases o
   const affected = [
     ['case-reports', 7, 'master', 'previous-version'],
     ['case-reports', 7, 'source', undefined],
+    caseReportProgressQuery([7, 'pm', 'PROJECT_MANAGER'], 'master', 'project', 'A2B3C', 'cursor').queryKey,
     ['case-report-photo', 7, 'source', 'report', 'evidence'],
   ]
   const unrelated = [['case-reports', 7, 'other', undefined], ['case-reports', 8, 'source', undefined]]
@@ -77,4 +81,46 @@ test('a confirmed readback discards an earlier Inbox GET even before the list ha
   assert.equal(oldSignal.aborted, true)
   assert.equal(reads, 2)
   assert.deepEqual(client.getQueryData(key), ['new membership'])
+})
+
+test('Report display labels prefer the server code and fall back to the report label', () => {
+  const reports = [
+    { reportId: '11111111-1111-4111-8111-111111111111', reportCode: 'K7M3P' },
+    { reportId: '22222222-2222-4222-8222-222222222222' },
+  ]
+  assert.equal(drawerReportLabel(reports, reports[0].reportId), 'Phản ánh K7M3P')
+  assert.equal(drawerReportLabel(reports, reports[1].reportId), 'Phản ánh 2')
+})
+
+test('W31 refresh aborts an earlier read and marks filtered pages stale for the affected Case', async t => {
+  const client = new QueryClient()
+  t.after(() => client.clear())
+  const session = [4, 'sup', 'SUPERVISOR']
+  const makeKey = (id, search = '', cursor) =>
+    caseReportProgressQuery(session, id, 'project', search, cursor).queryKey
+  const key = makeKey('case')
+  const searchedPage = makeKey('case', 'K7M3P', 'next')
+  const photo = ['case-report-photo', 4, 'case', 'report', 'evidence']
+  const unrelated = makeKey('other-case')
+  const differentEpoch = caseReportProgressQuery([5, ...session.slice(1)], 'case', 'project', '').queryKey
+  for (const cached of [searchedPage, photo, unrelated, differentEpoch]) client.setQueryData(cached, 'cached')
+  let resolveOld, oldSignal
+  let reads = 0
+  const observer = new QueryObserver(client, {
+    queryKey: key,
+    queryFn: ({ signal }) => {
+      if (++reads !== 1) return ['W31 progress']
+      oldSignal = signal
+      return new Promise(resolve => { resolveOld = resolve })
+    },
+  })
+  t.after(observer.subscribe(() => {}))
+
+  await refreshCaseReportProgress(client, 4, ['case'])
+  resolveOld(['before W31'])
+  assert.equal(oldSignal.aborted, true)
+  assert.equal(reads, 2)
+  assert.deepEqual(client.getQueryData(key), ['W31 progress'])
+  assert.equal(client.getQueryState(searchedPage).isInvalidated, true)
+  for (const untouched of [photo, unrelated, differentEpoch]) assert.equal(client.getQueryState(untouched).isInvalidated, false)
 })

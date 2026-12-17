@@ -90,7 +90,8 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
               <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="Tìm theo mã, người gửi, SĐT, lý trình..."
+                aria-label="Tìm mã hồ sơ"
+                placeholder="Mã hồ sơ 5 ký tự hoặc UUID"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="h-8 w-full pl-9 pr-3 bg-slate-50 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold"

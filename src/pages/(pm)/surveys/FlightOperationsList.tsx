@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { pm12InfiniteQueryOptions, type DroneMissionOperationsItem, type Pm12Session } from '../../../api/pm12'
-import { flightDeadlineRefreshInterval, flightDroneLabel, flightError, flightErrorCode, flightId, flightLateLabel,
+import { flightDeadlineRefreshInterval, flightDroneLabel, flightError, flightErrorCode, flightId, flightLateLabel, flightMissionLabel,
   flightTimeLabel, listFlightRoutes, type FlightMissionTiming } from '../../../api/services/pm12FlightService'
 import type { HubProject } from '../../../types/domain'
 import { Button } from '../../../components/arc/button/button'
@@ -90,7 +90,7 @@ function ProjectFlights({ projectId, session, params, change }: {
   const reset = () => void queryClient.resetQueries({ queryKey: options.queryKey, exact: true })
   return <>
     <div className="pm-flight-filters">
-      <label className="grid gap-1 text-sm">Mã chuyến hoặc người điều khiển
+      <label className="grid gap-1 text-sm">Mã chuyến, UUID hoặc người điều khiển
         <input className="rg-input" type="search" maxLength={80} value={search} onChange={event => change('missionSearch', event.target.value)} />
       </label>
       <label className="grid gap-1 text-sm">Tuyến
@@ -111,7 +111,7 @@ function ProjectFlights({ projectId, session, params, change }: {
     {error && <ErrorState title="Không đọc được dữ liệu chuyến bay" message={flightError(error)}
       onRetry={() => { if (routes.isError) void routes.refetch(); if (missions.isError) reset() }} />}
     {(missions.isPending || deferredSearch !== search.trim()) ? <p role="status">Đang đọc chuyến bay…</p> : <>
-      {unique.length > 0 ? <>
+      {!missions.isError && unique.length > 0 ? <>
         <h2 id="pm-flight-list-title" className="font-semibold">{unique.length} chuyến bay đã tải</h2>
         <div className="pm-flight-list">
           <section className="rg-panel pm-flight-ledger" aria-labelledby="pm-flight-list-title">
@@ -121,7 +121,7 @@ function ProjectFlights({ projectId, session, params, change }: {
               <div className="min-w-0">
                 <div className="pm-flight-card-head">
                   <Link state={browseState} className="rg-link font-mono font-semibold" to={detailHref(row.missionId)}>
-                    {row.missionId}<ChevronRight size={14} className="shrink-0" aria-hidden="true" />
+                    {flightMissionLabel(row.missionCode)}<ChevronRight size={14} className="shrink-0" aria-hidden="true" />
                   </Link>
                   <div className="text-sm font-semibold">
                     {stateLabels[row.state ?? ''] ?? row.state ?? '—'}
@@ -152,7 +152,7 @@ function ProjectFlights({ projectId, session, params, change }: {
             </div>
             <ul role="list">{priority.map(row => <li key={row.missionId}>
               <Link state={browseState} className="rg-link pm-flight-head font-mono" to={detailHref(row.missionId)}>
-                {row.missionId}<ChevronRight size={14} aria-hidden="true" />
+                {flightMissionLabel(row.missionCode)}<ChevronRight size={14} aria-hidden="true" />
               </Link>
             </li>)}</ul>
           </aside>}

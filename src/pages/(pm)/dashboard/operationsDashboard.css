@@ -74,6 +74,12 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+@media (min-width: 601px) {
+  .operations-metrics:has(> button:nth-child(2):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .operations-metrics > * {
   display: flex;
   align-items: center;
@@ -88,6 +94,76 @@
 
 .operations-metrics > * + * {
   border-inline-start: 1px solid var(--rg-border);
+}
+
+.operations-metrics > button {
+  text-align: start;
+}
+
+.operations-metrics > button:hover {
+  background: var(--surface-subtle);
+}
+
+.operations-counter-dialog {
+  --operations-padding: 12px;
+  --operations-stt: 28px;
+}
+
+.operations-counter-row {
+  grid-template-columns: var(--operations-stt) minmax(0, 1fr);
+}
+
+.operations-portfolio-canvas .h-80 {
+  height: clamp(220px, 35vh, 320px);
+}
+
+.operations-counter-detail {
+  display: block;
+  font-weight: 400;
+  color: var(--rg-text-muted);
+}
+
+.operations-counter-project,
+.operations-progress-filter label {
+  display: grid;
+  gap: 4px;
+  font-size: .8125rem;
+  min-width: 0;
+}
+
+.operations-counter-project {
+  margin-block-end: 10px;
+}
+
+.operations-progress-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.operations-progress-filter > p {
+  flex-basis: 100%;
+  color: var(--danger);
+}
+
+.operations-warranties {
+  border-top: 1px solid var(--rg-border);
+  padding: 8px var(--operations-padding);
+  overflow-wrap: anywhere;
+}
+
+.operations-warranties summary {
+  cursor: pointer;
+  min-height: 32px;
+  align-content: center;
+}
+
+.operations-warranties li {
+  display: grid;
+  gap: 2px;
+  padding-block: 6px;
+  font-size: .8125rem;
 }
 
 .operations-metrics strong {
@@ -210,7 +286,7 @@
 }
 
 .operations-dashboard :is(a, button, select):focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--text-secondary);
   outline-offset: -2px;
 }
 

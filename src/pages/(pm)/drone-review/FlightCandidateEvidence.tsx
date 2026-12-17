@@ -1,8 +1,8 @@
-import { lazy, Suspense, useId, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { AiCandidateOperationsItemDto, AiCandidateTraceDto, Pm12Session } from '../../../api/pm12'
 import { readFlightFrame, verifyFlightCandidateFiles } from '../../../api/services/pm12FlightMedia'
-import { candidateDecisionTag, currentCandidateClip, flightError, matchesCandidateSource, readFlightMission,
+import { candidateDecisionTag, currentCandidateClip, flightError, flightMissionLabel, isFlightSourceNotReady, matchesCandidateSource, readFlightMission,
   readMissionCandidate } from '../../../api/services/pm12FlightService'
 import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { ErrorState } from '../../../components/ui/StateBlocks'
@@ -19,31 +19,34 @@ function region(trace?: AiCandidateTraceDto) {
   return { left: x * 100 + '%', top: y * 100 + '%', width: width * 100 + '%', height: height * 100 + '%' }
 }
 
-export function FlightCandidateEvidence({ row, rows, session, projectId, mode, setMode, showRegion, toggleRegion, onSelect }: {
+export function FlightCandidateEvidence({ row, rows, session, projectId, mode, setMode, showRegion, toggleRegion, onSelect, onSourceUnavailable }: {
   row: AiCandidateOperationsItemDto; rows: AiCandidateOperationsItemDto[]; session: Pm12Session; projectId: string
   mode: 'photo' | 'video'; setMode: (mode: 'photo' | 'video') => void; showRegion: boolean; toggleRegion: () => void
-  onSelect: (row: AiCandidateOperationsItemDto) => void
+  onSelect: (row: AiCandidateOperationsItemDto) => void; onSourceUnavailable: (error: unknown) => void
 }) {
   const [time, setTime] = useState<number>()
   const [mapOpen, setMapOpen] = useState(false)
   const mapId = useId()
   const source = useQuery({
     queryKey: ['b6-candidate-evidence', ...session, projectId, row.missionId, row.candidateId, row.version, row.decision, row.canDecide],
-    enabled: row.sourceStatus === 'READY', retry: false, gcTime: 0,
+    enabled: row.sourceStatus === 'READY', retry: false, gcTime: 0, refetchOnWindowFocus: 'always',
     queryFn: async ({ signal }) => {
-      const [{ mission }, candidate] = await Promise.all([
-        readFlightMission(projectId, row.missionId!, signal),
-        row.decision === 'UNDECIDED' ? readMissionCandidate(projectId, row.missionId!, row.candidateId!, signal) : null,
-      ])
+      const pending = row.decision === 'UNDECIDED'
+      const candidate = pending ? await readMissionCandidate(projectId, row.missionId!, row.candidateId!, signal) : null
+      if (pending && !candidate) return null
+      const { mission } = await readFlightMission(projectId, row.missionId!, signal)
       const trace = candidate?.trace ?? row.trace
       const clip = currentCandidateClip(row, mission)
-      if (!clip || !trace || (row.decision === 'UNDECIDED' && !matchesCandidateSource(row, candidate, mission))) {
+      if (!clip || !trace || (pending && !matchesCandidateSource(row, candidate, mission))) {
         throw new Error('W12, hàng chờ và clip hiện hành không khớp.')
       }
       await verifyFlightCandidateFiles(trace.frameFileId!, trace.frameFileVersion!, clip.videoFileId, trace.sourceVideoFileVersion!, signal)
-      return { mission, point: candidate?.point ?? row.point, trace, clip, tag: candidateDecisionTag(row, candidate, mission) }
+      return { mission, point: candidate ? candidate.point : row.point, trace, clip, tag: candidateDecisionTag(row, candidate, mission) }
     },
   })
+  useEffect(() => {
+    if (isFlightSourceNotReady(source.error)) onSourceUnavailable(source.error)
+  }, [source.error, onSourceUnavailable])
   const evidence = source.isFetching || source.isError || row.sourceStatus !== 'READY' ? undefined : source.data
   const frame = useQuery({
     queryKey: ['b6-frame', ...session, projectId, evidence?.trace.frameFileId, evidence?.trace.frameFileVersion],
@@ -70,7 +73,7 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
     <section className="rg-panel min-w-0 p-4 space-y-3" aria-label="Bằng chứng ứng viên AI">
       <div className="pm-flight-head">
         <dl className="pm-flight-ai-sources text-sm">
-          <div><dt className="pm-flight-meta">Chuyến bay</dt><dd className="font-mono">{row.missionId}</dd></div>
+          <div><dt className="sr-only">Chuyến bay</dt><dd>{flightMissionLabel(evidence?.mission.missionCode)}</dd></div>
           {evidence && <div>
             <dt className="pm-flight-meta">{mode === 'photo' ? 'Ảnh khung hình' : 'Đoạn quay'}</dt>
             <dd className="font-mono">{mode === 'photo' ? evidence.trace.frameFileId : evidence.clip.clipId}</dd>
@@ -85,7 +88,9 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
       {row.sourceStatus !== 'READY' ? <p role="status">{row.sourceStatus === 'HISTORICAL'
         ? 'Nguồn thuộc bản clip lưu lịch sử. Quyết định đã khóa.' : 'Nguồn khung hình đang chờ xác minh.'}</p> :
         source.isError ? <ErrorState title="Không xác minh được nguồn ứng viên" message={flightError(source.error)}
-          onRetry={() => void source.refetch()} /> : !evidence ? <p role="status">Đang đối chiếu khung hình và clip…</p> : <>
+          onRetry={() => void source.refetch()} /> : source.data === null && !source.isFetching
+          ? <p className="rg-empty">Không có ứng viên phù hợp.</p>
+          : !evidence ? <p role="status">Đang đối chiếu khung hình và clip…</p> : <>
           {mode === 'photo' ? (frame.isError ? <ErrorState title="Không đọc được ảnh khung hình" message={flightError(frame.error)}
             onRetry={() => void frame.refetch()} /> : photo
             ? <div className="pm-flight-player flex justify-center !bg-black"><div className="relative">
@@ -127,7 +132,8 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
         <p className="pm-flight-meta font-mono">{row.candidateId}</p>
         <h2 className="text-lg font-semibold">{row.code === 'REPAIR_PATCH' ? 'Vết vá' : row.code || 'Ứng viên AI'}</h2>
       </div>
-      {evidence?.tag ? <FlightCandidateDecision key={row.version} row={row} session={session} projectId={projectId} tag={evidence.tag} />
+      {evidence?.tag ? <FlightCandidateDecision key={row.version} row={row} session={session} projectId={projectId}
+        tag={evidence.tag} onSourceUnavailable={onSourceUnavailable} />
         : <p role="status" className="pm-flight-locked text-sm">Chưa thể thay đổi quyết định của ứng viên này.</p>}
     </aside>
   </div>

@@ -1,4 +1,6 @@
 import { apiClient } from '../client'
+import { webQueryClient } from '../queryClient'
+import { refreshCaseReportProgress } from './caseReportQueries'
 import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -244,6 +246,7 @@ export const supervisorPackageService = {
       await this.list(project, null)
       assertSession()
       sessionStorage.removeItem(identity)
+      if (action === 'final-confirmation') void refreshCaseReportProgress(webQueryClient, session.authEpoch)
       return plan.data.state
     } catch (error) {
       const status = (error as { response?: { status?: number } }).response?.status

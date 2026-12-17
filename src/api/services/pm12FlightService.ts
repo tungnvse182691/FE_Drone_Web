@@ -31,7 +31,9 @@ export interface FlightMissionTiming {
 }
 export interface FlightMission extends FlightMissionTiming {
   missionId: string
+  missionCode?: string | null
   routeId: string
+  route?: FlightRoute | null
   operatorId: string
   state: string
   version: string
@@ -86,6 +88,30 @@ export function flightLateLabel(mission: FlightMissionTiming) {
   if (mission.isLate === true) return 'Trễ hạn'
   if (mission.isLate === false) return mission.firstSubmittedAt ? 'Đúng hạn' : 'Chưa quá hạn'
   return noFlightData
+}
+
+const flightAiLabels: Record<string, string> = {
+  NOT_CONNECTED: 'Chưa kết nối dữ liệu AI',
+  WAITING_FOR_CLIPS: 'Chờ đủ đoạn quay hợp lệ',
+  PROCESSING: 'Đang phân tích',
+  RETRYING: 'Chờ thử lại',
+  FAILED: 'Phân tích thất bại, cần kiểm tra',
+  COMPLETED: 'Đã phân tích xong',
+}
+
+export function flightAiLabel(state?: string | null) {
+  return state && Object.prototype.hasOwnProperty.call(flightAiLabels, state) ? flightAiLabels[state] : noFlightData
+}
+
+export function flightMissionLabel(code?: string | null) {
+  return code ? 'Chuyến bay ' + code : 'Chuyến bay'
+}
+
+export function pinnedFlightRoute(mission: FlightMission) {
+  const route = mission.route
+  return route?.routeId === mission.routeId && route.geometryVersion &&
+    Array.isArray(route.sections) && route.sections.length > 0 &&
+    Array.isArray(route.centerline) && route.centerline.length > 1 ? route : undefined
 }
 
 export function flightDroneLabel(mission: FlightMissionTiming) {
@@ -168,15 +194,17 @@ export function groupFlightLegs(legs: FlightLeg[]) {
 
 export function currentCandidateClip(row: AiCandidateOperationsItemDto, mission: FlightMission) {
   const trace = row.trace
+  const route = pinnedFlightRoute(mission)
   if (row.missionId !== mission.missionId || row.sourceStatus !== 'READY' || trace?.sourceStatus !== 'READY'
     || !flightId(trace.frameFileId) || !trace.frameFileVersion || !flightId(trace.sourceVideoFileId)
-    || !trace.sourceVideoFileVersion || !trace.missionGeometryVersion
+    || !trace.sourceVideoFileVersion || !route || trace.missionGeometryVersion !== route.geometryVersion
     || !Number.isInteger(trace.clipGeneration) || trace.clipGeneration! < 1
     || typeof trace.timestampMs !== 'number' || !Number.isFinite(trace.timestampMs) || trace.timestampMs < 0
     || !flightId(trace.routeVersionId) || !trace.geometryVersion
+    || !route.sections.some(section => section.roadSectionVersionId === trace.routeVersionId)
     || !mission.legs.some(leg => leg.legId === trace.legId)) return undefined
   return mission.clips.find(clip => clip.clipId === trace.clipId && clip.legId === trace.legId
-    && clip.videoFileId === trace.sourceVideoFileId)
+    && clip.videoFileId === trace.sourceVideoFileId && clip.state === 'PASSED' && clip.gpsState === 'PASSED')
 }
 
 export function matchesCandidateSource(row: AiCandidateOperationsItemDto, source: AiCandidateItemDto | null | undefined, mission: FlightMission) {
@@ -303,7 +331,8 @@ export async function offerFlight(projectId: string, offer: FlightOffer, key: st
   const { data } = await postFlight<{ missionId: string; routeId: string }>(flightProjectPath(projectId) + '/drone-missions', offer, key)
   if (!flightId(data?.missionId) || data.routeId !== offer.routeId) throw new Error('Phản hồi giao bay không khớp tuyến.')
   const readback = await readFlightMission(projectId, data.missionId)
-  if (readback.mission.routeId !== offer.routeId || readback.mission.operatorId !== offer.operatorId ||
+  if (pinnedFlightRoute(readback.mission)?.geometryVersion !== offer.geometryVersion ||
+    readback.mission.routeId !== offer.routeId || readback.mission.operatorId !== offer.operatorId ||
     parseFlightTime(readback.mission.dueAt) !== dueAt ||
     !offer.legs.every(leg => readback.mission.legs.some(saved =>
       saved.legId === leg.legId && saved.fromM === leg.fromM && saved.toM === leg.toM && saved.stripId === leg.stripId))) {
@@ -343,9 +372,14 @@ export async function decideFlightCandidate(projectId: string, row: AiCandidateO
   return data
 }
 
+export function isFlightSourceNotReady(error: unknown) {
+  const response = (error as { response?: { status?: number } } | null)?.response
+  return response?.status === 409 && flightErrorCode(error) === 'source_not_ready'
+}
+
 export function flightError(error: unknown) {
   const details = (error as { response?: { status?: number; data?: { code?: string; detail?: string } } } | null)?.response
-  if (details?.status === 409 && details.data?.code === 'source_not_ready') {
+  if (isFlightSourceNotReady(error)) {
     return 'Dữ liệu nguồn chưa sẵn sàng. Vui lòng thử lại sau. (409 · source_not_ready)'
   }
   return [details?.status, details?.data?.code, details?.data?.detail].filter(Boolean).join(' · ')

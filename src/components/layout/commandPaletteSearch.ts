@@ -12,13 +12,14 @@ export const searchTypes = {
   defect: { label: 'Khiếm khuyết', maxLength: 255 },
   package: { label: 'Gói sửa chữa', maxLength: 255 },
   mission: { label: 'Chuyến bay', maxLength: 80 },
-  case: { label: 'Case / Report', maxLength: 80 },
+  result: { label: 'Kết quả', maxLength: 255 },
+  case: { label: 'Hồ sơ / Phản ánh', maxLength: 80 },
 } as const
 
 export type SearchType = keyof typeof searchTypes
 
 export function allowedSearchTypes(role: string | undefined): readonly SearchType[] {
-  if (role === 'PROJECT_MANAGER') return ['task', 'defect', 'package', 'mission', 'case']
+  if (role === 'PROJECT_MANAGER') return ['task', 'defect', 'package', 'mission', 'result', 'case']
   if (role === 'SUPERVISOR') return ['task', 'defect', 'package', 'case']
   return []
 }
@@ -40,6 +41,8 @@ export function normalizeCommand(value: string) {
 
 type RecordResult = {
   id: string
+  code?: string | null
+  caseCode?: string | null
   caseId?: string
   detail?: string | null
   path?: string
@@ -62,7 +65,7 @@ const withParams = (path: string, params: Record<string, string>) =>
 
 export function uniqueExactResult(rows: RecordResult[], search: string, nextCursor?: string | null) {
   const key = search.trim().toLowerCase()
-  const matches = rows.filter(row => sameId(row.id, key) || (row.caseId && (
+  const matches = rows.filter(row => (row.code && sameId(row.code, key)) || (row.caseCode && sameId(row.caseCode, key)) || sameId(row.id, key) || (row.caseId && (
     sameId(row.caseId, key) || /^[a-f\d]{32}$/.test(key) &&
       [row.caseId, row.id].some(id => id.replace(/-/g, '').toLowerCase() === key)
   )))
@@ -87,6 +90,7 @@ export async function searchPaletteRecords(
       const page = await read('SearchOperationsTasks', projectInput, signal)
       return formatPage(page, row => {
         const result = projectRecord(row.taskId, row.projectId, projectId, row.crewName)
+        result.code = row.taskCode
         return { ...result, path: pm ? withParams('/pm/field-tasks', { projectId, crewTaskId: result.id }) : undefined }
       })
     }
@@ -94,6 +98,7 @@ export async function searchPaletteRecords(
       const page = await read('SearchOperationsDefects', projectInput, signal)
       return formatPage(page, row => {
         const result = projectRecord(row.defectId, row.projectId, projectId, row.typeName ?? row.typeCode)
+        result.code = row.defectCode
         return { ...result, path: pm ? withParams('/pm/defects/' + result.id + '/verify', { projectId }) : undefined }
       })
     }
@@ -101,6 +106,7 @@ export async function searchPaletteRecords(
       const page = await read('SearchOperationsPackages', projectInput, signal)
       return formatPage(page, row => {
         const result = projectRecord(row.packageId, row.projectId, projectId)
+        result.code = row.packageCode
         if (pm) return { ...result, path: withParams('/pm/proposals', { projectId, repairPackageId: result.id }) }
         if ((row.kind !== 'NORMAL' && row.kind !== 'FAST_TRACK_ONLY') || !row.state || !packageStates.has(row.state)) {
           return result
@@ -113,7 +119,17 @@ export async function searchPaletteRecords(
       const page = await read('searchProjectDroneMissions', projectInput, signal)
       return formatPage(page, row => {
         const result = projectRecord(row.missionId, row.projectId, projectId, row.operatorName)
+        result.code = row.missionCode
         return { ...result, path: withParams('/pm/drone-mission/' + result.id, { mode: 'b6', projectId }) }
+      })
+    }
+    case 'result': {
+      const page = await read('SearchOperationsResults', projectInput, signal)
+      return formatPage(page, row => {
+        const result = projectRecord(row.resultId, row.projectId, projectId, row.crewName)
+        return { ...result, code: row.resultCode, path: isId(row.taskId) ? withParams('/pm/fast-track', {
+          projectId, view: 'results', resultTaskId: row.taskId, resultId: result.id,
+        }) : undefined }
       })
     }
     case 'case': {
@@ -122,7 +138,7 @@ export async function searchPaletteRecords(
         return formatPage(page, row => {
           const result = caseRecord(row.caseId, row.reportId, row.status)
           projectRecord(row.pointId, row.projectId, projectId)
-          return { ...result, path: !row.isHistorical && row.caseId && row.pointId
+          return { ...result, code: row.reportCode, caseCode: row.caseCode, path: !row.isHistorical && row.caseId && row.pointId
             ? withParams('/pm/ai-inbox', { projectId, caseId: row.caseId, reportId: result.id, pointId: row.pointId, record: 'operations' })
             : undefined }
         })
@@ -131,7 +147,7 @@ export async function searchPaletteRecords(
       const page = await read('searchRoutingInbox', { search, limit: pageSize }, signal)
       return formatPage(page, row => {
         const result = caseRecord(row.caseId, row.reportId)
-        return { ...result, path: row.state === 'AWAITING_ROUTING' && row.caseId
+        return { ...result, code: row.reportCode, caseCode: row.caseCode, path: row.state === 'AWAITING_ROUTING' && row.caseId
           ? withParams('/sup/cases', { caseId: row.caseId, reportId: result.id, record: 'operations' })
           : undefined }
       })

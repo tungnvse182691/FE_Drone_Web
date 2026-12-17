@@ -5,7 +5,7 @@ import { pm12InfiniteQueryOptions, pm12QueryOptions, selectPm12Session } from '.
 import { useAuthStore } from '../../../store/authStore'
 import { readOfficeProjectIds } from '../../../components/layout/officeProjectScope'
 import { RoleCode } from '../../../types/enums'
-import { calendarDay, calendarPeriod, nextOperationsCursor, uniqueRows, type CalendarMode, type OfficeRole } from './operationsDashboardModel'
+import { calendarDay, calendarPeriod, nextOperationsCursor, scheduleRows, uniqueRows, type CalendarMode, type OfficeRole } from './operationsDashboardModel'
 
 type ScheduleOperation = 'ListProjectOperationsSchedule' | 'ListPortfolioOperationsSchedule'
 type PriorityOperation = 'ListProjectOperationsPriorities' | 'ListPortfolioOperationsPriorities'
@@ -75,10 +75,10 @@ export function useOperationsDashboardState(role: OfficeRole, showCalendar = tru
 
   const scopeDenied = readDenied(summary.error) || (projectId && ((showCalendar && readDenied(schedule.error)) || readDenied(priorities.error)))
   return {
-    session, projectId, day, today, days, mode, priorityFilter, updateFilters,
+    session, projectId, projectIds, day, today, days, mode, priorityFilter, updateFilters,
     summary, schedule, priorities, retryPage,
     scopeDenied: !!scopeDenied,
-    scheduleItems: scopeDenied || readDenied(schedule.error) ? [] : uniqueRows(schedule.data?.pages),
+    scheduleItems: scopeDenied || readDenied(schedule.error) ? [] : scheduleRows(role, schedule.data?.pages, projectIds),
     priorityItems: scopeDenied || readDenied(priorities.error) ? [] : uniqueRows(priorities.data?.pages),
   }
 }

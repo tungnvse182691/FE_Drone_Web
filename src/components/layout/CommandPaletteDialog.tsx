@@ -77,7 +77,7 @@ function PaletteBody({ session, projectId, close }: {
   const listId = useId()
   const [query, setQuery] = useState('')
   const [type, setType] = useState<SearchType | 'local'>('local')
-  const [active, setActive] = useState(0)
+  const [active, setActive] = useState<number | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [response, setResponse] = useState<{ key: string; data?: SearchResult; error?: string }>()
   const [openingRecord, setOpeningRecord] = useState(false)
@@ -119,7 +119,8 @@ function PaletteBody({ session, projectId, close }: {
   const records = current?.data?.rows ?? []
   const unique = uniqueExactResult(records, search, current?.data?.nextCursor)
   const rows = unique?.path ? [unique, ...records.filter(row => row !== unique)] : records
-  const activeIndex = Math.min(active, (remote ? rows.length : localCommands.length) - 1)
+  const activeIndex = Math.min(active ?? (remote && (rows.length > 1 || current?.data?.nextCursor) ? -1 : 0),
+    (remote ? rows.length : localCommands.length) - 1)
   const activeId = activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined
 
   useEffect(() => {
@@ -132,7 +133,7 @@ function PaletteBody({ session, projectId, close }: {
     setOpeningRecord(false)
     setOpenError('')
     setResponse(undefined)
-    setActive(0)
+    setActive(null)
   }
 
   function changeQuery(value: string) {
@@ -157,7 +158,7 @@ function PaletteBody({ session, projectId, close }: {
 
   async function openRecord(index: number) {
     const selected = rows[index]
-    if (selected !== unique || !selected?.path || !session || type === 'local' || opening.current) return
+    if (!selected?.path || !session || type === 'local' || opening.current) return
     const controller = new AbortController()
     opening.current = controller
     setOpeningRecord(true)
@@ -166,7 +167,7 @@ function PaletteBody({ session, projectId, close }: {
       // Re-read under the current session before entering a detail route.
       const latest = await searchPaletteRecords(readPm12, session, projectId, type, search, controller.signal)
       if (controller.signal.aborted) return
-      const target = uniqueExactResult(latest.rows, search, latest.nextCursor)
+      const target = latest.rows.find(row => row.id === selected.id && row.path === selected.path)
       if (target?.path === selected.path) go(selected.path)
       else {
         setResponse({ key: searchKey, data: latest })
@@ -186,8 +187,9 @@ function PaletteBody({ session, projectId, close }: {
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing || activeIndex < 0) return
+    if (event.nativeEvent.isComposing) return
     const length = remote ? rows.length : localCommands.length
+    if (!length) return
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault()
@@ -195,11 +197,13 @@ function PaletteBody({ session, projectId, close }: {
         break
       case 'ArrowUp':
         event.preventDefault()
-        setActive((activeIndex + length - 1) % length)
+        setActive(activeIndex <= 0 ? length - 1 : activeIndex - 1)
         break
       case 'Enter':
         event.preventDefault()
-        if (remote) void openRecord(activeIndex)
+        if (remote) {
+          if (activeIndex >= 0) void openRecord(activeIndex)
+        }
         else openCommand(localCommands[activeIndex])
         break
     }
@@ -215,7 +219,7 @@ function PaletteBody({ session, projectId, close }: {
   else if (!current) message = 'Đang tìm trên máy chủ…'
   else if (!rows.length) message = 'Không tìm thấy kết quả trong phạm vi đã chọn.'
   else if (current.data?.nextCursor) message = 'Còn kết quả. Nhập mã đầy đủ để thu hẹp tìm kiếm.'
-  else if (!unique) message = 'Cần một kết quả khớp chính xác với mã đã nhập để mở.'
+  else if (!unique) message = 'Chọn một kết quả để mở.'
   else if (!unique.path) message = 'Chưa có màn chi tiết phù hợp với hồ sơ này.'
   else message = 'Tìm thấy hồ sơ khớp mã.'
 
@@ -265,15 +269,15 @@ function PaletteBody({ session, projectId, close }: {
           )
         })}
         {rows.map((row, index) => {
-          const enabled = row === unique && !!row.path && !openingRecord
+          const enabled = !!row.path && !openingRecord
           return (
             <button key={`${row.caseId ?? ''}:${row.id}:${index}`} id={`${listId}-${index}`} type="button"
               role="option" tabIndex={-1} aria-disabled={!enabled} aria-selected={index === activeIndex}
               className={styles.result} onClick={() => { if (enabled) void openRecord(index) }}>
               <Search size={16} aria-hidden />
               <span className={styles.copy}>
-                <span>{row.caseId ? 'Report' : type === 'local' ? '' : searchTypes[type].label} <code>{row.id}</code></span>
-                {row.caseId && <small>Case <code>{row.caseId}</code></small>}
+                <span>{row.caseId ? 'Phản ánh' : type === 'local' ? '' : searchTypes[type].label} <code>{row.code}</code></span>
+                {row.caseId && <small>Hồ sơ <code>{row.caseCode}</code></small>}
                 {!row.caseId && row.detail && <small>{row.detail}</small>}
               </span>
               {enabled && <ArrowUpRight size={16} aria-hidden />}

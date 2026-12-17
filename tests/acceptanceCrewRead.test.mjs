@@ -166,6 +166,8 @@ test('each acceptance detail reload reads one complete item collection for the s
   const auth = { authEpoch: 1, user: { id: 'sup', role: 'SUPERVISOR' } }
   const cursors = []
   let version = 'first'
+  const progressRefreshes = []
+  const histories = []
   const dependencies = {
     '../client': { apiClient: { async get(url, config) {
       if (url === '/projects') return { data: { items: [{ projectId, name: 'Dự án' }] } }
@@ -177,7 +179,7 @@ test('each acceptance detail reload reads one complete item collection for the s
         const item = { id: cursor ? 'second' : 'first', projectId, obligationId: 'o-' + cursor, state: 'Confirmed', mode: 'Normal', version }
         return { data: { items: [item], nextCursor: cursor ? null : 'next' } }
       }
-      if (url.endsWith('/history')) return { data: { attempts: [] } }
+      if (url.endsWith('/history')) return { data: { attempts: [], ...(histories.shift() ?? {}) } }
       assert.fail(url)
     } } },
     '../queryClient': { webQueryClient: { fetchQuery: async () => [] } },
@@ -188,6 +190,7 @@ test('each acceptance detail reload reads one complete item collection for the s
     './triageGeometryService': { triageGeometryService: { routes: async () => [] } },
     '../../pages/(sup)/evidence-closeout/acceptanceLabels': await load('pages/(sup)/evidence-closeout/acceptanceLabels'),
   }
+  dependencies['./caseReportQueries'] = { refreshCaseReportProgress: async (...args) => { progressRefreshes.push(args) } }
   dependencies['./workflowCollection'] = await load('api/services/workflowCollection', dependencies)
   dependencies['./repairWorkflowService'] = await load('api/services/repairWorkflowService', dependencies)
   const { acceptanceService } = await load('api/services/acceptanceService', dependencies)
@@ -204,4 +207,30 @@ test('each acceptance detail reload reads one complete item collection for the s
   const refreshed = await readDetail()
   assert.deepEqual(cursors, [null, 'next', null, 'next'])
   assert.deepEqual(refreshed.items.map(item => item.item_version), ['refreshed', 'refreshed'])
+
+  const storageKey = 'rg_closeout_sup_' + projectId + '_' + packageId + '_first'
+  const stored = new Map([[storageKey, JSON.stringify({
+    key: 'initial-idempotency-key', etag: '"version"', role: 'SUPERVISOR',
+    path: path + '/items/first/final-confirmation', body: { reason: 'Confirmed' },
+    receipt: { id: 'first', effectiveDecisionId: 'decision' },
+  })]])
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    getItem: key => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value),
+    removeItem: key => stored.delete(key),
+  } })
+  try {
+    histories.push({ item: { id: 'first' }, decisions: [] })
+    await assert.rejects(acceptanceService.resumeCloseout('first'), /biên nhận/)
+    assert.deepEqual(progressRefreshes, [])
+    assert.equal(stored.has(storageKey), true)
+    histories.push({ item: { id: 'first' }, decisions: [{ id: 'decision' }] })
+    await acceptanceService.resumeCloseout('first')
+    assert.deepEqual(progressRefreshes, [[dependencies['../queryClient'].webQueryClient, auth.authEpoch]])
+    assert.equal(stored.has(storageKey), false)
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'sessionStorage', descriptor)
+    else delete globalThis.sessionStorage
+  }
 })

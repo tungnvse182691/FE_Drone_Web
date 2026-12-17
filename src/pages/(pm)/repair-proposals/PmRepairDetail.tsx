@@ -22,8 +22,8 @@ const withdrawable = (plan: PmRepairPlan) => ['SUBMITTED', 'RETURNED', 'APPROVED
 const dispatchable = (plan: PmRepairPlan) => plan.state === 'APPROVED' && plan.kind === 'NORMAL' &&
   !!plan.items.length && plan.items.every(item => item.feasible)
 
-export function PmRepairDetail({ session, project, id, onBack, onChange, taskId, revision }: RepairScope & {
-  id: string; onBack: () => void; onChange: () => void; taskId?: string | null; revision?: number
+export function PmRepairDetail({ session, project, id, onBack, onChange, taskId, revision, packageCode }: RepairScope & {
+  id: string; onBack: () => void; onChange: () => void; taskId?: string | null; revision?: number; packageCode?: string | null
 }) {
   const scope = { session, project }
   const [params] = useSearchParams()
@@ -59,7 +59,7 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
   return <div className="repair-stack">
     <Heading title={showExecution ? 'Thi công và nghiệm thu' : 'Chi tiết gói sửa chữa'}
       actions={<Button variant="secondary" onClick={onBack}>Về danh sách</Button>}>
-      <p className={mono}>{id}</p><p className={muted}>Tuyến <span className={mono}>{plan.routeId}</span>{revision ? ' · Bản ' + revision : ''}</p>
+      {packageCode && <p className={mono}>{packageCode}</p>}<p className={muted}>Tuyến <span className={mono}>{plan.routeId}</span>{revision ? ' · Bản ' + revision : ''}</p>
     </Heading>
     {hasExecution && <div className="flex flex-wrap gap-2" aria-label="Nội dung gói">
       <Button variant={showExecution ? 'secondary' : 'primary'} aria-pressed={!showExecution} onClick={() => setView('plan')}>Kế hoạch</Button>

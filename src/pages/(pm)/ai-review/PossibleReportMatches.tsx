@@ -39,7 +39,7 @@ function ReportComparisonCard({ title, report, evidenceId, submittedAt }: {
   const gps = evidenceGps(evidence)
   const sentAt = submittedAt ?? report.receivedAt
   return <section className="min-w-0 space-y-1 rounded-lg border border-slate-200 p-2 [overflow-wrap:anywhere]">
-    <h4 className="font-semibold">{title} · RPT-{report.reportId.slice(0, 8).toUpperCase()}</h4>
+    <h4 className="font-semibold">{title}{report.reportCode?.trim() && ` · ${report.reportCode}`}</h4>
     <ComparisonPhoto key={evidenceId} title={`Ảnh ${title.toLowerCase()}`} {...photo} />
     {report.reporterDisplayName && <p>Người gửi: {report.reporterDisplayName}</p>}
     {sentAt && Number.isFinite(Date.parse(sentAt)) && <p>Thời gian gửi: {new Date(sentAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}
@@ -129,7 +129,7 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
       <p>Chưa có phản ánh phù hợp.</p>
     )}
     {!!rows.length && <ul className="space-y-1">
-      {rows.map(row => <li key={row.reportId} className="rounded border border-slate-200 px-2 py-1.5">
+      {rows.map((row, index) => <li key={row.reportId} className="rounded border border-slate-200 px-2 py-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="flex items-center gap-2 font-medium">
             <input type="checkbox" className="accent-brand-gold" disabled={disabled}
@@ -139,7 +139,8 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
                 if (!alreadyChecked && !activeReportId) setActiveReportId(row.reportId)
                 onToggle(row)
               }} />
-            RPT-{row.reportId.slice(0, 8).toUpperCase()}
+            {target?.reportId === row.reportId && target.reportCode?.trim()
+              ? `Phản ánh ${target.reportCode}` : `Phản ánh ${index + 1}`}
           </label>
           <button
             type="button"

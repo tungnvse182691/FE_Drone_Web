@@ -5,7 +5,7 @@ import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/pages/(pm)/dashboard/operationsDashboardModel.ts', import.meta.url), 'utf8')
 const { code } = await transform(source, { loader: 'ts', format: 'esm' })
-const { calendarDay, itemDay, calendarPeriod, shiftPeriod, matchesPriority, nextOperationsCursor, uniqueRows, workDestination } =
+const { calendarDay, itemDay, calendarPeriod, shiftPeriod, matchesPriority, nextOperationsCursor, uniqueRows, workDestination, scheduleRows, scheduleCode, routeWarranties } =
   await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 test('the selected date and schedule interval use Vietnam local midnight', () => {
@@ -40,6 +40,40 @@ test('paged rows preserve server order and distinguish source and project', () =
   assert.equal(nextOperationsCursor({ nextCursor: 'next' }, [], 'old', [undefined, 'old']), 'next')
   assert.equal(nextOperationsCursor({ nextCursor: 'old' }, [], 'old', [undefined, 'old']), undefined)
   assert.equal(nextOperationsCursor({ nextCursor: null }, [], 'old', [undefined, 'old']), undefined)
+})
+
+test('PM13 schedules gate flight rows by role, project and state and use source-specific codes', () => {
+  const task = { id: 'task-row', projectId: 'p1', sourceKind: 'CREW_TASK', taskCode: 'K7M3P', missionCode: 'AAAAA' }
+  const mission = {
+    id: 'mission-row', projectId: 'p1', sourceKind: 'DRONE_MISSION', state: 'ACCEPTED',
+    missionId: 'mission', targetId: 'mission', missionCode: 'AB8NP', taskCode: 'BBBBB',
+  }
+  const pages = [{ items: [task, mission,
+    { ...mission, id: 'old', state: 'CANCELLED' },
+    { ...mission, id: 'other', projectId: 'p2' },
+  ] }]
+  assert.deepEqual(scheduleRows('pm', pages, ['p1']), [task, mission])
+  assert.deepEqual(scheduleRows('sup', pages, []), [task])
+  assert.equal(scheduleCode(task), 'K7M3P')
+  assert.equal(scheduleCode(mission), 'AB8NP')
+  assert.equal(scheduleCode({ ...mission, missionCode: 'missing-code' }), undefined)
+  assert.equal(scheduleCode({ ...task, taskCode: null }), undefined)
+  assert.equal(workDestination('pm', mission), '/pm/drone-mission/mission?projectId=p1&mode=b6')
+  assert.equal(workDestination('sup', mission), undefined)
+})
+
+test('route warranties retain project and section dates and disregard unrelated sections', () => {
+  const warranties = [
+    { warrantyId: '1', scope: 'PROJECT', warrantyEndDate: '2027-03-12', status: 'ACTIVE' },
+    { warrantyId: '2', scope: 'ROAD_SECTION', roadSectionId: 's1', warrantyEndDate: '2028-03-12', status: 'ACTIVE' },
+    { warrantyId: '3', scope: 'ROAD_SECTION', roadSectionId: 's2', warrantyEndDate: '2026-01-01', status: 'EXPIRED' },
+  ]
+  assert.deepEqual(routeWarranties({ warranties }), warranties.map(warranty => ({ warranty, section: undefined })))
+  assert.deepEqual(routeWarranties({ warranties }, ['other', 'S2']), [
+    { warranty: warranties[0], section: undefined },
+    { warranty: warranties[2], section: 2 },
+  ])
+  assert.deepEqual(routeWarranties({ warranties }, []), [{ warranty: warranties[0], section: undefined }])
 })
 
 test('work targets use role-specific routes and fall back when detail IDs are absent', () => {

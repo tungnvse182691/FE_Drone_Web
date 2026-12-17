@@ -1,7 +1,7 @@
-﻿import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { EmptyState, ErrorState } from '../../../components/ui/StateBlocks'
-import { itemDay, kindNames, officeTimeZone, shiftDay, shiftPeriod, sourceNames, type OfficeRole } from './operationsDashboardModel'
+import { itemDay, kindNames, officeTimeZone, scheduleCode, shiftDay, shiftPeriod, sourceNames, type OfficeRole } from './operationsDashboardModel'
 import { operationError, readDenied, type useOperationsDashboardState } from './useOperationsDashboardState'
 import { WorkRows } from './OperationsWorkRows'
 import './operationsCalendar.css'
@@ -87,7 +87,7 @@ export function OperationsCalendar({ state, role, projectNames, onClock }: {
             <button type="button" className="rg-btn" aria-pressed={!source} onClick={() => setSource('')}>
               Tất cả <strong>{loadedCount}</strong>
             </button>
-            {Object.entries(sourceNames).map(([value, label]) => <button key={value} type="button" className="rg-btn"
+            {Object.entries(sourceNames).filter(([value]) => role === 'pm' || value !== 'DRONE_MISSION').map(([value, label]) => <button key={value} type="button" className="rg-btn"
               aria-pressed={source === value} onClick={() => setSource(value)}>
               {label} <strong>{sourceCounts.get(value) ?? 0}</strong>
             </button>)}
@@ -121,7 +121,7 @@ export function OperationsCalendar({ state, role, projectNames, onClock }: {
               </span>
               {itemCount > 0 && <span className="operations-calendar-events" aria-hidden="true">
                 {items.slice(0, shown).map(item => <span key={JSON.stringify([item.projectId, item.sourceKind, item.id])}>
-                  {dueTime.format(new Date(item.dueAt!))} {eventName(item.kind, item.sourceKind)}
+                  {dueTime.format(new Date(item.dueAt!))} {scheduleCode(item) ?? eventName(item.kind, item.sourceKind)}
                 </span>)}
                 {itemCount > shown && <small>+{itemCount - shown} việc</small>}
               </span>}

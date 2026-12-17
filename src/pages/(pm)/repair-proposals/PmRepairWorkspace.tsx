@@ -24,7 +24,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
   const requested = params.get('projectId')
   const project = repairId(requested) ? requested.toLowerCase() : ''
   const record = params.get('repairPackageId')
-  const rawState = params.get('status') ?? ''
+  const rawState = params.get('state') ?? params.get('status') ?? ''
   const state = packageStates.includes(rawState) ? rawState : ''
   const rawKind = params.get('kind') ?? ''
   const kind = Object.prototype.hasOwnProperty.call(kindLabels, rawKind) ? rawKind : ''
@@ -46,7 +46,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
   })
   const malformed = records.length !== (list.data?.items?.length ?? 0) &&
     list.data?.items?.some(row => row.projectId !== project || !repairId(row.packageId))
-  const selected = records.find(row => row.packageId === record)
+  const selected = list.error ? undefined : records.find(row => row.packageId === record)
   const counts = new Map<string, number>()
   for (const row of records) {
     if (row.state) counts.set(row.state, (counts.get(row.state) ?? 0) + 1)
@@ -81,6 +81,8 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['pm12', ...session, 'SearchOperationsPackages'] })
     void client.invalidateQueries({ queryKey: ['pm12', ...session, 'SearchOperationsResults'] })
+    void client.invalidateQueries({ queryKey: ['pm12', ...session, 'GetPortfolioOperationsSummary'] })
+    void client.invalidateQueries({ queryKey: ['pm13-dashboard-counter', ...session, project] })
   }
   const close = () => {
     if (navigation.state?.repairListEntry) navigate(-1)
@@ -93,7 +95,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
       ? <PmRepairEditor key={project} session={session} project={project} onCancel={close}
         onSuccess={id => { refresh(); change({ repairPackageId: id }, true) }} />
       : repairId(record) ? <PmRepairDetail key={project + record} session={session} project={project} id={record}
-        taskId={selected?.taskId} revision={selected?.revision} onBack={close} onChange={refresh} />
+        packageCode={selected?.packageCode} taskId={selected?.taskId} revision={selected?.revision} onBack={close} onChange={refresh} />
         : <><Button variant="secondary" onClick={close}>Về danh sách</Button>
           <Failure error={new Error('Mã gói sửa chữa không hợp lệ.')} /></>
       : <>
@@ -105,9 +107,9 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
             {project && <div className="repair-section-head">
               <h2>{list.data && !list.error && !malformed ? records.length + ' gói trên trang' : 'Gói sửa chữa'}</h2>
               <div className="grid w-full gap-3 sm:grid-cols-3">
-              <label className="block">Tìm gói, hồ sơ hoặc lỗi<input className={control} type="search" maxLength={255} value={search}
+              <label className="block">Tìm mã gói, hồ sơ hoặc lỗi<input className={control} type="search" maxLength={255} value={search}
                 onChange={event => { setCursor(createPmCursor('')); change({ search: event.target.value }, true) }} /></label>
-              <label className="block">Trạng thái<select className={control} value={state} onChange={event => { setCursor(createPmCursor('')); change({ status: event.target.value }) }}>
+              <label className="block">Trạng thái<select className={control} value={state} onChange={event => { setCursor(createPmCursor('')); change({ state: event.target.value, status: '' }) }}>
                 <option value="">Tất cả trạng thái</option>
                 {packageStates.map(value => <option key={value} value={value}>{states[value]}</option>)}
               </select></label>
@@ -118,7 +120,11 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
               </div>
             </div>}
             {!project ? <div className="repair-pad"><SelectProjectState description="Chọn một dự án trên thanh đầu trang để xem hoặc lập gói sửa chữa." /></div>
-              : list.error ? <div className="repair-pad"><Failure error={list.error} retry={() => void list.refetch()} /></div>
+              : list.error ? <div className="repair-pad"><Failure error={list.error} retry={() => {
+                const status = (list.error as { response?: { status?: number } }).response?.status
+                if (status === 400 && cursor.cursor) setCursor(createPmCursor(criteria))
+                else void list.refetch()
+              }} /></div>
               : malformed ? <div className="repair-pad"><Failure error={new Error('Danh sách chứa gói thiếu mã hoặc sai phạm vi dự án.')} retry={() => void list.refetch()} /></div>
               : list.isLoading ? <p className="repair-pad" role="status">Đang tải gói sửa chữa…</p>
               : <>
@@ -131,7 +137,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
                     <tbody>{records.map((row, index) => <tr key={row.packageId}>
                       <td className="repair-stt">{String(cursor.offset + index + 1).padStart(2, '0')}</td>
                       <th scope="row">
-                        <button type="button" className="repair-id text-left" onClick={() => open(row)}>{row.packageId}</button>
+                        <button type="button" className="repair-id text-left" onClick={() => open(row)}>{row.packageCode || 'Gói sửa chữa'}</button>
                         {row.kind && <p className={muted}>{kindLabels[row.kind] ?? row.kind}</p>}
                         {row.routeId && <p className={mono + ' text-[var(--text-secondary)]'}>{row.routeId}</p>}
                       </th>
@@ -140,11 +146,11 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
                         {row.round != null && <p className={muted}>Vòng {row.round}</p>}</td>
                       <td className="repair-status"><Status value={row.state} /></td>
                       <td className="repair-meta"><span className="min-[841px]:sr-only">Ngày trình · </span>{dateLabel(row.submittedAt)}</td>
-                      <td className="repair-open"><button type="button" className="repair-button" aria-label={'Mở gói ' + row.packageId}
+                      <td className="repair-open"><button type="button" className="repair-button" aria-label={row.packageCode ? 'Mở gói ' + row.packageCode : 'Mở gói sửa chữa'}
                         onClick={() => open(row)}>Mở</button></td>
                     </tr>)}</tbody>
                   </table> : <div className="repair-pad">{search.trim() || state || kind
-                  ? <NoSearchResultsState onReset={() => { setCursor(createPmCursor('')); change({ search: '', status: '', kind: '' }, true) }} />
+                  ? <NoSearchResultsState onReset={() => { setCursor(createPmCursor('')); change({ search: '', state: '', status: '', kind: '' }, true) }} />
                   : <p>Dự án chưa có gói sửa chữa.</p>}</div>}
                 <div className="repair-pad"><PmCursorPagination state={cursor} nextCursor={list.data?.nextCursor} rowCount={records.length} pending={list.isFetching}
                   onChange={(_, target) => setCursor(target)} /></div>
@@ -161,7 +167,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
               <section className={panel}><h2 className="font-semibold">Cần theo dõi</h2>
                 {records.filter(row => row.waitingFor === 'PROJECT_MANAGER').map(row => <Button key={row.packageId} variant="secondary"
                   className="h-auto w-full justify-start whitespace-normal text-left" onClick={() => open(row)}>
-                  <span><span className={mono}>{row.packageId}</span><br />{waiting[row.waitingFor!]}</span>
+                  <span><span className={mono}>{row.packageCode || 'Gói sửa chữa'}</span><br />{waiting[row.waitingFor!]}</span>
                 </Button>)}
                 {!records.some(row => row.waitingFor === 'PROJECT_MANAGER') && <p className={muted}>Trang này không có gói chờ Quản lý dự án.</p>}
               </section>

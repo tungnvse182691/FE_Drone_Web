@@ -1,9 +1,10 @@
-﻿import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarDays, ChevronRight, CircleAlert, Clock3, Layers, ListTodo, MapPin, Package, Plus, Users, Video, Waypoints } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { projectNavigationPath } from '../../components/layout/officeProjectScope'
 import { EmptyState, ErrorState } from '../../components/ui/StateBlocks'
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '../../components/arc/dialog/dialog'
+import { OperationsCounters } from './dashboard/OperationsCounters'
 import { WorkRows } from './dashboard/OperationsWorkRows'
 import { matchesPriority, officePath, officeTimeZone, sourceNames } from './dashboard/operationsDashboardModel'
 import { operationError, useOperationsDashboardState } from './dashboard/useOperationsDashboardState'
@@ -13,6 +14,7 @@ import './dashboard/pmDashboard.css'
 const Calendar = lazy(() => import('./dashboard/OperationsCalendar').then(module => ({ default: module.OperationsCalendar })))
 const DeadlineTools = lazy(() => import('./dashboard/DashboardDeadlineTools').then(module => ({ default: module.DashboardDeadlineTools })))
 const ProjectMap = lazy(() => import('./dashboard/PmDashboardMap'))
+const PortfolioMap = lazy(() => import('./dashboard/OperationsPortfolioMap'))
 const Progress = lazy(() => import('./dashboard/PmDashboardProgress'))
 
 const number = new Intl.NumberFormat('vi-VN')
@@ -54,9 +56,8 @@ export function PMDashboard() {
   const showClocks = !!projectId && !!session && params.has('clocks')
   const closeClocks = useRef<HTMLButtonElement>(null)
   const calendarRef = useRef<HTMLDivElement>(null)
-  const [portfolioMapId, setPortfolioMapId] = useState('')
   const [quickProjectId, setQuickProjectId] = useState('')
-  const mapProjectId = projectId ?? projects.find(project => project.projectId === portfolioMapId)?.projectId ?? projects[0]?.projectId
+  const hasMapSummary = projects.some(project => project.mapRoutes != null || project.warranties != null)
   const quickProject = projectId ?? projects.find(project => project.projectId === quickProjectId)?.projectId
   useEffect(() => {
     if (showClocks) closeClocks.current?.focus()
@@ -74,6 +75,8 @@ export function PMDashboard() {
     const next = new URLSearchParams(params)
     next.delete('projectId')
     next.delete('clocks')
+    next.delete('workQueue')
+    next.delete('queueProject')
     if (id) next.set('projectId', id)
     return officePath('pm', 'dashboard', next)
   }
@@ -206,7 +209,7 @@ export function PMDashboard() {
 
       {!session || scopeDenied ? <ErrorState message="Phiên hiện tại không có quyền đọc dữ liệu này."
         onRetry={session ? readOperations : undefined} /> : <>
-        {projectId && <section className="operations-panel" aria-label="Chỉ số dự án" aria-busy={summary.isPending}>
+        {projectId && !data?.totals?.pm && <section className="operations-panel" aria-label="Chỉ số dự án" aria-busy={summary.isPending}>
           <nav className="operations-metrics" aria-label="Chỉ số điều hành">
             {metrics.map(({ label, field, icon: Icon, section }) => <Link key={field}
               to={scopedLink(section)}>
@@ -221,6 +224,8 @@ export function PMDashboard() {
             message={operationError(summary.error)} onRetry={() => void summary.refetch()} />}
         </section>}
 
+        <OperationsCounters key={JSON.stringify([session, state.projectIds])} role="pm" data={data} session={session}
+          projectId={projectId} projects={projects} onRefresh={summary.refetch} />
         {showClocks && projectId && <section aria-label="Quản lý thời hạn">
           <button ref={closeClocks} type="button" className="rg-btn mb-2"
             onClick={() => updateFilters({ clocks: undefined })}>Đóng quản lý thời hạn</button>
@@ -232,29 +237,25 @@ export function PMDashboard() {
         <div className="operations-layout pm-dashboard-layout">
           {projectId ? priorityPanel : projectPanel}
           <div className="operations-stack">
-            <section className="operations-panel pm-dashboard-map" aria-labelledby="pm-map-title">
+            {hasMapSummary ? <Suspense fallback={<p className="operations-message" role="status">Đang mở bản đồ…</p>}>
+              <PortfolioMap key={JSON.stringify([session, state.projectIds])} role="pm" projects={projects} session={session}
+                onRefresh={() => void summary.refetch()} />
+            </Suspense> : <section className="operations-panel pm-dashboard-map" aria-labelledby="pm-map-title">
               <header className="operations-panel-head">
                 <h2 id="pm-map-title">Bản đồ dự án</h2>
-                {mapProjectId && <Link className="pm-dashboard-link" to={scopedLink('map', mapProjectId)}>
+                {projectId && <Link className="pm-dashboard-link" to={scopedLink('map', projectId)}>
                   Bản đồ tuyến <ArrowUpRight size={16} aria-hidden="true" />
                 </Link>}
               </header>
-              {!projectId && projects.length > 1 &&
-                <label className="pm-map-picker">Dự án trên bản đồ
-                  <select className="operations-filter" value={mapProjectId} onChange={event => setPortfolioMapId(event.target.value)}>
-                    {projects.map(project => <option key={project.projectId} value={project.projectId}>
-                      {project.name || project.projectCode || project.projectId}
-                    </option>)}
-                  </select>
-                </label>}
-              {mapProjectId ? <Suspense fallback={<p className="pm-map-placeholder" role="status">Đang mở bản đồ…</p>}>
-                <ProjectMap key={JSON.stringify([...session, mapProjectId])} projectId={mapProjectId} session={session} />
+              {projectId && activeProject ? <Suspense fallback={<p className="pm-map-placeholder" role="status">Đang mở bản đồ…</p>}>
+                <ProjectMap key={JSON.stringify([...session, projectId])} projectId={projectId} session={session} />
               </Suspense> : <p className="pm-map-placeholder" role="status">
                 {summary.isPending ? 'Đang tải phạm vi bản đồ…' : summary.isError ? 'Không đọc được phạm vi bản đồ.' : 'Chưa có dự án để hiển thị trên bản đồ.'}
               </p>}
-            </section>
-            {projectId && <Suspense fallback={<p className="operations-message" role="status">Đang mở tiến độ…</p>}>
-              <Progress projectId={projectId} session={session} />
+            </section>}
+            {data?.totals?.pm && <Suspense fallback={<p className="operations-message" role="status">Đang mở tiến độ…</p>}>
+              <Progress key={JSON.stringify([session, state.projectIds])} projectId={projectId} projectIds={state.projectIds}
+                session={session} progress={data.totals.pm} />
             </Suspense>}
           </div>
         </div>

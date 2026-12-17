@@ -96,7 +96,7 @@ function CrewAssignments({ member, projectId, session }: MemberScope) {
       }
       return {
         id: task.taskId,
-        label: taskKinds[task.kind ?? ''] ?? 'Nhiệm vụ hiện trường',
+        label: [taskKinds[task.kind ?? ''] ?? 'Nhiệm vụ hiện trường', task.taskCode].filter(Boolean).join(' · '),
         state: taskStates[task.state ?? ''] ?? 'Chưa cập nhật',
         note: task.dueAt ? `Hạn ${crewTime(task.dueAt)}` : undefined,
         path: session[2] === RoleCode.PROJECT_MANAGER ? crewTaskUrl(projectId, task.taskId) : undefined,
@@ -117,7 +117,7 @@ function OperatorAssignments({ member, projectId, session }: MemberScope) {
       }
       return {
         id: mission.missionId,
-        label: 'Chuyến bay',
+        label: ['Chuyến bay', mission.missionCode].filter(Boolean).join(' · '),
         state: flightStates[mission.state ?? ''] ?? 'Chưa cập nhật',
         note: mission.needsSupplement ? 'Cần bổ sung' : undefined,
         path: `/pm/drone-mission/${encodeURIComponent(mission.missionId)}?` + new URLSearchParams({ mode: 'b6', projectId }),

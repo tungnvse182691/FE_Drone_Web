@@ -16,7 +16,9 @@ export interface RoutingCandidate {
 
 interface RoutingAssessment {
   caseId: string
+  caseCode?: string | null
   reportId: string
+  reportCode?: string | null
   version: string
   evaluationVersion: string
   point: ReporterRoutingPoint
@@ -56,6 +58,7 @@ export function verificationRouteProblem(row: VerificationOperationsItem, route:
 type Outcome = 'CONFIRMED' | 'NO_DEFECT' | 'NEEDS_EVIDENCE'
 interface Verification {
   caseId: string
+  caseCode?: string | null
   projectId: string
   routeId: string | null
   version: string
@@ -65,11 +68,12 @@ interface Verification {
   suggestedOutcome: Outcome
   defectIds: string[]
   evidenceIds: string[]
-  reports: { reportId: string; ready: boolean; points: VerificationPoint[] }[]
+  reports: { reportId: string; reportCode?: string | null; ready: boolean; points: VerificationPoint[] }[]
 }
 
 interface CaseStatus {
   id: string
+  caseCode?: string | null
   projectId: string
   status: string
   version: string

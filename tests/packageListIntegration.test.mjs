@@ -28,7 +28,7 @@ const idPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 const button = ({ children }) => h('button', null, children)
 
 async function panel(role) {
-  let params, results, submissions, cursor, pagination, request, w24
+  let params, results, cursor, pagination, request
   let detail
   const session = role === 'SUPERVISOR' ? supervisor : manager
   const bindings = {
@@ -42,10 +42,7 @@ async function panel(role) {
     useQueryClient: () => ({}),
     useLocation: () => ({}),
     useNavigate: () => () => {},
-    submissionKey: (...scope) => ['submissions', ...scope],
-    supervisorPackageService: { list: (...args) => args },
     pm12QueryOptions: (actor, operation, input) => ({ actor, operation, input }),
-    useInfiniteQuery: options => { w24 = options; return { data: { pages: [{ items: submissions }] } } },
     useQuery: options => {
       request = options
       if (!options.actor) return {}
@@ -75,10 +72,9 @@ async function panel(role) {
     render(search, fixtures = {}) {
       params = new URLSearchParams(search)
       results = fixtures.results ?? []
-      submissions = fixtures.submissions ?? []
       pagination = detail = undefined
       const html = renderToStaticMarkup(h(Component, { session }))
-      return { html, request, w24, detail }
+      return { html, request, detail }
     },
     next() {
       const { state, nextCursor, rowCount, onChange } = pagination
@@ -87,33 +83,48 @@ async function panel(role) {
   }
 }
 
-test('Supervisor searches outside the W24 page and preserves both R4 detail destinations', async () => {
+test('Supervisor searches the scoped package endpoint and preserves both detail destinations', async () => {
   const view = await panel('SUPERVISOR')
   const noProject = view.render('projectId=ALL&q=some-id')
   assert.equal(noProject.request.actor, null)
-  assert.equal(noProject.w24.enabled, false)
   assert.match(noProject.html, /trên thanh đầu trang/u)
 
-  const w24 = view.render('projectId=' + project, { submissions: [{ packageId: normal, kind: 'NORMAL', state: 'SUBMITTED' }] })
-  assert.equal(w24.w24.enabled, true)
-  assert.deepEqual(w24.w24.queryFn({ pageParam: 'w24-next', signal: undefined }), [project, 'w24-next', undefined])
-  assert.equal(w24.request.actor, null)
-  assert.match(w24.html, /\/sup\/proposals\//)
+  const unfiltered = view.render('projectId=' + project, { results: [
+    { projectId: project, packageId: normal, packageCode: 'K7M3P', kind: 'NORMAL', state: 'SUBMITTED', revision: 2 },
+    { projectId: project, packageId: fast, packageCode: null, kind: 'FAST_TRACK_ONLY', state: 'SUBMITTED' },
+  ] })
+  assert.equal(unfiltered.request.operation, 'SearchOperationsPackages')
+  assert.match(unfiltered.html, /\/sup\/proposals\//)
+  assert.match(unfiltered.html, />K7M3P<\/a>/)
+  assert.match(unfiltered.html, />Gói sửa chữa<\/a>/)
+  assert.match(unfiltered.html, /Bản 2/)
+  assert.doesNotMatch(unfiltered.html, new RegExp('>' + normal + '<'))
 
-  const search = 'projectId=' + project + '&q=+defect-id+&status=SUBMITTED'
-  const fixture = { results: [{ projectId: project, packageId: fast, kind: 'FAST_TRACK_ONLY', state: 'SUBMITTED' }] }
+  const search = 'projectId=' + project + '&search=+k7m3p+&state=SUBMITTED'
+  const fixture = { results: [{ projectId: project, packageId: fast, packageCode: 'K7M3P', kind: 'FAST_TRACK_ONLY', state: 'SUBMITTED', waitingFor: 'SUPERVISOR' }] }
   const first = view.render(search, fixture)
-  assert.equal(first.w24.enabled, false)
   assert.deepEqual(first.request.actor, supervisor)
   assert.equal(first.request.operation, 'SearchOperationsPackages')
-  assert.deepEqual(first.request.input, { projectId: project, search: 'defect-id', state: 'SUBMITTED', cursor: undefined, limit: 25 })
+  assert.deepEqual(first.request.input, { projectId: project, search: 'k7m3p', state: 'SUBMITTED', cursor: undefined, limit: 25 })
   assert.match(first.html, /<th[^>]*>STT<\/th>/)
   assert.match(first.html, new RegExp('/sup/acceptance/' + fast + '\\?projectId=' + project + '&amp;source=r4'))
   assert.match(first.html, /\/sup\/acceptance\?source=legacy/)
   assert.doesNotMatch(first.html, new RegExp(normal))
   view.next()
   assert.equal(view.render(search, fixture).request.input.cursor, 'cursor+/==')
-  assert.equal(view.render(search.replace('SUBMITTED', 'CLOSED')).request.input.cursor, undefined)
+  assert.equal(view.render(search.replace('k7m3p', 'aa222')).request.input.cursor, undefined)
+  const dispatched = 'projectId=' + project + '&state=DISPATCHED'
+  const waiting = { projectId: project, packageId: normal, packageCode: 'A2222', kind: 'NORMAL', state: 'DISPATCHED', waitingFor: 'SUPERVISOR' }
+  const crew = { ...waiting, packageId: fast, packageCode: 'B2222', waitingFor: 'CREW' }
+  const drilldown = view.render(dispatched, { results: [crew, waiting] })
+  assert.equal(drilldown.request.input.state, 'DISPATCHED')
+  assert.equal(drilldown.request.input.cursor, undefined)
+  assert.match(drilldown.html, new RegExp('/sup/acceptance/' + normal))
+  assert.doesNotMatch(drilldown.html, /B2222/)
+  const emptyPage = view.render(dispatched, { results: [crew] })
+  assert.match(emptyPage.html, /Trang này không có gói chờ Giám sát/)
+  view.next()
+  assert.equal(view.render(dispatched, { results: [waiting] }).request.input.cursor, 'cursor+/==')
 })
 
 test('PM uses only the header scope, and a project switch drops detail and resets pagination', async () => {
@@ -125,13 +136,15 @@ test('PM uses only the header scope, and a project switch drops detail and reset
     assert.match(missing.html, /trên thanh đầu trang/u)
     assert.doesNotMatch(missing.html, /Lập kế hoạch/u)
   }
-  const search = 'projectId=' + project + '&status=APPROVED&kind=NORMAL'
-  const fixture = { results: [{ projectId: project, packageId: normal, kind: 'NORMAL', state: 'APPROVED' }] }
+  const search = 'projectId=' + project + '&state=RETURNED&kind=NORMAL'
+  const fixture = { results: [{ projectId: project, packageId: normal, packageCode: 'K7M3P', kind: 'NORMAL', state: 'RETURNED' }] }
   const first = view.render(search, fixture)
   assert.deepEqual(first.request.actor, manager)
   assert.equal(first.request.operation, 'SearchOperationsPackages')
   assert.equal(first.request.input.projectId, project)
-  assert.equal(first.request.input.state, 'APPROVED')
+  assert.equal(first.request.input.state, 'RETURNED')
+  assert.match(first.html, />K7M3P<\/button>/)
+  assert.doesNotMatch(first.html, new RegExp(normal))
   assert.equal(first.request.input.kind, 'NORMAL')
   assert.match(first.html, /<th[^>]*>STT<\/th>/)
   assert.equal((first.html.match(/<select\b/g) ?? []).length, 2)
@@ -139,6 +152,7 @@ test('PM uses only the header scope, and a project switch drops detail and reset
   view.next()
   const open = search + '&repairPackageId=' + normal
   assert.equal(view.render(open, fixture).detail.id, normal)
+  assert.equal(view.render(open, fixture).detail.packageCode, 'K7M3P')
   assert.equal(view.render(open, fixture).request.input.cursor, 'cursor+/==')
   const switched = projectSwitchPath('/pm/repair-batches', '?' + open, other)
   const next = view.render(switched.split('?')[1])

@@ -13,6 +13,7 @@ import { mapConcurrent } from '../../utils/mapConcurrent'
 // DTO Interfaces theo OpenAPI Candidate3 (docs/contracts/openapi.json)
 export interface InternalCaseDto {
   id: string // uuid
+  caseCode?: string | null
   projectId?: string | null
   status?: string | null
   version?: string | null
@@ -103,7 +104,7 @@ function mapBackendCaseToDomain(
   projectMap: Record<string, string>
 ): TriageCase {
   const id = item.id
-  const code = `#CAS-${id.slice(0, 8).toUpperCase()}`
+  const code = item.caseCode?.trim() || 'Hồ sơ'
   const projId = item.projectId || ''
   const projName = projId ? projectMap[projId] || 'Đã phân công — chưa có tên dự án' : ''
   const isAssigned = !!projId && item.status !== 'UNASSIGNED'
@@ -352,6 +353,7 @@ export const triageService = {
   async fetchCasesFromBackend(params?: {
     projectId?: string
     status?: string
+    searchQuery?: string
     pageSize?: number
     cursor?: string
   }, signal?: AbortSignal, catalog?: readonly CaseProjectOption[], includeReporters = true): Promise<TriageCase[]> {
@@ -382,6 +384,7 @@ export const triageService = {
       }
       assertCaseReadActive(session, signal)
       const projectMap = Object.fromEntries(projects.map(p => [p.id, p.name]))
+      const search = params?.searchQuery?.trim() || undefined
       const statusFilter = params?.status && params.status !== 'ALL' ? params.status : undefined
       const unassigned = params?.projectId === 'UNASSIGNED'
       if (unassigned && actor.role !== RoleCode.SUPERVISOR) throw new Error('PM không được đọc hộp thư chưa phân công.')
@@ -399,7 +402,7 @@ export const triageService = {
           const cursors = new Set<string>()
           do {
             const response = await apiClient.get<CasePageDto>('/cases', {
-              params: { projectId, status, pageSize: params?.pageSize || 100, cursor }, signal
+              params: { projectId, status, search, pageSize: params?.pageSize || 100, cursor }, signal
             })
             assertCaseReadActive(session, signal)
             if (!Array.isArray(response.data?.items) || response.data.nextCursor != null && (typeof response.data.nextCursor !== 'string' || !response.data.nextCursor)) throw new Error('Danh sách Case sai contract; không coi là rỗng.')
@@ -445,6 +448,7 @@ export const triageService = {
     const backendCases = await this.fetchCasesFromBackend({
       projectId: params?.projectId,
       status: params?.status,
+      searchQuery: params?.searchQuery,
       pageSize: params?.pageSize,
       cursor: params?.cursor
     }, signal, catalog, includeReporters)
@@ -467,18 +471,6 @@ export const triageService = {
 
     if (params?.priority && params?.priority !== 'ALL') {
       list = list.filter((c) => c.severity === params.priority)
-    }
-
-    if (params?.searchQuery && params.searchQuery.trim()) {
-      const q = params.searchQuery.toLowerCase()
-      list = list.filter(
-        (c) =>
-          c.code.toLowerCase().includes(q) ||
-          c.defect_title.toLowerCase().includes(q) ||
-          c.stationing.toLowerCase().includes(q) ||
-          c.project_name.toLowerCase().includes(q) ||
-          (c.reporter_name && c.reporter_name.toLowerCase().includes(q))
-      )
     }
 
     return list

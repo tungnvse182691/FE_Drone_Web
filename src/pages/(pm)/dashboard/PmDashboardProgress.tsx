@@ -1,43 +1,79 @@
-﻿import { useQuery } from '@tanstack/react-query'
-import { ArrowUpRight, Users, Video } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Users, Video } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { pm12QueryOptions, type Pm12Session } from '../../../api/pm12'
+import { pm12QueryOptions, type OperationsRoleTotals, type Pm12Session } from '../../../api/pm12'
+
 import { projectNavigationPath } from '../../../components/layout/officeProjectScope'
+import { ErrorState } from '../../../components/ui/StateBlocks'
+import { isCount } from './operationsDashboardModel'
 import { operationError } from './useOperationsDashboardState'
 
-export default function PmDashboardProgress({ projectId, session }: { projectId: string; session: Pm12Session }) {
-  const tasks = useQuery(pm12QueryOptions(session, 'SearchOperationsTasks', { projectId, limit: 25 }))
-  const rows = new Map(tasks.data?.items?.filter(item => item.taskId && item.projectId?.toLowerCase() === projectId.toLowerCase())
-    .map(item => [item.taskId, item]))
-  const total = rows.size
-  const submitted = [...rows.values()].filter(task => task.state === 'SUBMITTED').length
-  const complete = tasks.isSuccess && !tasks.data.nextCursor && [...rows.values()].every(task => !!task.state)
-  const fieldTasks = projectNavigationPath('/pm/field-tasks', projectId)
-  const flights = projectNavigationPath('/pm/surveys?flightMode=b6', projectId)
+type ProgressRange = { from?: string; to?: string }
+
+export default function PmDashboardProgress({ projectId, projectIds, session, progress }: {
+  projectId?: string
+  projectIds: string[]
+  session: Pm12Session
+  progress: NonNullable<OperationsRoleTotals['pm']>
+}) {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [range, setRange] = useState<ProgressRange>({})
+  const [invalid, setInvalid] = useState(false)
+  const filtered = !!(range.from || range.to)
+  const options = pm12QueryOptions(session, 'GetPortfolioOperationsSummary', {
+    projectIds: projectIds.length ? projectIds : undefined, ...range,
+  })
+  const query = useQuery({ ...options, enabled: filtered && options.enabled })
+  const values = filtered ? query.isError ? undefined : query.data?.totals?.pm : progress
+  const apply = (event: FormEvent) => {
+    event.preventDefault()
+    setInvalid(!!(from && to && from >= to))
+    if (from && to && from >= to) return
+    setRange({ from: from ? from + 'T00:00:00+07:00' : undefined, to: to ? to + 'T00:00:00+07:00' : undefined })
+  }
+  const clear = () => {
+    setFrom('')
+    setTo('')
+    setRange({})
+    setInvalid(false)
+  }
+  const rows = [
+    { label: 'Đội đã nộp đủ / đội đã nhận', completed: values?.submittedCrews, total: values?.acceptedCrews,
+      empty: 'Chưa có nhiệm vụ', icon: Users, path: '/pm/field-tasks' },
+    { label: 'Chuyến đủ dữ liệu / chuyến đã giao', completed: values?.completeMissions, total: values?.missions,
+      empty: 'Chưa có chuyến', icon: Video, path: '/pm/surveys?flightMode=b6' },
+  ]
   return <section className="operations-panel pm-progress" aria-labelledby="pm-progress-title">
     <header className="operations-panel-head">
       <h2 id="pm-progress-title">Tiến độ công việc</h2>
     </header>
-    <Link className="pm-progress-row" to={fieldTasks}>
-      <div className="pm-progress-label">
-        <b><Users size={15} aria-hidden="true" /> Nhiệm vụ đã nộp</b>
-        {complete && <small>{total ? <><strong>{submitted}</strong> / {total}</> : 'Chưa có việc'}</small>}
-      </div>
-      {complete && total > 0 && <div className="pm-progress-track" aria-hidden="true">
-        <span style={{ width: submitted / total * 100 + '%' }} />
-      </div>}
-      {tasks.isPending && <small role="status">Đang tải tiến độ…</small>}
-      {tasks.isSuccess && !complete && <small>Chưa có số liệu tổng hợp · Xem danh sách nhiệm vụ</small>}
-    </Link>
-    {tasks.isError && <div className="operations-message" role="alert">
-      Không tải được tiến độ nhiệm vụ. {operationError(tasks.error)}{' '}
-      <button type="button" className="pm-dashboard-link" onClick={() => void tasks.refetch()}>Thử lại</button>
-    </div>}
-    <Link className="pm-progress-row" to={flights}>
-      <div className="pm-progress-label">
-        <b><Video size={15} aria-hidden="true" /> Chuyến bay</b>
-        <small>Xem trạng thái <ArrowUpRight size={15} aria-hidden="true" /></small>
-      </div>
-    </Link>
+    <form className="operations-message operations-progress-filter" onSubmit={apply}>
+      <label>Giao từ ngày <input className="operations-filter" type="date" value={from}
+        onChange={event => { setFrom(event.target.value); setInvalid(false) }} /></label>
+      <label>Giao trước ngày <input className="operations-filter" type="date" value={to}
+        onChange={event => { setTo(event.target.value); setInvalid(false) }} /></label>
+      <button type="submit" className="rg-btn">Áp dụng</button>
+      {filtered && <button type="button" className="rg-btn" onClick={clear}>Mọi thời điểm</button>}
+      {invalid && <p role="alert">Ngày bắt đầu phải trước ngày kết thúc.</p>}
+    </form>
+    {filtered && query.isPending && <p className="operations-message" role="status">Đang tải tiến độ…</p>}
+    {filtered && query.isError && <ErrorState className="operations-message" title="Không tải được tiến độ"
+      message={operationError(query.error)} onRetry={() => void query.refetch()} />}
+    {values && rows.map(({ label, completed, total, empty, icon: Icon, path }) => {
+      if (!isCount(completed) || !isCount(total) || completed > total) return null
+      const content = <>
+        <div className="pm-progress-label">
+          <b><Icon size={15} aria-hidden="true" /> {label}</b>
+          <small>{total ? <><strong>{completed}</strong> / {total}</> : empty}</small>
+        </div>
+        {total > 0 && <div className="pm-progress-track" aria-hidden="true">
+          <span style={{ width: completed / total * 100 + '%' }} />
+        </div>}
+      </>
+      return projectId ? <Link className="pm-progress-row" key={label} to={projectNavigationPath(path, projectId)}>{content}</Link>
+        : <div className="pm-progress-row" key={label}>{content}</div>
+    })}
   </section>
 }

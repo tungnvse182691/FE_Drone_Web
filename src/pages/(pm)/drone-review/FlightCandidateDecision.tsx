@@ -3,15 +3,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AiCandidateOperationsItemDto, Pm12Session } from '../../../api/pm12'
 import { defectTypeCatalog } from '../../../api/services/defectTypeCatalog'
 import { verifyFlightCandidateFiles } from '../../../api/services/pm12FlightMedia'
-import { candidateDecisionTag, decideFlightCandidate, flightError, flightId, flightSession, readFlightCandidateRow,
+import { candidateDecisionTag, decideFlightCandidate, flightError, flightId, flightSession, isFlightSourceNotReady, readFlightCandidateRow,
   readFlightMission, readMissionCandidate, type FlightDecision } from '../../../api/services/pm12FlightService'
 import { surveyService } from '../../../api/services/surveyService'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { Severity } from '../../../types/enums'
 
-export function FlightCandidateDecision({ row, session, projectId, tag }: {
+export function FlightCandidateDecision({ row, session, projectId, tag, onSourceUnavailable }: {
   row: AiCandidateOperationsItemDto; session: Pm12Session; projectId: string; tag: string
+  onSourceUnavailable: (error: unknown) => void
 }) {
   const [decision, setDecision] = useState<FlightDecision['decision']>('LINK')
   const [defect, setDefect] = useState('')
@@ -84,7 +85,10 @@ export function FlightCandidateDecision({ row, session, projectId, tag }: {
           queryKey[0].includes('defect') && queryKey.includes(projectId) })
       }
     } catch (failure) {
-      if (!signal.aborted) setError(flightError(failure))
+      if (!signal.aborted) {
+        if (isFlightSourceNotReady(failure)) onSourceUnavailable(failure)
+        else setError(flightError(failure))
+      }
     } finally {
       active.current = null
       if (!signal.aborted) setBusy(false)

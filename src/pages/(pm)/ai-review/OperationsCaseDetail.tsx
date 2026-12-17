@@ -6,12 +6,14 @@ import {
   caseProblem, verificationCaseService, verificationDispatchRoutes, verificationRouteProblem, type ReporterVerificationTarget, type RoutingCandidate, type VerificationPoint,
 } from '../../../api/services/verificationCaseService'
 import { readFlightRoute } from '../../../api/services/pm12FlightService'
+import { refreshCaseReportProgress } from '../../../api/services/caseReportQueries'
 import { defectTypeCatalog } from '../../../api/services/defectTypeCatalog'
 import { Button } from '../../../components/ui/Button'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { PmEvidenceGallery } from '../../../components/ui/PmDetailControls'
 import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { useCaseNavigationState } from './CaseNavigationGuard'
+import { CaseReportProgressPanel } from './CaseReportProgressPanel'
 import { isMapPosition, operationsRouteGeometry } from '../alignment/operationsMapGeometry'
 
 const RoutingMapView = lazy(() => import('./RoutingMapView').then(module => ({ default: module.RoutingMapView })))
@@ -45,7 +47,7 @@ export function CaseLocation({ point }: { point?: ReporterRoutingPoint }) {
   </span>
 }
 
-function CaseHeading({ caseId, title }: { caseId: string; title: string }) {
+function CaseHeading({ caseCode, title }: { caseCode?: string | null; title: string }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true })
@@ -53,7 +55,7 @@ function CaseHeading({ caseId, title }: { caseId: string; title: string }) {
   }, [])
   return <header>
     <h1 ref={heading} tabIndex={-1} className="case-workspace-title">{title}</h1>
-    <p className="break-all font-mono text-xs text-[var(--text-secondary)]">{caseId}</p>
+    <p className="break-all font-mono text-xs text-[var(--text-secondary)]">{caseCode?.trim() ? `Hồ sơ ${caseCode}` : 'Hồ sơ'}</p>
   </header>
 }
 
@@ -87,6 +89,7 @@ function CasePhoto({ session, scope, fileId, label }: {
 }
 
 export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }: DetailProps & { reportId: string }) {
+  const queryClient = useQueryClient()
   const [route, setRoute] = useState<RoutingCandidate>()
   const [message, setMessage] = useState('')
   const [confirm, setConfirm] = useState<{ action: 'route' | 'supplement'; etag: string; evaluationVersion: string }>()
@@ -109,7 +112,10 @@ export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }:
       setMessage('')
       setConfirm(undefined)
       try {
-        await onRefreshInbox(action === 'route' ? 'Đã điều phối hồ sơ cho dự án.' : 'Đã gửi yêu cầu bổ sung cho người báo.')
+        await Promise.all([
+          refreshCaseReportProgress(queryClient, session[0], [caseId]),
+          onRefreshInbox(action === 'route' ? 'Đã điều phối hồ sơ cho dự án.' : 'Đã gửi yêu cầu bổ sung cho người báo.'),
+        ])
       } catch (error) {
         setRefreshError(error)
       }
@@ -133,7 +139,7 @@ export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }:
   }
 
   return <>
-    <CaseHeading caseId={caseId} title="Định tuyến hồ sơ" />
+    <CaseHeading caseCode={assessment.isError ? undefined : data?.caseCode} title="Định tuyến hồ sơ" />
     {command.isSuccess ? <div className={panel}>
       <p role="status">{command.variables === 'route' ? 'Đã điều phối hồ sơ cho dự án.' : 'Đã gửi yêu cầu bổ sung cho người báo.'}</p>
       {!!refreshError && <ReadError error={refreshError} retry={() => {
@@ -143,7 +149,7 @@ export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }:
       : !data ? <p role="status">Đang đọc hồ sơ…</p> : <div className="case-split">
         <section className={panel} aria-label="Nguồn phản ánh">
           <h2 className="font-semibold">Báo cáo nguồn</h2>
-          <p className="break-all font-mono text-xs">{reportId}</p>
+          <p className="break-all font-mono text-xs">{data.reportCode?.trim() ? `Phản ánh ${data.reportCode}` : 'Phản ánh'}</p>
           <CaseLocation point={data.point} />
           {data.photoFileIds.length ? <div className="flex flex-wrap gap-2">
             {data.photoFileIds.map((fileId, index) => <CasePhoto key={fileId} session={session}
@@ -194,6 +200,7 @@ export function RoutingCaseDetail({ session, caseId, reportId, onRefreshInbox }:
           {command.isPending && <p role="status">Đang gửi lệnh…</p>}
         </section>
       </div>}
+    {!assessment.isError && data && <CaseReportProgressPanel session={session} caseId={caseId} />}
   </>
 }
 
@@ -362,6 +369,7 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
   const readback = async () => {
     const [, state] = await Promise.all([
       verification.refetch({ throwOnError: true }), status.refetch({ throwOnError: true }),
+      refreshCaseReportProgress(queryClient, session[0], [caseId]),
     ])
     await onRefreshInbox()
     return state.data
@@ -414,7 +422,7 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
   }
 
   return <>
-    <CaseHeading caseId={caseId} title="Chi tiết xác minh phản ánh" />
+    <CaseHeading caseCode={verification.isError ? undefined : data?.caseCode ?? status.data?.caseCode} title="Chi tiết xác minh phản ánh" />
     {sourceReadback && (sourceReadback.error ? <ReadError error={sourceReadback.error} retry={() => {
       void confirmSource(sourceReadback.pointId, sourceReadback.defectId, sourceReadback.routeId)
     }} /> : <p role="status">Đang đối chiếu quyết định nguồn…</p>)}
@@ -432,7 +440,7 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
             className="case-report">
             <summary className="cursor-pointer break-all text-sm">
               <span className="case-list-stt mr-2">{index + 1}.</span>
-              <span className="font-mono">{report.reportId}</span>
+              <span className="font-mono">{report.reportCode?.trim() ? `Phản ánh ${report.reportCode}` : 'Phản ánh'}</span>
             </summary>
             {report.points.map(point => {
                 const queuePoint = activePoints.isError ? undefined : activePoints.data?.find(item =>
@@ -504,5 +512,6 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
           }} />}
         </aside>
       </div>}
+    {!verification.isError && data && <CaseReportProgressPanel session={session} caseId={caseId} projectScope={projectId} />}
   </>
 }

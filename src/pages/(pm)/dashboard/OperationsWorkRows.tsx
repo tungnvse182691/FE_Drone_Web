@@ -1,14 +1,12 @@
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { kindNames, officeTimeZone, sourceNames, stateNames, workDestination, type DashboardItem, type OfficeRole } from './operationsDashboardModel'
+import { kindNames, missionResources, officeTimeZone, scheduleCode, sourceNames, stateNames, workDestination, type DashboardItem, type OfficeRole } from './operationsDashboardModel'
 
 const dueTime = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: officeTimeZone,
 })
 
-// Keep business codes intact. The full UUID remains in the link, title and accessible text.
-const shortCode = (value: string) =>
-  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value) ? '…' + value.slice(-8) : value
+
 
 export function WorkRows({ items, role, projectNames, onClock }: {
   items: readonly DashboardItem[]
@@ -20,19 +18,22 @@ export function WorkRows({ items, role, projectNames, onClock }: {
     <div className="operations-column-label">STT</div>
     <ol className="operations-rows">
       {items.map((item, index) => {
-        const { id, sourceKind, state, kind, targetId, projectId, dueAt } = item
+        const { id, sourceKind, state, kind, projectId, dueAt } = item
         const destination = workDestination(role, item)
         const clock = role === 'pm' && sourceKind === 'DEADLINE_CLOCK' && projectId && id
         const overdue = 'overdue' in item && item.overdue === true
         const title = kindNames[kind ?? ''] ?? sourceNames[sourceKind ?? ''] ?? 'Công việc'
         const project = projectNames.get(projectId?.toLowerCase() ?? '')
+        const code = scheduleCode(item)
+        const mission = missionResources(item)
         const content = <>
           <span className="operations-row-number">{String(index + 1).padStart(2, '0')}</span>
           <span className="operations-row-copy">
             <strong>{title}</strong>
-            <small>{project ?? projectId}{targetId && <> · <span className="font-mono" title={targetId}>
-              <span aria-hidden="true">{shortCode(targetId)}</span><span className="sr-only">{targetId}</span>
-            </span></>}</small>
+            {code && <small className="font-mono">{code}</small>}
+            {project && <small>{project}</small>}
+            {mission?.operatorName && <small>Người bay · {mission.operatorName}</small>}
+            {mission?.droneName && <small>Drone · {mission.droneName}</small>}
           </span>
           <span className="operations-row-state">
             {overdue && <b className="operations-overdue-text">Quá hạn</b>}

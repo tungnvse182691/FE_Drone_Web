@@ -281,3 +281,13 @@ test('blocks reads during a password change and never broadens an empty portfoli
   await assert.rejects(readPm12('ReadProjects', {}), { code: 'ERR_CANCELED' })
   await assert.rejects(saved.queryFn({ signal: new AbortController().signal }), { code: 'ERR_CANCELED' })
 })
+
+test('PM13 summary retains the assignment window and selected project scopes', async () => {
+  let url
+  mockAdapter(config => { url = apiClient.getUri(config); return summary })
+  await readPm12('GetPortfolioOperationsSummary', { projectIds: [projectId, otherId], from, to })
+  const params = new URL(url, 'http://localhost').searchParams
+  assert.deepEqual(params.getAll('projectIds'), [projectId, otherId])
+  assert.equal(params.get('from'), from)
+  assert.equal(params.get('to'), to)
+})

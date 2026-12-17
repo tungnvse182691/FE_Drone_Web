@@ -55,15 +55,19 @@ const [projectId, missionId, routeId, operatorId, legId, clipId, videoId, frameI
 const version = Buffer.alloc(8).toString('base64')
 const candidateVersion = Buffer.alloc(32).toString('base64')
 const leg = { legId, fromM: 0, toM: 3000, stripId: 'CENTER' }
-const clip = { clipId, legId, videoFileId: videoId, state: 'PASSED' }
+const clip = { clipId, legId, videoFileId: videoId, state: 'PASSED', gpsState: 'PASSED' }
+const route = {
+  routeId, geometryVersion: 'mission-geometry', centerline: [[106, 10], [106.02, 10]],
+  sections: [{ sectionId: id(13), roadSectionVersionId: id(14), fromM: 0, toM: 3000, widthM: 6 }],
+}
 const mission = {
-  missionId, routeId, operatorId, version, state: 'ACCEPTED', legs: [leg], clips: [clip],
+  missionId, routeId, route, operatorId, version, state: 'ACCEPTED', legs: [leg], clips: [clip],
   pendingStripReviews: [{ reviewId, clipId, legId }], missingLegIds: [], missingIntervals: [], coverage: [],
 }
 const trace = {
   clipId, legId, frameFileId: frameId, frameFileVersion: version, sourceVideoFileId: videoId,
-  sourceVideoFileVersion: version, routeVersionId: routeId, geometryVersion: 'geometry',
-  missionGeometryVersion: 'mission-geometry', clipGeneration: 2, timestampMs: 1100, sourceStatus: 'READY',
+  sourceVideoFileVersion: version, routeVersionId: route.sections[0].roadSectionVersionId, geometryVersion: 'geometry',
+  missionGeometryVersion: route.geometryVersion, clipGeneration: 2, timestampMs: 1100, sourceStatus: 'READY',
 }
 const source = { version: candidateVersion, candidateId, sourceId, code: 'POTHOLE', frameFileId: frameId, trace }
 const row = { ...source, missionId, sourceStatus: 'READY', decision: 'UNDECIDED', canDecide: true }
@@ -86,9 +90,80 @@ test('W13 requires matching W12 provenance, a current mission clip and a SHA-256
   assert.equal(flight.candidateDecisionTag(row, { ...source, sourceId: id(60) }, mission), null)
   assert.equal(flight.candidateDecisionTag({ ...row, sourceStatus: 'HISTORICAL' }, source, mission), null)
   assert.equal(flight.candidateDecisionTag(row, source, { ...mission, clips: [{ ...clip, videoFileId: id(60) }] }), null)
+  assert.equal(flight.candidateDecisionTag({ ...row, canDecide: false }, source, mission), null)
+  assert.equal(flight.candidateDecisionTag(row, source, { ...mission, clips: [{ ...clip, gpsState: 'GPS_GAP' }] }), null)
+  assert.equal(flight.candidateDecisionTag(row, source, { ...mission, route: null }), null)
+  assert.equal(flight.candidateDecisionTag(row, source, { ...mission, route: { ...route, geometryVersion: 'new' } }), null)
+  const otherSection = { ...trace, routeVersionId: id(60) }
+  assert.equal(flight.candidateDecisionTag({ ...row, trace: otherSection }, { ...source, trace: otherSection }, mission), null)
   assert.equal(flight.candidateDecisionTag({ ...row, version }, { ...source, version }, mission), null)
   assert.deepEqual(flight.clipReviewIds(mission, clip), [reviewId])
   assert.deepEqual(flight.clipReviewIds({ ...mission, clips: [{ ...clip, clipId: id(60) }] }, clip), [])
+})
+
+test('uses the W33 snapshot and distinguishes all six PM13 AI states', () => {
+  assert.equal(flight.pinnedFlightRoute(mission), route)
+  assert.equal(flight.pinnedFlightRoute({ ...mission, route: undefined }), undefined)
+  assert.equal(flight.pinnedFlightRoute({ ...mission, route: { ...route, routeId: id(60) } }), undefined)
+  assert.deepEqual(['NOT_CONNECTED', 'WAITING_FOR_CLIPS', 'PROCESSING', 'RETRYING', 'FAILED', 'COMPLETED']
+    .map(flight.flightAiLabel), ['Chưa kết nối dữ liệu AI', 'Chờ đủ đoạn quay hợp lệ', 'Đang phân tích', 'Chờ thử lại',
+    'Phân tích thất bại, cần kiểm tra', 'Đã phân tích xong'])
+  assert.equal(flight.flightMissionLabel('K7M3P'), 'Chuyến bay K7M3P')
+  assert.equal(flight.flightMissionLabel(null), 'Chuyến bay')
+})
+
+test('candidate evidence preserves a null W12 point and distinguishes empty and unavailable sources', async () => {
+  const component = await readFile(new URL('../src/pages/(pm)/drone-review/FlightCandidateEvidence.tsx', import.meta.url), 'utf8')
+  const { code } = await transform(component.replace(/^import [\s\S]*? from '[^']+'\r?$/gm, ''),
+    { loader: 'tsx', format: 'cjs' })
+  const unavailable = { response: { status: 409, data: { code: 'source_not_ready' } } }
+  const events = []
+  let result = {}
+  let readEvidence
+  const dependencies = {
+    React, ...flight, lazy: React.lazy, Suspense: React.Suspense, useState: initial => [initial, () => {}],
+    useEffect: effect => effect(), useId: () => 'candidate-map', useBlobUrl: () => undefined, ErrorState: () => null,
+    FlightCandidateDecision: () => null, FlightClipPlayer: () => null, flightTime: () => '',
+    useQuery: options => {
+      if (options.queryKey[0] !== 'b6-candidate-evidence') return {}
+      readEvidence = options.queryFn
+      return result
+    },
+  }
+  const module = { exports: {} }
+  new Function('module', ...Object.keys(dependencies), code)(module, ...Object.values(dependencies))
+  const selection = { ...row, point: { latitude: 10, longitude: 106 } }
+  const render = () => module.exports.FlightCandidateEvidence({
+    row: selection, rows: [selection], session: [1, 'pm', 'PROJECT_MANAGER'], projectId, mode: 'photo', showRegion: false,
+    onSourceUnavailable: error => events.push(error),
+  })
+  const walk = node => React.isValidElement(node) ? [node, ...React.Children.toArray(node.props.children).flatMap(walk)] : []
+  render()
+  fixture.pm12.read = async operation => {
+    assert.equal(operation, 'W12')
+    return { items: [{ ...source, point: null }] }
+  }
+  fixture.http.get = async path => {
+    const file = path.split('/').at(-1)
+    return file === missionId ? { data: mission, headers: { etag: '"' + version + '"' } }
+      : { data: { id: file, status: 'VERIFIED', version, mediaType: file === videoId ? 'video/mp4' : 'image/jpeg' } }
+  }
+  result = { data: await readEvidence({ signal }) }
+  assert.equal(result.data.point, null)
+  assert.equal(result.data.tag, '"' + candidateVersion + '"')
+  assert.ok(walk(render()).every(node => node.props.children !== 'Bản đồ'))
+
+  fixture.pm12.read = async () => ({ items: [] })
+  result = { data: await readEvidence({ signal }) }
+  assert.equal(result.data, null)
+  assert.ok(walk(render()).some(node => node.props.children === 'Không có ứng viên phù hợp.'))
+  assert.deepEqual(events, [])
+
+  fixture.pm12.read = async () => { throw unavailable }
+  await assert.rejects(readEvidence({ signal }), error => error === unavailable)
+  result = { isError: true, error: unavailable }
+  assert.ok(walk(render()).every(node => node.type !== dependencies.FlightCandidateDecision))
+  assert.deepEqual(events, [unavailable])
 })
 
 test('Supervisor and password-change sessions never dispatch B6 details or commands', async () => {
@@ -99,12 +174,43 @@ test('Supervisor and password-change sessions never dispatch B6 details or comma
     fixture.actor = next
     try {
       await assert.rejects(flight.readFlightMission(projectId, missionId), /Phiên PM/)
+      await assert.rejects(flight.readMissionCandidate(projectId, missionId, candidateId, signal), /Phiên PM/)
+      await assert.rejects(flight.readFlightCandidateRow(projectId, missionId, candidateId, signal), /Phiên PM/)
       await assert.rejects(flight.changeFlight(projectId, missionId, '"' + version + '"', key, { reviewIds: [reviewId] }), /Phiên PM/)
     } finally {
       fixture.actor = actor
     }
   }
   assert.equal(calls, 0)
+})
+
+test('mission search sends the trimmed code to operations and links with the UUID', async () => {
+  const component = await readFile(new URL('../src/pages/(pm)/surveys/FlightOperationsList.tsx', import.meta.url), 'utf8')
+  const { code } = await transform(component.replace(/^import [\s\S]*? from '[^']+'\r?$/gm, '').replace(/^import '.*'\r?$/gm, '')
+    + '\nexport { ProjectFlights }', { loader: 'tsx', format: 'cjs' })
+  const calls = []
+  const session = [1, 'pm', 'PROJECT_MANAGER']
+  const Link = () => null
+  const dependencies = {
+    React, ...flight, Link, ChevronRight: () => null, Button: () => null, useLocation: () => ({}), window: { scrollY: 0 },
+    useDeferredValue: value => value, useLayoutEffect: () => {}, useRef: current => ({ current }),
+    useQuery: () => ({}), useQueryClient: () => ({}),
+    pm12InfiniteQueryOptions: (...args) => { calls.push(args); return {} },
+    useInfiniteQuery: () => ({ data: { pages: [{ items: [{ missionId, missionCode: 'K7M3P', projectId, needsSupplement: true }] }] } }),
+  }
+  const module = { exports: {} }
+  new Function('module', ...Object.keys(dependencies), code)(module, ...Object.values(dependencies))
+  const render = search => module.exports.ProjectFlights({
+    projectId, session, params: new URLSearchParams({ missionSearch: search, missionRoute: routeId }), change: () => {},
+  })
+  const links = node => React.isValidElement(node)
+    ? [...(node.type === Link && node.props.to.includes(missionId) ? [node] : []), ...React.Children.toArray(node.props.children).flatMap(links)]
+    : []
+  assert.deepEqual(links(render('  k7m3p ')).map(link => link.props.children[0]), ['Chuyến bay K7M3P', 'Chuyến bay K7M3P'])
+  render('OTHER')
+  assert.deepEqual(calls, ['k7m3p', 'OTHER'].map(search => [session, 'searchProjectDroneMissions', {
+    projectId, routeId, search, limit: 25, state: undefined, operatorId: undefined,
+  }]))
 })
 
 test('W32 and both W33 actions send the scoped bodies and headers and read back the mission', async () => {
@@ -121,7 +227,7 @@ test('W32 and both W33 actions send the scoped bodies and headers and read back 
       : request.endsWith('/strip-confirmations') ? { confirmedReviewIds: body.reviewIds } : { routeId }
     return { data: { missionId, version, ...fields }, headers: { etag: tag } }
   }
-  const offer = { dueAt, routeId, operatorId, geometryVersion: 'route-geometry', planMode: 'MISSION_POSITIONS',
+  const offer = { dueAt, routeId, operatorId, geometryVersion: route.geometryVersion, planMode: 'MISSION_POSITIONS',
     legs: [leg], verificationTargets: [{ caseId: id(20), reportId: id(21), pointId: id(22) }] }
   for (const invalidDueAt of [undefined, null, '2026-12-20T17:00:00', '2026-02-30T10:00:00Z',
     '0001-01-01T00:00:00Z', '2026-12-20T17:00:00+14:01']) {
@@ -351,4 +457,7 @@ test('source_not_ready is localized and keeps its diagnostic code', () => {
   const response = { status: 409, data: { code: 'source_not_ready', detail: 'Not ready' } }
   assert.match(flight.flightError({ response }), /chưa sẵn sàng.*409.*source_not_ready/)
   assert.equal(flight.flightErrorCode({ response }), 'source_not_ready')
+  assert.equal(flight.isFlightSourceNotReady({ response }), true)
+  assert.equal(flight.isFlightSourceNotReady({ response: { ...response, status: 503 } }), false)
+  assert.equal(flight.isFlightSourceNotReady({ response: { status: 409, data: { code: 'invalid_cursor' } } }), false)
 })

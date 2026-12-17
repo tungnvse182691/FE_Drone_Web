@@ -199,18 +199,19 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack }: { projectI
   const [error, setError] = useState<unknown>(null)
   const [requiresNewDraft, setRequiresNewDraft] = useState(false)
   const refresh = () => client.invalidateQueries({ queryKey: prefix })
-  if (!task || !detail.data) return <>
+  if (!task || !detail.data || detail.isError) return <>
     <header className="page-head"><h1>Công việc hiện trường</h1><button type="button" className="rg-btn" onClick={onBack}>Danh sách công việc</button></header>
     {detail.isPending && <p role="status">Đang đọc công việc…</p>}
     <CrewError error={detail.error} retry={() => void detail.refetch()} />
   </>
-  const holder = task.heldByTaskId || route?.heldByTaskId
+  const holder = task.heldByTaskId === undefined ? route?.heldByTaskId : task.heldByTaskId
+  const holderCode = task.heldByTaskCode || (route?.heldByTaskId === holder ? route?.heldByTaskCode : null)
   const savedPoints = task.kind === 'FIELD' ? fieldTargets(task.verificationTargets) : undefined
   const routeStatus = holder === task.taskId ? 'Công việc này đang giữ tuyến' : holder ? 'Tuyến do công việc khác giữ'
     : task.routeReleased ? 'Đã nhả tuyến' : route?.locked ? 'Tuyến đang bận' : route ? 'Tuyến còn trống' : 'Chưa đọc được tình trạng tuyến'
   return <>
     <header className="page-head">
-      <h1>{task.taskId} – {taskKinds[task.kind] ?? task.kind}</h1>
+      <h1>{task.taskCode && <><span className="mono">{task.taskCode}</span> – </>}{taskKinds[task.kind] ?? task.kind}</h1>
       <button type="button" className="rg-btn" onClick={onBack}>Danh sách công việc</button>
     </header>
     <div className="split crew-layout crew-task-detail">
@@ -221,7 +222,7 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack }: { projectI
           <div><dt>Đội được giao</dt><dd>{task.crewId ?? 'Chưa giao'}</dd></div>
           <div><dt>Hạn hoàn thành</dt><dd className="line">{crewTime(task.endsAt)} {task.overdue && <span className="pill bad">Trễ hạn</span>}</dd></div>
           <div><dt>Chính sách ghim</dt><dd>{task.revisionId ? <CrewPolicyLink projectId={projectId} revisionId={task.revisionId}>{task.revisionId}</CrewPolicyLink> : 'Ghim khi giao'}</dd></div>
-          <div><dt>Hư hỏng</dt><dd>{task.defects.map(row => row.code || row.defectId).join(', ') || 'Chưa ghi nhận'}</dd></div>
+          <div><dt>Hư hỏng</dt><dd>{task.defects.map(row => row.code || 'Hư hỏng').join(', ') || 'Chưa ghi nhận'}</dd></div>
           {savedPoints && <div><dt>Điểm xác minh đã lưu</dt><dd>
             {savedPoints.rows.length > 0 && <ul className="space-y-1 font-mono break-words">
               {savedPoints.rows.map((point, index) => <li key={index}>{point}</li>)}
@@ -241,7 +242,9 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack }: { projectI
             {task.state !== 'DRAFT' && <dl className="crew-dispatch-quota"><dt>Lượt chuyển đã dùng</dt><dd>{task.transferCount}/1</dd></dl>}
           </div>
           <div className="crew-dispatch-actions">
-            {holder && holder !== task.taskId && <Link className="rg-btn" to={crewTaskUrl(projectId, holder)}>Xem công việc giữ tuyến</Link>}
+            {holder && holder !== task.taskId && <Link className="rg-btn" to={crewTaskUrl(projectId, holder)}>
+              {holderCode ? <>Việc <span className="mono">{holderCode}</span> giữ tuyến</> : 'Xem công việc giữ tuyến'}
+            </Link>}
             <Link className="rg-btn" to={'/pm/fast-track?' + new URLSearchParams({ projectId, taskId, view: 'results' })}>Xem kết quả</Link>
           </div>
           <Link className="crew-dispatch-policy" to={crewPolicyUrl(projectId)} state={{ crewPolicyBack: pathname + search }}>

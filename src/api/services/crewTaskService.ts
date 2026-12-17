@@ -5,11 +5,11 @@ import type { ReporterVerificationTarget } from './verificationCaseService'
 
 interface Page<T> { items: T[]; nextCursor: string | null }
 export interface RouteReservation {
-  routeId: string; locked: boolean; heldByTaskId: string | null
-  sections: { code: string; name: string }[]; holds: { taskId: string }[]
+  routeId: string; locked: boolean; heldByTaskId: string | null; heldByTaskCode?: string | null
+  sections: { code: string; name: string }[]; holds: { taskId: string; taskCode?: string | null }[]
 }
 export interface CrewTaskRow {
-  taskId: string; routeId: string; kind: string; state: string
+  taskId: string; taskCode?: string | null; routeId: string; kind: string; state: string
   crewName: string | null; dueAt: string; priority: string
 }
 export interface CrewDefect {
@@ -18,12 +18,12 @@ export interface CrewDefect {
   point: { latitude: number; longitude: number } | null
 }
 export interface CrewTaskDetail {
-  taskId: string; projectId: string; routeId: string; kind: string; state: string
+  taskId: string; taskCode?: string | null; projectId: string; routeId: string; kind: string; state: string
   crewId: string | null; revisionId: string | null; assignmentId: string | null
   endsAt: string; actions: string[]; transferCount: number; overdue: boolean
   verificationTargets?: unknown
   defects: Pick<CrewDefect, 'defectId' | 'code' | 'point'>[]
-  heldByTaskId: string | null; routeReleased: boolean; pendingCount: number
+  heldByTaskId: string | null; heldByTaskCode?: string | null; routeReleased: boolean; pendingCount: number
   history: { action?: string; occurredAt?: string; crewId?: string }[]; packageId?: string | null
   incidents?: CrewIncident[]
 }
@@ -33,15 +33,31 @@ export interface CrewIncident {
   history?: { state: string; at: string; detail?: { evidence?: { fileId: string }[] } }[]
   version: string; actions: string[]; conditionEvidence: { fileId: string }[]
 }
-export interface CrewResultRow {
-  resultId: string; taskId: string; defectId: string | null; code: string; kind: string; state: string
+export interface CrewResultPhoto { fileId: string; sourceId: string }
+export interface CrewMeasurements {
+  lengthMm?: number | null
+  widthMm?: number | null
+  depthMm?: number | null
+  lengthM?: string | null
+  maxOpeningMm?: string | null
+  volumeM3?: string | null
+  areaM2?: string | null
+  checklist?: Record<string, boolean | null> | null
 }
-export interface CrewResult extends CrewResultRow {
-  version: string; canReview: boolean; severity: string | null; pointId: string | null; revisionId: string | null
-  measurements: { lengthMm?: number; widthMm?: number; depthMm?: number; volumeM3?: string; checklist?: Record<string, boolean | null> } | null
+interface CrewResultIdentity {
+  resultId: string; taskId: string; defectId: string | null; kind: string; state: string
+  resultCode?: string | null; revisionId?: string | null; measurements?: CrewMeasurements | null
+}
+export interface CrewResultRow extends CrewResultIdentity {
+  before: CrewResultPhoto[]; after: CrewResultPhoto[]
+}
+export interface CrewResult extends CrewResultIdentity {
+  version: string; canReview: boolean; severity: string | null; pointId: string | null
+  taskCode?: string | null; defectCode?: string | null
   point: { latitude: number; longitude: number; accuracyMeters: number; capturedAt: string } | null
-  before: { fileId: string; capture: { capturedAt: string } }[]
-  after: { fileId: string; capturedAt: string }[]
+  before: { fileId: string; capture?: { capturedAt: string } }[]
+  after: { fileId: string; capturedAt?: string }[]
+  evidenceRefs?: CrewResultPhoto[]
   timing: { dueAt: string; receivedAt: string; workLate: boolean; syncLate: boolean }
 }
 export interface CrewIssue { section: string; field: string; reason: string; defectId?: string }
@@ -67,14 +83,14 @@ export interface CrewCommand<B> { body: B; key: string; etag?: string }
 export function crewProblem(error: unknown) {
   const response = isAxiosError(error) ? error.response : undefined
   const data = response?.data as {
-    code?: string; detail?: string; title?: string; heldByTaskId?: string; correlationId?: string
+    code?: string; detail?: string; title?: string; heldByTaskId?: string; heldByTaskCode?: string; correlationId?: string
     issues?: CrewIssue[]; errors?: Record<string, string[]>
   } | undefined
   const status = response?.status
   const message = status === 412 ? 'Dữ liệu đã thay đổi. Kiểm tra bản mới trước khi gửi lại.'
     : data?.detail || data?.title || (error instanceof Error ? error.message : 'Thao tác chưa hoàn tất.')
   return {
-    status, code: data?.code, holder: data?.heldByTaskId, issues: data?.issues ?? [],
+    status, code: data?.code, holder: data?.heldByTaskId, holderCode: data?.heldByTaskCode, issues: data?.issues ?? [],
     message: [message, data?.code, ...Object.entries(data?.errors ?? {}).map(([field, errors]) => field + ' · ' + errors.join(', ')), data?.correlationId].filter(Boolean).join(' · '),
     uncertain: status == null || status === 408 || status === 429 || status >= 500 || data?.code === 'idempotency_in_progress',
   }
@@ -82,6 +98,21 @@ export function crewProblem(error: unknown) {
 
 const project = (id: string) => '/projects/' + encodeURIComponent(id)
 const task = (id: string) => '/crew-tasks/' + encodeURIComponent(id)
+
+const evidenceId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
+const emptyId = '00000000-0000-0000-0000-000000000000'
+const validEvidenceId = (id?: string | null): id is string => !!id && id !== emptyId && evidenceId.test(id)
+
+function validResultPhotos(photos?: readonly { fileId?: string | null; sourceId?: string | null }[] | null): CrewResultPhoto[] {
+  return (photos ?? []).flatMap(photo => validEvidenceId(photo?.fileId) && validEvidenceId(photo.sourceId)
+    ? [{ fileId: photo.fileId, sourceId: photo.sourceId }] : [])
+}
+
+export function resultDetailPhoto<T extends { fileId: string }>(photo: T, evidenceRefs?: CrewResultPhoto[]) {
+  const matches = (evidenceRefs ?? []).filter(ref => ref.fileId === photo.fileId)
+  if (matches.length !== 1 || !validEvidenceId(photo.fileId) || !validEvidenceId(matches[0].sourceId)) return null
+  return { ...photo, sourceId: matches[0].sourceId }
+}
 
 async function page<T>(id: string, path: string, params: object, signal?: AbortSignal) {
   const { data } = await apiClient.get<Page<T>>(project(id) + path, { params: { limit: 25, ...params }, signal })
@@ -124,8 +155,9 @@ export const crewTaskService = {
       items: (data.items ?? []).map(row => {
         if (!row.routeId || row.projectId !== id || typeof row.locked !== 'boolean') throw new Error('Thông tin khóa tuyến không hợp lệ.')
         return { routeId: row.routeId, locked: row.locked, heldByTaskId: row.heldByTaskId ?? null,
+          heldByTaskCode: row.heldByTaskCode,
           sections: (row.sections ?? []).map(section => ({ code: section.code ?? '', name: section.name ?? '' })),
-          holds: (row.holds ?? []).flatMap(hold => hold.taskId ? [{ taskId: hold.taskId }] : []) }
+          holds: (row.holds ?? []).flatMap(hold => hold.taskId ? [{ taskId: hold.taskId, taskCode: hold.taskCode }] : []) }
       }),
     }
   }),
@@ -135,7 +167,7 @@ export const crewTaskService = {
       nextCursor: data.nextCursor ?? null,
       items: (data.items ?? []).map(row => {
         if (!row.taskId || !row.routeId || row.projectId !== id) throw new Error('Công việc không khớp dự án.')
-        return { taskId: row.taskId, routeId: row.routeId, kind: row.kind ?? '', state: row.state ?? '',
+        return { taskId: row.taskId, taskCode: row.taskCode, routeId: row.routeId, kind: row.kind ?? '', state: row.state ?? '',
           crewName: row.crewName ?? null, dueAt: row.dueAt ?? '', priority: row.priority ?? '' }
       }),
     }
@@ -183,14 +215,17 @@ export const crewTaskService = {
     post<Receipt>(id, task(taskId) + '/reassign', command),
   extend: (id: string, taskId: string, command: CrewCommand<{ endsAt: string; reason: string }>) =>
     post<Receipt>(id, task(taskId) + '/deadline', command),
-  resultList: async (id: string, params: { kind?: 'FAST_TRACK'; taskId?: string; cursor?: string }, signal?: AbortSignal): Promise<Page<CrewResultRow>> => {
+  resultList: async (id: string, params: { kind?: 'FAST_TRACK'; taskId?: string; cursor?: string; search?: string; canReview?: boolean }, signal?: AbortSignal): Promise<Page<CrewResultRow>> => {
     const data = await readPm12('SearchOperationsResults', { projectId: id, ...params, limit: 25 }, signal)
     return {
       nextCursor: data.nextCursor ?? null,
       items: (data.items ?? []).map(row => {
         if (!row.resultId || !row.taskId || row.projectId !== id) throw new Error('Kết quả không khớp dự án.')
-        return { resultId: row.resultId, taskId: row.taskId, defectId: row.defectId ?? null, code: row.code ?? '',
-          kind: row.kind ?? '', state: row.state ?? '' }
+        return {
+          resultId: row.resultId, taskId: row.taskId, defectId: row.defectId ?? null,
+          kind: row.kind ?? '', state: row.state ?? '', resultCode: row.resultCode, revisionId: row.revisionId,
+          measurements: row.measurements, before: validResultPhotos(row.before), after: validResultPhotos(row.after),
+        }
       }),
     }
   },
@@ -205,6 +240,44 @@ export const crewTaskService = {
     post<{ resultId: string; state: string; sourceResultId?: string; pointId?: string }>(id, '/results/' + encodeURIComponent(resultId) + '/review', command),
   incident: (id: string, taskId: string, incidentId: string, action: 'request-verification' | 'conclude', command: CrewCommand<{ reason: string; decision?: string; severity?: string }>) =>
     post<CrewIncident>(id, task(taskId) + '/incidents/' + encodeURIComponent(incidentId) + '/' + action, command),
+  resultPhoto: async (id: string, photo: CrewResultPhoto, thumbnail: boolean, signal: AbortSignal) => {
+    if (!validEvidenceId(photo.fileId) || !validEvidenceId(photo.sourceId)) {
+      throw new Error('Ảnh thiếu nguồn bằng chứng hợp lệ.')
+    }
+    const path = project(id) + '/evidence/' + encodeURIComponent(photo.fileId)
+    const { data } = await apiClient.get<{ contentUrl: string; mediaType: string }>(path, {
+      params: { sourceId: photo.sourceId }, signal,
+    })
+    signal.throwIfAborted()
+    const base = new URL(apiClient.defaults.baseURL || '/api/v1', window.location.origin)
+    const url = new URL(data.contentUrl, base.origin)
+    const expected = '/api/v1' + path + '/content'
+    const prefix = base.pathname.replace(/\/$/, '')
+    if (url.origin !== base.origin || url.username || url.password || url.hash ||
+        (url.pathname !== expected && url.pathname !== prefix + path + '/content') ||
+        url.searchParams.getAll('sourceId').length !== 1 || url.searchParams.get('sourceId') !== photo.sourceId ||
+        url.searchParams.getAll('proof').length !== 1 || !url.searchParams.get('proof') || url.searchParams.has('thumbnail')) {
+      throw new Error('Liên kết ảnh không khớp nguồn bằng chứng.')
+    }
+    // Keep the original signed query intact. Request each variant with a fresh W35 grant.
+    const content = path + '/content' + url.search + (thumbnail ? '&thumbnail=true' : '')
+    try {
+      const { data: blob } = await apiClient.get<Blob>(content, { responseType: 'blob', signal })
+      signal.throwIfAborted()
+      if (thumbnail ? blob.type !== 'image/webp' : !['image/jpeg', 'image/png', 'image/webp'].includes(blob.type) ||
+          blob.type !== data.mediaType) {
+        throw new Error('Máy chủ trả ảnh sai định dạng.')
+      }
+      return blob
+    } catch (error) {
+      const body = isAxiosError(error) ? error.response?.data : undefined
+      if (thumbnail && isAxiosError(error) && error.response?.status === 503) {
+        const problem = body instanceof Blob ? await body.text().then(JSON.parse).catch(() => null) : body
+        if (problem?.code === 'thumbnail_unavailable') throw new Error('Ảnh thu nhỏ chưa sẵn sàng.')
+      }
+      throw error
+    }
+  },
   evidence: async (id: string, taskId: string, fileId: string, signal?: AbortSignal) => {
     const path = project(id) + task(taskId) + '/evidence/' + encodeURIComponent(fileId)
     const { data } = await apiClient.get<{ contentUrl: string }>(path, { signal })

@@ -5,14 +5,18 @@ import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/supervisorPackageService.ts', import.meta.url), 'utf8')
 const etags = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
-const bindings = 'const { apiClient, useAuthStore, RoleCode, sessionStorage } = globalThis.supervisorPackageTest;'
+const bindings = 'const { apiClient, useAuthStore, RoleCode, sessionStorage, webQueryClient, refreshCaseReportProgress } = globalThis.supervisorPackageTest;'
 const storage = new Map()
+const refreshes = []
+const client = {}
 let get, post
 const state = { authEpoch: 1, isAuthenticated: true, user: { id: 'supervisor', role: 'SUPERVISOR' } }
 globalThis.supervisorPackageTest = {
   apiClient: { get: (...args) => get(...args), post: (...args) => post(...args) },
   useAuthStore: { getState: () => state },
   RoleCode: { SUPERVISOR: 'SUPERVISOR' },
+  webQueryClient: client,
+  refreshCaseReportProgress: async (...args) => { refreshes.push(args) },
   sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
 }
 const { code } = await transform(bindings + '\n' + etags + '\n' + source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'esm' })
@@ -46,6 +50,7 @@ const reply = (data, etag = tag) => ({ data, headers: { etag } })
 
 test.beforeEach(() => {
   storage.clear()
+  refreshes.length = 0
   state.user.role = 'SUPERVISOR'
   state.authEpoch = 1
   post = () => assert.fail('Unexpected write')
@@ -145,11 +150,13 @@ test('W31 keeps its receipt on readback failure and retries only GET', async () 
   }
   await assert.rejects(service.submit(project, id, 'final-confirmation', command), /W29 unavailable/)
   assert.equal(service.pending(project, id, 'final-confirmation').received, true)
+  assert.deepEqual(refreshes, [])
   available = true
   assert.equal(await service.submit(project, id, 'final-confirmation'), 'CLOSED')
   assert.equal(requests.length, 1)
   assert.equal(requests[0][0], detailPath + '/final-confirmation')
   assert.deepEqual(requests[0][1], { planRevisionId: revision, round: 2 })
+  assert.deepEqual(refreshes, [[client, state.authEpoch]])
   assert.deepEqual(reads, [detailPath, detailPath + '/execution', detailPath, detailPath + '/execution', listPath])
 })
 
@@ -169,6 +176,7 @@ test('Fast Track W31 reads only W26 and W24 and verifies routeReleased=false fro
   }
   assert.equal(await service.submit(project, id, 'final-confirmation', command), 'CLOSED')
   assert.deepEqual(paths, [detailPath, listPath])
+  assert.deepEqual(refreshes, [[client, state.authEpoch]])
 })
 
 test('W27 refuses PM and clears a version conflict for an explicit new review', async () => {

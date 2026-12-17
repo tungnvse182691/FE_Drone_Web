@@ -312,6 +312,8 @@ export interface Pm12Operations {
   GetPortfolioOperationsSummary: {
     input: {
       projectIds?: readonly string[]
+      from?: string
+      to?: string
     }
     response: Dto.OperationsSummary
   }
@@ -382,7 +384,7 @@ export const pm12Routes = {
   searchProjectAiCandidates: ['/projects/{projectId}/operations/ai-candidates', ['missionId', 'search', 'sourceStatus', 'decision', 'cursor', 'limit']],
   W12: ['/projects/{projectId}/ai-candidates', ['missionId', 'cursor', 'limit']],
   W40: ['/projects/{projectId}/assignees', ['routeId', 'role', 'cursor', 'limit', 'search', 'sort']],
-  GetPortfolioOperationsSummary: ['/projects/operations/summary', ['projectIds']],
+  GetPortfolioOperationsSummary: ['/projects/operations/summary', ['projectIds', 'from', 'to']],
   ListPortfolioOperationsSchedule: ['/projects/operations/schedule', ['projectIds', 'from', 'to', 'limit', 'cursor']],
   ListPortfolioOperationsPriorities: ['/projects/operations/priorities', ['projectIds', 'limit', 'cursor']],
   ListProjectOperationsSchedule: ['/projects/{projectId}/operations/schedule', ['from', 'to', 'limit', 'cursor']],

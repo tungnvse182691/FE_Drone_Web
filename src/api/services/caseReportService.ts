@@ -7,11 +7,51 @@ export interface CaseReportEvidence {
   location: { latitude: number | null; longitude: number | null; accuracyMeters: number | null } | null
   contentPath: string
 }
+export interface CaseReportProgress {
+  publicStatus: 'PROCESSING' | 'ACCEPTED' | 'REJECTED' | 'REPAIRED'
+  completed: number
+  total: number
+  complete: boolean
+}
+
 export interface CaseReportDetail {
+  caseCode?: string | null
+  reportCode?: string | null
+  progress?: CaseReportProgress | null
   caseId: string; reportId: string; reporterUserId: string; reporterDisplayName: string
   reporterPhoneNumber: string | null; reporterPhoneNumberConfirmed: boolean
   description: string; receivedAt: string; originalEvidence: CaseReportEvidence[]
   supplements: Array<{ id: string; description: string; receivedAt: string; evidence: CaseReportEvidence[] }>
+}
+
+interface CaseReportPage {
+  items: CaseReportDetail[]
+  nextCursor?: string | null
+}
+
+async function readReportPage(
+  caseId: string, epoch: number, params: { limit: number; search?: string; cursor?: string }, signal?: AbortSignal,
+): Promise<CaseReportPage> {
+  const { data } = await apiClient.get<CaseReportPage>(`/cases/${caseId}/reports`, { params, signal })
+  if (signal?.aborted || useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đọc phản ánh đã thay đổi.')
+  if (!Array.isArray(data?.items) || data.nextCursor != null && (typeof data.nextCursor !== 'string' || !data.nextCursor)) {
+    throw new Error('Danh sách Report sai contract; không coi là rỗng.')
+  }
+  const ids = new Set<string>()
+  const items = data.items.map(report => {
+    if (!report.reportId || report.caseId !== caseId) throw new Error('Report trả về sai Case.')
+    if (report.originalEvidence != null && !Array.isArray(report.originalEvidence) || report.supplements != null && !Array.isArray(report.supplements)) {
+      throw new Error('Report evidence/supplements sai contract.')
+    }
+    if (ids.has(report.reportId)) throw new Error('Report ID bị trùng trong trang.')
+    ids.add(report.reportId)
+    return {
+      ...report,
+      originalEvidence: report.originalEvidence ?? [],
+      supplements: (report.supplements ?? []).map(supplement => ({ ...supplement, evidence: supplement.evidence ?? [] })),
+    }
+  })
+  return { items, nextCursor: data.nextCursor }
 }
 
 const reportCaseCommands = new Set<string>()
@@ -30,24 +70,24 @@ export async function assertCaseReportMember(caseId: string, reportId: string) {
 }
 
 export const caseReportService = {
+  readPage(caseId: string, criteria: { search?: string; cursor?: string }, signal?: AbortSignal): Promise<CaseReportPage> {
+    return readReportPage(caseId, useAuthStore.getState().authEpoch, {
+      limit: 25, search: criteria.search?.trim() || undefined, cursor: criteria.cursor,
+    }, signal)
+  },
+
   async read(caseId: string, signal?: AbortSignal): Promise<CaseReportDetail[]> {
     const epoch = useAuthStore.getState().authEpoch
     const items = new Map<string, CaseReportDetail>()
     const seen = new Set<string>()
     let cursor: string | undefined
     do {
-      const response = await apiClient.get<{ items: CaseReportDetail[]; nextCursor: string | null }>(`/cases/${caseId}/reports`, {
-        params: { limit: 20, cursor }, signal
-      })
-      if (signal?.aborted || useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đọc phản ánh đã thay đổi.')
-      if (!Array.isArray(response.data?.items) || response.data.nextCursor != null && (typeof response.data.nextCursor !== 'string' || !response.data.nextCursor)) throw new Error('Danh sách Report sai contract; không coi là rỗng.')
-      for (const report of response.data.items) {
-        if (!report.reportId || report.caseId !== caseId) throw new Error('Report trả về sai Case.')
-        if (report.originalEvidence != null && !Array.isArray(report.originalEvidence) || report.supplements != null && !Array.isArray(report.supplements)) throw new Error('Report evidence/supplements sai contract.')
+      const page = await readReportPage(caseId, epoch, { limit: 20, cursor }, signal)
+      for (const report of page.items) {
         if (items.has(report.reportId)) throw new Error('Report ID bị trùng giữa các trang.')
-        items.set(report.reportId, {...report, originalEvidence: report.originalEvidence || [], supplements: (report.supplements || []).map(s=>({...s,evidence:s.evidence || []}))})
+        items.set(report.reportId, report)
       }
-      cursor = response.data.nextCursor || undefined
+      cursor = page.nextCursor ?? undefined
       if (cursor && seen.has(cursor)) throw new Error('Cursor Report bị lặp; danh sách chưa đầy đủ.')
       if (cursor) seen.add(cursor)
     } while (cursor)

@@ -2,8 +2,8 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import type { Pm12Session } from '../../../api/pm12'
-import { changeFlight, clipReviewIds, flightDeadlineRefreshInterval, flightDroneLabel, flightError, flightLateLabel,
-  flightPositions, flightTimeLabel, groupFlightLegs, readFlightMission, readFlightRoute,
+import { changeFlight, clipReviewIds, flightAiLabel, flightDeadlineRefreshInterval, flightDroneLabel, flightError, flightLateLabel,
+  flightMissionLabel, flightPositions, flightTimeLabel, groupFlightLegs, pinnedFlightRoute, readFlightMission,
   type FlightMission, type FlightPosition } from '../../../api/services/pm12FlightService'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { Button } from '../../../components/arc/button/button'
@@ -19,7 +19,6 @@ const states: Record<string, string> = {
   OFFERED: 'Đã giao', ACCEPTED: 'Đã nhận', DECLINED: 'Đã từ chối', PASSED: 'Đạt', PENDING: 'Đang chờ',
   GPS_GAP: 'Thiếu GPS', SUPPLEMENT_REQUIRED: 'Cần bổ sung', MEDIA_VALIDATED: 'Đã kiểm tệp',
   VALIDATING: 'Đang kiểm tệp', SYSTEM_RETRY: 'Đang thử lại', SYSTEM_ERROR: 'Lỗi xử lý',
-  NOT_CONNECTED: 'Chưa kết nối AI', READY: 'AI sẵn sàng', WAITING_COVERAGE: 'Chờ độ phủ',
 }
 const status = (state?: string) => state ? states[state] ?? state : 'Chưa có dữ liệu'
 
@@ -53,17 +52,14 @@ function MissionInspection({ session, projectId, mission, etag, refreshing }: {
   const [supplemented, setSupplemented] = useState<string[]>([])
   const request = useRef<{ fingerprint: string; key: string } | null>(null)
   const running = useRef(false)
-  const route = useQuery({
-    queryKey: ['b6-route', ...session, projectId, mission.routeId], retry: false,
-    queryFn: ({ signal }) => readFlightRoute(projectId, mission.routeId, signal),
-  })
+  const route = pinnedFlightRoute(mission)
   const grouped = groupFlightLegs(mission.legs)
   const selected = mission.legs.find(leg => leg.legId === params.get('leg')) ?? grouped[0]?.[0]
   const aiParams = new URLSearchParams({ mode: 'b6', projectId, view: 'ai' })
   if (selected) aiParams.set('leg', selected.legId)
   const clip = mission.clips.find(item => item.legId === selected?.legId)
   const reviewIds = clip ? clipReviewIds(mission, clip) : []
-  const reviewKey = JSON.stringify([etag, clip?.clipId, reviewIds])
+  const reviewKey = JSON.stringify([etag, selected?.legId, clip?.clipId, clip?.videoFileId, reviewIds])
   const eligible = mission.state === 'ACCEPTED' ? mission.legs.filter(leg => {
     if (!mission.missingLegIds.includes(leg.legId) || supplemented.includes(leg.legId)) return false
     const source = mission.clips.find(item => item.legId === leg.legId)
@@ -106,7 +102,7 @@ function MissionInspection({ session, projectId, mission, etag, refreshing }: {
   }
   return <div className="pm-flight">
     <div>
-      <h1 className="text-xl font-semibold">Chuyến bay <span className="font-mono break-all">{mission.missionId}</span></h1>
+      <h1 className="text-xl font-semibold">{flightMissionLabel(mission.missionCode)}</h1>
       <p className="text-sm text-[var(--text-secondary)]">{status(mission.state)} · Tuyến {mission.routeId}</p>
       <p className="text-sm text-[var(--text-secondary)]">Người điều khiển {mission.operatorId}</p>
     </div>
@@ -149,7 +145,7 @@ function MissionInspection({ session, projectId, mission, etag, refreshing }: {
         <section className="rg-panel p-4 space-y-3">
           <div className="pm-flight-head">
             <h2 className="font-semibold">Phân tích AI</h2>
-            <p className="pm-flight-meta">{status(mission.aiState)}</p>
+            <p className="pm-flight-meta">{flightAiLabel(mission.aiState)}</p>
           </div>
           <Link className="rg-btn" state={location.state}
             to={'/pm/drone-mission/' + mission.missionId + '?' + aiParams}>Xem ứng viên AI của chuyến</Link>
@@ -197,13 +193,12 @@ function MissionInspection({ session, projectId, mission, etag, refreshing }: {
       </div>
       <section className="rg-panel pm-flight-mapping p-4 space-y-3">
         <h2 className="font-semibold">Vị trí chặng</h2>
-        {route.data && <>
-          <p className="pm-flight-meta">Hình học tuyến hiện hành · {route.data.geometryVersion}</p>
-          <FlightRouteDiagram sections={route.data.sections} />
-          <FlightRouteMap route={route.data} />
-        </>}
-        {route.isPending && <p role="status">Đang đọc tuyến hiện hành…</p>}
-        {route.isError && <ErrorState title="Không đọc được tuyến hiện hành" message={flightError(route.error)} onRetry={() => void route.refetch()} />}
+        {route ? <>
+          <p className="pm-flight-meta">Hình học khi giao · {route.geometryVersion}
+            {selected && ' · ' + stripName(selected.stripId) + ' · ' + flightRangeLabel(selected)}</p>
+          <FlightRouteDiagram sections={route.sections} selected={selected} />
+          <FlightRouteMap route={route} selected={selected} />
+        </> : <p role="status">Chưa có bản chụp hình học khi giao chuyến bay.</p>}
       </section>
     </div>
   </div>

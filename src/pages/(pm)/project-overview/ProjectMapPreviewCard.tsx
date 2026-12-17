@@ -28,7 +28,7 @@ const statusLabels: Record<string, string> = { VERIFIED: 'Đã xác minh', RESOL
 const routeLabel = (route: OperationsRoute) =>
   [...new Set((route.sections ?? []).map(section => section.name || section.code).filter(Boolean))].join(' · ') || route.routeId
 
-type Props = { projectId: string; allDefects?: boolean; onOpenAlignment?: () => void }
+type Props = { projectId: string; allDefects?: boolean; initialStatus?: string; onOpenAlignment?: () => void }
 
 export function ProjectMapPreviewCard(props: Props) {
   const session = useAuthStore(useShallow(selectPm12Session))
@@ -38,7 +38,7 @@ export function ProjectMapPreviewCard(props: Props) {
   return <ProjectOperationsMap key={JSON.stringify([...session, props.projectId])} {...props} session={session} />
 }
 
-function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects }: Props & { session: Pm12Session }) {
+function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects, initialStatus }: Props & { session: Pm12Session }) {
   const titleId = useId()
   const [routeFilter, setRouteFilter] = useState<{ search?: string; locked?: boolean }>({})
   const [selectedRouteId, setSelectedRouteId] = useState<string | undefined>(allDefects ? '' : undefined)
@@ -110,7 +110,7 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects 
       </p>}
       {routesRead.isSuccess && !availableRoutes.length && <p role="status" className="text-sm">Không có tuyến phù hợp.</p>}
       {route?.locked && <p role="status" className="break-words text-sm">
-        Tuyến đang bị giữ{route.heldByTaskId ? ` · Việc ${route.heldByTaskId}` : ''}
+        Tuyến đang bị giữ{route.heldByTaskCode ? ` · Việc ${route.heldByTaskCode}` : ''}
       </p>}
       {route && routeRead.isLoading && <p role="status" className="text-sm">Đang tải hình học tuyến…</p>}
       {route && routeRead.isError && <p role="alert" className="flex flex-wrap gap-2 text-sm">
@@ -123,6 +123,7 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects 
         projectId={projectId}
         session={session}
         route={route}
+        initialStatus={initialStatus}
         geometry={geometry}
         routeList={routeList}
       /> : routeList}
@@ -130,7 +131,8 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects 
   )
 }
 
-function OperationsDefects({ projectId, session, route, geometry, routeList }: {
+function OperationsDefects({ projectId, session, route, geometry, routeList, initialStatus }: {
+  initialStatus?: string
   projectId: string
   session: Pm12Session
   route?: OperationsRoute
@@ -138,7 +140,7 @@ function OperationsDefects({ projectId, session, route, geometry, routeList }: {
   routeList: ReactNode
 }) {
   const [sectionIndex, setSectionIndex] = useState('')
-  const [filters, setFilters] = useState<{ search?: string; severity?: string; status?: string }>({})
+  const [filters, setFilters] = useState<{ search?: string; severity?: string; status?: string }>({ status: initialStatus })
   const [selectedId, setSelectedId] = useState('')
   const [evidenceOpen, setEvidenceOpen] = useState('')
   const [widthIndex, setWidthIndex] = useState<number>()
@@ -161,7 +163,7 @@ function OperationsDefects({ projectId, session, route, geometry, routeList }: {
     return [...byId.values()]
   }, [read.data, read.isError, projectId])
   const pins = useMemo(() => records.map((item, index) => ({
-    id: item.defectId, label: `${item.typeName || item.typeCode || 'Khiếm khuyết'} · ${item.defectId}`,
+    id: item.defectId, label: `${item.typeName || item.typeCode || 'Khiếm khuyết'}${item.defectCode ? ' · ' + item.defectCode : ''}`,
     number: index + 1, position: item.coordinates,
   })), [records])
   const selectDefect = useCallback((id: string) => {
@@ -212,7 +214,7 @@ function OperationsDefects({ projectId, session, route, geometry, routeList }: {
           </select>
         </label>
         <label className="grid gap-1 text-xs">Trạng thái
-          <select name="status" className={inputClass}>
+          <select name="status" defaultValue={initialStatus ?? ''} className={inputClass}>
             <option value="">Tất cả</option>
             {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -286,7 +288,7 @@ function OperationsDefects({ projectId, session, route, geometry, routeList }: {
             {read.isSuccess && !records.length && <p role="status" className="text-sm">Không có khiếm khuyết phù hợp.</p>}
             {selected && <div key={selected.defectId} className="rounded-lg border border-[var(--border)] p-2 text-xs break-words" aria-live="polite">
               <p className="font-bold">{selected.typeName || selected.typeCode || 'Khiếm khuyết'}</p>
-              <p>{selected.defectId}</p>
+              {selected.defectCode && <p>{selected.defectCode}</p>}
               <p>{isMapPosition(selected.coordinates) ? selected.coordinates.join(', ') : 'Chưa có tọa độ hiển thị'}</p>
               {session[2] === RoleCode.PROJECT_MANAGER && <div className="mt-1 space-y-1">
                 <MapToolButton aria-expanded={evidenceOpen === selected.defectId}
@@ -307,7 +309,7 @@ function OperationsDefects({ projectId, session, route, geometry, routeList }: {
                   <span className="rg-geo-point-number">{index + 1}</span>
                   <span className="min-w-0">
                     <strong>{item.typeName || item.typeCode || 'Khiếm khuyết'}</strong>
-                    <small className="font-mono">{item.defectId}</small>
+                    {item.defectCode && <small className="font-mono">{item.defectCode}</small>}
                     <small>
                       {[severityLabels[item.severity ?? ''] ?? item.severity, statusLabels[item.status ?? ''] ?? item.status,
                         !isMapPosition(item.coordinates) ? 'Chưa có tọa độ' : undefined].filter(Boolean).join(' · ')}

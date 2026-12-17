@@ -46,8 +46,10 @@ export function drawerDefectType(name?: string, code?: string) {
   return label ?? drawerName(name)
 }
 
-export function drawerReportLabel(reports: readonly { reportId: string }[], reportId: string) {
+export function drawerReportLabel(reports: readonly { reportId: string; reportCode?: string | null }[], reportId: string) {
   const index = reports.findIndex(report => report.reportId === reportId)
+  const code = reports[index]?.reportCode?.trim()
+  if (code) return `Phản ánh ${code}`
   return index >= 0 ? `Phản ánh ${index + 1}` : 'Phản ánh'
 }
 
