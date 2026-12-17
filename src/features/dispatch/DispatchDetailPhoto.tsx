@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
+import { Maximize2 } from 'lucide-react'
 import type { Pm12Session } from '../../api/pm12'
 import { caseProblemCode, verificationCaseService, type ReporterPhotoScope } from '../../api/services/verificationCaseService'
 import { Dialog, DialogContent } from '../../components/arc/dialog/dialog'
@@ -56,8 +57,11 @@ export function DispatchDetailPhoto(props: PhotoProps) {
     (thumbnail.status === 503 && caseProblemCode(thumbnail.error) === 'thumbnail_unavailable')
   return <div ref={frame} className="dispatch-detail__photo" tabIndex={-1}>
     {!thumbnail.denied && canOpen ? <button ref={button} type="button" className="dispatch-detail__photo-open"
-      aria-label={`Mở ảnh gốc · ${label}`} onClick={() => setOpen(true)}>
-      {thumbnail.url ? <img src={thumbnail.url} alt={label} /> : 'Mở ảnh gốc'}
+      aria-label={`Mở ảnh gốc · ${label}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      {thumbnail.url ? <>
+        <img src={thumbnail.url} alt={label} />
+        <span className="dispatch-detail__photo-enlarge" aria-hidden="true"><Maximize2 size={15} /></span>
+      </> : 'Mở ảnh gốc'}
     </button> : thumbnail.isError || thumbnail.expired
       ? <div className="dispatch-detail__photo-state">
         <span>Không xem được ảnh</span>
@@ -65,7 +69,7 @@ export function DispatchDetailPhoto(props: PhotoProps) {
       </div>
       : <span className="dispatch-detail__photo-state" role="status">Đang tải ảnh…</span>}
     <Dialog open={open && canOpen && !thumbnail.denied} onOpenChange={setOpen}>
-      <DialogContent title={label} className="dispatch-detail-dialog" onCloseAutoFocus={event => {
+      <DialogContent title={label} className="dispatch-detail-dialog dispatch-detail-dialog--photo" onCloseAutoFocus={event => {
         event.preventDefault()
         const target = button.current ?? frame.current
         target?.focus({ preventScroll: true })

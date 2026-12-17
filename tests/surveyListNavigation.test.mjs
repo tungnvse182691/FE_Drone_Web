@@ -8,7 +8,7 @@ const source = await readFile(new URL('../src/pages/(pm)/surveys/surveyListNavig
   return ''
 })
 const { code } = await transform(source, { loader: 'ts', format: 'esm' })
-const { surveyListView, surveyListSearch, flightListReturnSearch, surveyFilterSearch, parseSurveyStation } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const { surveyTabSearch, surveyListView, surveyListSearch, flightListReturnSearch, surveyFilterSearch, parseSurveyStation } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 test('AI return preserves only list view parameters from the survey route', () => {
   assert.equal(typeof surveyListView, 'function')
@@ -49,4 +49,12 @@ test('station parsing matches the finite calibrated values accepted by PM12', ()
   for (const input of ['', 'NaN', 'Infinity', '1e999', '0x20', '1,25']) {
     assert.equal(parseSurveyStation(input), undefined)
   }
+})
+
+test('B6 project links preserve filters and respect an explicit survey project on tab switch', () => {
+  const params = new URLSearchParams('flightMode=b6&projectId=p1&missionSearch=An')
+  assert.equal(surveyTabSearch(params).toString(), 'missionSearch=An&flightProject=p1')
+  params.set('flightProject', 'p2')
+  assert.equal(surveyTabSearch(params).toString(), 'missionSearch=An&flightProject=p2')
+  assert.equal(params.get('flightMode'), 'b6')
 })

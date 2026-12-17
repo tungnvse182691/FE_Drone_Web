@@ -127,8 +127,8 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
 
         {error && <ErrorState title="Không gửi được yêu cầu" message={error} />}
 
-        <div className="p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-amber-700 dark:text-amber-300 text-[11px] flex items-start gap-2 leading-relaxed">
-          <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+        <div className="p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-amber-700 text-[11px] flex items-start gap-2 leading-relaxed">
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
           <span>
             PM gửi yêu cầu bổ sung cho bản nộp hiện hành; đội hiện trường nhận trạng thái Cần bổ sung và nộp bản bổ sung.
           </span>

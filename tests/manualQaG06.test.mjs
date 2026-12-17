@@ -9,7 +9,7 @@ test('MANUAL-QA-17: DrawerReporterInfo Điều phối CTA uses UIArc ArcButton p
   )
   assert.equal(src.includes('bg-[var(--cta-bg)]'), false, 'Must not use invalid Tailwind bg-[var(--cta-bg)] for CSS gradient token')
   assert.ok(src.includes('data-testid="case-triage-cta-btn"'), 'Điều phối CTA must render with UIArc ArcButton primary')
-  assert.ok(src.includes('variant="primary"'), 'Điều phối CTA must use primary variant for high contrast in Light & Dark')
+  assert.ok(src.includes('variant="primary"'), 'Điều phối CTA must use primary variant for high contrast')
 })
 
 test('MANUAL-QA-16: ReportRoutingPanel groups coverage sources by route with distinct IDs and clarifies disabled submit state', async () => {

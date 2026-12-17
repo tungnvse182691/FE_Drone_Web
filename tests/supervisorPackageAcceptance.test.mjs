@@ -5,18 +5,16 @@ import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/supervisorPackageService.ts', import.meta.url), 'utf8')
 const etags = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
-const bindings = 'const { apiClient, useAuthStore, RoleCode, sessionStorage, webQueryClient, refreshCaseReportProgress } = globalThis.supervisorPackageTest;'
+const bindings = 'const { apiClient, useAuthStore, RoleCode, sessionStorage, refreshPackageReportProgress } = globalThis.supervisorPackageTest;'
 const storage = new Map()
 const refreshes = []
-const client = {}
 let get, post
 const state = { authEpoch: 1, isAuthenticated: true, user: { id: 'supervisor', role: 'SUPERVISOR' } }
 globalThis.supervisorPackageTest = {
   apiClient: { get: (...args) => get(...args), post: (...args) => post(...args) },
   useAuthStore: { getState: () => state },
   RoleCode: { SUPERVISOR: 'SUPERVISOR' },
-  webQueryClient: client,
-  refreshCaseReportProgress: async (...args) => { refreshes.push(args) },
+  refreshPackageReportProgress: async (...args) => { refreshes.push(args) },
   sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
 }
 const { code } = await transform(bindings + '\n' + etags + '\n' + source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'esm' })
@@ -125,7 +123,12 @@ test('network loss replays the original W27 intent after reading W26', async () 
   assert.match(requests[0][2].headers['Idempotency-Key'], /^[a-f0-9-]{36}$/)
   assert.equal(await service.submit(project, id, 'decision'), 'RETURNED')
   assert.equal(requests[1], detailPath)
-  assert.deepEqual(requests[2], requests[0])
+  const serializedRequest = ([url, body, { transformRequest, ...config }]) => {
+    const [serialize] = transformRequest
+    assert.equal(transformRequest.length, 1)
+    return [url, body, config, serialize(body)]
+  }
+  assert.deepEqual(serializedRequest(requests[2]), serializedRequest(requests[0]))
   assert.deepEqual(requests.slice(3), [detailPath, listPath])
   assert.equal(service.pending(project, id, 'decision'), undefined)
 })
@@ -143,7 +146,6 @@ test('W31 keeps its receipt on readback failure and retries only GET', async () 
   get = async path => {
     reads.push(path)
     if (path === detailPath) return reply(closed, nextTag)
-    if (path === listPath) return { data: { items: [closed] } }
     assert.equal(path, detailPath + '/execution')
     if (!available) throw new Error('W29 unavailable')
     return reply({ ...execution, ...closed }, nextTag)
@@ -156,11 +158,11 @@ test('W31 keeps its receipt on readback failure and retries only GET', async () 
   assert.equal(requests.length, 1)
   assert.equal(requests[0][0], detailPath + '/final-confirmation')
   assert.deepEqual(requests[0][1], { planRevisionId: revision, round: 2 })
-  assert.deepEqual(refreshes, [[client, state.authEpoch]])
-  assert.deepEqual(reads, [detailPath, detailPath + '/execution', detailPath, detailPath + '/execution', listPath])
+  assert.deepEqual(refreshes, [[project, id, [state.authEpoch, state.user.id, state.user.role]]])
+  assert.deepEqual(reads, [detailPath, detailPath + '/execution', detailPath, detailPath + '/execution'])
 })
 
-test('Fast Track W31 reads only W26 and W24 and verifies routeReleased=false from the receipt', async () => {
+test('Fast Track W31 reads W26 and refreshes linked reports and verifies routeReleased=false from the receipt', async () => {
   const command = finalConfirmation({ data: fastPlan, etag: tag })
   const closed = { ...fastPlan, state: 'CLOSED', version: nextTag.slice(1, -1) }
   post = async (path, body, config) => {
@@ -172,11 +174,12 @@ test('Fast Track W31 reads only W26 and W24 and verifies routeReleased=false fro
   const paths = []
   get = async path => {
     paths.push(path)
-    return path === detailPath ? reply(closed, nextTag) : { data: { items: [closed] } }
+    assert.equal(path, detailPath)
+    return reply(closed, nextTag)
   }
   assert.equal(await service.submit(project, id, 'final-confirmation', command), 'CLOSED')
-  assert.deepEqual(paths, [detailPath, listPath])
-  assert.deepEqual(refreshes, [[client, state.authEpoch]])
+  assert.deepEqual(paths, [detailPath])
+  assert.deepEqual(refreshes, [[project, id, [state.authEpoch, state.user.id, state.user.role]]])
 })
 
 test('W27 refuses PM and clears a version conflict for an explicit new review', async () => {

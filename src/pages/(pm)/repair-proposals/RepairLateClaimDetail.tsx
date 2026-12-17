@@ -311,8 +311,8 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
             </div>
 
             <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 space-y-1">
-              <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">3. Xác minh thời gian & thẩm quyền</p>
-              <ul className="space-y-0.5 text-[11px] text-amber-900 dark:text-amber-200" data-testid="late-claim-false-flags">
+              <p className="text-[11px] font-semibold text-amber-800">3. Xác minh thời gian & thẩm quyền</p>
+              <ul className="space-y-0.5 text-[11px] text-amber-900" data-testid="late-claim-false-flags">
                 <li>• Giờ gốc đã xác minh: <strong>Không (false)</strong></li>
                 <li>• Tạo quyền thi công hồi tố: <strong>Không (false)</strong></li>
                 <li>• Tự hoàn tất sửa chữa chính thức: <strong>Không (false)</strong></li>
@@ -389,10 +389,10 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
 
               {(latestSubmission.missingReasons?.length ?? 0) > 0 && (
                 <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 space-y-1">
-                  <p className="font-semibold text-amber-800 dark:text-amber-300">
+                  <p className="font-semibold text-amber-800">
                     Thiếu nguồn tại thời điểm ghi entry (snapshot — không phải điều kiện hiệu lực hiện tại):
                   </p>
-                  <ul className="list-disc pl-4 space-y-0.5 text-amber-900 dark:text-amber-200">
+                  <ul className="list-disc pl-4 space-y-0.5 text-amber-900">
                     {(latestSubmission.missingReasons ?? []).map(code => (
                       <li key={code}>
                         {formatLateClaimMissingReason(code)} <span className="font-mono opacity-75">({code})</span>
@@ -431,7 +431,7 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                   data-testid="late-claim-pending-journal"
                   className="rounded-lg border border-amber-500/40 bg-amber-500/12 p-3 space-y-2 text-xs"
                 >
-                  <p className="font-semibold text-amber-900 dark:text-amber-200">
+                  <p className="font-semibold text-amber-900">
                     {pending.conflict
                       ? 'Hồ sơ đã thay đổi trên máy chủ (409). Hãy đọc lại chi tiết mới nhất rồi xác nhận ý định mới.'
                       : 'Lệnh quyết định trước chưa rõ kết quả. Có thể gửi lại nguyên vẹn cùng Idempotency-Key & If-Match gốc.'}
@@ -508,7 +508,7 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                   data-testid="late-claim-accept-acks"
                   className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 space-y-2"
                 >
-                  <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                  <p className="text-[11px] font-semibold text-amber-900">
                     Bắt buộc xác nhận cả 3 cam kết độc lập trước khi ghi ACCEPT_RESULT:
                   </p>
                   <RgCheckbox
@@ -581,7 +581,7 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                   <p className="text-[var(--text-muted)] font-mono break-all">Actor: {entry.actorId}</p>
                   {entry.reason && <p className="whitespace-pre-wrap break-words text-[var(--foreground)]">{entry.reason}</p>}
                   {entry.missingReasons.length > 0 && (
-                    <p className="text-amber-700 dark:text-amber-300">
+                    <p className="text-amber-700">
                       Snapshot thiếu nguồn: {entry.missingReasons.join(', ')}
                     </p>
                   )}

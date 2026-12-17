@@ -100,7 +100,7 @@ export const FieldTaskImpactPanel: React.FC<{ projectId: string; taskId: string;
                   ]}
                 />
                 {crews.isError && (
-                  <p role="alert" className="text-xs text-rose-600 dark:text-rose-400 mt-1">
+                  <p role="alert" className="text-xs text-rose-600 mt-1">
                     Không tải được danh sách đội thi công.{' '}
                     <button type="button" className="underline cursor-pointer" onClick={() => void crews.refetch()}>Thử lại</button>
                   </p>

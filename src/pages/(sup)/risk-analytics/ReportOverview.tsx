@@ -28,9 +28,9 @@ export function ReportOverview({ metrics, hasPeriod }: { metrics: Metric[]; hasP
   const incompleteDefects = defectStatuses.find(row => row.availability !== 'AVAILABLE')
 
   return <>
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6" aria-label="Chỉ số chính">
+    <dl className="office-report-cards" aria-label="Chỉ số chính">
       {cards.map(({ title, scope, value, suffix, detail, metric }) => (
-        <div key={title} className="rg-holo-card min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3">
+        <div key={title} className="min-w-0">
           <dt className="text-sm font-semibold text-[var(--text-secondary)]">{title}</dt>
           <dd className={value == null ? 'mt-2 text-sm font-semibold text-[var(--text-muted)]' : 'mt-1 font-sansation text-3xl font-bold tabular-nums text-[var(--foreground)]'}
             title={detail || (metric?.reasonCodes.length ? explainReasons(metric.reasonCodes) : undefined)}>

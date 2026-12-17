@@ -55,7 +55,7 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
           <div className="p-3 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)] space-y-1">
             <div className="flex items-center justify-between">
               <span className="font-mono font-bold text-[var(--foreground)]">{targetTriageCase.code}</span>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-300 border border-blue-500/30">
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-600 border border-blue-500/30">
                 {targetTriageCase.source_label}
               </span>
             </div>
@@ -95,7 +95,7 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
                   />
                   <div>
                     <span className="font-bold text-[var(--foreground)] block text-xs">Đo đạc hiện trường</span>
-                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold uppercase">
+                    <span className="text-[10px] text-blue-600 font-semibold uppercase">
                       Chế độ đo đạc thực địa
                     </span>
                     <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
@@ -125,7 +125,7 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
                   />
                   <div>
                     <span className="font-bold text-[var(--foreground)] block text-xs">Bay Drone bổ sung</span>
-                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold uppercase">
+                    <span className="text-[10px] text-blue-600 font-semibold uppercase">
                       Chế độ DRONE_RESURVEY
                     </span>
                     <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">

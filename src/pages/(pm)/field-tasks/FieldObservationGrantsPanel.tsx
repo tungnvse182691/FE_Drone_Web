@@ -391,10 +391,10 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
                         status === 'ACTIVE'
-                          ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 border-emerald-500/30'
+                          ? 'bg-emerald-500/12 text-emerald-600 border-emerald-500/30'
                           : status === 'REVOKED'
-                            ? 'bg-rose-500/12 text-rose-600 dark:text-rose-300 border-rose-500/30'
-                            : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                            ? 'bg-rose-500/12 text-rose-600 border-rose-500/30'
+                            : 'bg-amber-500/12 text-amber-700 border-amber-500/30'
                       }`}
                     >
                       {GRANT_STATUS_LABEL[status]}

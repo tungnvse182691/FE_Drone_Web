@@ -1,7 +1,6 @@
 .field { --nf-height: var(--control-height-md); --nf-step: calc(var(--nf-height) - 10px); --nf-inset: 3px; --nf-text: max(var(--text-base), var(--text-field)); --nf-width: var(--number-field-width, 196px); --nf-limit: color-mix(in oklab, var(--warning) 72%, var(--foreground)); display: grid; min-width: 0; }
 .field[data-size="sm"] { --nf-height: var(--control-height-sm); --nf-step: calc(var(--nf-height) - 8px); --nf-inset: 3px; --nf-text: max(var(--text-sm), var(--text-field)); --nf-width: var(--number-field-width, 164px); }
 .field[data-size="lg"] { --nf-height: var(--control-height-lg); --nf-step: calc(var(--nf-height) - 10px); --nf-inset: 4px; --nf-text: var(--text-lg); --nf-width: var(--number-field-width, 228px); }
-:root[data-theme="dark"] .field { --nf-limit: color-mix(in oklab, var(--warning) 88%, var(--foreground)); }
 /* The label row matches the control's width, so the limit note sits over the stepper it answers. */
 .head { display: flex; width: min(100%, var(--nf-width)); align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
 .label { min-width: 0; color: var(--foreground); font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-body); letter-spacing: var(--tracking-body); }

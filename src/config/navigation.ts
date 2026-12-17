@@ -17,7 +17,6 @@ import {
   Users,
   Bell,
   UserCircle,
-  SunMoon,
   PanelLeft,
 } from 'lucide-react'
 import { RoleCode } from '../types/enums'
@@ -56,7 +55,6 @@ export const NAV_ICON_MAP: Record<NavIconId, NavIconComponent> = {
   drones: PlaneTakeoff,
   notifications: Bell,
   profile: UserCircle,
-  theme: SunMoon,
   sidebar: PanelLeft,
 }
 

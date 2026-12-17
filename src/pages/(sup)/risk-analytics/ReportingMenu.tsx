@@ -223,7 +223,7 @@ export function ReportingMenu() {
   if (!allowed) return <Feedback error="Bạn chưa có quyền đọc báo cáo dự án." />
   if (legacySupExport) return <Navigate replace to={{ pathname: '/sup/exports', search: reportScopeSearch(params, selection).toString() }} />
 
-  return <div className="space-y-4 pb-16 text-[var(--foreground)]">
+  return <div className="rg-records text-[var(--foreground)]">
     <header className="office-reporting-page-head">
       <div><h1>{title}</h1>{project && <p>{project.name}</p>}</div>
       <label className="grid min-w-0 max-w-full gap-1 text-sm">Dự án
@@ -240,11 +240,6 @@ export function ReportingMenu() {
       <Empty>{rows.length ? 'Chọn dự án để mở ' + title.toLowerCase() + '.' : 'Chưa có dự án trong phạm vi tài khoản.'}</Empty>
     </section>}
     {project && <>
-      {isPM && <Link className="rg-btn" to={{ search: (() => {
-        const next = reportScopeSearch(params, projectId)
-        if (!exportsPage) next.set('reportTab', 'export')
-        return next.toString()
-      })() }}>{exportsPage ? 'Xem chỉ số báo cáo' : 'Xuất hồ sơ'}</Link>}
       <ReportNavigation projectId={projectId} isPM={isPM} />
       <ReportScopeFilter scope={scope} geometry={geometry.isSuccess ? geometry.data : undefined}
         geometryError={geometry.error ? aiApiErrorText(geometry.error, 'Không tải được phạm vi tuyến') : undefined}

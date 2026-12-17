@@ -128,7 +128,7 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
       if (!controller.signal.aborted) setBusy(false)
     }
   }
-  return <div className="pm-flight">
+  return <div className="pm-flight flight-review">
     <div className="pm-flight-head">
       <div>
         <h1 className="pm-flight-title">{flightMissionLabel(mission.missionCode)}</h1>

@@ -164,7 +164,7 @@ export function MissionTriageList({
       </div>
 
       {statusFilter !== 'ALL' && incompleteOrError && !isLoadingDetections && (
-        <p className="rounded-lg border border-amber-500/35 bg-amber-500/12 px-2.5 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+        <p className="rounded-lg border border-amber-500/35 bg-amber-500/12 px-2.5 py-2 text-[11px] leading-relaxed text-amber-800">
           Phạm vi lọc: đang lọc trên {hydration.verifiedCount}/{loadedCount} phát hiện đã đọc trạng thái
           {hydration.errorCount > 0 ? ` (${hydration.errorCount} đọc lỗi)` : ''}.
         </p>

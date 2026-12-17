@@ -32,7 +32,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
           <Icon name="link" size={16} className="text-[var(--accent-ink)]" />
           <span>Báo cáo hiện trường đã gộp ({selectedCase.linked_report_ids.length})</span>
         </span>
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/12 text-purple-700 dark:text-purple-300 border border-purple-500/25">
+        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/12 text-purple-700 border border-purple-500/25">
           Hồ sơ gốc
         </span>
       </div>
@@ -139,7 +139,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                     <button
                       type="button"
                       onClick={() => onUnlinkReport(secondary?.id || code)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/25 text-xs font-semibold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 border border-rose-500/25 text-xs font-semibold transition-colors cursor-pointer"
                       title="Tách phản ánh này khỏi hồ sơ gốc để chuyển thành ca độc lập trong CSDL"
                     >
                       <Icon name="link_off" size={14} />
@@ -152,7 +152,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
               {/* Panel xem ảnh & đối chiếu song song khi bấm xem */}
               {isComparing && (
                 <div className="pt-3 border-t border-amber-500/25 space-y-3 animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between text-xs font-bold text-amber-800 dark:text-amber-300">
+                  <div className="flex items-center justify-between text-xs font-bold text-amber-800">
                     <span className="flex items-center gap-1.5">
                       <Icon name="compare" size={15} className="text-[var(--accent-ink)]" />
                       <span>Đối chiếu hiện trường: Ảnh hồ sơ chính vs Báo cáo đã gộp</span>

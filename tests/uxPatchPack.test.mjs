@@ -101,15 +101,16 @@ test('PERF-01: live UI concurrency=8 hydrates in bounded parallel batches and re
   assert.ok(peakInflight >= 6 && peakInflight <= 8, `expected bounded batch concurrency 6..8, got ${peakInflight}`)
 })
 
-test('UX-01 / UX-02 / UX-03: static guardrails for Alignment theme contrast, AI Review fallback, and AI Filter RgSelect', async () => {
+test('UX-01 / UX-02 / UX-03: static guardrails for Alignment text contrast, AI Review fallback, and AI Filter RgSelect', async () => {
   const alignmentMap = await readFile(new URL('../src/pages/(pm)/alignment/AlignmentMap.tsx', import.meta.url), 'utf8')
   const alignmentHeader = await readFile(new URL('../src/pages/(pm)/alignment/AlignmentHeader.tsx', import.meta.url), 'utf8')
   const triageList = await readFile(new URL('../src/pages/(pm)/drone-review/MissionTriageList.tsx', import.meta.url), 'utf8')
   const aiReview = await readFile(new URL('../src/pages/(pm)/DroneMissionAIReview.tsx', import.meta.url), 'utf8')
 
-  assert.ok(!alignmentMap.includes('text-slate-100 text-xs tracking-wide uppercase'), 'HUD header must not hardcode light-mode-invisible text-slate-100')
+  assert.ok(!alignmentMap.includes('text-slate-100 text-xs tracking-wide uppercase'), 'HUD header must not hardcode low-contrast text-slate-100 on the light surface')
   assert.ok(alignmentMap.includes('alignment-route-type-badge'), 'HUD must render structured TRỤC CHÍNH / TUYẾN NHÁNH badge')
-  assert.ok(alignmentHeader.includes('<RgSelect') && !alignmentHeader.includes('<select'), 'AlignmentHeader must use RgSelect instead of raw native select')
+  const segments = await readFile(new URL('../src/pages/(pm)/alignment/SidebarSegmentsTab.tsx', import.meta.url), 'utf8')
+  assert.ok(segments.includes('<RgSelect') && !alignmentHeader.includes('<select'), 'Use the shared selector in the segment sidebar and avoid redundant native controls in the header')
   assert.ok(triageList.includes('<RgSelect') && triageList.includes('ai-triage-status-summary'), 'MissionTriageList must use RgSelect and structured status summary')
   assert.ok(aiReview.includes('ai-review-missing-survey'), 'DroneMissionAIReview must render explicit fallback ErrorState instead of blank page')
 })

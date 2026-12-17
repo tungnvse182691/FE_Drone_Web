@@ -79,6 +79,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
       const focus = (target && document.getElementById(target.id)) || location.current
       focus?.focus({ preventScroll: true })
       window.scrollTo(0, target?.scroll ?? 0)
+      if (focus?.closest('.repair-table')) focus.scrollIntoView({ block: 'nearest' })
       returnPoint.current = null
     }
     previousRecord.current = record
@@ -99,7 +100,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
     change({ repairPackageId: id })
   }
 
-  return <div ref={location} tabIndex={-1} className="repair-package repair-stack">
+  return <div ref={location} tabIndex={-1} className="repair-package repair-stack pm-repair-workspace">
     {project && record ? record === 'new'
       ? <PmRepairEditor key={project} session={session} project={project} onCancel={close}
         onSuccess={id => { refresh(); change({ repairPackageId: id }, true) }} />
@@ -117,7 +118,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
             {project && <div className="repair-section-head">
               <h2>{list.data && !list.error && !malformed ? records.length + ' gói trên trang' : 'Gói sửa chữa'}</h2>
               <div className="repair-filters">
-                <label className="block">Tìm mã gói, hồ sơ hoặc lỗi<input className={control} type="search" maxLength={255} value={search}
+                <label className="block"><span className="sr-only">Tìm mã gói, hồ sơ hoặc lỗi</span><input placeholder="Tìm mã gói, hồ sơ hoặc lỗi" className={control} type="search" maxLength={255} value={search}
                   onChange={event => { change({ search: event.target.value }, true) }} /></label>
                 <CrewActionDialog title="Bộ lọc gói sửa chữa" label="Bộ lọc">
                   {closeFilters => <div className="repair-stack">

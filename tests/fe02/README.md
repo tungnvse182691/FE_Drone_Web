@@ -1,6 +1,6 @@
 # FE02 · Biên bản duyệt giao diện 18/12/2026
 
-Nhánh feat/ui-v2-redesign từ goatH 0e79233. S1 chỉ thay điều phối SUP. Màn cũ giữ nguyên ngoài phạm vi này. Bộ ảnh lưu trên máy tại D:/Project FE/FE02-Review-20261218. Dữ liệu mô phỏng, ảnh mẫu Đường số 2 chỉ để kiểm bố cục, không thể hiện vị trí thật. Bản đồ nền tải qua MapLibre. CompanyMap cho tim tuyến, S1 không có nguồn bề rộng nên không vẽ mép giả.
+Nhánh feat/ui-v2-redesign từ goatH 0e79233. S1 chỉ thay điều phối SUP. Màn cũ giữ nguyên ngoài phạm vi này. Bộ ảnh lưu trên máy tại D:/Project FE/FE02-S1-Dashboard-Review. Dữ liệu mô phỏng, ảnh mẫu Đường số 2 chỉ để kiểm bố cục, không thể hiện vị trí thật. Bản đồ nền tải qua MapLibre. CompanyMap cho tim tuyến. Geo mô phỏng trả bề rộng 3 m rồi 4 m tại offset 110 m. Ảnh phóng gần dùng tuyến đầu đã chọn.
 
 ## Chạy lại
 
@@ -8,10 +8,20 @@ Chạy npm ci và npm run dev -- --host 127.0.0.1 --port 5186 --strictPort. Mở
 
 1. dispatch.playwright.js rồi smoke.playwright.js. Mong đợi ok và mỗi loại lệnh chỉ một lần.
 2. Nạp lại dispatch.playwright.js rồi neg, photo, access theo thứ tự, cùng đuôi .playwright.js. Mong đợi [409,412,428], 0 ảnh sau khi mất quyền và ba thông báo khác nhau. PM nhận màn 403, không gọi hàng chờ.
-3. Nạp lại dispatch.playwright.js, resize 390×844, chạy mobile.playwright.js. Hai giá trị cuộn phải bằng nhau và hai kết quả focus phải true.
-4. Nạp lại fixture, chọn A7K29 rồi chọn tuyến đầu bằng tay. Chụp 1440×900, 1280×720 và 390×844. Đóng trang riêng sau test.
+3. Nạp lại fixture và chạy dashboard.playwright.js. Chỉ chụp 1280×720, Light-only. Đóng trang riêng sau test.
 
-## Kết quả local
+Các biên bản dưới đây là lịch sử trước khi đổi phạm vi.
+
+## Kiểm tra Dashboard S1 trên nền d72eaa1
+
+Chạy lại dispatch.playwright.js rồi dashboard.playwright.js trong Playwright MCP. Luồng thành công có 0 lỗi HTTP, 0 request thất bại, 0 lỗi console. Các ca 403, 409, 412, 428, 503 chạy riêng bằng fixture. Không nghiệm thu API live.
+
+- Wheel 16 → 19.002, scrollY giữ 0. Khi thu sidebar, khung rộng từ 766 lên 942 px và chỉ còn hai request. Thu thêm hàng chờ đạt 1326 px. Overlay 1414×874. Esc trả đúng khung và zoom. Lightbox mở được ảnh và giữ lựa chọn.
+- Năm ảnh S1-*.png cùng A7K29, tuyến đầu. Không tràn ngang. Dữ liệu hình học giả lập để kiểm tỷ lệ, không dùng đối chiếu tên phố hoặc vị trí thật.
+- check-s1 đạt, npm run build đạt, 61 kiểm thử trọng tâm đạt. Chạy thêm manualQaG06, officeReferenceShell, uxPatchPack được 68/69. AlignmentHeader trên nền d72eaa1 đã không chứa chuỗi <RgSelect mà uxPatchPack yêu cầu. Không đổi màn PM hoặc nới assertion. Bốn kỳ vọng navigationShell cũ vẫn lệch.
+- Dừng ở S1. Chưa push, deploy hay sửa BE.
+
+## Kết quả local đợt đầu trước khi chỉnh Dashboard
 
 |Ca|Ghi nhận|
 |---|---|

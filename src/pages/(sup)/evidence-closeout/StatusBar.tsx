@@ -17,8 +17,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({ currentItem }) => {
           currentItem.track_type === 'APPROVAL_TRACK'
             ? 'bg-[var(--surface-muted)] text-[var(--foreground)] border-[var(--border)]'
             : currentItem.track_type === 'FAST_TRACK'
-            ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
-            : 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25'
+            ? 'bg-amber-500/12 text-amber-700 border-amber-500/25'
+            : 'bg-rose-500/12 text-rose-700 border-rose-500/25'
         }`}
       >
         <span className="material-symbols-outlined text-[14px] text-[var(--text-secondary)]">
@@ -31,25 +31,25 @@ export const StatusBar: React.FC<StatusBarProps> = ({ currentItem }) => {
 
       {/* Trạng thái nghiệm thu / bước đang chờ */}
       {currentItem.status === 'ACCEPTED' && (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-500/12 text-emerald-700 border border-emerald-500/25">
           <span className="material-symbols-outlined text-[15px] leading-none">check_circle</span>
           <span>{currentItem.status_label}</span>
         </span>
       )}
       {currentItem.status === 'PENDING_INSPECTION' && !supplement && (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-500/12 text-amber-700 border border-amber-500/25">
           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
           <span>{currentItem.status_label}</span>
         </span>
       )}
       {supplement && (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/25">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-sky-500/12 text-sky-700 border border-sky-500/25">
           <span className="material-symbols-outlined text-[15px] leading-none">upload_file</span>
           <span>{currentItem.status_label}</span>
         </span>
       )}
       {currentItem.status === 'REWORK_REQUIRED' && (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/25">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-rose-500/12 text-rose-700 border border-rose-500/25">
           <span className="material-symbols-outlined text-[15px] leading-none">error</span>
           <span>YÊU CẦU SỬA LẠI</span>
         </span>

@@ -221,7 +221,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
                   Đã đọc đối chiếu tuyến: <strong>{evalState.candidateCount ?? 0} tuyến ứng viên</strong> ({evalState.complete ? 'dữ liệu đầy đủ' : 'dữ liệu chưa đầy đủ'}).
                 </p>
                 {!evalState.complete && evalState.missingReasons && evalState.missingReasons.length > 0 && (
-                  <p className="text-amber-700 dark:text-amber-300">
+                  <p className="text-amber-700">
                     Thiếu nguồn đối chiếu: {evalState.missingReasons.join(', ')}. Kết quả chưa đầy đủ không đồng nghĩa ngoài phạm vi.
                   </p>
                 )}

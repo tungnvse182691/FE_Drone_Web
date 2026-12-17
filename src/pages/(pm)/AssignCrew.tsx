@@ -214,7 +214,7 @@ export const LegacyAssignCrew: React.FC = () => {
       </div>
 
       {results.map(result => (
-        <div key={assignmentKey(result)} data-testid="assign-result" className="p-4 rounded-xl border text-xs bg-amber-500/12 border-amber-500/35 text-amber-700 dark:text-amber-300">
+        <div key={assignmentKey(result)} data-testid="assign-result" className="p-4 rounded-xl border text-xs bg-amber-500/12 border-amber-500/35 text-amber-700">
           <p role="status" className="font-semibold">Chưa xác nhận được kết quả giao {result.itemCode} cho {result.crewName}.</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <button type="button" className="font-semibold underline" disabled={submitting} onClick={() => void reconcileAssignment(result)}>Đối chiếu lại</button>
@@ -229,7 +229,7 @@ export const LegacyAssignCrew: React.FC = () => {
           <Card className="p-6">
             <form onSubmit={handleAssign} className="grid min-w-0 gap-4 sm:grid-cols-2">
               {loadError && (
-                <div role="alert" className="p-3 text-xs text-rose-600 dark:text-rose-400 bg-rose-500/12 border border-rose-500/35 rounded-lg sm:col-span-2">
+                <div role="alert" className="p-3 text-xs text-rose-600 bg-rose-500/12 border border-rose-500/35 rounded-lg sm:col-span-2">
                   Không tải được hạng mục chờ giao việc: {loadError}
                 </div>
               )}
@@ -311,7 +311,7 @@ export const LegacyAssignCrew: React.FC = () => {
                   </select>
                 )}
                 {src.status === 'error' && (
-                  <div role="alert" data-testid="assign-source-error" className="p-3 text-xs text-rose-600 dark:text-rose-400 bg-rose-500/12 border border-rose-500/35 rounded-lg">
+                  <div role="alert" data-testid="assign-source-error" className="p-3 text-xs text-rose-600 bg-rose-500/12 border border-rose-500/35 rounded-lg">
                     Không xác định được nguồn khuyết tật của hạng mục nên khóa giao việc: {src.issues.join(' · ') || 'máy chủ không trả nguồn.'}
                   </div>
                 )}

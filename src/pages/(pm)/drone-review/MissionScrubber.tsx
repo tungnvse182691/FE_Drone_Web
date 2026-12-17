@@ -64,7 +64,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
         </span>
       </div>
 
-      {!statisticsComplete && <p role="status" className="text-[11px] text-amber-600 dark:text-amber-400">Timeline và dừng tại phát hiện chưa đầy đủ: chỉ dùng thời điểm đã xác minh.</p>}
+      {!statisticsComplete && <p role="status" className="text-[11px] text-amber-600">Timeline và dừng tại phát hiện chưa đầy đủ: chỉ dùng thời điểm đã xác minh.</p>}
       {/* Scrubber track */}
       <div
         onClick={(e) => {

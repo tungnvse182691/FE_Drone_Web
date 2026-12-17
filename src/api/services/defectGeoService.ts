@@ -1,7 +1,7 @@
 import { apiClient } from '../client'
 import { webQueryClient } from '../queryClient'
 import { useAuthStore } from '../../store/authStore'
-import { utm48NToWgs84 } from './alignmentService'
+import { utm48NToWgs84, type RoadGeometryVersionView } from './alignmentService'
 import { triageGeometryService } from './triageGeometryService'
 
 export type LngLat = [number, number]
@@ -16,6 +16,7 @@ export interface SegmentGeo {
 export interface ProjectGeo {
   /** Tim tuyến WGS84 [lng, lat] ghép từ các phân đoạn đã công bố */
   corridor: LngLat[]
+  road?: Pick<RoadGeometryVersionView, 'wgs84Centerline' | 'widthProfile' | 'metadataStatus' | 'lengthMeters'>
   segments: Record<string, SegmentGeo>
 }
 
@@ -91,7 +92,8 @@ async function load(projectId: string, routeVersionId: string, segmentSetId: str
       : toWgs84(pkg?.route?.metricCenterline?.coordinates, utm)
   }
   if (corridor.length < 2) return null
-  return { corridor, segments }
+  const { wgs84Centerline, widthProfile, metadataStatus, lengthMeters } = pkg.route
+  return { corridor, segments, road: { wgs84Centerline, widthProfile, metadataStatus, lengthMeters } }
 }
 
 /**

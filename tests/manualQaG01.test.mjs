@@ -42,7 +42,7 @@ test('MANUAL-QA-03: Hoàng Hải sidebar matches the approved HTML brand and sig
   assert.ok(brand)
   assert.ok(sidebarSrc.includes(brand[1]))
   assert.ok(sidebarSrc.includes('<small>' + brand[2] + '</small>'))
-  const footer = sidebarSrc.split('<SidebarFooter')[1]?.split('</SidebarFooter>')[0]
+  const footer = sidebarSrc.split('<footer className="rg-office-sidebar-footer">')[1]?.split('</footer>')[0]
   assert.match(footer, /basePath\}\/profile/)
   assert.match(footer, /aria-label=\{[^}]*Hồ sơ cá nhân[^}]*displayName/)
   assert.ok(footer.includes('<small>{roleLabel}</small>'))

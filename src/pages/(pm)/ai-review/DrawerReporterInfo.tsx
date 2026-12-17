@@ -32,7 +32,7 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
           <Icon name="description" size={16} className="text-[var(--accent-ink)]" />
           <span>Thông Tin Hồ Sơ</span>
         </span>
-        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/12 text-blue-600 dark:text-blue-300 border border-blue-500/25">
+        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/12 text-blue-600 border border-blue-500/25">
           {sourceLabel}
         </span>
       </div>

@@ -242,10 +242,10 @@ export const LegacyFieldTasks: React.FC = () => {
           aria-live="polite"
           className={`fixed top-4 right-4 z-[10000] max-w-[calc(100vw-2rem)] p-4 rounded-xl shadow-lg border text-sm font-semibold flex items-center gap-2 ${
             toast.type === 'error'
-              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/35'
+              ? 'bg-rose-500/15 text-rose-600 border-rose-500/35'
               : toast.type === 'info'
-              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
-              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+              ? 'bg-amber-500/15 text-amber-700 border-amber-500/35'
+              : 'bg-emerald-500/15 text-emerald-700 border-emerald-500/35'
           }`}
         >
           <Icon
@@ -257,9 +257,9 @@ export const LegacyFieldTasks: React.FC = () => {
       )}
 
       {/* Thông báo lỗi nếu có */}
-      {!detailOpen && linkedSourceError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{linkedSourceError}</p>}
+      {!detailOpen && linkedSourceError && <p role="alert" className="text-xs text-rose-600">{linkedSourceError}</p>}
       {!detailOpen && apiError && apiError !== dismissedError && (
-        <div className="p-4 rounded-xl bg-rose-500/12 border border-rose-500/35 text-rose-600 dark:text-rose-300 text-xs flex items-center justify-between shadow-2xs">
+        <div className="p-4 rounded-xl bg-rose-500/12 border border-rose-500/35 text-rose-600 text-xs flex items-center justify-between shadow-2xs">
           <div className="flex items-center gap-2">
             <Icon name="error" size={16} className="text-rose-500 shrink-0" />
             <span>{apiError}</span>

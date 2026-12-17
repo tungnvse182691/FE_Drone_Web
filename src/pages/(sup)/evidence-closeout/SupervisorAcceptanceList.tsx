@@ -97,6 +97,7 @@ export function SupervisorAcceptanceList({ history = false }: { history?: boolea
     const focus = trigger ?? heading.current
     focus?.focus({ preventScroll: true })
     window.scrollTo(0, target.scroll)
+    if (focus?.closest('.repair-table')) focus.scrollIntoView({ block: 'nearest' })
   }, [canRead, projectId, criteria, cursor.cursor, location.key, location.state, list.isPending])
 
   function rememberRow(event: MouseEvent<HTMLAnchorElement>) {

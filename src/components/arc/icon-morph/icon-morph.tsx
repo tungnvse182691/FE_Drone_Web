@@ -7,12 +7,12 @@ import type { Transition } from "motion/react";
 import { motionTokens } from "../lib/motion-tokens";
 import styles from "./icon-morph.module.css";
 
-export type IconMorphName = "menu" | "play" | "plus" | "copy" | "theme" | "chevron" | "bell" | "heart";
+export type IconMorphName = "menu" | "play" | "plus" | "copy" | "chevron" | "bell" | "heart";
 
 export interface IconMorphIconProps extends Omit<SVGProps<SVGSVGElement>, "ref" | "children"> {
   /**
    * The second state of the icon. menu: close, play: pause, plus: check, copy: check,
-   * theme: moon, chevron: turned, bell: notifications on, heart: liked.
+   * chevron: turned, bell: notifications on, heart: liked.
    */
   state?: boolean;
   /** Rendered size in px. Defaults to 24. */
@@ -110,41 +110,6 @@ export function CopyCheckIcon({ state = false, ...props }: IconMorphIconProps) {
   </Frame>;
 }
 
-const RAYS = Array.from({ length: 8 }, (_, index) => {
-  const angle = index * Math.PI / 4, c = Math.cos(angle), s = Math.sin(angle);
-  const r = (value: number) => Math.round(value * 100) / 100;
-  return `M${r(12 + c * 7.5)} ${r(12 + s * 7.5)} L${r(12 + c * 10)} ${r(12 + s * 10)}`;
-});
-
-/**
- * Sun to moon: the disc grows while a shadow slides across it from the corner, carving the crescent, and the rays turn and fold in.
- * The crescent is drawn as an outline: the disc's edge outside the shadow, and the shadow's edge inside the disc.
- */
-export function SunMoonIcon({ state = false, ...props }: IconMorphIconProps) {
-  const reduced = useReducedFlag();
-  const id = useIds();
-  const t = reduced ? instant : spring.morph;
-  const disc = { r: state ? 8.5 : 4.5 };
-  const shadow = state ? { cx: 18, cy: 6, r: 6.5 } : { cx: 30, cy: -6, r: 6.5 };
-  return <Frame {...props}>
-    <defs>
-      <mask id={`${id}-bite`} maskUnits="userSpaceOnUse" x="-8" y="-8" width="40" height="40">
-        <rect x="-8" y="-8" width="40" height="40" fill="white" stroke="none" />
-        <motion.circle cx={30} cy={-6} r={6.5} fill="black" stroke="none" initial={false} animate={shadow} transition={t} />
-      </mask>
-      <clipPath id={`${id}-disc`}>
-        <motion.circle cx={12} cy={12} r={4.5} initial={false} animate={disc} transition={t} />
-      </clipPath>
-    </defs>
-    <motion.circle cx={12} cy={12} r={4.5} mask={`url(#${id}-bite)`} initial={false} animate={disc} transition={t} />
-    <motion.circle cx={30} cy={-6} r={6.5} clipPath={`url(#${id}-disc)`} initial={false} animate={shadow} transition={t} />
-    <motion.g initial={false} animate={state ? { rotate: 90, scale: .4, opacity: 0 } : { rotate: 0, scale: 1, opacity: 1 }}
-      transition={reduced ? instant : { ...spring.morph, opacity: { duration: motionTokens.duration.fast } }}>
-      {RAYS.map(d => <path key={d} d={d} />)}
-    </motion.g>
-  </Frame>;
-}
-
 export interface ChevronIconProps extends IconMorphIconProps {
   /** Degrees the chevron turns when `state` is true. 180 flips down to up; 90 turns right to down. */
   turn?: number;
@@ -226,7 +191,6 @@ const ICONS: Record<IconMorphName, (props: IconMorphIconProps) => ReactNode> = {
   play: PlayPauseIcon,
   plus: PlusCheckIcon,
   copy: CopyCheckIcon,
-  theme: SunMoonIcon,
   chevron: ChevronIcon,
   bell: BellIcon,
   heart: HeartIcon,

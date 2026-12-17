@@ -16,13 +16,6 @@
 /* Raised for overlays such as a selection toolbar: the floating layer shadow and a hairline edge. */
 .floating { border-color: var(--border); background: var(--surface-raised); box-shadow: var(--shadow-floating); }
 .vertical { flex-direction: column; align-items: stretch; }
-:global(:root[data-theme="dark"]) .group {
-  --fbg-highlight: color-mix(in oklab, var(--foreground) 9%, transparent);
-  --fbg-highlight-press: color-mix(in oklab, var(--foreground) 15%, transparent);
-  --fbg-on: color-mix(in oklab, var(--control-on) 16%, transparent);
-  --fbg-tray: color-mix(in oklab, var(--foreground) 6%, transparent);
-  --fbg-tray-edge: color-mix(in oklab, var(--foreground) 5%, transparent);
-}
 
 /* The highlight paints above the buttons' own backgrounds (a pressed tint) and below their content. */
 .highlight { position: absolute; z-index: 1; top: 0; left: 0; border-radius: var(--fbg-radius); background: var(--fbg-highlight); pointer-events: none; transition: background-color var(--duration-fast) var(--ease-standard); }

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { ArrowLeft, ArrowUpRight, MessageSquarePlus } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, LocateFixed, MessageSquarePlus } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { selectPm12Session, type Pm12Session } from '../../api/pm12'
 import { caseProblem, isCaseId, verificationCaseService } from '../../api/services/verificationCaseService'
@@ -177,7 +177,7 @@ function ScopedDetail({ session, caseId, reportId, onDone, onBack }: DetailProps
   return <section className="dispatch-detail" aria-labelledby={radioGroup + '-heading'}>
     <header className="dispatch-detail__header">
       <BackButton onBack={onBack} disabled={busy} />
-      <div>
+      <div className="dispatch-detail__identity">
         <h2 ref={heading} tabIndex={-1} id={radioGroup + '-heading'}>{reportLabel}</h2>
         {data?.caseCode && <p>Hồ sơ {data.caseCode}</p>}
       </div>
@@ -188,18 +188,12 @@ function ScopedDetail({ session, caseId, reportId, onDone, onBack }: DetailProps
       <p>{caseProblem(assessment.error)}</p>
       <button type="button" className="dispatch-detail__button" onClick={refresh}>Đọc lại phản ánh</button>
     </div> : !data ? <div className="dispatch-detail__empty" role="status">Đang đọc phản ánh…</div> : <>
-      <Suspense fallback={<div className="dispatch-detail__map" role="status">Đang tải bản đồ…</div>}>
+      <Suspense fallback={<div className="dispatch-detail__map dispatch-detail__map--loading" role="status">Đang tải bản đồ…</div>}>
         <DispatchMap session={session} location={location} selected={selected} reportLabel={reportLabel} />
       </Suspense>
       <div className="dispatch-detail__body">
-        <section aria-label="Ảnh phản ánh">
-          <div className="dispatch-detail__section-header">
-            <h3>Ảnh phản ánh</h3>
-            {location && <span className="dispatch-detail__meta">
-              {location[1].toFixed(6)}, {location[0].toFixed(6)}
-              {data.point.accuracyMeters != null && ` · ±${data.point.accuracyMeters} m`}
-            </span>}
-          </div>
+        <section className="dispatch-detail__evidence" aria-label="Ảnh phản ánh">
+          <h3>Ảnh phản ánh</h3>
           {photoBlocked ? <p className="dispatch-detail__meta" role="status">Không thể xem ảnh với quyền hiện tại.</p>
             : !data.photoFileIds.length ? <p className="dispatch-detail__meta">Phản ánh chưa có ảnh.</p>
             : <div className="dispatch-detail__photos">
@@ -207,28 +201,36 @@ function ScopedDetail({ session, caseId, reportId, onDone, onBack }: DetailProps
                 key={`${data.evaluationVersion}:${fileId}`} session={session} label={`Ảnh phản ánh ${index + 1}`}
                 scope={{ kind: 'routing', caseId, reportId, fileId }} onPermissionLost={recheckPhotoPermission} />)}
             </div>}
+          {location && <p className="dispatch-detail__coordinates">
+            <LocateFixed size={15} aria-hidden="true" /><span className="sr-only">Tọa độ phản ánh </span>
+            {location[1].toFixed(6)}, {location[0].toFixed(6)}
+            {data.point.accuracyMeters != null && ` · ±${data.point.accuracyMeters} m`}
+          </p>}
         </section>
         <fieldset className="dispatch-detail__candidates" disabled={!readReady || !!confirmation}>
-          <legend>Tuyến ứng viên</legend>
+          <legend>Tuyến ứng viên
+            {data.candidates.length > 0 && <span className="dispatch-detail__distance-heading" aria-hidden="true">Đến tim tuyến</span>}
+          </legend>
           {!data.candidates.length && <p className="dispatch-detail__meta">Máy chủ chưa trả tuyến ứng viên.</p>}
           {data.candidates.map(candidate => {
             const eligible = !!location && candidate.eligible === true
-            const reason = eligible ? 'Đủ điều kiện' : !location ? 'Thiếu tọa độ hợp lệ'
+            const reason = eligible ? undefined : !location ? 'Thiếu tọa độ hợp lệ'
               : candidate.insideEnds === false ? 'Ngoài hai đầu tuyến' : 'Không đủ điều kiện'
             return <label className="dispatch-detail__candidate" key={`${candidate.projectId}:${candidate.routeId}`}>
               <input name={radioGroup} type="radio" disabled={!eligible} checked={selected === candidate}
                 onChange={() => { if (reading && eligible) setChoice(chooseCandidate(reading, candidate)) }} />
-              <span>
+              <span className="dispatch-detail__candidate-copy">
                 <strong>{candidate.projectName || candidate.projectId}</strong>
                 <span className="dispatch-detail__meta">
                   {candidate.roadSectionName || candidate.roadSectionCode || candidate.roadSectionId || 'Chưa có thông tin đoạn đường'}
                 </span>
+                {reason && <small className="dispatch-detail__candidate-reason">{reason}</small>}
               </span>
               <span className="dispatch-detail__distance">
-                <span>{Number.isFinite(candidate.centerlineDistanceM)
-                  ? `${candidate.centerlineDistanceM!.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m đến tim tuyến`
-                  : 'Chưa có khoảng cách'}</span>
-                <small>{reason}</small>
+                {Number.isFinite(candidate.centerlineDistanceM) ? <>
+                  <strong>{`${candidate.centerlineDistanceM!.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m`}</strong>
+                  <span className="sr-only">đến tim tuyến</span>
+                </> : <small>Chưa có khoảng cách</small>}
               </span>
             </label>
           })}

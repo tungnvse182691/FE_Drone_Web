@@ -1,3 +1,4 @@
+import '../records.css'
 import './officeSupport.css'
 import React, { useCallback, useState, useMemo, useRef, useEffect } from 'react'
 import { useToastStore } from '../../store/toastStore'
@@ -402,7 +403,7 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
     : notifications.find(item => item.id === expanded)
 
   return (
-    <div className="office-support" data-testid="notifications-hub">
+    <div className="office-support rg-notices" data-testid="notifications-hub">
       {!expanded && <PageHeader
         breadcrumbs={[
           { label: 'Trang chủ', to: `${basePath}/dashboard` },
@@ -464,7 +465,7 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
             <div className="flex flex-wrap gap-2">
               <span className={`px-2.5 py-0.5 rounded-full font-semibold border ${
                 selectedItem.priority === 'HIGH'
-                  ? 'bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30'
+                  ? 'bg-orange-500/15 text-orange-700 border-orange-500/30'
                   : 'bg-[var(--surface-muted)] border-[var(--border)] text-[var(--foreground)]'
               }`}>
                 {selectedItem.priority === 'HIGH' ? 'Ưu tiên cao' : selectedItem.priority === 'NORMAL' ? 'Ưu tiên thường' : 'Chưa xác định ưu tiên'}
@@ -551,7 +552,7 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
                 <span className="text-[var(--text-muted)]">Đánh dấu tất cả áp dụng cho {projectFilter ? 'toàn dự án' : 'toàn hộp thư'}.</span>
               )}
               {priorityFilter !== 'ALL' && <span className="text-[var(--text-muted)]">Mức ưu tiên trong thông báo đã tải</span>}
-              {projectQuery.isError && <span className="text-rose-600 dark:text-rose-400" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
+              {projectQuery.isError && <span className="text-rose-600" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
             </div>
             <NotificationsFeed loading={head.isLoading} error={apiError || (head.error ? notificationError(head.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} busy={busy} filteredNotifications={filtered} hasMore={hasNextPage} onMarkAsRead={id => { void handleMarkAsRead(id).catch(() => {}) }} onNavigateAction={handleNavigateAction} />
             {hasNextPage && !repeatedCursor && (

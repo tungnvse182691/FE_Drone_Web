@@ -1,4 +1,5 @@
-import { Layers, Scan } from 'lucide-react'
+import { RoadMapSurface } from '../../../components/v2/RoadMap'
+import { Layers, LocateFixed } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import * as maplibre from 'maplibre-gl'
 import type { FeatureCollection, LineString } from 'geojson'
@@ -62,7 +63,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
       instance = new maplibre.Map({
         container: node, style: getMapLibreStyle('STREETS'),
         center: DEFAULT_MAP_CENTER, zoom: viewportDriven ? 8 : 5, maxZoom: 22, renderWorldCopies: false,
-        trackResize: false,
+        trackResize: false, scrollZoom: true,
         locale: {
           'Map.Title': 'Bản đồ tuyến và khiếm khuyết',
           'NavigationControl.ZoomIn': 'Phóng to',
@@ -259,7 +260,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
 
   return (
     <div className="min-w-0" data-map-expanded={expanded || undefined}>
-      <div className="rg-geo-map-shell">
+      <RoadMapSurface label="Tuyến và vị trí hư hỏng" expanded={expanded} onCollapse={() => setExpanded(false)} className="rg-road-specialized rg-geo-map-shell">
         <div className={expanded ? 'rg-geo-expanded-map' : 'h-80'}>
           {/* Keep MapLibre's container classes intact when the map is resized. */}
           <div ref={container} className="h-full" />
@@ -269,7 +270,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
             {expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
           </MapToolButton>
           <MapToolButton disabled={!ready} aria-label="Xem toàn tuyến" title="Xem toàn tuyến" onClick={fitVisible}>
-            <Scan aria-hidden="true" size={15} />
+            <LocateFixed aria-hidden="true" size={15} />
           </MapToolButton>
           <MapToolButton disabled={!ready} aria-pressed={satellite} onClick={() => setSatellite(value => !value)}>
             <Layers aria-hidden="true" size={15} /> Vệ tinh
@@ -283,7 +284,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
             : 'Chưa tải được nền bản đồ. Có thể xem điểm theo danh sách.'}
         </p>}
         {!ready && !mapError && <p role="status" className="rg-geo-map-error">Đang tải bản đồ</p>}
-      </div>
+      </RoadMapSurface>
       {legend && <div className="flex flex-wrap gap-3 px-3 py-2 text-xs text-[var(--text-secondary)]" aria-label="Chú giải bản đồ">
         <span><span aria-hidden="true" className="text-[#d8520e]">╌ </span>Tim tuyến</span>
         <span><span aria-hidden="true" className="text-sky-600">━ </span>Mép đường (khi xem gần)</span>

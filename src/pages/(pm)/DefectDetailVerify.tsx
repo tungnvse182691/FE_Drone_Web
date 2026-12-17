@@ -1,3 +1,4 @@
+import './alignment/routePages.css'
 import React, { useState, useEffect, useMemo, useCallback, useLayoutEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
@@ -833,7 +834,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   )
 
   return (
-    <div className={workspace ? 'min-w-0 space-y-2' : 'case-workspace case-stack'} onChangeCapture={workspace ? () => workspace.onDraftChange(true) : undefined}>
+    <div className={workspace ? 'rg-verify-page min-w-0 space-y-2' : 'rg-verify-page case-workspace case-stack'} onChangeCapture={workspace ? () => workspace.onDraftChange(true) : undefined}>
       {/* Error Banner minh bạch nếu API trả lỗi */}
       {apiError && (
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start justify-between gap-3 text-xs">

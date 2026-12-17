@@ -435,7 +435,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
 
           {/* Cảnh báo lỗi nếu phê duyệt không thành công */}
           {errorMessage && (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/25 rounded-xl text-rose-600 dark:text-rose-400 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
+            <div className="p-3 bg-rose-500/10 border border-rose-500/25 rounded-xl text-rose-600 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
               <Icon name="error" size={16} className="text-[var(--danger)] shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <div className="font-bold">Lỗi khi phê duyệt độ phủ tuyến:</div>

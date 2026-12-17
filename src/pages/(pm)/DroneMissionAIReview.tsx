@@ -339,7 +339,7 @@ const LegacyDroneMissionAIReview: React.FC = () => {
           </div>
 
           <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-4 flex items-start gap-3">
-            <Icon name="info" size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <Icon name="info" size={20} className="text-amber-600 shrink-0 mt-0.5" />
             <div className="text-xs text-[var(--foreground)] leading-relaxed">
               <p className="font-bold mb-1">Chuyến bay đang ở trạng thái Chuẩn bị / Lên lịch bay:</p>
               <p className="text-[var(--text-secondary)]">

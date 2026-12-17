@@ -66,7 +66,7 @@ export function operationsRouteGeometry(centerline: MapPosition[], sections: Rou
   const transitions = sections.slice(1).flatMap((section, index) => {
     const before = sections[index]
     if (section.widthM === before.widthM) return []
-    const span = Math.min(12 * end / length, (before.toM - before.fromM) / 3, (section.toM - section.fromM) / 3)
+    const span = Math.min(2 * end / length, (before.toM - before.fromM) / 4, (section.toM - section.fromM) / 4)
     return [{ start: section.fromM - span, end: section.fromM + span, before: before.widthM, after: section.widthM }]
   })
   const selection = selected && selected.fromM >= 0 && selected.fromM < selected.toM && selected.toM <= end ? selected : undefined

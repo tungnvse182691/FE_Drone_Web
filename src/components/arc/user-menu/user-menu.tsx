@@ -5,12 +5,11 @@ import type { CSSProperties, FocusEvent, KeyboardEvent, MouseEvent, PointerEvent
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { PanInfo, Transition, Variants } from "motion/react";
-import { ChevronDown, LoaderCircle, LogOut, Monitor, Moon, Sun, SunMoon } from "lucide-react";
+import { ChevronDown, LoaderCircle, LogOut } from "lucide-react";
 import { motionTokens } from "../lib/motion-tokens";
 import styles from "./user-menu.module.css";
 
 export type UserStatus = "available" | "busy" | "away";
-export type ThemePreference = "light" | "dark" | "system";
 
 /** Statuses in menu order. Each one has its own dot shape as well as color: solid, barred, or hollow. */
 export const userStatuses: { value: UserStatus; label: string }[] = [
@@ -19,17 +18,7 @@ export const userStatuses: { value: UserStatus; label: string }[] = [
   { value: "away", label: "Away" },
 ];
 
-const themes: { value: ThemePreference; label: string; icon: ReactNode }[] = [
-  { value: "light", label: "Light", icon: <Sun size={14} strokeWidth={1.75} aria-hidden="true" /> },
-  { value: "dark", label: "Dark", icon: <Moon size={14} strokeWidth={1.75} aria-hidden="true" /> },
-  { value: "system", label: "System", icon: <Monitor size={14} strokeWidth={1.75} aria-hidden="true" /> },
-];
-
 export interface UserMenuLabels {
-  theme?: string;
-  light?: string;
-  dark?: string;
-  system?: string;
   status?: string;
   signOut?: string;
   signingOut?: string;
@@ -41,8 +30,8 @@ export interface UserMenuItem { label: string; icon?: ReactNode; keys?: string[]
 
 /**
  * The account menu behind a person's photo in an app's top bar. It holds a compact identity header, a short group of account
- * destinations, an inline theme switch, and sign out. On screens narrower than 640px it opens as a bottom sheet instead.
- * Theme and status choices keep the menu open; everything else closes it and returns focus to the trigger.
+ * destinations, and a sign-out action. On screens narrower than 640px it opens as a bottom sheet instead.
+ * Status choices keep the menu open. Everything else closes it and returns focus to the trigger.
  * When `onSignOut` returns a promise, the item shows its progress and the menu closes once it settles.
  */
 export interface UserMenuProps {
@@ -51,12 +40,6 @@ export interface UserMenuProps {
   status?: UserStatus;
   defaultStatus?: UserStatus;
   onStatusChange?: (status: UserStatus) => void;
-  theme?: ThemePreference;
-  defaultTheme?: ThemePreference;
-  /** Reports the choice. Applying it to the page is up to the app. */
-  onThemeChange?: (theme: ThemePreference) => void;
-  /** Shows the inline light, dark, and system switch. */
-  showTheme?: boolean;
   /** Account destinations with optional shortcut hints, such as ["Ctrl", "K"]. Keep it to three or four. */
   items?: UserMenuItem[];
   labels?: UserMenuLabels;
@@ -153,7 +136,7 @@ function focusStop(stop: HTMLElement | undefined) {
   target?.focus({ preventScroll: true });
 }
 
-export function UserMenu({ user, status: statusProp, defaultStatus = "available", onStatusChange, theme: themeProp, defaultTheme = "system", onThemeChange, showTheme = true, items = [], labels, onSignOut, signOutKeys, align = "end", showName = false, open: openProp, defaultOpen = false, onOpenChange, portal = true, ref, className }: UserMenuProps) {
+export function UserMenu({ user, status: statusProp, defaultStatus = "available", onStatusChange, items = [], labels, onSignOut, signOutKeys, align = "end", showName = false, open: openProp, defaultOpen = false, onOpenChange, portal = true, ref, className }: UserMenuProps) {
   const id = useId();
   const menuId = `${id}-menu`;
   const triggerId = `${id}-trigger`;
@@ -162,7 +145,6 @@ export function UserMenu({ user, status: statusProp, defaultStatus = "available"
   const compact = useSyncExternalStore(subscribeCompact, () => window.matchMedia(compactQuery).matches, () => false);
   const [innerOpen, setInnerOpen] = useState(defaultOpen);
   const [innerStatus, setInnerStatus] = useState(defaultStatus);
-  const [innerTheme, setInnerTheme] = useState(defaultTheme);
   const [signingOut, setSigningOut] = useState(false);
   const [highlight, setHighlight] = useState<Highlight | null>(null);
   /** Only pointer moves glide the highlight; keyboard moves land instantly. */
@@ -170,7 +152,6 @@ export function UserMenu({ user, status: statusProp, defaultStatus = "available"
   const open = openProp ?? innerOpen;
   const showStatus = statusProp !== undefined || onStatusChange !== undefined;
   const status = statusProp ?? innerStatus;
-  const theme = themeProp ?? innerTheme;
   const rootRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -275,7 +256,6 @@ export function UserMenu({ user, status: statusProp, defaultStatus = "available"
   }, [open, sheet]);
 
   function changeStatus(value: UserStatus) { setInnerStatus(value); onStatusChange?.(value); }
-  function changeTheme(value: ThemePreference) { setInnerTheme(value); onThemeChange?.(value); }
 
   function signOut() {
     if (pending.current) return;
@@ -389,15 +369,10 @@ export function UserMenu({ user, status: statusProp, defaultStatus = "available"
           {item.keys && <Keys keys={item.keys} />}
         </motion.button>)}
       </>}
-      {(showTheme || showStatus) && <>
+      {showStatus && <>
         <div className={styles.separator} role="separator" />
-        {showStatus && <Segmented label={labels?.status ?? "Status"} icon={<PresenceDot status={status} />} value={status} onChange={changeStatus}
-          options={userStatuses.map(option => ({ ...option, icon: <PresenceDot status={option.value} /> }))} variants={row} />}
-        {showTheme && <Segmented label={labels?.theme ?? "Theme"} icon={<SunMoon size={16} strokeWidth={1.75} />} value={theme} onChange={changeTheme}
-          options={themes.map(option => ({
-            ...option,
-            label: option.value === "light" ? (labels?.light ?? option.label) : option.value === "dark" ? (labels?.dark ?? option.label) : (labels?.system ?? option.label),
-          }))} variants={row} />}
+        <Segmented label={labels?.status ?? "Status"} icon={<PresenceDot status={status} />} value={status} onChange={changeStatus}
+          options={userStatuses.map(option => ({ ...option, icon: <PresenceDot status={option.value} /> }))} variants={row} />
       </>}
       <div className={styles.separator} role="separator" />
       <motion.button type="button" role="menuitem" tabIndex={-1} className={styles.item} data-stop="item" data-tone="danger" data-label={labels?.signOut ?? "Sign out"} variants={row}

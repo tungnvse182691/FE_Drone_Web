@@ -24,7 +24,6 @@ export type NavIconId =
   | 'drones'
   | 'notifications'
   | 'profile'
-  | 'theme'
   | 'sidebar'
 
 export interface NavSubItemCore {
@@ -66,7 +65,7 @@ export interface CommandSpecCore {
   group: string
   iconId: NavIconId
   path?: string
-  action?: 'toggle-theme' | 'toggle-sidebar'
+  action?: 'toggle-sidebar'
   keywords: string[]
   shortcut?: string
   roles: NavRoleCode[] | 'ALL'
@@ -482,16 +481,6 @@ export function resolveRouteMeta(pathname: string, role?: string): RouteMeta {
 }
 
 const UTILITY_COMMANDS: CommandSpecCore[] = [
-  {
-    id: 'cmd-toggle-theme',
-    label: 'Đổi giao diện Sáng / Tối',
-    description: 'Chuyển đổi nhanh giữa Mineral Stone Light và Obsidian Dark',
-    group: 'Tiện ích hệ thống',
-    iconId: 'theme',
-    action: 'toggle-theme',
-    keywords: ['theme', 'sang', 'toi', 'dark', 'light', 'giao dien'],
-    roles: 'ALL',
-  },
   {
     id: 'cmd-toggle-sidebar',
     label: 'Thu gọn / Mở rộng thanh điều hướng',

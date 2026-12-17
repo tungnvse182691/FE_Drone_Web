@@ -162,10 +162,10 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
             <div
               className={`rounded-[12px] p-3.5 space-y-2 text-xs border ${
                 defect.decision_kind === 'REJECT'
-                  ? 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
+                  ? 'bg-rose-500/10 border-rose-500/25 text-rose-700'
                   : defect.decision_kind === 'LINK_EXISTING'
-                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300'
-                  : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-800 dark:text-emerald-300'
+                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-800'
+                  : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-800'
               }`}
             >
               <div className="flex items-start justify-between gap-2.5">
@@ -181,10 +181,10 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                     size={18}
                     className={
                       defect.decision_kind === 'REJECT'
-                        ? 'text-rose-600 dark:text-rose-400 shrink-0 mt-0.5'
+                        ? 'text-rose-600 shrink-0 mt-0.5'
                         : defect.decision_kind === 'LINK_EXISTING'
-                        ? 'text-amber-600 dark:text-amber-400 shrink-0 mt-0.5'
-                        : 'text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5'
+                        ? 'text-amber-600 shrink-0 mt-0.5'
+                        : 'text-emerald-600 shrink-0 mt-0.5'
                     }
                   />
                   <div className="min-w-0">
@@ -211,7 +211,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                     onClick={onResetDecision}
                     className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] border border-[var(--border)] font-bold text-[11px] flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
-                    <Icon name="link_off" size={14} className="text-amber-600 dark:text-amber-400" />
+                    <Icon name="link_off" size={14} className="text-amber-600" />
                     <span>{isSubmitting ? 'Đang xử lý…' : 'Tách ra (Hủy gom)'}</span>
                   </button>
                 )}
@@ -224,7 +224,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   </span>
                   <a
                     href={`/pm/defects/${defect.linked_defect_id}/verify-a`}
-                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--surface-raised)] border border-amber-500/30 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-500/15 transition-colors shadow-2xs"
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--surface-raised)] border border-amber-500/30 text-amber-800 font-bold hover:bg-amber-500/15 transition-colors shadow-2xs"
                   >
                     <Icon name="visibility" size={13} />
                     <span>Xem hồ sơ #DEF</span>
@@ -241,7 +241,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 {defect.source_kind === 'AI_DETECTION' ? 'Phân loại của PM' : 'Loại Khiếm Khuyết Mặt Đường'}
               </span>
               {isTypeAdjusted && (
-                <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-500/12 px-2 py-0.5 rounded-full border border-amber-500/25">
+                <span className="text-[10px] font-bold text-amber-800 bg-amber-500/12 px-2 py-0.5 rounded-full border border-amber-500/25">
                   Đã đổi: {origTypeLabel} → {effectiveTypeLabel}
                 </span>
               )}
@@ -271,7 +271,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   <p role="alert" className="text-[11px] text-[var(--danger)]">{typeCatalog.error} <button type="button" onClick={typeCatalog.retry} className="underline">Thử lại</button></p>
                 )}
                 {typeCatalog?.status === 'ready' && !!effectiveType && !typeInCatalog && (
-                  <p role="alert" className="text-[11px] text-amber-700 dark:text-amber-300">Mã loại hiện tại "{effectiveType}" không có trong danh mục hiệu lực. Hãy chọn loại hợp lệ; hệ thống không tự đổi mã.</p>
+                  <p role="alert" className="text-[11px] text-amber-700">Mã loại hiện tại "{effectiveType}" không có trong danh mục hiệu lực. Hãy chọn loại hợp lệ; hệ thống không tự đổi mã.</p>
                 )}
                 {typeCatalog?.status === 'ready' && !effectiveType && (
                   <p className="text-[11px] text-[var(--text-muted)]">Bản ghi chưa có mã loại; hãy chọn từ danh mục.</p>
@@ -320,8 +320,8 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   <span>{isSavingBbox ? 'Đang lưu...' : 'Lưu tọa độ khung bao'}</span>
                 </button>
               ) : defect.fixture_version && (
-                <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 border-emerald-500/25 flex items-center gap-1">
-                  <Icon name="verified" size={12} className="text-emerald-600 dark:text-emerald-400" />
+                <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border text-emerald-700 bg-emerald-500/12 border-emerald-500/25 flex items-center gap-1">
+                  <Icon name="verified" size={12} className="text-emerald-600" />
                   <span>Mô hình {defect.fixture_version}</span>
                 </span>
               )}
@@ -446,7 +446,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   variant="secondary"
                   disabled={!notes.trim() || isSubmitting}
                   onClick={() => onVerify(DefectStatus.REJECTED)}
-                  className={`${actionClass} text-rose-600 dark:text-rose-400 border-rose-500/25 hover:bg-rose-500/10 disabled:opacity-40 disabled:cursor-not-allowed`}
+                  className={`${actionClass} text-rose-600 border-rose-500/25 hover:bg-rose-500/10 disabled:opacity-40 disabled:cursor-not-allowed`}
                   icon={<Icon name="cancel" size={18} />}
                 >
                   Báo sai

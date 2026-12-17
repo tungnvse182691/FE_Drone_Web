@@ -162,7 +162,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
           <p
             role="note"
             data-testid="branch-local-preview-note"
-            className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-800 dark:text-amber-300"
+            className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-800"
           >
             Nhánh hiện chỉ xem trước cục bộ, chưa lưu máy chủ. Lưu/trình/xác nhận nhánh cần form native với tuyến cha hiện hành, hệ tuyến và CRS phù hợp; Web chưa hỗ trợ form này.
           </p>
@@ -332,19 +332,19 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {isMain && !hasCoords ? (
-                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 leading-none">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-rose-500/15 text-rose-700 border border-rose-500/30 leading-none">
                       CHƯA CÓ TIM TUYẾN
                     </span>
                   ) : isMain && isConfirmed ? (
-                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 leading-none">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 leading-none">
                       {segmentSetStatus ? `Bộ phân đoạn ${displayStatus(segmentSetStatus)}` : 'HÌNH HỌC ĐÃ XÁC NHẬN'}
                     </span>
                   ) : segments.length > 0 ? (
-                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 leading-none">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 leading-none">
                       {alignmentStatus === 'SUBMITTED' ? 'HỒ SƠ ĐÃ TRÌNH' : draftContentSaved ? 'BẢN NHÁP ĐÃ LƯU' : 'BẢN CHỈNH'}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 leading-none">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-amber-500/15 text-amber-800 border border-amber-500/30 leading-none">
                       CHƯA CHIA ĐOẠN
                     </span>
                   )}

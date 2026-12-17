@@ -33,7 +33,7 @@ export const SurveyRequests: React.FC = () => {
   const session = flightSession(useAuthStore())
   const showTabs = !!session && !params.has('surveyRecordId')
   const flights = showTabs && params.get('flightMode') === 'b6'
-  return <div className="pm-flight-stack">
+  return <div className="pm-flight-stack survey-workspace">
     {showTabs && <SurveyWorkspaceNav flights={flights} />}
     {session && flights
       ? <FlightRequests key={JSON.stringify(session)} session={session} />
@@ -327,9 +327,10 @@ const SurveyRequestsContent: React.FC = () => {
       {selectedRecord && !readError && !!selectedMission && (
         detailPanel || <p role="status" className="rg-empty">Đang đọc chi tiết khảo sát…</p>
       )}
-      <div hidden={!!selectedRecord && !!selectedMission && !readError} className="space-y-6">
+      <div hidden={!!selectedRecord && !!selectedMission && !readError} className="survey-plans space-y-3">
         {/* 1. Header & Quick Actions */}
         <SurveyHeader
+          projectId={selectedRouteFilter}
           basePath={basePath}
           isSupervisor={isSupervisor}
           onNavigate={navigate}

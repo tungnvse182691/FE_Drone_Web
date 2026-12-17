@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Moon, RefreshCw, Sparkles, Sun, Zap, AlertTriangle, Layers } from 'lucide-react'
+import { RefreshCw, Sparkles, Zap, AlertTriangle, Layers } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { ConfirmMorph } from '@/components/arc/confirm-morph/confirm-morph'
@@ -31,7 +31,6 @@ import {
   type SkeletonVariant,
 } from '../../components/ui/StateBlocks'
 import { RouteErrorBoundary } from '../../components/ui/ErrorBoundaries'
-import { useThemeStore } from '../../store/themeStore'
 import { useToastStore } from '../../store/toastStore'
 import { RoleCode } from '../../types/enums'
 
@@ -70,8 +69,6 @@ const CrashWidget: React.FC = () => {
 }
 
 export const SystemExperienceLab: React.FC = () => {
-  const theme = useThemeStore((s) => s.theme)
-  const setTheme = useThemeStore((s) => s.setTheme)
   const [reducedMotion, setReducedMotion] = useState(false)
   const [nprogressActive, setNprogressActive] = useState(false)
   const [skeletonVariant, setSkeletonVariant] = useState<SkeletonVariant>('dashboard')
@@ -162,24 +159,6 @@ export const SystemExperienceLab: React.FC = () => {
               <Layers className="w-3.5 h-3.5" />
               <span>Forms &amp; Controls Lab</span>
             </Link>
-            <ArcButton
-              variant={theme === 'light' ? 'primary' : 'secondary'}
-              size="sm"
-              data-testid="lab-theme-light"
-              onClick={() => setTheme('light')}
-            >
-              <Sun className="w-3.5 h-3.5" />
-              <span>Light</span>
-            </ArcButton>
-            <ArcButton
-              variant={theme === 'dark' ? 'primary' : 'secondary'}
-              size="sm"
-              data-testid="lab-theme-dark"
-              onClick={() => setTheme('dark')}
-            >
-              <Moon className="w-3.5 h-3.5" />
-              <span>Dark</span>
-            </ArcButton>
             <ArcButton
               variant={reducedMotion ? 'primary' : 'secondary'}
               size="sm"

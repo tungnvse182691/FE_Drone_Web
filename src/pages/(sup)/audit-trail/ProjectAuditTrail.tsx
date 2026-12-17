@@ -429,7 +429,7 @@ export function ProjectAuditTrail() {
   const scope = projectId ? '?' + new URLSearchParams({ projectId }) : ''
   const rolePath = user?.role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
 
-  return <div className="space-y-4 pb-10" data-testid="audit-trail">
+  return <div className="rg-records" data-testid="audit-trail">
     <header className="office-reporting-page-head">
       <div><h1>Nhật ký hoạt động</h1><p>Nhật ký theo dự án · UTC+7</p></div>
       {allowed && <Link className="rg-btn" to={rolePath + '/dashboard' + scope + '#work-calendar'}>

@@ -319,7 +319,7 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
   }, [location.hash, records])
 
   const defectList = !denied && records.length > 0 && <>
-    <div className="rg-geo-list-heading" aria-hidden="true">STT</div>
+    {!gallery && <div className="rg-geo-list-heading" aria-hidden="true">STT</div>}
     <ol className={gallery ? 'rg-defect-gallery' : 'rg-geo-points'}>
       {records.map((item, index) => {
         const title = item.typeName || item.typeCode || 'Hư hỏng'

@@ -29,7 +29,7 @@ test('PM13 sends trimmed search to the server before reading any other pages', a
     return { data: config.params.cursor ? second : first }
   }
   const page1 = await caseReportService.readPage(caseId, { search: ' k7m3p ' }, signal)
-  assert.deepEqual(requests, [{ limit: 25, search: 'k7m3p', cursor: undefined }])
+  assert.deepEqual(requests, [{ limit: 25, search: 'k7m3p', sort: undefined, cursor: undefined }])
   assert.equal(page1.items[0].reportCode, 'K7M3P')
 })
 

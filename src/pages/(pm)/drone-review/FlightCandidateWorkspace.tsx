@@ -23,7 +23,7 @@ const candidateLabel = (row: AiCandidateOperationsItemDto) => row.code === 'REPA
 export function FlightCandidateWorkspace({ session, missionId }: { session: Pm12Session; missionId?: string }) {
   const [params] = useSearchParams()
   const showCandidates = params.get('view') === 'ai'
-  useLayoutEffect(() => window.scrollTo(0, 0), [missionId, showCandidates])
+  useLayoutEffect(() => { window.scrollTo(0, 0) }, [missionId, showCandidates])
   const location = useLocation()
   const catalog = useQuery(projectCatalogQuery(...session))
   const requested = params.get('projectId') ?? ''

@@ -163,6 +163,7 @@ export function useAlignmentMapState({
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       trackResize: true,
+      scrollZoom: true,
       style: getMapLibreStyle(mapLayer === 'VECTOR' ? 'STREETS' : 'SATELLITE'),
       center: initialCenter,
       zoom: 11.2,

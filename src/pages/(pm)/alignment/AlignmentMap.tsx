@@ -1,3 +1,4 @@
+import { RoadMapSurface } from '../../../components/v2/RoadMap'
 import { pavementNumber } from './alignmentPavementHelpers'
 import { formatQuantity } from '../../../utils/formatQuantity'
 import React, { useEffect, useState } from 'react'
@@ -14,7 +15,7 @@ import {
   Trash2,
   Check,
   X,
-  Scan,
+  LocateFixed,
   Ruler,
   PanelRightClose,
   PanelRightOpen
@@ -131,6 +132,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   return (
     <div className="rg-geo-panel rg-geo-map-panel" data-map-expanded={expanded || undefined}>
       <div className="rg-geo-panel-head"><h2>Hình học tuyến</h2>{routeAction}</div>
+      <RoadMapSurface label="Hình học tuyến" className="rg-road-specialized rg-road-editor" expanded={expanded} onCollapse={onToggleExpanded}>
       <MapWorkspaceBar
         variant="docked"
         left={
@@ -140,7 +142,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
               onClick={() => onSetMapLayer('SATELLITE')}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Ảnh vệ tinh HD</span>
+              <span>Vệ tinh</span>
             </MapToolButton>
             <MapToolButton
               active={mapLayer === 'VECTOR'}
@@ -177,7 +179,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
               {expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
             </MapToolButton>
             <MapToolButton onClick={onFitRoute} aria-label="Xem toàn tuyến" title="Xem toàn tuyến">
-              <Scan aria-hidden="true" size={15} />
+              <LocateFixed aria-hidden="true" size={15} />
             </MapToolButton>
             <MapToolButton active={rulerActive} aria-pressed={rulerActive} onClick={onToggleRuler} title="Đo khoảng cách">
               <Ruler aria-hidden="true" size={15} /> Đo khoảng cách
@@ -228,29 +230,29 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
       <div className={`rg-geo-map-shell ${expanded ? 'rg-geo-expanded-map' : 'rg-geo-alignment-map'} flex flex-col justify-end select-none`}>
         {/* FLOATING ACTION BAR: CHẾ ĐỘ CHẤM ĐIỂM TIM TUYẾN TRÊN BẢN ĐỒ */}
         {isPickingOnMap && (
-          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto flex items-center gap-3 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 rounded-2xl text-white shadow-2xl border border-amber-500/70 animate-in fade-in zoom-in-95 max-w-2xl w-[94%] sm:w-full">
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto flex items-center gap-3 bg-white/95 backdrop-blur-md px-4 py-2.5 rounded-2xl text-slate-900 shadow-2xl border border-amber-500/70 animate-in fade-in zoom-in-95 max-w-2xl w-[94%] sm:w-full">
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <span className="p-1.5 bg-amber-500/20 text-amber-400 rounded-lg animate-pulse shrink-0">
+              <span className="p-1.5 bg-amber-500/20 text-amber-800 rounded-lg animate-pulse shrink-0">
                 <MapPin className="w-4 h-4" />
               </span>
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-amber-300 truncate">
-                    Chế độ chấm điểm tim tuyến nhánh (Click trên bản đồ)
+                  <span className="text-xs font-bold text-amber-800 truncate">
+                    Chọn điểm trên tim tuyến nhánh
                   </span>
                   {detectedDivergeStation && (
-                    <span className="text-[10px] font-mono font-bold bg-amber-950/80 border border-amber-500/60 text-amber-300 px-2 py-0.5 rounded-md shrink-0">
+                    <span className="text-[10px] font-mono font-bold bg-amber-50 border border-amber-500/60 text-amber-800 px-2 py-0.5 rounded-md shrink-0">
                       Rẽ tại {detectedDivergeStation.stationText} ({detectedDivergeStation.distanceMeters}m từ tim)
                     </span>
                   )}
                 </div>
-                <span className="text-[11px] text-slate-300 font-mono">
-                  Đã chấm <strong className="text-white">{pickedCoords.length}</strong> điểm • Dài:{' '}
-                  <strong className="text-amber-400">
+                <span className="text-[11px] text-slate-700 font-mono">
+                  Đã chấm <strong className="text-slate-900">{pickedCoords.length}</strong> điểm • Dài:{' '}
+                  <strong className="text-amber-800">
                     {pickedLenKm >= 1 ? `${pickedLenKm.toFixed(2)} km` : `${Math.round(pickedLenKm * 1000)} m`}
                   </strong>
                   {pickedCoords.length === 0 && (
-                    <span className="text-slate-400 italic"> (Click điểm đầu tiên gần tim đường để tự nhận diện điểm rẽ)</span>
+                    <span className="text-slate-600 italic"> (Chọn điểm đầu tiên gần tim đường để tự nhận diện điểm rẽ)</span>
                   )}
                 </span>
               </div>
@@ -261,7 +263,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                 type="button"
                 onClick={onRemoveLastPickedCoord}
                 disabled={pickedCoords.length === 0}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-semibold text-slate-200 transition-colors flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-xs font-semibold text-slate-800 transition-colors flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
                 title="Hoàn tác điểm vừa chấm gần nhất"
               >
                 <Undo2 className="w-3.5 h-3.5" />
@@ -272,7 +274,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                 type="button"
                 onClick={onClearAllPickedCoords}
                 disabled={pickedCoords.length === 0}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-900/60 disabled:opacity-40 text-xs font-semibold text-slate-300 hover:text-red-300 transition-colors flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-red-50 disabled:opacity-40 text-xs font-semibold text-slate-700 hover:text-red-800 transition-colors flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
                 title="Xóa hết tất cả các điểm đã chấm"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -292,7 +294,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
               <button
                 type="button"
                 onClick={onCancelPickingCoords}
-                className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
                 title="Hủy bỏ"
               >
                 <X className="w-4 h-4" />
@@ -360,8 +362,8 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                           data-testid="alignment-route-type-badge"
                           className={`inline-flex items-center h-5 px-2 rounded-md border font-mono text-[10px] font-bold uppercase tracking-wide leading-none shrink-0 ${
                             !!branch
-                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300'
-                              : 'bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300'
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-800'
+                              : 'bg-sky-500/15 border-sky-500/40 text-sky-700'
                           }`}
                         >
                           {!!branch ? 'Tuyến Nhánh' : 'Trục Chính'}
@@ -403,29 +405,29 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                         </div>
 
                         {/* Sơ đồ mặt cắt đồ họa trực quan (high-contrast schematic canvas) */}
-                        <div className="relative mt-1 pt-4 pb-2 px-2 bg-[#161315] text-white rounded border border-[var(--border)] flex flex-col items-center">
+                        <div className="relative mt-1 pt-4 pb-2 px-2 bg-slate-50 text-slate-800 rounded border border-[var(--border)] flex flex-col items-center">
                           <div className="absolute top-1 inset-x-2 flex items-center justify-between text-[9px] font-mono text-emerald-400">
                             <span>|←</span>
                             <span className="font-bold">W = {metric(currW, 'm')}</span>
                             <span>→|</span>
                           </div>
 
-                          <div className="w-full h-5 rounded flex items-center overflow-hidden border border-slate-600 bg-slate-800 text-[10px] font-mono font-bold">
-                            <div className="flex-1 h-full bg-cyan-950/80 border-r border-dashed border-white flex items-center justify-center text-cyan-300">
+                          <div className="w-full h-5 rounded flex items-center overflow-hidden border border-slate-600 bg-slate-100 text-[10px] font-mono font-bold">
+                            <div className="flex-1 h-full bg-cyan-50 border-r border-dashed border-white flex items-center justify-center text-cyan-800">
                               Nửa Trái ({metric(halfWidth, 'm')})
                             </div>
-                            <div className="flex-1 h-full bg-rose-950/80 flex items-center justify-center text-rose-300">
+                            <div className="flex-1 h-full bg-rose-50 flex items-center justify-center text-rose-800">
                               Nửa Phải ({metric(halfWidth, 'm')})
                             </div>
                           </div>
 
-                          <div className="w-full flex items-center justify-between text-[10px] font-mono font-bold mt-1.5 pt-1 border-t border-slate-800/80">
-                            <span className="text-cyan-400 flex items-center gap-1">
+                          <div className="w-full flex items-center justify-between text-[10px] font-mono font-bold mt-1.5 pt-1 border-t border-slate-200">
+                            <span className="text-cyan-800 flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block" />
                               Mép Trái: {metric(halfWidth, 'm')}
                             </span>
-                            <span className="text-slate-400 text-[9px]">{positive(currW) ? 'CL (0.0m)' : 'CL'}</span>
-                            <span className="text-rose-400 flex items-center gap-1">
+                            <span className="text-slate-600 text-[9px]">{positive(currW) ? 'CL (0.0m)' : 'CL'}</span>
+                            <span className="text-rose-800 flex items-center gap-1">
                               Mép Phải: {metric(halfWidth, 'm')}
                               <span className="w-1.5 h-1.5 rounded-full bg-rose-400 inline-block" />
                             </span>
@@ -459,6 +461,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
           <AlignmentMapLegend />
         </div>
       </div>
+      </RoadMapSurface>
       {widthRows.length > 0 && <section className="grid gap-2" aria-label="Bề rộng mặt đường">
         <div className="rg-geo-panel-head"><h3>Bề rộng mặt đường</h3><span>Cùng tỷ lệ, chọn đoạn để xem gần</span></div>
         <div className="rg-geo-widths">

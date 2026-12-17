@@ -64,7 +64,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
   const isNeedSurvey = item.status === 'NEED_SURVEY'
   const isPending = item.status === 'PENDING' || item.severity === 'HIGH'
 
-  // Semantic top bar + dot tokens (Light + Dark safe, zero hardcoded white tints)
+  // Semantic colors for the top bar and status dot
   const styleConfig = (() => {
     if (isMerged) {
       return {
@@ -102,7 +102,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
     }
   })()
 
-  // Badge mức độ ưu tiên (Semantic V2 Light/Dark contrast)
+  // Badge mức độ ưu tiên
   const priorityBadge = (() => {
     if (item.severity === 'UNKNOWN') return null
     if (item.severity === 'CRITICAL') {

@@ -45,7 +45,7 @@ export function dispatchRoute(pathname: string, pathCaseId: string | undefined, 
   return { caseId: pathCaseId, reportId, filters }
 }
 
-type InboxRow = RoutingOperationsItem & { caseId: string; reportId: string }
+export type InboxRow = RoutingOperationsItem & { caseId: string; reportId: string }
 
 export function reportKey(caseId: string, reportId: string) {
   return `${caseId.toLowerCase()}:${reportId.toLowerCase()}`

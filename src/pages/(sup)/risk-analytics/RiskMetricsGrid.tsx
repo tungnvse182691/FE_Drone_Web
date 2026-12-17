@@ -32,10 +32,10 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-xs tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5 uppercase">
-                <span className="material-symbols-outlined text-[18px] text-blue-600 dark:text-blue-400">speed</span>
+                <span className="material-symbols-outlined text-[18px] text-blue-600">speed</span>
                 <span>Hiệu quả xử lý hư hỏng</span>
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-blue-500/12 text-blue-700 dark:text-blue-300 text-[11px] font-semibold border border-blue-500/25">
+              <span className="px-2 py-0.5 rounded-md bg-blue-500/12 text-blue-700 text-[11px] font-semibold border border-blue-500/25">
                 {currentProject.met01_change}
               </span>
             </div>
@@ -116,7 +116,7 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
               <span className="font-semibold text-xs tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5 uppercase">
                 <span
                   className={`material-symbols-outlined text-[18px] ${
-                    currentProject.met08_recurrence >= 5.0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+                    currentProject.met08_recurrence >= 5.0 ? 'text-rose-600' : 'text-emerald-600'
                   }`}
                 >
                   {currentProject.met08_recurrence >= 5.0 ? 'warning' : 'verified'}
@@ -126,8 +126,8 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
               <span
                 className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
                   currentProject.met08_recurrence >= 5.0
-                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/25'
-                    : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                    ? 'bg-rose-500/15 text-rose-700 border-rose-500/25'
+                    : 'bg-emerald-500/12 text-emerald-700 border-emerald-500/25'
                 }`}
               >
                 {currentProject.met08_recurrence >= 5.0 ? 'CẢNH BÁO' : 'ĐẠT CHUẨN'}
@@ -137,7 +137,7 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
               <div className="flex items-baseline gap-1">
                 <span
                   className={`font-sansation text-3xl font-bold tracking-tight ${
-                    currentProject.met08_recurrence >= 5.0 ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--foreground)]'
+                    currentProject.met08_recurrence >= 5.0 ? 'text-rose-600' : 'text-[var(--foreground)]'
                   }`}
                 >
                   {currentProject.met08_recurrence}%
@@ -154,8 +154,8 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
             <div
               className={`inline-flex items-center justify-center gap-1.5 w-full py-1.5 px-3 rounded-lg text-xs font-medium border ${
                 currentProject.met08_recurrence >= 5.0
-                  ? 'bg-rose-500/15 border-rose-500/25 text-rose-700 dark:text-rose-300'
-                  : 'bg-emerald-500/12 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                  ? 'bg-rose-500/15 border-rose-500/25 text-rose-700'
+                  : 'bg-emerald-500/12 border-emerald-500/25 text-emerald-700'
               }`}
             >
               <span className="material-symbols-outlined text-[15px]">
@@ -175,10 +175,10 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-xs tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5 uppercase">
-                <span className="material-symbols-outlined text-[18px] text-emerald-600 dark:text-emerald-400">verified_user</span>
+                <span className="material-symbols-outlined text-[18px] text-emerald-600">verified_user</span>
                 <span>Toàn vẹn hồ sơ số</span>
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold border border-emerald-500/25 font-mono">
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 text-[11px] font-semibold border border-emerald-500/25 font-mono">
                 SHA-256
               </span>
             </div>
@@ -194,7 +194,7 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
 
           <div className="pt-4">
             <div className="inline-flex items-center justify-center gap-1.5 w-full bg-[var(--surface-subtle)] border border-[var(--border)] py-1.5 px-3 rounded-lg text-xs font-medium text-[var(--text-secondary)]">
-              <span className="material-symbols-outlined text-[15px] text-emerald-600 dark:text-emerald-400">shield_with_heart</span>
+              <span className="material-symbols-outlined text-[15px] text-emerald-600">shield_with_heart</span>
               <span className="truncate">TCVN 8819:2011 • Đạt chuẩn</span>
             </div>
           </div>

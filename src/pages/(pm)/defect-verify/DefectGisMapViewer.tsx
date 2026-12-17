@@ -1,3 +1,5 @@
+import { buildRoadCorridorOutline } from '../../../components/v2/buildRoadCorridorOutline'
+import { RoadMapSurface } from '../../../components/v2/RoadMap'
 import React, { useRef, useEffect, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -19,7 +21,8 @@ interface DefectGisMapViewerProps {
 }
 
 export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, severity, segmentSetId, droneGps, loadingGps }) => {
-  const [mapType, setMapType] = useState<'SATELLITE' | 'VECTOR'>('SATELLITE')
+  const [expanded, setExpanded] = useState(false)
+  const [mapType, setMapType] = useState<'SATELLITE' | 'VECTOR'>('VECTOR')
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<maplibregl.Map | null>(null)
 
@@ -40,6 +43,7 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
   }, [defect.project_id, defect.route_version_id, segmentSetId])
 
   const corridorCoords = geo.data?.corridor
+  const road = geo.data?.road
   const hasDefectGps = Number.isFinite(defect.gps_lng) && Math.abs(defect.gps_lng) <= 180 &&
     Number.isFinite(defect.gps_lat) && Math.abs(defect.gps_lat) <= 90
   const lng = hasDefectGps ? defect.gps_lng : droneGps?.point?.lng
@@ -60,6 +64,7 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
       container: mapContainerRef.current,
       style: getMapLibreStyle(mapType === 'SATELLITE' ? 'SATELLITE' : 'STREETS'),
       center: initialCenter.current,
+      scrollZoom: true,
       zoom: 15,
       minZoom: 11,
       maxZoom: 22,
@@ -81,8 +86,20 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
     const map = mapInstanceRef.current
     if (!map || !corridorCoords) return
     const drawCorridor = () => {
-      const data: GeoJSON.Feature<GeoJSON.LineString> = {
-        type: 'Feature', geometry: { type: 'LineString', coordinates: corridorCoords }, properties: {},
+      const line = road?.wgs84Centerline
+      const widths = road?.widthProfile
+      const edges = road && line?.type === 'LineString' && Array.isArray(line.coordinates) &&
+        line.coordinates.every(point => Array.isArray(point) && point.length === 2) &&
+        road?.metadataStatus !== 'LEGACY_INCOMPLETE' && Array.isArray(widths) && widths.length &&
+        widths.every(width => width != null) && Math.abs(widths[widths.length - 1].toOffsetMeters - road.lengthMeters) <= 0.001
+        ? buildRoadCorridorOutline(line.coordinates, widths.map(width => ({
+          fromM: width.fromOffsetMeters, toM: width.toOffsetMeters, widthM: width.widthMeters,
+        }))) : []
+      const data: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
+        type: 'FeatureCollection',
+        features: [corridorCoords, ...edges].map((coordinates, index) => ({
+          type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: { edge: index > 0 },
+        })),
       }
       const source = map.getSource<maplibregl.GeoJSONSource>('highway-route')
       if (source) {
@@ -90,31 +107,27 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
         return
       }
       map.addSource('highway-route', {
-        type: 'geojson',
+        type: 'geojson', tolerance: 0, maxzoom: 22,
         data,
       })
 
       map.addLayer({
-        id: 'highway-glow',
-        type: 'line',
-        source: 'highway-route',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: {
-          'line-color': '#000000',
-          'line-width': 10,
-          'line-opacity': 0.6
-        }
-      })
-
-      map.addLayer({
         id: 'highway-line',
+        filter: ['==', ['get', 'edge'], false],
+        maxzoom: edges.length === 2 ? 17 : 24,
         type: 'line',
         source: 'highway-route',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: {
           'line-color': '#f97316',
-          'line-width': 5
+          'line-width': 2.5
         }
+      })
+      map.addLayer({
+        id: 'highway-edges', type: 'line', source: 'highway-route', minzoom: 17,
+        filter: ['==', ['get', 'edge'], true],
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#c2410c', 'line-width': 1.25 },
       })
 
     }
@@ -123,12 +136,12 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
     return () => {
       map.off('load', drawCorridor)
       if (mapInstanceRef.current === map && map.getSource('highway-route')) {
+        map.removeLayer('highway-edges')
         map.removeLayer('highway-line')
-        map.removeLayer('highway-glow')
         map.removeSource('highway-route')
       }
     }
-  }, [canShowMap, mapType, corridorCoords])
+  }, [canShowMap, mapType, corridorCoords, road])
 
   useEffect(() => {
     const map = mapInstanceRef.current
@@ -169,7 +182,7 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
       <div className="text-xs font-semibold text-[var(--text-secondary)] flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
           <Icon name="map" size={16} className="text-[var(--accent-ink)]" />
-          <span>Vị Trí Không Gian Trắc Địa (MapLibre WGS84 EPSG:4326)</span>
+          <span>Vị trí hư hỏng</span>
         </div>
         <div className="flex items-center gap-1.5">
           <div className="inline-flex rounded-lg bg-[var(--surface-subtle)] p-0.5 border border-[var(--border)] text-[11px] gap-0.5">
@@ -189,15 +202,19 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
                 mapType === 'VECTOR' ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs font-bold' : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
               }`}
             >
-              Vector OSM
+              ???ng ph?
             </button>
           </div>
         </div>
       </div>
 
-      <div className="relative rounded-xl overflow-hidden border border-[var(--border)] bg-slate-950 aspect-video">
+      <div className="relative rounded-xl overflow-hidden border border-[var(--border)] bg-slate-50 aspect-video">
         {canShowMap ? (
-          <>
+          <RoadMapSurface label="Vị trí hư hỏng" expanded={expanded} onCollapse={() => setExpanded(false)}>
+            <button type="button" data-map-expand="" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}
+              className="absolute bottom-3 left-3 z-10 rounded-md border bg-white px-3 py-2 text-xs font-semibold shadow-sm">
+              {expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
+            </button>
             <div ref={mapContainerRef} className="w-full h-full" />
             <div className="absolute top-3 left-3 bg-[var(--surface)]/92 backdrop-blur-md px-3.5 py-2 rounded-xl text-[var(--foreground)] font-mono text-[11px] border border-[var(--border)] pointer-events-none z-10 shadow-lg">
               <div className="flex items-center gap-1.5 font-bold text-[var(--accent-ink)]">
@@ -205,9 +222,9 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
                 <span>{locationText}</span>
               </div>
             </div>
-          </>
+          </RoadMapSurface>
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-300 text-xs px-6 text-center">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-600 text-xs px-6 text-center">
             <Icon name="location_off" size={28} />
             <p>
               {geo.status === 'loading' && !loadingGps

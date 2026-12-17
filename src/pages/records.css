@@ -1,0 +1,107 @@
+/* Office records share the same type scale and navigation across PM and SUP. */
+.rg-v2-office :is(.rg-records, .rg-notices, .rg-retention, .rg-publication) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  padding-bottom: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rg-v2-office :is(.rg-records, .rg-notices, .rg-retention, .rg-publication) h1 {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -.025em;
+}
+.rg-v2-office :is(.rg-notices, .rg-retention) > header { padding-bottom: 10px; }
+.rg-v2-office :is(.rg-notices, .rg-retention) > header > div + div { margin-top: 6px; }
+.rg-v2-office :is(.rg-notices, .rg-retention) .office-support-panel,
+.rg-v2-office .rg-publication .case-panel,
+.rg-v2-office .office-reporting-panel {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.rg-v2-office .rg-notices .office-support-head,
+.rg-v2-office .rg-notices .office-support-tools,
+.rg-v2-office .office-reporting-section-head {
+  min-height: 42px;
+  padding: 8px 14px;
+  gap: 8px;
+}
+.rg-v2-office .rg-notices .office-support-head h2,
+.rg-v2-office .rg-publication .case-panel h2,
+.rg-v2-office .office-reporting-section-head h2 { font-size: 15px; }
+
+.rg-v2-office :is(.rg-retention > nav, .office-report-navigation) {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  padding: 3px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 10px;
+}
+.rg-v2-office :is(.rg-retention > nav, .office-report-navigation) > a {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  min-height: 32px;
+  padding: 5px 13px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.rg-v2-office :is(.rg-retention > nav, .office-report-navigation) > a:hover { background: var(--soft); }
+.rg-v2-office :is(.rg-retention > nav, .office-report-navigation) > a[aria-current] {
+  background: var(--tint);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.rg-v2-office .rg-publication .case-list-tools { padding: 10px 14px; }
+.rg-v2-office .rg-publication .case-list-message { padding: 12px 14px; color: var(--muted); }
+.rg-v2-office .rg-publication .case-list-message[role=alert] { color: var(--bad); }
+.rg-v2-office .rg-history-scroll {
+  overflow: auto;
+  max-height: 390px;
+  scroll-padding-top: 34px;
+  scrollbar-width: thin;
+}
+.rg-v2-office .rg-history-scroll .rg-v2-data-table { width: 100%; table-layout: fixed; border-spacing: 0; }
+.rg-v2-office .rg-history-scroll .rg-v2-data-table :is(th, td) {
+  padding: 8px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.rg-v2-office .rg-history-scroll thead { position: sticky; top: 0; z-index: 1; background: var(--soft); }
+.rg-v2-office .rg-history-scroll th { color: var(--muted); font-size: 12px; }
+.rg-v2-office .rg-history-scroll th:first-child { width: 72px; }
+.rg-v2-office .rg-history-scroll th:last-child { width: 34%; }
+.rg-v2-office .rg-history-scroll td:first-child { color: var(--muted); }
+.rg-v2-office .rg-history-scroll tr:is(:hover, :focus-within) td { background: var(--tint); }
+.rg-v2-office .rg-history-scroll .rg-row-title { color: var(--brand); font-weight: 650; }
+
+.rg-v2-office .rg-notices .office-support-row {
+  grid-template-columns: 30px minmax(0, 1fr) 310px;
+  padding: 10px 14px;
+}
+.rg-v2-office .rg-notices .office-support-columns { background: var(--soft); padding-block: 7px; }
+.rg-v2-office .rg-notices .office-support-columns > :last-child { text-align: right; }
+.rg-v2-office .rg-notices article[data-unread] {
+  background: #fff9f5;
+  box-shadow: inset 3px 0 var(--rg-v2-accent);
+}
+.rg-v2-office .rg-notices article:focus-within { background: var(--tint); }
+.rg-v2-office .rg-notices .office-support-actions { align-items: center; }
+.rg-v2-office .rg-notices .office-support-actions > span { white-space: nowrap; }
+.rg-v2-office .rg-notices .office-support-actions > span:last-of-type { margin-left: 4px; }

@@ -4,7 +4,9 @@
 }
 
 .pm-dashboard {
-  --operations-padding: 20px;
+  --operations-padding: 14px;
+  gap: 12px;
+  color: #0f172a;
   --operations-stt: 28px;
   font-size: 14px;
   line-height: 1.52;
@@ -17,7 +19,7 @@
 
 .pm-dashboard .operations-heading h1 {
   line-height: 1.25;
-  font-size: clamp(23px, 2.05vw, 32px);
+  font-size: 23px;
   font-weight: 730;
   letter-spacing: -.04em;
   overflow-wrap: anywhere;
@@ -25,7 +27,7 @@
 
 .pm-dashboard .operations-context {
   gap: 6px 16px;
-  margin-top: 8px;
+  margin-top: 4px;
   font-size: 12px;
 }
 
@@ -65,7 +67,9 @@
 }
 
 .pm-dashboard .operations-panel {
-  border-radius: 16px;
+  border: 1px solid #e4e4e7;
+  border-radius: 10px;
+  background: white;
 }
 
 .pm-dashboard .operations-panel:has(> .operations-metrics),
@@ -74,22 +78,23 @@
 }
 
 .pm-dashboard :is(.pm-projects, .pm-dashboard-map, .pm-progress) {
-  box-shadow: var(--shadow-resting);
+  box-shadow: 0 1px 2px #0f172a08;
 }
 
 .pm-dashboard .operations-panel-head {
-  min-height: 58px;
-  padding: 12px var(--operations-padding);
+  min-height: 46px;
+  padding: 8px var(--operations-padding);
   gap: 6px 10px;
 }
 
 .pm-dashboard .operations-panel-head h2 {
-  font-size: 17px;
+  font-size: 15px;
   line-height: 1.35;
-  letter-spacing: -.025em;
+  letter-spacing: -.015em;
 }
 
 .pm-dashboard .operations-layout {
+  gap: 12px;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 }
 
@@ -105,7 +110,7 @@
 
 .pm-dashboard .operations-metrics > :is(a, button) {
   min-height: 0;
-  padding: 16px 14px;
+  padding: 12px;
   gap: 9px;
   font-size: 16px;
   border-block-start: 0;
@@ -128,7 +133,7 @@
 .pm-dashboard .operations-metric-icon {
   width: 32px;
   height: 32px;
-  border-radius: 50%;
+  border-radius: 8px;
 }
 
 .pm-dashboard .operations-external {
@@ -176,7 +181,7 @@
 
 .pm-dashboard .operations-row {
   gap: 12px;
-  padding: 12px var(--operations-padding);
+  padding: 8px var(--operations-padding);
 }
 
 .pm-dashboard .operations-row-copy strong {
@@ -243,6 +248,27 @@
   color: var(--accent-ink);
 }
 
+.pm-dashboard .pm-projects .operations-rows {
+  max-height: 414px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pm-dashboard .pm-priorities .operations-rows {
+  max-height: 335px;
+  overflow-y: auto;
+}
+
+.pm-dashboard .operations-rows a:is(:hover, :focus-visible) {
+  box-shadow: inset 3px 0 #ea580c;
+  background: #fff1e9;
+}
+
+.pm-dashboard .operations-column-label {
+  color: #475569;
+  background: #f8fafc;
+}
+
 .pm-project-row:hover,
 .pm-progress-row:hover {
   background: var(--surface-sunken);
@@ -256,7 +282,7 @@
 
 .pm-map-canvas,
 .pm-map-placeholder {
-  margin: 12px 12px 0;
+  margin: 8px 8px 0;
 }
 
 .pm-dashboard-map {
@@ -264,7 +290,7 @@
 }
 
 .pm-dashboard[data-portfolio="true"] .pm-dashboard-map {
-  --pm-map-height: clamp(345px, 63vh, 535px);
+  --pm-map-height: 380px;
 }
 
 .pm-map-canvas .h-80 {

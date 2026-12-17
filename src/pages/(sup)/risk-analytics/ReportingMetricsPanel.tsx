@@ -228,7 +228,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
 
   const state = (s: { loading: boolean; error?: string }, empty: string) =>
     s.error ? (
-      <div role="alert" className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs font-medium">
+      <div role="alert" className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 text-xs font-medium">
         {s.error}
       </div>
     ) : s.loading ? (
@@ -417,9 +417,9 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                           </div>
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                             isAvailable
-                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                              ? 'bg-emerald-500/12 text-emerald-700 border-emerald-500/25'
                               : isPartial
-                              ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                              ? 'bg-amber-500/12 text-amber-700 border-amber-500/25'
                               : 'bg-[var(--surface-subtle)] text-[var(--text-muted)] border-[var(--border)]'
                           }`}>
                             {availabilityText(m.availability)}
@@ -439,10 +439,10 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                         </div>
 
                         {isPartial && (
-                          <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">Dữ liệu một phần</p>
+                          <p className="text-xs text-amber-700 font-medium">Dữ liệu một phần</p>
                         )}
                         {m.reasonCodes.length > 0 && (
-                          <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">{reasonText(m.reasonCodes)}</p>
+                          <p className="text-xs text-amber-700 font-medium">{reasonText(m.reasonCodes)}</p>
                         )}
                       </div>
 
@@ -461,7 +461,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                             </p>
                           )}
                           {m.reasonCodes.length > 0 && (
-                            <p className="text-amber-700 dark:text-amber-300">{reasonText(m.reasonCodes)}</p>
+                            <p className="text-amber-700">{reasonText(m.reasonCodes)}</p>
                           )}
                           <p className="text-[var(--text-muted)] font-mono text-[10px]">
                             {m.sourceRefs.length} tham chiếu nguồn
@@ -497,7 +497,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                 {data.summary.value && (
                   <>
                     {data.summary.value.warnings.length > 0 && (
-                      <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">{reasonText(data.summary.value.warnings)}</p>
+                      <p className="text-xs text-amber-700 font-medium">{reasonText(data.summary.value.warnings)}</p>
                     )}
                     {!data.summary.value.metrics.length ? (
                       <p className="text-[var(--text-muted)] py-3">Không có chỉ số trong dữ liệu máy chủ.</p>
@@ -527,13 +527,13 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                               <td className="p-2.5">
                                 <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                                   m.availability === 'AVAILABLE'
-                                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
-                                    : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                                    ? 'bg-emerald-500/12 text-emerald-700 border-emerald-500/25'
+                                    : 'bg-amber-500/12 text-amber-700 border-amber-500/25'
                                 }`}>
                                   {availabilityText(m.availability)}
                                 </span>
                                 {m.reasonCodes.length > 0 && (
-                                  <small className="block text-amber-700 dark:text-amber-300 font-medium mt-0.5">{reasonText(m.reasonCodes)}</small>
+                                  <small className="block text-amber-700 font-medium mt-0.5">{reasonText(m.reasonCodes)}</small>
                                 )}
                               </td>
                               <td className="p-2.5 text-[var(--text-secondary)]">
@@ -661,7 +661,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                       {availabilityText(data.timeline.value.availability.availability)} · {reasonText(data.timeline.value.availability.reasonCodes)}
                     </p>
                     {data.timeline.value.geometryFiltered && (
-                      <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 p-2 rounded-lg border border-amber-500/25">
+                      <p className="text-[11px] text-amber-700 bg-amber-500/10 p-2 rounded-lg border border-amber-500/25">
                         Lịch sử là toàn dự án trong kỳ; không lọc theo tuyến/bộ/đoạn.
                       </p>
                     )}

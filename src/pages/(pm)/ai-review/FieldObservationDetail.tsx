@@ -268,7 +268,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
               className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 flex flex-wrap items-center justify-between gap-2"
             >
               <div>
-                <p className="font-bold text-emerald-700 dark:text-emerald-300">Khiếm khuyết đã liên kết</p>
+                <p className="font-bold text-emerald-700">Khiếm khuyết đã liên kết</p>
                 <p className="font-mono text-[11px] text-[var(--foreground)]">DEF-{detail.defectId.slice(0, 8).toUpperCase()} ({detail.defectId})</p>
               </div>
               <Link
@@ -286,10 +286,10 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
               data-testid="observation-fast-track-ready"
               className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2"
             >
-              <p className="font-bold text-amber-900 dark:text-amber-200">
+              <p className="font-bold text-amber-900">
                 Đạt chuẩn Fast Track (FAST_TRACK_READY) — Chưa tự động cấp quyền thi công
               </p>
-              <p className="text-[11px] text-amber-900 dark:text-amber-200">
+              <p className="text-[11px] text-amber-900">
                 Lưu ý nghiệp vụ: Crew bắt buộc nhận việc, bắt đầu nhiệm vụ, đo đạc/đánh giá và gọi <strong>execution-start trực tuyến</strong> được máy chủ chấp nhận trước khi thi công. Không dùng hồ sơ khai báo muộn để vượt điều kiện START trực tuyến.
               </p>
               {detail.repair ? (
@@ -319,8 +319,8 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
           {/* Reason Codes */}
           {detail.reasonCodes.length > 0 && (
             <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 space-y-1.5" data-testid="observation-reason-codes">
-              <p className="font-bold text-amber-900 dark:text-amber-200">Lý do chuyển PM / điều kiện chưa đạt ({detail.reasonCodes.length})</p>
-              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-amber-900 dark:text-amber-200">
+              <p className="font-bold text-amber-900">Lý do chuyển PM / điều kiện chưa đạt ({detail.reasonCodes.length})</p>
+              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-amber-900">
                 {detail.reasonCodes.map(code => (
                   <li key={code}>
                     {formatObservationReasonCode(code)} <span className="font-mono opacity-75">({code})</span>
@@ -340,11 +340,11 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                     <li key={m.sampleId || i} className="rounded-lg bg-[var(--surface-subtle)] p-2 border border-[var(--border-subtle)]">
                       <span className="font-semibold text-[var(--foreground)]">{m.type}</span>
                       {m.state === 'KNOWN' ? (
-                        <span className="ml-2 font-mono text-emerald-700 dark:text-emerald-300">
+                        <span className="ml-2 font-mono text-emerald-700">
                           KNOWN: {m.value} {m.unit || ''}
                         </span>
                       ) : (
-                        <span className="ml-2 font-semibold text-amber-700 dark:text-amber-300">
+                        <span className="ml-2 font-semibold text-amber-700">
                           UNKNOWN (chưa xác minh){m.unknownReason ? ` — ${m.unknownReason}` : ''}
                         </span>
                       )}
@@ -366,8 +366,8 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                           val === true
                             ? 'font-bold text-[var(--danger)]'
                             : val === false
-                              ? 'font-semibold text-emerald-600 dark:text-emerald-300'
-                              : 'font-semibold text-amber-700 dark:text-amber-300'
+                              ? 'font-semibold text-emerald-600'
+                              : 'font-semibold text-amber-700'
                         }
                       >
                         {val === true
@@ -405,7 +405,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
 
               {pending && (
                 <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/12 p-2.5 space-y-2">
-                  <p className="text-[11px] text-amber-900 dark:text-amber-200">
+                  <p className="text-[11px] text-amber-900">
                     {pending.conflict
                       ? 'Hồ sơ đã thay đổi trên máy chủ (409). Hãy đọc lại rồi xác nhận ý định mới.'
                       : 'Lệnh quyết định trước chưa rõ kết quả. Có thể thử lại nguyên vẹn cùng Idempotency-Key & originId gốc.'}

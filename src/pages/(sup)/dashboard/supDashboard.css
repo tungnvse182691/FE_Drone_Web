@@ -2,18 +2,45 @@
   border-top: 0;
 }
 
-.sup-project-row {
+.sup-project-columns {
   display: grid;
   grid-template-columns: var(--operations-stt) minmax(0, 1fr) 108px 16px;
   align-items: center;
   gap: 9px;
+}
+
+.sup-project-columns > :first-child,
+.sup-project-columns > :nth-child(3) {
+  text-align: center;
+}
+
+.sup-project-row .sup-warranty[data-status] {
+  border-radius: 5px;
+  padding: 3px 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.sup-project-row .sup-warranty[data-status="ACTIVE"] {
+  color: #166534;
+  background: #ecfdf5;
+}
+
+.sup-project-row .sup-warranty[data-status="EXPIRED"] {
+  color: #9f1239;
+  background: #fff1f2;
+}
+
+.sup-project-row {
   min-height: 54px;
   padding: 9px var(--operations-padding);
   outline-offset: -3px;
 }
 
-.sup-project-row:hover {
-  background: var(--surface-sunken);
+.sup-overview .operations-layout:has([data-map-expand][aria-pressed="true"]) div.sup-project-columns {
+  display: none;
 }
 
 .sup-project-row > svg {

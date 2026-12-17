@@ -13,7 +13,7 @@ test('getNavGroupsData isolates PM and SUP navigation trees', () => {
   const supGroups = nav.getNavGroupsData('SUPERVISOR')
 
   assert.ok(pmGroups.length === 6)
-  assert.ok(supGroups.length === 5)
+  assert.ok(supGroups.length === 7)
 
   const pmPaths = pmGroups.flatMap((g) => (g.directPath ? [g.directPath] : g.items.map((i) => i.path)))
   const supPaths = supGroups.flatMap((g) => (g.directPath ? [g.directPath] : g.items.map((i) => i.path)))
@@ -88,11 +88,11 @@ test('getAuthorizedCommandsData enforces strict RBAC isolation between PM and SU
   assert.ok(pmRoutes.every((c) => c.path.startsWith('/pm/')))
   assert.ok(supRoutes.every((c) => c.path.startsWith('/sup/')))
 
-  assert.equal(pmRoutes.some((c) => c.path === '/sup/drones' || c.label.includes('Phê duyệt gói')), false)
+  assert.equal(pmRoutes.some((c) => c.path === '/sup/drones' || c.label === 'Duyệt kế hoạch'), false)
   assert.equal(pmRoutes.some((c) => c.path === '/pm/surveys/create'), true)
 
   assert.equal(supRoutes.some((c) => c.path === '/sup/drones'), true)
-  assert.equal(supRoutes.some((c) => c.label === 'Phê duyệt gói'), true)
+  assert.equal(supRoutes.some((c) => c.label === 'Duyệt kế hoạch' && c.path === '/sup/proposals'), true)
   assert.equal(supRoutes.some((c) => c.path === '/pm/surveys/create'), false)
 
   assert.equal(anonCommands.every((c) => !c.path), true, 'Unauthenticated role gets zero route commands')
@@ -104,11 +104,11 @@ test('BUG-02 regression: reporting routes keep primary/secondary paths while syn
   const supPrimary = nav.resolveRouteMeta('/sup/risk-analytics', 'SUPERVISOR')
   const supSecondary = nav.resolveRouteMeta('/sup/reports', 'SUPERVISOR')
 
-  assert.equal(pmPrimary.pageTitle, 'Báo cáo KPI')
+  assert.equal(pmPrimary.pageTitle, 'Báo cáo chỉ số')
   assert.equal(pmSecondary.pageTitle, 'Báo cáo KPI & Hồ sơ')
   assert.equal(pmSecondary.basePath, '/pm')
 
-  assert.equal(supPrimary.pageTitle, 'Báo cáo KPI & Rủi ro')
+  assert.equal(supPrimary.pageTitle, 'Báo cáo chỉ số')
   assert.equal(supSecondary.pageTitle, 'Báo cáo KPI & Hồ sơ')
   assert.equal(supSecondary.basePath, '/sup')
 
@@ -119,7 +119,7 @@ test('BUG-02 regression: reporting routes keep primary/secondary paths while syn
   assert.ok(riskHeaderSrc.includes("rolePrefix + '/audit-trail' + scope"), 'History link must keep the role and project scope')
 
   const reportingMenuSrc = await readFile(new URL('../src/pages/(sup)/risk-analytics/ReportingMenu.tsx', import.meta.url), 'utf8')
-  assert.ok(reportingMenuSrc.includes("isPM ? 'Báo cáo KPI' : 'Báo cáo KPI & Rủi ro'"))
+  assert.ok(reportingMenuSrc.includes("auditPath={(isPM ? '/pm' : '/sup') + '/audit-trail'}"))
 
   const appSrc = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
   assert.ok(appSrc.includes('path="rpt-09"'), 'ResearchValidation /rpt-09 route must remain preserved')
@@ -129,9 +129,10 @@ test('PM menu opens operational views and isolates PM-only routes from Superviso
   const links = role => nav.getNavGroupsData(role).flatMap(group => group.items?.map(item => item.path) ?? [])
   const pm = links('PROJECT_MANAGER')
   const sup = links('SUPERVISOR')
-  for (const suffix of ['/ai-inbox?tab=ai-candidates', '/surveys?flightMode=b6', '/fast-track?view=results', '/defects', '/field-tasks?view=policy']) {
+  for (const suffix of ['/ai-inbox?tab=ai-candidates', '/surveys?flightMode=b6', '/fast-track?view=results', '/field-tasks?view=policy']) {
     assert.ok(pm.includes('/pm' + suffix))
     assert.ok(!sup.includes('/sup' + suffix))
   }
+  assert.ok(pm.includes('/pm/defects') && sup.includes('/sup/defects'))
   assert.ok(pm.includes('/pm/map') && sup.includes('/sup/map'))
 })

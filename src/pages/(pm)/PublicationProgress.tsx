@@ -1,4 +1,6 @@
-﻿import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+﻿import '../records.css'
+import { DataTable } from '../../components/v2/DataTable'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
@@ -193,12 +195,12 @@ function PublicationWorkspace({ session }: { session: Pm12Session }) {
   listParams.delete('reportId')
 
   const heading = useRef<HTMLHeadingElement>(null)
-  const lastLink = useRef<HTMLAnchorElement>(null)
+  const lastLink = useRef('')
   const listScroll = useRef(0)
   const wasDetail = useRef(false)
   useLayoutEffect(() => {
     if (caseId !== null || wasDetail.current) {
-      const target = caseId === null && lastLink.current?.isConnected ? lastLink.current : heading.current
+      const target = caseId === null ? document.getElementById(lastLink.current) ?? heading.current : heading.current
       target?.focus({ preventScroll: true })
       window.scrollTo(0, caseId !== null ? 0 : listScroll.current)
     }
@@ -213,7 +215,7 @@ function PublicationWorkspace({ session }: { session: Pm12Session }) {
   }
 
   function openCase(event: MouseEvent<HTMLAnchorElement>) {
-    lastLink.current = event.currentTarget
+    lastLink.current = event.currentTarget.id
     listScroll.current = window.scrollY
   }
 
@@ -224,7 +226,7 @@ function PublicationWorkspace({ session }: { session: Pm12Session }) {
     return next.toString()
   }
 
-  return <section className="case-workspace case-stack" aria-labelledby="publication-title">
+  return <section className="case-workspace case-stack rg-publication" aria-labelledby="publication-title">
     {caseId !== null && <Link className="rg-btn justify-self-start" to={{ search: listParams.toString() }}
       replace onClick={event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !state?.fromCaseList) return
@@ -251,21 +253,21 @@ function PublicationWorkspace({ session }: { session: Pm12Session }) {
               <ReadError error={page.error} retryLabel={invalidCursor ? 'Về trang đầu' : undefined}
                 onRetry={() => invalidCursor ? setCursor(createPmCursor(cursorKey)) : void page.refetch()} />
             </div> : <>
-              {rows.length ? <table className="case-list-table">
-                <caption className="sr-only">Danh sách hồ sơ</caption>
-                <thead><tr><th scope="col">STT</th><th scope="col">Hồ sơ</th><th scope="col">Trạng thái hồ sơ</th></tr></thead>
-                <tbody>
-                  {rows.map((item, index) => <tr key={item.id}>
-                    <td className="case-list-stt">{cursor.offset + index + 1}</td>
-                    <td><Link className="rg-row-title break-all" to={{ search: detailSearch(item.id, item.projectId) }}
-                      state={{ fromCaseList: true }} onClick={openCase}>{item.caseCode || 'Hồ sơ'}</Link></td>
-                    <td>
+              {rows.length ? <div className="rg-history-scroll" role="region" aria-label="Danh sách hồ sơ" tabIndex={0}>
+                <DataTable label="Danh sách hồ sơ" data={rows} getRowId={item => item.id}
+                  sorting={sort.startsWith('caseCode') ? [{ id: 'caseCode', desc: sort.endsWith('Desc') }] : []}
+                  columns={[
+                    { id: 'index', header: 'STT', cell: ({ row }) => cursor.offset + row.index + 1 },
+                    { accessorKey: 'caseCode', header: 'Hồ sơ', cell: ({ row: { original: item } }) =>
+                      <Link id={'publication-case-' + item.id} className="rg-row-title break-all"
+                        to={{ search: detailSearch(item.id, item.projectId) }} state={{ fromCaseList: true }}
+                        onClick={openCase}>{item.caseCode || 'Hồ sơ'}</Link> },
+                    { id: 'status', header: 'Trạng thái hồ sơ', cell: ({ row: { original: item } }) => <>
                       <span className="case-state" data-state={item.status}>{caseStatus[item.status ?? '']}</span>
                       {item.projectId == null && item.status !== 'UNASSIGNED' && <small className="block">Chưa phân dự án</small>}
-                    </td>
-                  </tr>)}
-                </tbody>
-              </table> : <p className="case-list-message">Không có hồ sơ phù hợp trên trang này.</p>}
+                    </> },
+                  ]} />
+              </div> : <p className="case-list-message">Không có hồ sơ phù hợp trên trang này.</p>}
               <div className="case-list-pagination">
                 <PmCursorPagination state={cursor} rowCount={rows.length} nextCursor={page.data?.nextCursor}
                   pending={page.isFetching} label="Phân trang hồ sơ" onChange={(source, target) =>

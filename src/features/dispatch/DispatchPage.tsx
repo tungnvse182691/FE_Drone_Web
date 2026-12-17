@@ -1,8 +1,8 @@
-﻿import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { ArrowDownWideNarrow, ArrowLeft, ChevronDown, ChevronRight, Clock, Inbox, MapPin, Search, X } from 'lucide-react'
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowDownWideNarrow, ArrowLeft, ChevronDown, Inbox, MapPin, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react'
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { pm12InfiniteQueryOptions, selectPm12Session } from '@/api/pm12'
 import { caseProblemCode, isCaseId } from '@/api/services/verificationCaseService'
@@ -10,13 +10,10 @@ import { inboxSortOptions } from '@/pages/(pm)/ai-review/caseSortOptions'
 import { useAuthStore } from '@/store/authStore'
 import { DispatchDetail } from './DispatchDetail'
 import { DispatchShell } from './DispatchShell'
+import { DispatchInboxTable } from './dispatchInboxTable'
 import { dispatchRoute, hrefWithSearch, inboxInput, inboxPath, inboxRows, reportHref, reportKey } from './dispatchInbox'
 import './dispatch.css'
 import './dispatchCompact.css'
-
-const dateFormat = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh',
-})
 
 export function DispatchPage() {
   const { caseId } = useParams()
@@ -50,11 +47,14 @@ function DispatchInbox({ caseId, reportId, filters }: {
   }, [normalizedSearch])
 
   const waitingSearch = normalizedSearch !== debouncedSearch
-  const options = pm12InfiniteQueryOptions(session, 'searchRoutingInbox', inboxInput(debouncedSearch, sort))
+  const input = inboxInput(debouncedSearch, sort)
+  const options = pm12InfiniteQueryOptions(session, 'searchRoutingInbox', input)
   const queue = useInfiniteQuery({ ...options, enabled: options.enabled && !waitingSearch })
   const status = isAxiosError(queue.error) ? queue.error.response?.status : undefined
   const forbidden = !waitingSearch && (status === 401 || status === 403)
-  const rows = inboxRows(queue.data?.pages ?? [])
+  const pages = queue.data?.pages
+  const rows = useMemo(() => inboxRows(pages ?? []), [pages])
+  const [queueCollapsed, setQueueCollapsed] = useState(false)
   const list = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const detail = useRef<HTMLElement>(null)
@@ -67,6 +67,7 @@ function DispatchInbox({ caseId, reportId, filters }: {
 
   useLayoutEffect(() => {
     if (!hasDetail && previouslyHadDetail.current) {
+      setQueueCollapsed(false)
       if (list.current) list.current.scrollTop = listScroll.current
       const links = Array.from(list.current?.querySelectorAll('a') ?? [])
       const previousLink = links.find(link => link.getAttribute('href') === openedLink.current)
@@ -77,6 +78,15 @@ function DispatchInbox({ caseId, reportId, filters }: {
     }
     previouslyHadDetail.current = hasDetail
   }, [hasDetail])
+
+  useLayoutEffect(() => {
+    if (hasDetail && !queueCollapsed && list.current) list.current.scrollTop = listScroll.current
+  }, [hasDetail, queueCollapsed])
+
+  function toggleQueue() {
+    if (!queueCollapsed && list.current) listScroll.current = list.current.scrollTop
+    setQueueCollapsed(!queueCollapsed)
+  }
 
   function changeFilter(name: 'q' | 'sort', value: string) {
     const next = new URLSearchParams(filters)
@@ -121,17 +131,23 @@ function DispatchInbox({ caseId, reportId, filters }: {
 
   return (
     <>
-      <h1 className="rg-v2-page-title">Điều phối phản ánh</h1>
-      <div className="rg-v2-dispatch" data-detail={hasDetail || undefined}>
-        <section className="rg-v2-queue" aria-labelledby="dispatch-inbox-title" data-testid="dispatch-inbox">
+      <div className="rg-v2-dispatch" data-detail={hasDetail || undefined} data-queue-collapsed={hasDetail && queueCollapsed || undefined}>
+        {hasDetail && queueCollapsed && <button type="button" className="rg-v2-fold rg-v2-unfold"
+          aria-label="Mở hàng chờ" title="Mở hàng chờ" aria-expanded="false" aria-controls="dispatch-inbox"
+          onClick={toggleQueue}><PanelLeftOpen size={18} /></button>}
+        <section className="rg-v2-queue" id="dispatch-inbox" aria-labelledby="dispatch-inbox-title" data-testid="dispatch-inbox">
           <header className="rg-v2-queue-header">
-            <h2 id="dispatch-inbox-title" tabIndex={-1} ref={heading}><Inbox size={18} aria-hidden="true" />Hàng chờ</h2>
+            <div className="rg-v2-inbox-heading">
+              <h2 id="dispatch-inbox-title" tabIndex={-1} ref={heading}><Inbox size={18} aria-hidden="true" />Hàng chờ</h2>
+              {hasDetail && <button type="button" className="rg-v2-fold" aria-label="Thu gọn hàng chờ" title="Thu gọn hàng chờ"
+                aria-expanded="true" aria-controls="dispatch-inbox" onClick={toggleQueue}><PanelLeftClose size={17} /></button>}
+            </div>
             <div className="rg-v2-filters">
               <div className="rg-v2-search">
-                <label htmlFor="dispatch-search">Mã hồ sơ hoặc phản ánh</label>
+                <label className="sr-only" htmlFor="dispatch-search">Mã hồ sơ hoặc phản ánh</label>
                 <div className="rg-v2-search-field">
                   <Search size={17} aria-hidden="true" />
-                  <input id="dispatch-search" type="search" placeholder="Tìm theo mã…" value={search}
+                  <input id="dispatch-search" type="search" placeholder="Tìm mã hồ sơ, phản ánh" value={search}
                     onChange={event => changeFilter('q', event.target.value)} />
                   {search && <button type="button" aria-label="Xóa mã tìm kiếm" onClick={() => {
                     changeFilter('q', '')
@@ -140,10 +156,10 @@ function DispatchInbox({ caseId, reportId, filters }: {
                 </div>
               </div>
               <div className="rg-v2-sort">
-                <label htmlFor="dispatch-sort">Sắp xếp</label>
-                <div className="rg-v2-sort-field">
+                <label className="sr-only" htmlFor="dispatch-sort">Sắp xếp</label>
+                <div className="rg-v2-sort-field" title={`Sắp xếp · ${inboxSortOptions.find(item => item.value === input.sort)?.label ?? "Mặc định"}`}>
                   <ArrowDownWideNarrow size={16} aria-hidden="true" />
-                  <select id="dispatch-sort" value={inboxInput('', sort).sort ?? ''} onChange={event => changeFilter('sort', event.target.value)}>
+                  <select id="dispatch-sort" value={input.sort ?? ''} onChange={event => changeFilter('sort', event.target.value)}>
                     <option value="">Mặc định</option>
                     {inboxSortOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
@@ -168,33 +184,12 @@ function DispatchInbox({ caseId, reportId, filters }: {
               {normalizedSearch && <button className="rg-v2-button" type="button" onClick={() => changeFilter('q', '')}>Xóa tìm kiếm</button>}
             </div>}
             {showRows && rows.length > 0 &&
-              <ul className="rg-v2-rows" aria-label="Phản ánh chờ điều phối">
-                {rows.map(row => {
-                  const key = reportKey(row.caseId, row.reportId)
-                  const queuedAt = row.queuedAt ? Date.parse(row.queuedAt) : NaN
-                  return (
-                    <li key={key}>
-                      <Link className="rg-v2-row" data-testid="dispatch-row" data-case-id={row.caseId} data-report-id={row.reportId}
-                        to={reportHref(row.caseId, row.reportId, filters)} aria-current={activeKey === key ? 'true' : undefined}
-                        state={hasDetail ? location.state : { dispatchListUrl: listUrl }} replace={hasDetail}
-                        onClick={rememberRow}>
-                        <span className="rg-v2-row-mark"><MapPin size={17} aria-hidden="true" /></span>
-                        <span className="rg-v2-row-info">
-                          <span className="rg-v2-row-title" title={row.reportCode ?? undefined}>{row.reportCode || 'Phản ánh'}</span>
-                          <span className="rg-v2-row-meta">
-                            {row.caseCode && <span title={row.caseCode}>Hồ sơ {row.caseCode}</span>}
-                            {typeof row.reportCount === 'number' && <span>{row.reportCount} phản ánh</span>}
-                          </span>
-                          {Number.isFinite(queuedAt) && <time dateTime={row.queuedAt}>
-                            <Clock size={13} aria-hidden="true" />{dateFormat.format(queuedAt)}
-                          </time>}
-                        </span>
-                        <ChevronRight className="rg-v2-row-chevron" size={16} aria-hidden="true" />
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>}
+              <DispatchInboxTable rows={rows} sort={input.sort} activeKey={activeKey} getLinkProps={row => ({
+                to: reportHref(row.caseId, row.reportId, filters),
+                state: hasDetail ? location.state : { dispatchListUrl: listUrl },
+                replace: hasDetail,
+                onClick: rememberRow,
+              })} />}
             {showRows && queue.hasNextPage && !queueError && <div className="rg-v2-load-more">
               <button className="rg-v2-button" type="button" disabled={queue.isFetching}
                 onClick={() => void queue.fetchNextPage()}>{queue.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm'}</button>

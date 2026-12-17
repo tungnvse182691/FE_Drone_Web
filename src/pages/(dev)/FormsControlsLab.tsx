@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar as CalendarIcon, Layers, Moon, ShieldAlert, Sparkles, Sun, Zap, ArrowRight, CheckCircle2, Trash2 } from 'lucide-react'
-import { useThemeStore } from '../../store/themeStore'
+import { Calendar as CalendarIcon, Layers, ShieldAlert, Sparkles, Zap, ArrowRight, CheckCircle2, Trash2 } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Input } from '@/components/arc/input/input'
 import { Textarea } from '@/components/arc/textarea/textarea'
@@ -50,8 +49,6 @@ import {
 } from '../../components/ui/FormControls'
 
 export const FormsControlsLab: React.FC = () => {
-  const theme = useThemeStore((s) => s.theme)
-  const setTheme = useThemeStore((s) => s.setTheme)
   const [reducedMotion, setReducedMotion] = useState(false)
 
   // Input states
@@ -129,7 +126,7 @@ export const FormsControlsLab: React.FC = () => {
               </h1>
             </div>
             <p className="text-xs text-[var(--rg-text-secondary)] mt-0.5">
-              UIArc Free (MIT) Showcase · Solar Orange + Mineral Stone (Light) &amp; Obsidian Hybrid (Dark)
+              UIArc Free (MIT) Showcase · Solar Orange + Mineral Stone
             </p>
           </div>
 
@@ -141,24 +138,6 @@ export const FormsControlsLab: React.FC = () => {
               <Sparkles className="w-3.5 h-3.5" />
               <span>System Lab</span>
             </Link>
-            <ArcButton
-              variant={theme === 'light' ? 'primary' : 'secondary'}
-              size="sm"
-              data-testid="lab-theme-light"
-              onClick={() => setTheme('light')}
-            >
-              <Sun className="w-3.5 h-3.5" />
-              <span>Sáng</span>
-            </ArcButton>
-            <ArcButton
-              variant={theme === 'dark' ? 'primary' : 'secondary'}
-              size="sm"
-              data-testid="lab-theme-dark"
-              onClick={() => setTheme('dark')}
-            >
-              <Moon className="w-3.5 h-3.5" />
-              <span>Tối</span>
-            </ArcButton>
             <ArcButton
               variant={reducedMotion ? 'primary' : 'secondary'}
               size="sm"

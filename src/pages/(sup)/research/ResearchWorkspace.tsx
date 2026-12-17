@@ -191,7 +191,7 @@ function ResearchSourceWorkspace() {
     : undefined
   const projectId = project?.id
 
-  return <div className="mx-auto min-w-0 max-w-screen-2xl space-y-4 pb-16 text-[var(--foreground)]">
+  return <div className="rg-records text-[var(--foreground)]">
     <header className="office-reporting-page-head">
       <div>
         <h1>

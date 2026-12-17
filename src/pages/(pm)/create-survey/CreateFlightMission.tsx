@@ -22,7 +22,7 @@ export function CreateFlightMission({ session, requestedProject, requestedRoute,
   session: Pm12Session; requestedProject: string; requestedRoute: string; verificationParams: URLSearchParams
 }) {
   const location = useLocation()
-  useLayoutEffect(() => window.scrollTo(0, 0), [])
+  useLayoutEffect(() => { window.scrollTo(0, 0) }, [])
   const catalog = useQuery(projectCatalogQuery(...session))
   const [selection, setSelection] = useState(requestedProject)
   const projectId = catalog.data?.find(project => project.id === selection || project.code === selection)?.id ?? ''
@@ -46,7 +46,7 @@ export function CreateFlightMission({ session, requestedProject, requestedRoute,
     </select>
   </label>
   const canPlan = !!projectId && (!verificationRequested || verification.isSuccess && !catalog.isError)
-  return <section className="pm-flight">
+  return <section className="pm-flight flight-builder">
     <div className="pm-flight-head">
       <h1 className="pm-flight-title">Tạo chuyến bay</h1>
       <Link className="rg-link pm-flight-back" state={location.state}

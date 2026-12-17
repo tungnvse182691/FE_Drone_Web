@@ -93,7 +93,7 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
   const pagedExports = processedRecords.slice((safeExportPage - 1) * exportPageSize, safeExportPage * exportPageSize)
 
   return (
-    <div className="min-w-0 space-y-5 pb-16">
+    <div className="rg-records">
       {isRefreshing && (
         <div className="flex justify-end">
           <BackgroundRefreshPill label="Đang đồng bộ hồ sơ xuất & phân tích rủi ro..." />

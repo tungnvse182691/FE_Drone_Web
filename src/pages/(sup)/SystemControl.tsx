@@ -1,3 +1,4 @@
+import '../records.css'
 import '../(pm)/officeSupport.css'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -44,7 +45,7 @@ const SystemControlWorkspace: React.FC = () => {
   }
 
   return (
-    <div className="office-support">
+    <div className="office-support rg-retention">
       <SystemControlHeader isSupervisor={isSupervisor} activeTab={activeTab} />
       {(isSupervisor || isPM) && (
         <nav className="flex flex-wrap gap-2" aria-label="Kiểm soát hệ thống">

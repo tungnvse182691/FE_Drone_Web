@@ -7,7 +7,6 @@ import { useShallow } from 'zustand/react/shallow'
 import { readPm12, selectPm12Session, type Pm12Session } from '../../api/pm12'
 import { getAuthorizedCommands, type CommandSpec } from '../../config/navigation'
 import { useAuthStore } from '../../store/authStore'
-import { useThemeStore } from '../../store/themeStore'
 import { useSidebar } from '../ui/sidebar'
 import { useNavigationIntent } from './navigationIntent'
 import { readOfficeProjectIds } from './officeProjectScope'
@@ -67,7 +66,6 @@ function PaletteBody({ session, projectId, close }: {
   close: () => void
 }) {
   const role = useAuthStore(s => s.user?.role)
-  const toggleTheme = useThemeStore(s => s.toggleTheme)
   const { toggleSidebar } = useSidebar()
   const { markNavigating, scopePath } = useNavigationIntent()
   const navigate = useNavigate()
@@ -151,7 +149,6 @@ function PaletteBody({ session, projectId, close }: {
     if (command.path) go(scopePath(command.path))
     else {
       close()
-      if (command.action === 'toggle-theme') toggleTheme()
       if (command.action === 'toggle-sidebar') toggleSidebar()
     }
   }

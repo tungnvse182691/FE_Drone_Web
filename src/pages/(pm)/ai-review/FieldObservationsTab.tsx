@@ -201,7 +201,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
                     {item.description?.trim() || 'Chưa có mô tả chi tiết.'}
                   </p>
                   {item.reasonCodes && item.reasonCodes.length > 0 && (
-                    <p className="text-[10.5px] text-amber-700 dark:text-amber-300 truncate">
+                    <p className="text-[10.5px] text-amber-700 truncate">
                       Lý do: {item.reasonCodes.join(', ')}
                     </p>
                   )}

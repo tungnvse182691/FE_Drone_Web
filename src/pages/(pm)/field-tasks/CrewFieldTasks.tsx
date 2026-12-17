@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { CalendarDays } from 'lucide-react'
+import { DataTable } from '../../../components/v2/DataTable'
+import { CalendarDays, Plus } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
@@ -101,7 +102,7 @@ export function CrewFieldTasks() {
           <Link className="rg-btn" to={'/pm/dashboard?' + new URLSearchParams({ ...(allowed && { projectId }) }) + '#work-calendar'}>
             <CalendarDays aria-hidden="true" /> Lịch công việc
           </Link>
-          {allowed ? <button type="button" className="rg-btn rg-btn-primary" onClick={begin}>Tạo công việc</button>
+          {allowed ? <button type="button" className="rg-btn rg-btn-primary" onClick={begin}><Plus aria-hidden="true" /> Tạo công việc</button>
             : projects.length > 0 && <CrewActionDialog title="Chọn dự án" label="Tạo công việc" primary>
               {close => <form className="stack" onSubmit={event => {
                 event.preventDefault()
@@ -288,47 +289,47 @@ export function CrewTaskList({ projectId, scope, routeNames, basePath = '/pm' }:
         setParams(next)
       }}>Xóa bộ lọc</button></div>}
     </div>}
-    {!!rows.length && <table role="table" className="crew-table crew-task-table" aria-label="Danh sách phân công">
-      <thead role="rowgroup"><tr role="row">
-        <th scope="col" className="crew-stt-col">STT</th>
-        <th scope="col" className="crew-task-heading">Công việc</th>
-        <th scope="col">Tuyến và đội</th>
-        <th scope="col">Hạn hoàn thành</th>
-        <th scope="col" className="crew-status-heading">Trạng thái</th>
-        <th scope="col">Chi tiết</th>
-      </tr></thead>
-      <tbody role="rowgroup">{rows.map((row, index) => <tr key={row.taskId} role="row">
-        <td className="crew-stt-col"><span className="pm-stt">{index + 1}</span></td>
-        <th scope="row">
-          <div className="line">
-            {row.previewEvidence && <div className="crew-task-list-photo">
-              <ResultPhotoGallery projectId={projectId} groups={[{
-                label: 'Ảnh nhiệm vụ',
-                photos: [{ photo: row.previewEvidence, label: row.taskCode ? 'Ảnh nhiệm vụ ' + row.taskCode : 'Ảnh nhiệm vụ' }],
-              }]} />
-            </div>}
-            <div>
-              <Link id={'crew-task-title-' + row.taskId} data-crew-record className="crew-record-id"
-                to={openUrl(row.taskId)} state={{ crewListSearch: params.toString() }}>
-                {row.title || row.taskCode || taskKinds[row.kind] || 'Công việc'}
-              </Link>
-              <div>{taskKinds[row.kind] ?? row.kind}</div>
-              {row.revisionId && <small className="muted">Chính sách {crewRevisionLabel(row.revisionId, row.policyRevisionNo)}</small>}
+    {!!rows.length && <div className="crew-ledger">
+      <DataTable data={rows} label="Danh sách phân công" getRowId={row => row.taskId}
+        sorting={sort ? [{ id: sort.startsWith('dueAt') ? 'deadline' : 'task', desc: sort.endsWith('Desc') }] : []}
+        columns={[
+          { id: 'index', header: 'STT', cell: ({ row }) => <span className="pm-stt">{row.index + 1}</span> },
+          { id: 'task', header: 'Công việc', cell: ({ row: { original: row } }) => (
+            <div className="crew-identity">
+              {row.previewEvidence && <div className="crew-task-list-photo">
+                <ResultPhotoGallery projectId={projectId} groups={[{
+                  label: 'Ảnh nhiệm vụ',
+                  photos: [{ photo: row.previewEvidence, label: row.taskCode ? 'Ảnh nhiệm vụ ' + row.taskCode : 'Ảnh nhiệm vụ' }],
+                }]} />
+              </div>}
+              <div>
+                <Link id={'crew-task-title-' + row.taskId} data-crew-record className="crew-record-id"
+                  to={openUrl(row.taskId)} state={{ crewListSearch: params.toString() }}>
+                  {row.title || row.taskCode || taskKinds[row.kind] || 'Công việc'}
+                </Link>
+                <div className="muted">{taskKinds[row.kind] ?? row.kind}</div>
+                {row.revisionId && <small className="muted">Chính sách {crewRevisionLabel(row.revisionId, row.policyRevisionNo)}</small>}
+              </div>
             </div>
-          </div>
-        </th>
-        <td><strong>{routeNames.get(row.routeId) ?? 'Tuyến chưa có tên'}</strong><p className="muted">{row.crewName || 'Chưa phân công'}</p></td>
-        <td className="crew-due"><small className="crew-label crew-mobile-label">Hạn hoàn thành</small>
-          {row.dueAt ? <time dateTime={row.dueAt}>{crewTime(row.dueAt)}</time> : 'Chưa ghi nhận'}
-        </td>
-        <td className="crew-flags"><div>
-          <span className={'pill ' + (row.state === 'ACCEPTED' || row.state === 'COMPLETED' ? 'good' : row.state === 'SUBMITTED' ? 'info' : '')}>{taskStates[row.state] ?? row.state}</span>
-          {row.priority === 'OVERDUE' && <span className="pill bad">Trễ hạn</span>}
-        </div></td>
-        <td className="crew-open"><Link id={'crew-task-open-' + row.taskId} data-crew-record className="rg-btn"
-          to={openUrl(row.taskId)} state={{ crewListSearch: params.toString() }} aria-label={row.taskCode ? 'Mở ' + row.taskCode : 'Mở công việc'}>Mở</Link></td>
-      </tr>)}</tbody>
-    </table>}
+          ) },
+          { id: 'route', header: 'Tuyến và đội', cell: ({ row: { original: row } }) => <>
+            <strong>{routeNames.get(row.routeId) ?? 'Tuyến chưa có tên'}</strong>
+            <p className="muted">{row.crewName || 'Chưa phân công'}</p>
+          </> },
+          { id: 'deadline', header: 'Hạn hoàn thành', cell: ({ row: { original: row } }) =>
+            row.dueAt ? <time dateTime={row.dueAt}>{crewTime(row.dueAt)}</time> : 'Chưa ghi nhận' },
+          { id: 'state', header: 'Trạng thái', cell: ({ row: { original: row } }) => (
+            <div className="crew-flags"><div>
+              <span className={'pill ' + (row.state === 'ACCEPTED' || row.state === 'COMPLETED' ? 'good' : row.state === 'SUBMITTED' ? 'info' : '')}>{taskStates[row.state] ?? row.state}</span>
+              {row.priority === 'OVERDUE' && <span className="pill bad">Trễ hạn</span>}
+            </div></div>
+          ) },
+          { id: 'detail', header: 'Chi tiết', cell: ({ row: { original: row } }) => (
+            <Link id={'crew-task-open-' + row.taskId} data-crew-record className="rg-btn"
+              to={openUrl(row.taskId)} state={{ crewListSearch: params.toString() }} aria-label={row.taskCode ? 'Mở ' + row.taskCode : 'Mở công việc'}>Mở</Link>
+          ) },
+        ]} />
+    </div>}
     {(cursor || nextCursor) && <nav className="line crew-page-links" aria-label="Trang công việc">
       {cursor && <button className="rg-btn" type="button" onClick={() => update('cursor')}>Trang đầu</button>}
       {nextCursor && nextCursor !== cursor && <button className="rg-btn" type="button" onClick={() => update('cursor', nextCursor)}>Trang tiếp</button>}

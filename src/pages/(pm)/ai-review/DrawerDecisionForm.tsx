@@ -131,26 +131,26 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             {selectedCase.conclusion === 'NEEDS_EVIDENCE' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25">
-                <Icon name="straighten" size={14} className="text-blue-600 dark:text-blue-400" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/25">
+                <Icon name="straighten" size={14} className="text-blue-600" />
                 Chờ bổ sung bằng chứng
               </span>
             )}
             {selectedCase.conclusion === 'DEFECT_FOUND' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                <Icon name="check_circle" size={14} className="text-emerald-600 dark:text-emerald-400" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-500/10 text-emerald-700 border border-emerald-500/25">
+                <Icon name="check_circle" size={14} className="text-emerald-600" />
                 Xác minh có khiếm khuyết (Hợp lệ)
               </span>
             )}
             {selectedCase.conclusion === 'NO_DEFECT' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25">
-                <Icon name="cancel" size={14} className="text-rose-600 dark:text-rose-400" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-rose-500/10 text-rose-700 border border-rose-500/25">
+                <Icon name="cancel" size={14} className="text-rose-600" />
                 Không có khiếm khuyết (Báo sai)
               </span>
             )}
             {selectedCase.conclusion === 'OUT_OF_SCOPE' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-                <Icon name="warning" size={14} className="text-amber-600 dark:text-amber-400" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500/10 text-amber-700 border border-amber-500/25">
+                <Icon name="warning" size={14} className="text-amber-600" />
                 Ngoài phạm vi bảo hành
               </span>
             )}
@@ -162,8 +162,8 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
             )}
           </div>
           {selectedCase.is_published && (
-            <div className="text-[11px] text-sky-700 dark:text-sky-300 flex items-center gap-1 pt-1.5 border-t border-[var(--border-subtle)]">
-              <Icon name="campaign" size={14} className="text-sky-600 dark:text-sky-400" />
+            <div className="text-[11px] text-sky-700 flex items-center gap-1 pt-1.5 border-t border-[var(--border-subtle)]">
+              <Icon name="campaign" size={14} className="text-sky-600" />
               <span>Đã công bố tiến độ cho người dân ({selectedCase.published_at || 'Hôm nay'})</span>
             </div>
           )}
@@ -171,11 +171,11 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
       ) : !selectedCase.project_id ? (
         /* Khi ca chưa được Supervisor gán vào dự án mà PM phụ trách */
         <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-3.5 space-y-1.5">
-          <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold text-xs">
-            <Icon name="hourglass_empty" size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
+          <div className="flex items-center gap-2 text-amber-800 font-bold text-xs">
+            <Icon name="hourglass_empty" size={15} className="text-amber-600 shrink-0" />
             <span>Chờ Giám sát (Supervisor) điều phối dự án</span>
           </div>
-          <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+          <p className="text-[11px] text-amber-800/90 leading-relaxed">
             Theo quy định Spec 17_10, phản ánh hiện trường phải được Giám sát điều phối gán vào dự án cụ thể trước khi Chỉ huy trưởng (PM) có thẩm quyền kết luận thẩm định.
           </p>
         </div>
@@ -186,33 +186,33 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
           <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
             <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center justify-between">
               <span>Kết luận thẩm định kỹ thuật</span>
-              <span className="text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
+              <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
                 Đã ghi nhận CSDL
               </span>
             </div>
 
             <div className="flex items-center gap-2">
               {selectedCase.conclusion === 'NEEDS_EVIDENCE' && (
-                <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-500/10 px-3 py-1.5 rounded-lg border border-blue-500/25 w-full">
-                  <Icon name="straighten" size={16} className="text-blue-600 dark:text-blue-400" />
+                <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700 bg-blue-500/10 px-3 py-1.5 rounded-lg border border-blue-500/25 w-full">
+                  <Icon name="straighten" size={16} className="text-blue-600" />
                   <span>Chờ bổ sung bằng chứng</span>
                 </div>
               )}
               {selectedCase.conclusion === 'DEFECT_FOUND' && (
-                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/25 w-full">
-                  <Icon name="check_circle" size={16} className="text-emerald-600 dark:text-emerald-400" />
+                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/25 w-full">
+                  <Icon name="check_circle" size={16} className="text-emerald-600" />
                   <span>Xác minh có khiếm khuyết (Hợp lệ)</span>
                 </div>
               )}
               {selectedCase.conclusion === 'NO_DEFECT' && (
-                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-500/10 px-3 py-1.5 rounded-lg border border-rose-500/25 w-full">
-                  <Icon name="cancel" size={16} className="text-rose-600 dark:text-rose-400" />
+                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-500/10 px-3 py-1.5 rounded-lg border border-rose-500/25 w-full">
+                  <Icon name="cancel" size={16} className="text-rose-600" />
                   <span>Không có khiếm khuyết (Báo sai)</span>
                 </div>
               )}
               {selectedCase.conclusion === 'OUT_OF_SCOPE' && (
-                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 px-3 py-1.5 rounded-lg border border-amber-500/25 w-full">
-                  <Icon name="warning" size={16} className="text-amber-600 dark:text-amber-400" />
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-500/10 px-3 py-1.5 rounded-lg border border-amber-500/25 w-full">
+                  <Icon name="warning" size={16} className="text-amber-600" />
                   <span>Ngoài phạm vi bảo hành Hoàng Hải</span>
                 </div>
               )}
@@ -231,7 +231,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenPublishModal(selectedCase)}
-                  className="px-3 py-2 rounded-xl bg-sky-500/12 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-bold transition-all border border-sky-500/25 flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-sky-500/12 hover:bg-sky-500/20 text-sky-700 text-xs font-bold transition-all border border-sky-500/25 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Icon name="campaign" size={15} />
                   <span>{selectedCase.is_published ? 'Cập nhật thông báo cho người dân' : 'Công bố tiến độ cho người dân'}</span>
@@ -272,7 +272,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
               type="button"
               onClick={() => onOpenNoDefectModal(selectedCase)}
               disabled={selectedCase.case_status !== 'OPEN' || !selectedCase.project_id || !!evidenceRequest?.busy || !!evidenceRequest?.pending}
-              className="border px-3 py-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer bg-[var(--surface-raised)] border-[var(--border)] hover:bg-rose-500/10 text-rose-600 dark:text-rose-400"
+              className="border px-3 py-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer bg-[var(--surface-raised)] border-[var(--border)] hover:bg-rose-500/10 text-rose-600"
               title="Không có khiếm khuyết (Báo sai)"
             >
               <Icon name="close" size={15} />

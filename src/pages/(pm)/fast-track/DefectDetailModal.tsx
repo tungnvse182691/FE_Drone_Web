@@ -174,11 +174,11 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
 
           {!isEligible && (
             <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600">
                 <Icon name="report" size={14} className="shrink-0" />
                 <span>Lý do không đủ điều kiện xử lý nhanh:</span>
               </div>
-              <ul className="list-disc list-inside text-[11px] text-rose-700 dark:text-rose-300 space-y-0.5 font-medium">
+              <ul className="list-disc list-inside text-[11px] text-rose-700 space-y-0.5 font-medium">
                 {missingReasons.map((r, i) => (
                   <li key={i}>{r}</li>
                 ))}
@@ -191,7 +191,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
           <p>Danh sách kiểm tra của phương án: {sourceSummary.hasChecklist ? 'Đã có' : 'Chưa đọc được'}</p>
           <p>Số quyết định: {sourceSummary.decisions} · Số lượt thi công: {sourceSummary.attempts}</p>
         </div>}<ArcButton type="button" variant="secondary" size="sm" disabled={reading} onClick={()=>setReadRevision(n=>n+1)}>Đọc lại hồ sơ phương án</ArcButton></div>}
-        {preparation?.reason && <p className="text-xs text-amber-700 dark:text-amber-400">{preparation.reason}</p>}
+        {preparation?.reason && <p className="text-xs text-amber-700">{preparation.reason}</p>}
         {canPrepare && <div className="space-y-3 border-t border-[var(--border)] pt-4">
           <h4 className="font-bold text-sm">Lập nghĩa vụ và hạng mục xử lý nhanh</h4>
           <p className="text-xs text-[var(--text-secondary)]">Tuyến lấy theo hồ sơ hiện hành của khiếm khuyết. Phạm vi dưới đây phải có căn cứ thực địa; không suy từ AI.</p>
@@ -287,9 +287,9 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
               </div>
             })}
           </div>
-          {policies.error && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">Không đọc đủ chính sách đã ban hành: {defectNotice(policies.error, 'read')}</p>}
-          {!heldInput && !policies.error && policies.status==='ready' && !matchingPolicies.length && <div role="alert" className="text-xs p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300">Chưa có chính sách đã ban hành cho loại {fastTrackTypeName(detailDefect.defectTypeCode,typeNames)} của dự án này nên chưa chọn được checklist. Dữ liệu form đang nhập được giữ lại.{onOpenPolicy && <button type="button" onClick={onOpenPolicy} className="block mt-1 underline font-semibold">Mở cấu hình chính sách</button>}</div>}
-          {prepareError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{defectNotice(prepareError, 'read')}</p>}
+          {policies.error && <p role="alert" className="text-xs text-rose-600">Không đọc đủ chính sách đã ban hành: {defectNotice(policies.error, 'read')}</p>}
+          {!heldInput && !policies.error && policies.status==='ready' && !matchingPolicies.length && <div role="alert" className="text-xs p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700">Chưa có chính sách đã ban hành cho loại {fastTrackTypeName(detailDefect.defectTypeCode,typeNames)} của dự án này nên chưa chọn được checklist. Dữ liệu form đang nhập được giữ lại.{onOpenPolicy && <button type="button" onClick={onOpenPolicy} className="block mt-1 underline font-semibold">Mở cấu hình chính sách</button>}</div>}
+          {prepareError && <p role="alert" className="text-xs text-rose-600">{defectNotice(prepareError, 'read')}</p>}
           <ArcButton type="button" size="sm" loading={preparing} disabled={preparing || (!heldInput && !chosenPolicy) || (!pending && !chainage.canSubmit)}
             onClick={prepare}>
             {preparing?'Đang đối chiếu…':pending?'Tiếp tục phương án xử lý nhanh':'Lập gói và đề xuất hạng mục'}

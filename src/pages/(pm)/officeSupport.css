@@ -316,3 +316,33 @@
   outline: 2px solid var(--text-secondary);
   outline-offset: 2px;
 }
+
+.rg-v2-office [data-testid="offline-coordination"] { gap: 12px; padding-bottom: 12px; font-size: 13px; }
+.rg-v2-office [data-testid="offline-coordination"] h1 { font-size: 22px; letter-spacing: -.025em; }
+.rg-v2-office [data-testid="offline-coordination"] select { max-width: 260px; }
+.rg-v2-office [data-testid="offline-coordination"] .office-support-tools { padding: 0 0 12px; gap: 8px; }
+.rg-v2-office [data-testid="offline-coordination"] .office-support-panel {
+  max-height: 360px;
+  overflow: auto;
+  scroll-padding-top: 40px;
+  border-radius: 10px;
+  border-color: #e4e4e7;
+}
+.rg-v2-office [data-testid="offline-coordination"] .office-support-row {
+  grid-template-columns: 36px minmax(0,1fr) 220px;
+  align-items: center;
+  padding: 10px 14px;
+}
+.rg-v2-office [data-testid="offline-coordination"] .office-support-columns {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+  color: #475569;
+  background: #f8fafc;
+}
+.rg-v2-office [data-testid="offline-coordination"] :is(summary:hover,details[open] > summary) {
+  background: #fff1e9;
+  box-shadow: inset 3px 0 #ea580c;
+}
+.rg-v2-office [data-testid="offline-coordination"] summary:focus-visible { outline: 2px solid #ea580c; outline-offset: -3px; }

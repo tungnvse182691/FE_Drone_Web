@@ -148,3 +148,75 @@
   position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%);
 }
 .repair-row-preview .crew-result-evidence [role="status"] { overflow-wrap: anywhere; }
+
+/* Office plan, submission and acceptance lists */
+.rg-v2-office .repair-package {
+  --repair-brand: #c2410c;
+  --repair-soft: #f8fafc;
+  --repair-line: #e4e4e7;
+  --repair-muted: #475569;
+  font-size: 13px;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+.rg-v2-office .repair-package h1 { font-size: 22px; letter-spacing: -.025em; }
+.rg-v2-office .repair-package h2 { font-size: 15px; letter-spacing: -.01em; }
+.rg-v2-office .repair-package:is(.repair-stack),
+.rg-v2-office .repair-package :is(.repair-stack,.repair-layout) { gap: 12px; }
+.rg-v2-office .repair-package .repair-panel { border-radius: 10px; box-shadow: none; }
+.rg-v2-office .repair-package :is(.repair-pad,.repair-section-head,.repair-item) { padding: 12px 14px; }
+.rg-v2-office .repair-package .repair-button {
+  min-height: 34px;
+  padding: 6px 10px;
+  white-space: nowrap;
+  border-radius: 7px;
+}
+.rg-v2-office .repair-package .repair-button.repair-primary:hover:not(:disabled) { background: #983006; }
+.rg-v2-office .repair-package :is(button,a,select,input,textarea,[role=button]):focus-visible {
+  outline: 2px solid #ea580c;
+  outline-offset: 2px;
+}
+.rg-v2-office .repair-package .repair-filters { width: auto; flex: 1; max-width: 704px; gap: 8px; }
+.rg-v2-office .pm-repair-workspace .repair-filters { max-width: 356px; }
+.rg-v2-office .repair-filters :is(select,input) {
+  border-radius: 7px;
+  padding-block: 6px;
+  min-height: 34px;
+  background: white;
+  font-size: 13px;
+}
+.rg-v2-office .repair-package .repair-table :is(th,td) { padding: 9px 8px; }
+.rg-v2-office .repair-table thead th { position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.rg-v2-office .repair-package .repair-table .repair-stt { width: 52px; white-space: nowrap; overflow-wrap: normal; }
+.rg-v2-office .repair-package .repair-table tbody tr:is(:hover,:focus-within) { background: #fff1e9; }
+.rg-v2-office .repair-package .repair-table :is(th,td):last-child { text-align: center; }
+.rg-v2-office .repair-package :is(.repair-badge,.repair-sequence) { white-space: nowrap; }
+.rg-v2-office .repair-package .repair-badge { padding: 3px 8px; }
+.rg-v2-office .pm-repair-workspace .repair-layout { grid-template-columns: minmax(0,1fr) 244px; }
+.rg-v2-office .pm-repair-workspace .repair-table thead th:nth-child(3) { width: 15%; }
+.rg-v2-office .pm-repair-workspace .repair-table thead th:nth-child(4) { width: 23%; }
+.rg-v2-office .repair-package .repair-panel:has(> .repair-table) { overflow: auto; max-height: 540px; scroll-padding-top: 40px; }
+.rg-v2-office .repair-package .repair-table { border-collapse: separate; border-spacing: 0; }
+.rg-v2-office .repair-package .repair-watch:hover { background: #fff1e9; }
+.rg-v2-office .acceptance-overview {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  background: white;
+  border: 1px solid var(--repair-line);
+  border-radius: 10px;
+}
+.rg-v2-office .acceptance-overview > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  color: var(--repair-muted);
+}
+.rg-v2-office .acceptance-overview > div + div { border-left: 1px solid var(--repair-line); }
+.rg-v2-office .acceptance-overview dd { font-weight: 700; font-size: 18px; color: #0f172a; }
+.rg-v2-office .acceptance-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; }
+.rg-v2-office .acceptance-toolbar .repair-button { font-size: 12px; }
+.rg-v2-office .acceptance-toolbar [aria-pressed=true] { color: #9a3412; background: #fff1e9; border-color: #fdba74; }
+.rg-v2-office .acceptance-fields { display: grid; grid-template-columns: 228px 196px; gap: 8px; }
+.rg-v2-office .acceptance-records { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; max-height: 403px; overflow: auto; padding: 4px; }
+.rg-v2-office .acceptance-records > [role=button]:hover { border-color: #ea580c; }

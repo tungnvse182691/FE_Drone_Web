@@ -30,7 +30,7 @@ export const NotificationsFeed: React.FC<NotificationsFeedProps> = ({
       </div>
     )}
     {filteredNotifications.map((item, index) => (
-      <article key={item.id} className="office-support-row">
+      <article key={item.id} data-unread={!item.read || undefined} className="office-support-row">
         <span className={item.read ? 'office-support-number' : 'office-support-number office-support-unread'} aria-label={`STT ${index + 1}`}>{index + 1}</span>
         <div>
           <h3 className="office-support-title">{item.title}</h3>

@@ -60,13 +60,19 @@ export function ReportNavigation({ projectId, isPM }: { projectId: string; isPM:
   const prefix = isPM ? '/pm' : '/sup'
   const pages = [
     ['reports', 'Chỉ số'], ['audit-trail', 'Nhật ký'], ['research-validation', isPM ? 'Thực nghiệm AI' : 'Kiểm định RPT-09'],
-    ...(!isPM ? [['exports', 'Xuất hồ sơ']] : []),
+    ['exports', 'Xuất hồ sơ'],
   ]
-  const search = reportScopeSearch(params, projectId).toString()
+  const current = pathname.split('/').pop()
+  const active = isPM && current === 'reports' && params.get('reportTab') === 'export' ? 'exports'
+    : current === 'rpt-10' ? 'audit-trail' : current === 'rpt-09' ? 'research-validation' : current
   return <nav className="office-report-navigation" aria-label="Mở báo cáo cùng kỳ">
     {pages.map(([page, title]) => {
-      const path = prefix + '/' + page
-      return <Link key={path} className="rg-btn" aria-current={pathname === path ? 'page' : undefined} to={{ pathname: path, search }}>{title}</Link>
+      const pmExport = isPM && page === 'exports'
+      const search = reportScopeSearch(params, projectId)
+      if (pmExport) search.set('reportTab', 'export')
+      const path = prefix + '/' + (pmExport ? 'reports' : page)
+      return <Link key={page} className="rg-btn" aria-current={active === page ? 'page' : undefined}
+        to={{ pathname: path, search: search.toString() }}>{title}</Link>
     })}
   </nav>
 }

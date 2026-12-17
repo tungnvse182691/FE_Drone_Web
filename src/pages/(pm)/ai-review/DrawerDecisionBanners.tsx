@@ -104,7 +104,7 @@ export const DrawerDecisionBanners: React.FC<DrawerDecisionBannersProps> = ({
                 <Icon name="arrow_forward" size={14} />
               </button>
             ) : (
-              <span className="px-2.5 py-1 bg-purple-500/15 text-purple-600 dark:text-purple-300 text-xs font-semibold rounded-lg border border-purple-500/30">
+              <span className="px-2.5 py-1 bg-purple-500/15 text-purple-600 text-xs font-semibold rounded-lg border border-purple-500/30">
                 Đã liên kết
               </span>
             )}
@@ -274,7 +274,7 @@ export const DrawerDecisionBanners: React.FC<DrawerDecisionBannersProps> = ({
       {selectedCase.is_published && (
         <div className="p-3 bg-sky-500/10 border border-sky-500/30 rounded-xl space-y-1 text-[var(--foreground)] animate-in fade-in">
           <div className="flex items-center justify-between">
-            <span className="font-bold text-xs text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
+            <span className="font-bold text-xs text-sky-600 flex items-center gap-1.5">
               <Icon name="campaign" size={16} className="text-sky-500" />
               <span>Đã công bố tiến độ cho người dân</span>
             </span>

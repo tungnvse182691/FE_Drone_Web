@@ -1,0 +1,39 @@
+﻿.rg-v2-office .drone-registry.office-projects-ui { gap: 12px; }
+.rg-v2-office .drone-registry .page-head h1 { font-size: 22px; letter-spacing: -.025em; }
+.rg-v2-office .drone-registry .office-panel {
+  overflow: hidden;
+  border-radius: 9px;
+  background: white;
+  box-shadow: none;
+}
+.rg-v2-office .drone-registry .office-filter { padding: 12px 14px; }
+.rg-v2-office .drone-registry-tools,
+.rg-v2-office .drone-registry-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rg-v2-office .drone-registry-tools h2 { margin-right: auto; font-size: 15px; font-weight: 650; }
+.rg-v2-office .drone-registry-filters span {
+  font-size: 12px;
+  padding: 3px 9px;
+  color: var(--brand);
+  background: var(--tint);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.rg-v2-office .drone-registry .office-scroll-table { max-height: 412px; overflow: auto; }
+.rg-v2-office .drone-registry table { width: 100%; font-size: 13px; text-align: left; }
+.rg-v2-office .drone-registry table :is(td, th) { padding: 9px 12px; }
+.rg-v2-office .drone-registry thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--muted);
+  background: var(--bg);
+  font-size: 12px;
+}
+.rg-v2-office .drone-registry tbody th { max-width: 216px; overflow-wrap: anywhere; font-weight: 600; }
+.rg-v2-office .drone-registry tbody tr:is(:hover, :focus-within) { background: #fffbf8; }
+.rg-v2-office .drone-registry tbody tr:is(:hover, :focus-within) td:first-child { box-shadow: inset 3px 0 var(--brand); }

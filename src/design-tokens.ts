@@ -5,7 +5,6 @@
 
 export const colors = {
   primary: '#F97316',
-  primaryDark: '#EA580C',
   primaryInk: '#B53808',
   primarySoft: '#FFF7ED',
   brandGold: '#F97316',
@@ -20,15 +19,8 @@ export const colors = {
   textSecondary: '#4D453E',
   textMuted: '#665D55',
   border: '#E6DDD5',
-  darkCanvas: '#0E0C0D',
-  darkSurface: '#1C1819',
-  darkBronze: '#453027',
-  darkSilver: '#BDB5AE',
   obsidianRail: '#181411',
-  obsidianRailDark: '#121011',
   ctaLight: '#CA4409',
-  ctaDark: '#F97316',
-  ctaDarkInk: '#14100D',
   success: '#146C35',
   warning: '#9A4106',
   error: '#B41538',

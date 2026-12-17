@@ -1,3 +1,5 @@
+import { MapPinned, Route, Images } from 'lucide-react'
+import './alignment/routePages.css'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
@@ -73,7 +75,7 @@ export default function OfficeMap({ defects = false }: { defects?: boolean }) {
   const names = Object.fromEntries(projects.map(item => [item.id.toLowerCase(), item.name]))
   const activeProject = allowedProject ? names[project.toLowerCase()] : undefined
   const projectScope = scoped ? '?' + params.toString() : ''
-  return <div className="office-projects-ui">
+  return <div className="office-projects-ui rg-route-page">
     <header className="page-head">
       <div>
         <h1>{defects ? 'Kho lỗi' : 'Bản đồ tuyến'}</h1>
@@ -83,9 +85,10 @@ export default function OfficeMap({ defects = false }: { defects?: boolean }) {
       </div>
       {allowedProject && <nav className="office-line" aria-label="Truy cập nhanh">
         <Link className="rg-btn" to={base + '/projects/' + encodeURIComponent(project) + '/alignment'}
-          state={{ mapProjectId: project, mapSearch: search, mapDefects: defects }}>Tim tuyến</Link>
+          state={{ mapProjectId: project, mapSearch: search, mapDefects: defects }}><Route size={15} aria-hidden="true" />Tim tuyến</Link>
         <Link className="rg-btn" to={base + (defects ? '/map' : '/defects') + projectScope}>
-          {defects ? 'Bản đồ & mật độ' : 'Mở kho lỗi'}
+          {defects ? <MapPinned size={15} aria-hidden="true" /> : <Images size={15} aria-hidden="true" />}
+          {defects ? 'Bản đồ và mật độ' : 'Mở kho lỗi'}
         </Link>
       </nav>}
     </header>

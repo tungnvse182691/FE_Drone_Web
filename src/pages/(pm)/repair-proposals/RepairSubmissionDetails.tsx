@@ -107,7 +107,7 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
   }, [lineage.error, task.error, assignees.error, submission.error])
 
   if (!data) return lineage.isError
-    ? <p role="alert" className="rounded-xl bg-rose-500/10 border border-rose-500/25 p-3 text-xs text-rose-600 dark:text-rose-400">Không đọc được hồ sơ kết quả sửa chữa.</p>
+    ? <p role="alert" className="rounded-xl bg-rose-500/10 border border-rose-500/25 p-3 text-xs text-rose-600">Không đọc được hồ sơ kết quả sửa chữa.</p>
     : <p role="status" className="rounded-xl bg-[var(--surface-subtle)] border border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">Đang đọc hồ sơ kết quả sửa chữa…</p>
 
   const projection = submission.data?.currentRepair

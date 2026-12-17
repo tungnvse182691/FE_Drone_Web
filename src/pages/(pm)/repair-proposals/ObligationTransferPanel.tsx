@@ -185,8 +185,8 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
     <div className="space-y-3">
       <button type="button" className={secondary} disabled={loading || busy || !!pending} onClick={refresh}>Đọc lại từ máy chủ</button>
       {loading && <p role="status" className="text-sm">Đang đọc vòng đời dự án…</p>}
-      {error && <p role="alert" className="rounded-lg bg-rose-500/10 border border-rose-500/25 p-2 text-sm text-rose-600 dark:text-rose-400">{error}</p>}
-      {notice && <p role="status" className="break-all rounded-lg bg-emerald-500/10 border border-emerald-500/25 p-2 text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
+      {error && <p role="alert" className="rounded-lg bg-rose-500/10 border border-rose-500/25 p-2 text-sm text-rose-600">{error}</p>}
+      {notice && <p role="status" className="break-all rounded-lg bg-emerald-500/10 border border-emerald-500/25 p-2 text-sm text-emerald-700">{notice}</p>}
       {view && supervisor && (
         <form onSubmit={submit} className="max-w-2xl space-y-3">
           <fieldset disabled={busy || !!pending} className="grid gap-3 sm:grid-cols-2 border-0 p-0 m-0 min-w-0">

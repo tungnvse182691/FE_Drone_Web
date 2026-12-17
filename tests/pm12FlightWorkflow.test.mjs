@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { ChevronDown, Image, Map as MapIcon, Scan, Video, List } from 'lucide-react'
 import test from 'node:test'
 import { build, transform } from 'esbuild'
 import React from 'react'
@@ -121,7 +122,7 @@ test('candidate evidence preserves a null W12 point and distinguishes empty and 
   let result = {}
   let readEvidence
   const dependencies = {
-    React, ...flight, lazy: React.lazy, Suspense: React.Suspense, useState: initial => [initial, () => {}],
+    React, ...flight, ChevronDown, Image, Map: MapIcon, Scan, Video, lazy: React.lazy, Suspense: React.Suspense, useState: initial => [initial, () => {}],
     useEffect: effect => effect(), useId: () => 'candidate-map', useBlobUrl: () => undefined, ErrorState: () => null,
     FlightCandidateDecision: () => null, FlightClipPlayer: () => null, flightTime: () => '',
     useQuery: options => {
@@ -176,7 +177,7 @@ test('Supervisor and password-change sessions never dispatch B6 details or comma
       await assert.rejects(flight.readFlightMission(projectId, missionId), /Phiên PM/)
       await assert.rejects(flight.readMissionCandidate(projectId, missionId, candidateId, signal), /Phiên PM/)
       await assert.rejects(flight.readFlightCandidateRow(projectId, missionId, candidateId, signal), /Phiên PM/)
-      await assert.rejects(flight.changeFlight(projectId, missionId, '"' + version + '"', key, { reviewIds: [reviewId] }), /Phiên PM/)
+      await assert.rejects(flight.changeFlight(projectId, mission, '"' + version + '"', key, { reviewIds: [reviewId] }), /Phiên PM/)
     } finally {
       fixture.actor = actor
     }
@@ -187,12 +188,12 @@ test('Supervisor and password-change sessions never dispatch B6 details or comma
 test('mission search sends the trimmed code to operations and links with the UUID', async () => {
   const component = await readFile(new URL('../src/pages/(pm)/surveys/FlightOperationsList.tsx', import.meta.url), 'utf8')
   const { code } = await transform(component.replace(/^import [\s\S]*? from '[^']+'\r?$/gm, '').replace(/^import '.*'\r?$/gm, '')
-    + '\nexport { ProjectFlights }', { loader: 'tsx', format: 'cjs' })
+    + '\nexport { ProjectFlights, FlightListLink }', { loader: 'tsx', format: 'cjs' })
   const calls = []
   const session = [1, 'pm', 'PROJECT_MANAGER']
   const Link = () => null
   const dependencies = {
-    React, ...flight, Link, ChevronRight: () => null, Button: () => null, useLocation: () => ({}), window: { scrollY: 0 },
+    React, ...flight, List, useNavigate: () => () => {}, Link, ChevronRight: () => null, Button: () => null, useLocation: () => ({}), window: { scrollY: 0 },
     useDeferredValue: value => value, useLayoutEffect: () => {}, useRef: current => ({ current }),
     useQuery: () => ({}), useQueryClient: () => ({}),
     pm12InfiniteQueryOptions: (...args) => { calls.push(args); return {} },
@@ -203,13 +204,16 @@ test('mission search sends the trimmed code to operations and links with the UUI
   const render = search => module.exports.ProjectFlights({
     projectId, session, params: new URLSearchParams({ missionSearch: search, missionRoute: routeId }), change: () => {},
   })
-  const links = node => React.isValidElement(node)
-    ? [...(node.type === Link && node.props.to.includes(missionId) ? [node] : []), ...React.Children.toArray(node.props.children).flatMap(links)]
-    : []
+  function links(node) {
+    if (!React.isValidElement(node)) return []
+    if (node.type === module.exports.FlightListLink) return links(node.type(node.props))
+    if (node.type === Link && node.props.to.includes(missionId)) return [node]
+    return React.Children.toArray(node.props.children).flatMap(links)
+  }
   assert.deepEqual(links(render('  k7m3p ')).map(link => link.props.children[0]), ['Chuyến bay K7M3P', 'Chuyến bay K7M3P'])
   render('OTHER')
   assert.deepEqual(calls, ['k7m3p', 'OTHER'].map(search => [session, 'searchProjectDroneMissions', {
-    projectId, routeId, search, limit: 25, state: undefined, operatorId: undefined,
+    projectId, routeId, search, limit: 25, state: undefined, operatorId: undefined, aiState: undefined, needsSupplement: undefined, sort: undefined,
   }]))
 })
 
@@ -217,9 +221,10 @@ test('W32 and both W33 actions send the scoped bodies and headers and read back 
   const path = '/projects/' + projectId + '/drone-missions'
   const tag = '"' + version + '"'
   const calls = []
+  let snapshot = mission
   fixture.http.get = async request => {
     calls.push(['GET', request])
-    return { data: { ...mission, dueAt: '2026-12-20T10:00:00Z' }, headers: { etag: 'W/' + tag } }
+    return { data: { ...snapshot, dueAt: '2026-12-20T10:00:00Z' }, headers: { etag: 'W/' + tag } }
   }
   fixture.http.post = async (request, body, { headers }) => {
     calls.push(['POST', request, body, headers])
@@ -237,11 +242,15 @@ test('W32 and both W33 actions send the scoped bodies and headers and read back 
   assert.equal((await flight.offerFlight(projectId, offer, key)).etag, tag)
   const supplement = { legIds: [legId], reason: 'Quay bổ sung' }
   const confirmation = { reviewIds: [reviewId] }
-  await flight.changeFlight(projectId, missionId, tag, key, supplement)
-  await flight.changeFlight(projectId, missionId, tag, key, confirmation)
+  snapshot = { ...mission, missingLegIds: [legId], clips: [], pendingStripReviews: [] }
+  await flight.changeFlight(projectId, snapshot, tag, key, supplement)
+  snapshot = mission
+  await flight.changeFlight(projectId, mission, tag, key, confirmation)
   assert.deepEqual(calls, [
     ['POST', path, offer, { 'Idempotency-Key': key }], ['GET', path + '/' + missionId],
+    ['GET', path + '/' + missionId],
     ['POST', path + '/' + missionId + '/supplements', supplement, { 'Idempotency-Key': key, 'If-Match': tag }],
+    ['GET', path + '/' + missionId],
     ['GET', path + '/' + missionId],
     ['POST', path + '/' + missionId + '/strip-confirmations', confirmation, { 'Idempotency-Key': key, 'If-Match': tag }],
     ['GET', path + '/' + missionId],
@@ -264,7 +273,7 @@ test('verification W32 rechecks the exact tuple and geometry before offering the
   const state = new Map([[2, operatorId]])
   const refs = []
   const dependencies = {
-    React, ...flight, Button: () => null, FlightRouteDiagram: () => null, flightRangeLabel: () => '',
+    React, ...flight, useLocation: () => ({}), FlightRouteWidths: () => null, Button: () => null, FlightRouteDiagram: () => null, flightRangeLabel: () => '',
     useState: initial => {
       const index = stateIndex++
       return [state.has(index) ? state.get(index) : initial, value => state.set(index, value)]
@@ -382,7 +391,8 @@ test('W13 writes the exact candidate and tag, preserving explicit null and fenci
   const tag = '"' + candidateVersion + '"'
   const calls = []
   fixture.http.post = async (...args) => {
-    calls.push(args)
+    const [path, body, { transformRequest, ...config }] = args
+    calls.push([path, JSON.parse(transformRequest[0](body)), config])
     return { data: { candidateId, sourceId, version, defectId: null }, headers: { etag: '"' + version + '"' } }
   }
   const dismiss = { decision: 'DISMISS', reason: 'Bóng cây', targetDefectId: null }

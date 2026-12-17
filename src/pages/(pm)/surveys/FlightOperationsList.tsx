@@ -72,7 +72,7 @@ export function FlightOperationsList({ session, projects }: { session: Pm12Sessi
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const queryClient = useQueryClient()
-  const requestedProject = params.get('flightProject') ?? ''
+  const requestedProject = params.get('flightProject') ?? params.get('projectId') ?? ''
   const projectId = projects.some(project => project.id === requestedProject) ? requestedProject : ''
   useFlightListReturn(!projectId)
   const changeFilters = (values: Record<string, string>) => {
@@ -85,7 +85,7 @@ export function FlightOperationsList({ session, projects }: { session: Pm12Sessi
     queryClient.removeQueries({ queryKey: ['pm12', ...session, 'searchProjectDroneMissions'], type: 'inactive' })
     setParams(next, { replace: true, state: location.state })
   }
-  return <section className="pm-flight">
+  return <section className="pm-flight flight-directory">
     <div className="pm-flight-head">
       <div>
         <h1 className="pm-flight-title">Chuyến bay</h1>
@@ -118,7 +118,7 @@ function useFlightListReturn(ready: boolean) {
     const saved = state as { surveyListY?: number; surveyListFocus?: string } | null
     if (!ready || restored.current || typeof saved?.surveyListY !== 'number') return
     restored.current = true
-    if (saved.surveyListFocus) document.getElementById(saved.surveyListFocus)?.focus({ preventScroll: true })
+    if (saved.surveyListFocus) document.getElementById(saved.surveyListFocus)?.focus()
     window.scrollTo(0, saved.surveyListY)
   }, [ready, state])
 }
@@ -291,19 +291,19 @@ function ProjectFlights({ projectId, session, params, changeFilters }: {
           <section className="rg-panel pm-flight-ledger" aria-labelledby="pm-flight-list-title">
             <div className="pm-flight-ledger-label">STT</div>
             <ol role="list">{unique.map((row, index) => <li key={row.missionId} className="pm-flight-card">
-              <span className="pm-flight-meta pt-3">{index + 1}</span>
+              <span className="pm-flight-meta pt-1">{index + 1}</span>
               <div className="min-w-0">
                 <div className="pm-flight-card-head">
                   <FlightListLink search={browseSearch} id={'pm-flight-row-' + row.missionId}
                     className="rg-link pm-flight-card-title" to={detailHref(row.missionId)}>
                     {flightMissionLabel(row.missionCode)}<ChevronRight size={14} className="shrink-0" aria-hidden="true" />
                   </FlightListLink>
-                  <div className="pm-flight-card-status">
+                  <div className="pm-flight-card-status" data-state={row.state}>
                     {stateLabels[row.state ?? ''] ?? row.state ?? '—'}
                     {row.needsSupplement && <span className="block text-[var(--warning)]">Cần bổ sung</span>}
                   </div>
                 </div>
-                <dl className="pm-flight-meta flex flex-wrap gap-x-4 gap-y-2">
+                <dl className="pm-flight-meta flight-record">
                   <div><dt>Tuyến</dt><dd>{row.routeId ?? '—'}</dd></div>
                   <div><dt>Người điều khiển</dt><dd>{row.operatorId
                     ? <button type="button" className="rg-link min-h-6 text-left" aria-pressed={row.operatorId === operatorId}

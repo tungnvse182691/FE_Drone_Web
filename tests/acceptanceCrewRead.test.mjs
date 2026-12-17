@@ -190,7 +190,19 @@ test('each acceptance detail reload reads one complete item collection for the s
     './triageGeometryService': { triageGeometryService: { routes: async () => [] } },
     '../../pages/(sup)/evidence-closeout/acceptanceLabels': await load('pages/(sup)/evidence-closeout/acceptanceLabels'),
   }
-  dependencies['./caseReportQueries'] = { refreshCaseReportProgress: async (...args) => { progressRefreshes.push(args) } }
+  const packageReads = []
+  dependencies['./packageReportReadback'] = await load('api/services/packageReportReadback', {
+    ...dependencies,
+    '../../store/authStore': { useAuthStore: { getState: () => auth, subscribe: () => () => {} } },
+    '../pm12': {
+      selectPm12Session: state => [state.authEpoch, state.user.id, state.user.role],
+      readPm12: async (operation, input) => {
+        packageReads.push([operation, input])
+        return { items: [{ projectId, packageId, caseIds: [] }] }
+      },
+    },
+    './caseReportQueries': { refreshCaseReportProgress: async (...args) => { progressRefreshes.push(args) } },
+  })
   dependencies['./workflowCollection'] = await load('api/services/workflowCollection', dependencies)
   dependencies['./repairWorkflowService'] = await load('api/services/repairWorkflowService', dependencies)
   const { acceptanceService } = await load('api/services/acceptanceService', dependencies)
@@ -223,11 +235,13 @@ test('each acceptance detail reload reads one complete item collection for the s
   try {
     histories.push({ item: { id: 'first' }, decisions: [] })
     await assert.rejects(acceptanceService.resumeCloseout('first'), /biên nhận/)
+    assert.deepEqual(packageReads, [])
     assert.deepEqual(progressRefreshes, [])
     assert.equal(stored.has(storageKey), true)
     histories.push({ item: { id: 'first' }, decisions: [{ id: 'decision' }] })
     await acceptanceService.resumeCloseout('first')
-    assert.deepEqual(progressRefreshes, [[dependencies['../queryClient'].webQueryClient, auth.authEpoch]])
+    assert.deepEqual(packageReads, [['SearchOperationsPackages', { projectId, search: packageId, cursor: undefined }]])
+    assert.deepEqual(progressRefreshes, [[dependencies['../queryClient'].webQueryClient, auth.authEpoch, undefined]])
     assert.equal(stored.has(storageKey), false)
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'sessionStorage', descriptor)

@@ -1,12 +1,7 @@
 import React from 'react'
-import { useThemeStore } from '../../../store/themeStore'
-import { Button } from '@/components/arc/button/button'
-import { SunMoonIcon } from '@/components/arc/icon-morph/icon-morph'
 import brandLogoUrl from '@/assets/brand-logo.webp'
 
 export const AuthTopbar: React.FC = () => {
-  const theme = useThemeStore((s) => s.theme)
-  const toggleTheme = useThemeStore((s) => s.toggleTheme)
   return (
     <header className="w-full h-16 px-5 sm:px-10 flex items-center justify-between z-20 shrink-0 border-b border-white/10 bg-[#0b0e14]/75 backdrop-blur-md text-slate-100">
       <div className="flex items-center gap-3 min-w-0">
@@ -33,15 +28,6 @@ export const AuthTopbar: React.FC = () => {
           <span className="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true" />
           <span>Trực tuyến</span>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={toggleTheme}
-          aria-label={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
-        >
-          <SunMoonIcon state={theme === 'dark'} size={15} />
-          <span className="hidden sm:inline">{theme === 'dark' ? 'Tối' : 'Sáng'}</span>
-        </Button>
       </div>
     </header>
   )

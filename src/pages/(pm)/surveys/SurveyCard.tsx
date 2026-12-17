@@ -30,7 +30,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
   const isNeedReview = survey.status === 'PENDING_AI_REVIEW'
   const isScheduled = survey.serverRecordKind ? survey.serverRecordKind === 'PLAN' : survey.status === 'SCHEDULED'
 
-  // Semantic status styling using theme-safe translucent tokens (Light & Dark compatible)
+  // Semantic status styling using translucent tokens
   const styleConfig = (() => {
     if (isCompleted) {
       return {

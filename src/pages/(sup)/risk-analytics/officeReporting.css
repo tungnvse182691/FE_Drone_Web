@@ -1,4 +1,6 @@
-﻿.office-reporting-page-head {
+﻿@import '../../records.css';
+
+.office-reporting-page-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -268,4 +270,113 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
+}
+
+.rg-v2-office .rg-records .office-reporting-page-head > div:first-child { min-width: 0; flex: 1; }
+.rg-v2-office .rg-records .office-reporting-page-head > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.rg-v2-office .rg-records .office-reporting-page-head > label select { width: 330px; text-overflow: ellipsis; }
+.rg-v2-office .rg-records > .rg-btn { justify-self: start; }
+.rg-v2-office .office-report-inline-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.rg-v2-office .office-report-inline-filters > label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  max-width: 460px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.rg-v2-office .office-report-cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.rg-v2-office .office-report-cards > div { padding: 12px; }
+.rg-v2-office .office-report-cards > div + div { border-left: 1px solid var(--line); }
+.rg-v2-office .office-report-cards dt { min-height: 36px; font-size: 13px; line-height: 18px; }
+.rg-v2-office .office-report-cards dd {
+  margin-top: 4px;
+  font: 700 23px/1.35 var(--rg-office-font);
+  letter-spacing: -.02em;
+}
+.rg-v2-office .office-report-cards .text-amber-500,
+.rg-v2-office .office-report-analysis .text-amber-500 { color: var(--warn); }
+.rg-v2-office .office-report-analysis { gap: 12px; }
+.rg-v2-office .office-report-metric-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border-radius: 0 0 10px 10px;
+  overflow: hidden;
+}
+.rg-v2-office .office-report-metric-list > li {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: 14px;
+  background: var(--surface);
+}
+.rg-v2-office .office-report-metric-list > li > ul { flex: 1; width: 100%; }
+.rg-v2-office .office-report-metric-list > li > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+.rg-v2-office .office-report-metric-list > li > ul > li > * { margin-top: 0; }
+.rg-v2-office .office-report-metric-list .tabular-nums { margin-left: auto; }
+.rg-v2-office .office-report-primary:enabled { background: var(--brand); color: white; border-color: var(--brand); }
+.rg-v2-office .office-report-primary:enabled:hover { background: var(--rg-v2-primary-hover); }
+.rg-v2-office .office-export-list > li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+.rg-v2-office .office-export-list > li > span { color: var(--muted); font-size: 12px; }
+.rg-v2-office .office-audit-day h3 {
+  margin: 0;
+  padding: 6px 14px;
+  border-block: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--muted);
+  font-weight: 650;
+}
+.rg-v2-office .office-audit-icon { background: var(--tint); color: var(--brand); border: 0; }
+.rg-v2-office .office-audit-entry:is(:hover, :focus-visible),
+.rg-v2-office .office-export-list > li:focus-within { background: #fff8f4; }
+
+/* Radix mounts report filters outside the office main element. */
+[role=dialog] .office-report-filter-fields,
+[role=dialog] .office-report-filter-fields > label:not(.office-report-inline-checkbox) {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: 13px;
+}
+[role=dialog] .office-report-filter-fields { gap: 12px; }
+[role=dialog] .office-report-filter-fields :is(select, input) { max-width: 100%; min-width: 0; }
+[role=dialog] .office-report-segments { max-height: 156px; overflow: auto; }
+[role=dialog] :is(.office-report-inline-checkbox, .office-report-segments label, div.office-report-filter-wide) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-block: 4px;
 }

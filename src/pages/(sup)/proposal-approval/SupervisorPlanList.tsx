@@ -98,6 +98,7 @@ export function SupervisorPlanList() {
     const focus = document.getElementById(target.row) ?? heading.current
     focus?.focus({ preventScroll: true })
     window.scrollTo(0, target.scroll)
+    if (focus?.closest('.repair-table')) focus.scrollIntoView({ block: 'nearest' })
   }, [canRead, criteria, cursor.cursor, list.isPending, location.key, location.state, projectId])
 
   function rememberRow(event: MouseEvent<HTMLAnchorElement>) {

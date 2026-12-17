@@ -46,7 +46,12 @@ Chuẩn bị Case có hai Report khác điểm, một Report thiếu GPS, một 
 |SHA FE/BE|Ca|Nguồn|Role|Viewport|HTTP và UI kỳ vọng|Thực tế|Ảnh|PASS/FAIL/BLOCKED/NOT RUN|
 |---|---|---|---|---|---|---|---|---|
 
-Lưu ảnh theo role/màn/viewport/trạng thái. Kiểm 1440×900, 1280×720, 390×844, sidebar đen và vùng làm việc sáng. Chờ font và request ổn định. So chiều rộng tài liệu, dòng nút, focus, độ tương phản và khoảng trống. Chỉ đánh PASS với bằng chứng. Bộ build, S01–S12, ca liên quan, quyền, ảnh duyệt và lỗi P0/P1 là điều kiện trước khi đưa màn mẫu vào nhánh phát hành. Không tính ca chưa chạy là đạt.
+Lưu ảnh theo role/màn/viewport/trạng thái. Kiểm 1280×720, sidebar đen và vùng làm việc sáng. Chờ font và request ổn định. So chiều rộng tài liệu, dòng nút, focus, độ tương phản và khoảng trống. Chỉ đánh PASS với bằng chứng. Bộ build, S01–S12, ca liên quan, quyền, ảnh duyệt và lỗi P0/P1 là điều kiện trước khi đưa màn mẫu vào nhánh phát hành. Không tính ca chưa chạy là đạt.
 
-## Kiểm tra lần bàn giao
-Playwright MCP trên ứng dụng FE hiện hữu ở localhost:5173/login. Sau khi tải ổn định, trang và các nút không vượt chiều ngang ở ba viewport trên. GET session và POST renew trả 401 khi chưa đăng nhập, CSRF trả 200. Chưa kiểm màn sau đăng nhập hoặc chạy build FE V2. Mẫu S1 hiện là thiết kế đề xuất.
+## FE11 · Kiểm tra sau khi đăng nhập
+
+Chạy node docs/fe-handoff/check-s1.mjs, sau đó node --test --test-concurrency=3 "tests/*.test.mjs" "src/features/dispatch/*.test.mjs" "src/components/v2/*.test.mjs" "src/api/pm12/*.test.mjs" và npm run build. Dùng fixture ở tests/fe02 chỉ trong context riêng.
+
+Với mỗi vai trò, mở trang tổng quan local trong một context Playwright riêng và chọn một dự án QA có quyền đọc. Chạy hàm ở tests/fe11-read.playwright.js bằng browser_run_code_unsafe. Script chỉ chuyển màn hình, không gửi lệnh nghiệp vụ. Kiểm tra thêm từng trạng thái rỗng, chi tiết và chuyển dự án. Xem lại ảnh và kiểm tra nội dung thật của từng màn trước khi kết luận. 401 kiểm phiên và gia hạn trước đăng nhập cần tách khỏi lỗi sau đăng nhập.
+
+Khi phát hành Preview, kiểm tra CORS đúng origin, cookie phiên, CSRF, ETag, đăng xuất và từ chối origin ngoài danh sách. Không thay đổi production alias.

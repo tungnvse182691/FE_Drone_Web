@@ -22,15 +22,24 @@ const { OfficeLayout, useAuthStore } = compiled.exports
 const { QueryClient, QueryClientProvider } = require('@tanstack/react-query')
 const { MemoryRouter } = require('react-router-dom')
 
-for (const [role, prefix] of [['PM', 'pm']]) {
-  test(`${role} shell keeps profile in sidebar footer and one scope selector`, () => {
+for (const [role, prefix] of [['PM', 'pm'], ['SUPERVISOR', 'sup']]) {
+  test(`${role} shell keeps profile in sidebar footer and one scope selector`, (t) => {
     useAuthStore.getState().setSession({ user: { id: 'operator', role, email: 'operator@example.test', displayName: 'Operator' }, mustChangePassword: false })
+    // Zustand uses its initial snapshot for server rendering. Supply the signed-in fixture.
+    const initial = useAuthStore.getInitialState()
+    const snapshot = { ...initial }
+    t.after(() => Object.assign(initial, snapshot))
+    Object.assign(initial, useAuthStore.getState())
     const html = renderToStaticMarkup(h(QueryClientProvider, { client: new QueryClient() }, h(MemoryRouter, { initialEntries: [`/${prefix}/dashboard`] }, h(OfficeLayout))))
     const header = html.match(/<header\b[^>]*>(.*?)<\/header>/s)?.[1] ?? ''
     const labels = Array.from(header.matchAll(/<button\b[^>]*aria-label="([^"]+)"/g), ([, label]) => label)
-    assert.deepEqual(labels.map(label => label.split(/[–.]/)[0].trim()), ['Thu gọn thanh bên', 'Chọn dự án', 'Tìm nhanh', 'Đổi giao diện', 'Thông báo'])
+    assert.deepEqual(labels.map(label => label.split(/[–.]/)[0].trim()), ['Thu gọn điều hướng', 'Chọn dự án', 'Tìm nhanh', 'Thông báo'])
     assert.equal((html.match(new RegExp(`<a\\b[^>]*href="/${prefix}/profile"[^>]*>`, 'g')) ?? []).length, 1)
     assert.ok(html.indexOf('<aside') < html.indexOf('<nav') && html.indexOf('<nav') < html.indexOf('<footer'))
     assert.match(html, /aria-label="Hồ sơ cá nhân/)
+    assert.match(html, /class="rg-v2 rg-v2-shell"/)
+    assert.match(html, /class="rg-v2-content rg-v2-office"/)
+    assert.ok(html.includes(`href="/${prefix}/dashboard"`))
+    assert.ok(!html.includes(`href="/${prefix === 'pm' ? 'sup' : 'pm'}/`))
   })
 }

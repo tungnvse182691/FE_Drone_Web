@@ -415,3 +415,145 @@
   .pm-flight-list:has(.pm-flight-priority) > .pm-flight-ledger { grid-area: flights; }
   .pm-flight-list > .pm-flight-priority { grid-area: priority; }
 }
+
+/* Office flight workspace */
+.rg-v2-office :is(.survey-workspace, .pm-flight, .pm-flight-stack, .pm-flight-board, .pm-flight-ai-grid) {
+  gap: 10px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.rg-v2-office .survey-workspace > .pm-flight-segment {
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.rg-v2-office .survey-workspace > .pm-flight-segment a {
+  padding: 7px 12px;
+  margin-bottom: -1px;
+  border-radius: 6px 6px 0 0;
+  border-bottom: 2px solid transparent;
+  box-shadow: none;
+}
+.rg-v2-office .survey-workspace > .pm-flight-segment a:hover { background: white; }
+.rg-v2-office .survey-workspace > .pm-flight-segment a[aria-current] {
+  border-color: var(--brand);
+  background: var(--tint);
+  color: var(--brand);
+}
+.rg-v2-office .survey-plans .rg-holo-card,
+.rg-v2-office .survey-plans .rg-panel,
+.rg-v2-office .pm-flight :is(.pm-flight-panel, .pm-flight-toolbar) {
+  padding: 12px;
+  border-radius: 9px;
+  background: white;
+  border: 1px solid var(--line);
+  gap: 10px;
+  box-shadow: none;
+}
+.rg-v2-office .pm-flight-title { font-size: 22px; letter-spacing: -.025em; }
+.rg-v2-office .pm-flight-list-title { font-size: 15px; }
+.rg-v2-office .pm-flight-back { min-height: 34px; }
+.rg-v2-office .pm-flight-field { font-size: 12px; color: var(--muted); font-weight: 550; }
+.rg-v2-office .pm-flight-field .rg-input {
+  height: 34px;
+  min-height: 34px;
+  padding-block: 4px;
+  font-size: 13px;
+  color: var(--ink);
+  font-weight: 450;
+}
+.rg-v2-office .pm-flight :is(.rg-input, .rg-btn):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.rg-v2-office .flight-directory .pm-flight-filters {
+  grid-template-columns: minmax(0, 1fr) 255px 210px auto;
+}
+.rg-v2-office .flight-directory .pm-flight-filters .rg-btn { min-height: 34px; height: 34px; }
+.rg-v2-office .flight-directory .pm-flight-list { gap: 10px; }
+.rg-v2-office .flight-directory .pm-flight-list:has(.pm-flight-priority) {
+  grid-template-columns: minmax(0, 1fr) 265px;
+}
+.rg-v2-office .flight-directory :is(.pm-flight-priority, .pm-flight-ledger) {
+  max-height: 346px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border-radius: 9px;
+  padding: 0;
+}
+.rg-v2-office .flight-directory .pm-flight-priority > .pm-flight-head {
+  background: var(--tint);
+  color: var(--brand);
+}
+.rg-v2-office .flight-directory .pm-flight-ledger-label {
+  padding-block: 5px;
+  background: var(--bg);
+  font-weight: 600;
+}
+.rg-v2-office .flight-directory .pm-flight-card { padding-block: 9px; }
+.rg-v2-office .flight-directory :is(.pm-flight-card, .pm-flight-priority-group):is(:hover, :focus-within) {
+  background: #fffbf8;
+  box-shadow: inset 3px 0 var(--brand);
+}
+.rg-v2-office .flight-directory :is(.pm-flight-card, .pm-flight-priority) a { min-height: 26px; }
+.rg-v2-office .flight-directory .pm-flight-card-title { font: 650 14px/1.4 ui-monospace, monospace; }
+.rg-v2-office .flight-directory .pm-flight-card-status {
+  border-radius: 5px;
+  padding: 3px 8px;
+  background: #f1f5f9;
+}
+.rg-v2-office .flight-directory [data-state='ACCEPTED'] { background: #ecfdf3; color: var(--good); }
+.rg-v2-office .flight-directory [data-state='DECLINED'] { background: #fff1f2; color: var(--bad); }
+.rg-v2-office .flight-record {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr 1fr;
+  gap: 6px 12px;
+  margin-top: 6px;
+}
+.rg-v2-office .flight-record dd { color: var(--ink); font-weight: 550; }
+.rg-v2-office .flight-record .rg-link { min-height: 0; }
+.rg-v2-office .pm-flight-board {
+  grid-template-columns: minmax(0, 1fr) 318px;
+  grid-template-rows: auto 1fr;
+}
+.rg-v2-office .flight-review .pm-flight-board { grid-template-columns: minmax(0, 1fr) 396px; }
+.rg-v2-office .flight-review .pm-flight-mission-metrics {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  font-size: 12px;
+}
+.rg-v2-office .flight-review .pm-flight-metrics dd { color: var(--ink); font-weight: 550; }
+.rg-v2-office .flight-builder .pm-flight-legs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: 176px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.rg-v2-office .pm-flight-board .pm-flight-leg {
+  gap: 2px;
+  white-space: normal;
+  text-align: left;
+  height: auto;
+}
+.rg-v2-office .pm-flight-board .pm-flight-leg[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--brand);
+  color: var(--brand);
+}
+.rg-v2-office .flight-builder .pm-flight-inspect {
+  position: sticky;
+  top: 0;
+  border-top: 3px solid var(--brand);
+}
+.rg-v2-office .pm-flight .pm-flight-widths ol { max-height: 154px; overflow-y: auto; }
+.rg-v2-office .pm-flight .pm-flight-ai-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+.rg-v2-office .pm-flight .pm-flight-ai-nav button { min-height: 34px; }
+.rg-v2-office .flight-builder .rg-panel.pm-flight-scope > .pm-flight-field {
+  align-self: end;
+  padding-block: 0;
+  margin-block: 0;
+  border-block: 0;
+}

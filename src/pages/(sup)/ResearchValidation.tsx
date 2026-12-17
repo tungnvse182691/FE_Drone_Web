@@ -302,7 +302,7 @@ export function ResearchValidation() {
     : options[0]
 
   return (
-    <div className="min-w-0 space-y-5 pb-16 text-[var(--foreground)]">
+    <div className="rg-records text-[var(--foreground)]">
       {allowed && isPM && <Link className="rg-btn" to={{
         pathname: '/pm/research-validation',
         search: selectedProject ? reportScopeSearch(params, selectedProject.id).toString() : '',

@@ -512,11 +512,11 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                       {dueFmt ? (
                         <div className="leading-snug">
                           <div className="flex items-center gap-1.5">
-                            <span className={`font-mono font-semibold ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--foreground)]'}`}>
+                            <span className={`font-mono font-semibold ${isOverdue ? 'text-rose-600' : 'text-[var(--foreground)]'}`}>
                               {dueFmt.datePart}
                             </span>
                             {isOverdue && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 border border-rose-500/30">
                                 Quá hạn
                               </span>
                             )}
@@ -528,7 +528,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                       )}
                     </td>
 
-                    {/* Trạng thái (Pill 999px V2 Light + Dark contrast) */}
+                    {/* Trạng thái */}
                     <td className="text-center whitespace-nowrap">
                       {task.status === 'NewAssigned' || task.status === 'Accepted' ? (
                         <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold border rg-badge-neutral">
@@ -563,14 +563,14 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                             <button
                               type="button"
                               onClick={() => handleOpenReuseModal(task)}
-                              className="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1 shadow-2xs bg-amber-500/15 border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25"
+                              className="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1 shadow-2xs bg-amber-500/15 border-amber-500/30 text-amber-800 hover:bg-amber-500/25"
                               title={
                                 isSupervisor
                                   ? 'Giám sát xem bằng chứng ảnh phản ánh đã tái sử dụng (API-084)'
                                   : 'Xem & cập nhật ảnh phản ánh đã phê duyệt tái sử dụng (API-084)'
                               }
                             >
-                              <Icon name="history_edu" size={13} className="text-amber-600 dark:text-amber-400" />
+                              <Icon name="history_edu" size={13} className="text-amber-600" />
                               <span>Xem ảnh phản ánh</span>
                             </button>
                           ) : !isSupervisor &&
@@ -581,10 +581,10 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                             <button
                               type="button"
                               onClick={() => handleOpenReuseModal(task)}
-                              className="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1 shadow-2xs bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20"
+                              className="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1 shadow-2xs bg-amber-500/10 border-amber-500/25 text-amber-800 hover:bg-amber-500/20"
                               title="Chỉ huy trưởng (PM) tái sử dụng ảnh từ nguồn phản ánh người dân làm bằng chứng đối chứng trước thi công (API-084)"
                             >
-                              <Icon name="history_edu" size={13} className="text-amber-600 dark:text-amber-400" />
+                              <Icon name="history_edu" size={13} className="text-amber-600" />
                               <span>Tái sử dụng ảnh</span>
                             </button>
                           ) : null}
@@ -612,8 +612,8 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                           )}
 
                           {task.status === 'Completed' && (
-                            <span className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium inline-flex items-center gap-1">
-                              <Icon name="check_circle" size={14} className="text-emerald-600 dark:text-emerald-400" />
+                            <span className="text-[11px] text-emerald-700 font-medium inline-flex items-center gap-1">
+                              <Icon name="check_circle" size={14} className="text-emerald-600" />
                               <span>Đã lưu</span>
                             </span>
                           )}
@@ -715,8 +715,8 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 )}
 
                 {selectedDefectStatusReason && (
-                  <div className="mt-2 p-2.5 bg-amber-500/12 rounded-lg border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2 animate-in fade-in">
-                    <Icon name="warning" size={16} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                  <div className="mt-2 p-2.5 bg-amber-500/12 rounded-lg border border-amber-500/30 text-amber-800 text-xs flex items-center gap-2 animate-in fade-in">
+                    <Icon name="warning" size={16} className="text-amber-600 shrink-0" />
                     <span className="font-medium">{selectedDefectStatusReason}</span>
                   </div>
                 )}
@@ -778,7 +778,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               </fieldset>
               {/* Thông báo lỗi trực tiếp bên trong Modal nếu Backend trả về lỗi */}
               {createModalError && (
-                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 flex items-start gap-2.5 text-xs animate-in fade-in duration-200">
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 flex items-start gap-2.5 text-xs animate-in fade-in duration-200">
                   <Icon name="error" size={16} className="text-[var(--danger)] shrink-0 mt-0.5" />
                   <div className="flex-1">
                     <div className="font-bold">{createModalError.kind==='input'?'Thông tin nhập chưa hợp lệ:':createModalError.kind==='server'?'Máy chủ từ chối yêu cầu:':'Đối chiếu dữ liệu trước khi gửi chưa đạt:'}</div>
@@ -1005,7 +1005,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   <span className="text-[11px] font-semibold text-[var(--foreground)] uppercase tracking-wide">
                     Ảnh phản ánh hiện trường
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-medium">
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-700 border border-emerald-500/25 font-medium">
                     Metadata từ Report
                   </span>
                 </div>
@@ -1028,7 +1028,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   </div>
                   <div className="flex items-center justify-between text-[var(--text-secondary)]">
                     <span>Độ lệch vị trí:</span>
-                    <span className="text-emerald-700 dark:text-emerald-300 font-semibold">{reuseSource?.evidence.location?.accuracyMeters!=null?`${reuseSource.evidence.location.accuracyMeters} mét`:'Chưa có độ chính xác vị trí'}</span>
+                    <span className="text-emerald-700 font-semibold">{reuseSource?.evidence.location?.accuracyMeters!=null?`${reuseSource.evidence.location.accuracyMeters} mét`:'Chưa có độ chính xác vị trí'}</span>
                   </div>
                   <div className="flex items-center justify-between text-[var(--text-secondary)]">
                     <span>Thiết bị ghi nhận:</span>
@@ -1056,15 +1056,15 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 {/* Thông tin hồ sơ nhiệm vụ */}
                 <div className="p-3 bg-amber-500/10 rounded-xl border border-amber-500/25 space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">Nhiệm vụ:</span>
+                    <span className="text-[11px] text-amber-700 font-medium">Nhiệm vụ:</span>
                     <span className="font-mono font-bold text-[var(--foreground)]">{fieldTaskKindLabel(taskForReuse.task_mode)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">Khiếm khuyết:</span>
+                    <span className="text-[11px] text-amber-700 font-medium">Khiếm khuyết:</span>
                     <span className="font-mono font-semibold text-[var(--foreground)]">Khiếm khuyết liên quan</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">Vị trí:</span>
+                    <span className="text-[11px] text-amber-700 font-medium">Vị trí:</span>
                     <span className="text-[var(--foreground)] font-medium">
                       {taskForReuse.chainage_km!=null?`Km ${taskForReuse.chainage_km}`:'Chưa có lý trình'} • {taskForReuse.lane || 'Chưa có làn'}
                     </span>
@@ -1074,11 +1074,11 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 {/* Hồ sơ nguồn gốc tin báo (Source Provenance) */}
                 <div className="p-3 bg-[var(--surface-raised)] rounded-xl border border-amber-500/30 shadow-2xs space-y-2">
                   <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-subtle)]">
-                    <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-                      <Icon name="assignment" size={14} className="text-amber-600 dark:text-amber-400" />
+                    <span className="text-[11px] font-bold text-amber-800 flex items-center gap-1.5">
+                      <Icon name="assignment" size={14} className="text-amber-600" />
                       <span>Hồ sơ phản ánh tiếp nhận gốc:</span>
                     </span>
-                    <span className="font-mono font-bold text-amber-800 dark:text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded text-[10px] border border-amber-500/25">
+                    <span className="font-mono font-bold text-amber-800 bg-amber-500/15 px-2 py-0.5 rounded text-[10px] border border-amber-500/25">
                       {reuseSource?.caseId||'Chưa chọn nguồn'}
                     </span>
                   </div>
@@ -1093,7 +1093,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="text-[var(--text-muted)]">Kênh tiếp nhận:</span>
                       <span className="text-[var(--foreground)] font-medium flex items-center gap-1">
-                        <Icon name="smartphone" size={13} className="text-emerald-600 dark:text-emerald-400" />
+                        <Icon name="smartphone" size={13} className="text-emerald-600" />
                         <span>Report được phép đọc</span>
                       </span>
                     </div>

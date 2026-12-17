@@ -156,6 +156,8 @@ test('W05 refreshes W02 after publish and requires reconfirmation after a 412', 
   }
   const { CrewFastTrackPolicy } = await load(fieldTasks + 'CrewFastTrackPolicy.tsx', {
     react: { useState: () => [true, value => { events.push(['confirm', value]) }] },
+    'lucide-react': await import('lucide-react'),
+    './CrewActionDialog': { CrewActionDialog: 'dialog', CrewDialogActions: 'footer' },
     'react-router-dom': {
       Link: 'a', useLocation: () => ({ state: {} }), useSearchParams: () => [new URLSearchParams(props)],
       useNavigate: () => () => { events.push('navigate') },
@@ -205,7 +207,7 @@ test('W05 refreshes W02 after publish and requires reconfirmation after a 412', 
   const publish = findElement(screen.type(screen.props), element => element.type.name === 'PublishPolicy')
   const submit = () => new Promise(resolve => {
     done = resolve
-    publish.type(publish.props).props.onSubmit({ preventDefault() {} })
+    publish.type(publish.props).props.children(() => {}).props.onSubmit({ preventDefault() {} })
   })
   await submit()
   const sent = { projectId: 'project', draftId: 'draft', command: {
@@ -222,6 +224,8 @@ test('a pinned task revision opens W06 read-only and does not enable W02 or W04'
   const revision = { revisionId: 'pinned', revisionNo: 1, rules: [], methods: [], effectiveAt: '2027-01-01T00:00:00Z' }
   const { CrewFastTrackPolicy } = await load(fieldTasks + 'CrewFastTrackPolicy.tsx', {
     react: {},
+    'lucide-react': await import('lucide-react'),
+    './CrewActionDialog': { CrewActionDialog: 'dialog', CrewDialogActions: 'footer' },
     'react-router-dom': {
       Link: 'a', useLocation: () => ({}), useSearchParams: () => [new URLSearchParams('view=policy&projectId=p&revisionId=pinned')],
       useNavigate: () => () => { throw new Error('Unexpected navigation') },

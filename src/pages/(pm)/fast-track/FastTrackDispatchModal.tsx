@@ -134,7 +134,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
 
           {/* Cảnh báo vi phạm */}
           {hasViolation || !selectedItems.length ? (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-700 dark:text-rose-300 space-y-1">
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-700 space-y-1">
               <div className="flex items-center gap-1.5 font-bold">
                 <Icon name="error" size={16} className="text-rose-600" />
                 <span>Không thể phát lệnh: Có khiếm khuyết chưa có hạng mục sẵn sàng giao việc!</span>
@@ -169,14 +169,14 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
             </select>
           </div>
 
-          {actionError && <p role="alert" className="text-rose-600 dark:text-rose-400">{actionError}</p>}
-          {originCrewError && <p role="alert" className="text-amber-700 dark:text-amber-400 text-xs">{originCrewError}</p>}
+          {actionError && <p role="alert" className="text-rose-600">{actionError}</p>}
+          {originCrewError && <p role="alert" className="text-amber-700 text-xs">{originCrewError}</p>}
           {originProjectId && <p className="text-[var(--text-secondary)] text-xs">Nghĩa vụ nhận chuyển từ dự án khác: Đội hiện trường và chính sách lấy theo dự án gốc; lệnh vẫn gửi dưới dự án hiện tại. Giao thành công chưa đồng nghĩa đủ điều kiện thi công.</p>}
-          {!pending?.receipt && policyWarning && <p role="alert" className="text-amber-700 dark:text-amber-400 text-xs">{policyWarning}</p>}
+          {!pending?.receipt && policyWarning && <p role="alert" className="text-amber-700 text-xs">{policyWarning}</p>}
           <p className="text-[var(--text-secondary)] text-xs">Policy đang xem trên thẻ không tự ghim vào lệnh. Chỉ các revision phù hợp checklist phương án được chọn tại đây; BE còn kiểm lại điều kiện.</p>
           {pending?.receipt && <p role="status" className="text-[var(--text-secondary)] text-xs">Đã nhận receipt. Chỉ đọc lại hạng mục và nhiệm vụ đã giao; không gửi thêm lệnh.</p>}
-          {!pending?.receipt && source?.frameError && <p role="alert" className="text-rose-600 dark:text-rose-400">{source.frameError}</p>}
-          {!pending?.receipt && (sourceError || formError) && <p role="alert" className="text-rose-600 dark:text-rose-400">{sourceError || formError}</p>}
+          {!pending?.receipt && source?.frameError && <p role="alert" className="text-rose-600">{source.frameError}</p>}
+          {!pending?.receipt && (sourceError || formError) && <p role="alert" className="text-rose-600">{sourceError || formError}</p>}
           <div className="grid grid-cols-2 gap-3">
             <label className="col-span-2">Chính sách áp dụng cho lệnh mới *<select aria-label="Chính sách giao việc" required value={task.policyRevisionId} disabled={loading || !policies.length || !!pending} onChange={e=>update('policyRevisionId',e.target.value)} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"><option value="">{loading?'Đang đọc chính sách…':policies.length?'Chọn chính sách':'Chưa có chính sách phù hợp từ nguồn'}</option>{policies.map(p=><option key={p.id} value={p.id}>Chính sách · Lần ban hành {p.revision}</option>)}</select></label>
             <label className="col-span-2">Hồ sơ nguồn của khiếm khuyết *<select aria-label="Hồ sơ nguồn giao việc" required value={task.sourceTaskId || ''} onChange={e=>chooseSource(e.target.value)} disabled={loading || !sources.length || !!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"><option value="">{loading?'Đang xác thực hồ sơ…':sources.length?'Chọn hồ sơ nguồn':'Chưa có hồ sơ phù hợp'}</option>{applicableSources.map(r=><option key={r.id} value={r.id} disabled={!!r.frameError}>
@@ -209,7 +209,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
             <label className="col-span-2">
               <span className="flex items-center justify-between gap-2">
                 <span>Mô tả phạm vi đo và chỉ dẫn hiện trường *</span>
-                <span className={`font-mono text-[11px] ${instructionLength > 1000 ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-[var(--text-muted)]'}`}>
+                <span className={`font-mono text-[11px] ${instructionLength > 1000 ? 'text-rose-600 font-bold' : 'text-[var(--text-muted)]'}`}>
                   {instructionLength}/1000 ký tự
                 </span>
               </span>

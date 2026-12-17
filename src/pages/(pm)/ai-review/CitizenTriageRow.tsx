@@ -152,10 +152,10 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
                 <button
                   type="button"
                   onClick={(e) => onOpenTriageProject(item, e)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors w-fit cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-800 border border-amber-500/30 hover:bg-amber-500/25 transition-colors w-fit cursor-pointer shadow-2xs"
                   title="Điều phối gán phản ánh vào dự án"
                 >
-                  <Icon name="domain" size={13} className="text-amber-700 dark:text-amber-400" />
+                  <Icon name="domain" size={13} className="text-amber-700" />
                   <span>Điều phối dự án</span>
                 </button>
               ) : (
@@ -224,9 +224,9 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
           <span
             className={`text-[10px] font-bold px-2 py-0.5 rounded border inline-block ${
               item.severity === 'CRITICAL'
-                ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25'
+                ? 'bg-rose-500/12 text-rose-700 border-rose-500/25'
                 : item.severity === 'HIGH'
-                ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                ? 'bg-amber-500/12 text-amber-700 border-amber-500/25'
                 : 'bg-[var(--surface-muted)] text-[var(--text-secondary)] border-[var(--border)]'
             }`}
           >
@@ -268,7 +268,7 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenMergeModal(item)}
-                  className="p-1 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition-colors cursor-pointer"
+                  className="p-1 rounded-lg text-amber-600 hover:bg-amber-500/15 transition-colors cursor-pointer"
                   title={`Có ${item.cluster_duplicates.length} báo trùng lân cận. Bấm để gộp.`}
                 >
                   <Icon name="call_merge" size={14} />

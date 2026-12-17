@@ -2,6 +2,15 @@ import type { SurveyCalendarView } from './surveyCalendarDates'
 
 const listKeys = ['flightView', 'flightFilter', 'flightProject', 'flightSearch', 'flightDate', 'surveyRouteVersion', 'surveyStationM'] as const
 
+export function surveyTabSearch(params: URLSearchParams) {
+  const next = new URLSearchParams(params)
+  const alias = next.get('projectId')
+  if (alias && !next.has('flightProject')) next.set('flightProject', alias)
+  next.delete('projectId')
+  next.delete('flightMode')
+  return next
+}
+
 export function surveyListSearch(params: URLSearchParams) {
   const result = new URLSearchParams()
   for (const key of listKeys) {

@@ -87,7 +87,7 @@ test('leaving the risk analytics scope cancels its pending downloads', async () 
         const key = opts?.queryKey?.[0]
         if (key === 'project-catalog') return { data: [{ id: 'p', code: 'P1', name: 'Project 1' }], isPending: false, isFetching: false, isError: false, refetch: async () => {} }
         if (key === 'project-overviews') return { data: {}, isPending: false, isFetching: false, isError: false, refetch: async () => {} }
-        if (key === 'risk-analytics-exports') return { data: [{ id: 'e', projectId: 'p', kind: 'DOSSIER', status: 'SUCCEEDED' }], isPending: false, isFetching: false, isError: false, refetch: async () => {} }
+        if (key === 'risk-analytics-exports') return { isSuccess: true, data: [{ id: 'e', projectId: 'p', kind: 'DOSSIER', status: 'SUCCEEDED' }], isPending: false, isFetching: false, isError: false, refetch: async () => {} }
         return { data: undefined, isPending: false, isFetching: false, isError: false, refetch: async () => {} }
       },
     },

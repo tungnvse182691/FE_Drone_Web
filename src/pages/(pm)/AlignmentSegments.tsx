@@ -1,3 +1,4 @@
+import './alignment/routePages.css'
 import React from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Map } from 'lucide-react'
@@ -194,7 +195,7 @@ export const AlignmentSegments: React.FC = () => {
   const mapHref = selectedProjectId ? basePath + mapPage + '?' + mapParams : undefined
 
   return (
-    <div className="office-projects-ui rg-geo-workspace">
+    <div className="office-projects-ui rg-geo-workspace rg-route-page">
       <PageModalSlot
         isOpen={draftWorkflow.reasonModalOpen}
         onClose={draftWorkflow.cancelReason}

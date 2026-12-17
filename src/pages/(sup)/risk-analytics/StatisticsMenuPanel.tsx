@@ -190,7 +190,7 @@ export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentNa
         { k: matchedDefectsLabel(filtered), v: numberLabel(totals.matchedDistinctDefects) },
         { k: 'Khiếm khuyết chưa ánh xạ trong phạm vi', v: numberLabel(totals.unmappedDefects) },
       ]} /></div>
-      {!!totals.missingReasons.length && <p className="text-xs text-amber-700 dark:text-amber-300">{explainReasons(totals.missingReasons)}</p>}
+      {!!totals.missingReasons.length && <p className="text-xs text-amber-700">{explainReasons(totals.missingReasons)}</p>}
     </>}
     {view && totals && <>
       {totals.quantities.length ? <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">

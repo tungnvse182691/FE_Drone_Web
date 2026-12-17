@@ -1,4 +1,4 @@
-/* Calendar styles shared by the frozen PM and SUP workspaces. */
+/* Shared PM and SUP operations calendar. */
 .pm-cal {
   --cal-soft: var(--soft, var(--surface-subtle));
   --cal-ink: var(--ink, var(--rg-text));
@@ -8,7 +8,7 @@
   --cal-tint: var(--tint, var(--accent-subtle));
   display: grid;
   min-width: 0;
-  gap: 18px;
+  gap: 12px;
   color: var(--cal-ink);
   container: workspace / inline-size;
 }
@@ -19,7 +19,7 @@
 }
 
 .pm-cal .page-head h1 {
-  font-size: clamp(23px, 2.05vw, 32px);
+  font-size: 23px;
   font-weight: 730;
   line-height: 1.25;
   letter-spacing: -.04em;
@@ -86,13 +86,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(265px, 29%);
   align-items: start;
-  gap: 18px;
+  gap: 12px;
 }
 
 .pm-cal .panel {
   min-width: 0;
   border: 1px solid var(--cal-line);
-  border-radius: 16px;
+  border-radius: 10px;
   background: var(--surface);
   box-shadow: var(--shadow, 0 1px 2px #34221005, 0 4px 12px #39230a04);
 }
@@ -106,7 +106,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 9px 12px;
 }
 
 .pm-cal .cal-navigation {
@@ -157,7 +157,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  padding: 0 14px 12px;
+  padding: 0 12px 9px;
 }
 
 .pm-cal .cal-filters button {
@@ -207,11 +207,11 @@
 .pm-cal .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-template-rows: 34px repeat(var(--weeks), minmax(65px, 1fr));
+  grid-template-rows: 30px repeat(var(--weeks), minmax(58px, 1fr));
   gap: 1px;
   overflow: clip;
   border-top: 1px solid var(--cal-line);
-  border-radius: 0 0 15px 15px;
+  border-radius: 0 0 9px 9px;
   background: var(--cal-line);
 }
 
@@ -356,6 +356,18 @@
 
 .pm-cal[data-role="sup"] .section-head {
   padding-inline: clamp(16px, 2vw, 20px);
+}
+
+.pm-cal .cal-agenda-events {
+  max-height: 432px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pm-cal .cal-filters button[aria-pressed="true"] {
+  color: #9a3412;
+  border-color: #fdba74;
+  background: #fff1e9;
 }
 
 .pm-cal .cal-agenda-kicker {

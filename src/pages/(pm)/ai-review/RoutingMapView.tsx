@@ -334,7 +334,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate, w
         )}
         {data.unavailable.length > 0 && (
           <details>
-            <summary className="cursor-pointer text-amber-700 dark:text-amber-300">
+            <summary className="cursor-pointer text-amber-700">
               {data.unavailable.length} tuyến chưa dựng được hình học (không đồng nghĩa ngoài phạm vi)
             </summary>
             <ul className="list-disc pl-4 mt-1 text-[var(--text-muted)]">

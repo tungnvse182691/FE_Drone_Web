@@ -276,7 +276,7 @@ test('B09 W18 reconciles exact Reporter and follow-up UUID keys from the handoff
 })
 
 const { matchesDraft, selectableDefect, CrewMeasureForm } = await load('pages/(pm)/field-tasks/CrewMeasureForm.tsx', {
-  React, crewProblem, ...fieldIdentity,
+  React, crewProblem, ...fieldIdentity, CrewActionDialog: 'dialog', CrewDialogActions: 'footer', crewTaskUrl: () => '/task',
   verificationCaseService: { dispatchRoute: async (session, projectId, target, routeId) => {
     dispatchReads.push({ session, projectId, target, routeId })
     return { routeId, geometryVersion: freshGeometry }
@@ -288,10 +288,7 @@ const { matchesDraft, selectableDefect, CrewMeasureForm } = await load('pages/(p
   },
   crewTaskService: {
     ...crewTaskService,
-    detail: async () => ({
-      task: { ...form.draft.expected, verificationTargets: savedTargets ?? form.draft.expected.verificationTargets, state: 'DRAFT', defects: form.draft.expected.kind === 'FIELD' ? [] : rows, actions: ['ASSIGN'] },
-      etag: '"crew-1"',
-    }),
+    detail: async () => draftDetail(),
   },
   useRef: current => ({ current }), useLayoutEffect: effect => { effect() },
   useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
@@ -307,7 +304,8 @@ const { matchesDraft, selectableDefect, CrewMeasureForm } = await load('pages/(p
   } }),
   useQueryClient: () => ({ invalidateQueries: async () => {} }),
   useQuery: ({ queryKey }) => ({
-    data: queryKey.includes('verification-dispatch') ? { routeId: 'route', geometryVersion: 'reviewed' }
+    data: queryKey.at(-2) === 'detail' ? form.draft && draftDetail()
+      : queryKey.includes('verification-dispatch') ? { routeId: 'route', geometryVersion: 'reviewed' }
       : queryKey.at(-2) === 'route' ? { routeId: 'route', sourceCurrent: true }
       : queryKey.at(-2) === 'crews' ? [{ userId: 'crew' }] : { ready: true, current: { revisionId: 'policy' } },
     refetch: async () => {},
@@ -327,6 +325,15 @@ let submitted
 let cleared = false
 let freshGeometry = 'reviewed'
 let savedTargets
+function draftDetail() {
+  const { expected } = form.draft
+  return {
+    task: { ...expected, taskId: 'task', verificationTargets: savedTargets ?? expected.verificationTargets,
+      state: 'DRAFT', defects: expected.kind === 'FIELD' ? [] : rows, actions: ['ASSIGN'] },
+    etag: '"crew-1"',
+  }
+}
+const settleDispatch = () => new Promise(resolve => setImmediate(resolve))
 let offers = 0
 const dispatchReads = []
 
@@ -343,7 +350,7 @@ test('B09 reopened FIELD drafts require manual review and reject a local mismatc
   const sent = []
   const errors = []
   const { CrewAssignment } = await load('pages/(pm)/field-tasks/CrewTaskDetail.tsx', {
-    React, crewProblem, ...fieldIdentity,
+    React, crewProblem, ...fieldIdentity, CrewActionDialog: 'dialog', CrewDialogActions: 'footer', crewTaskUrl: () => '/task',
     CrewError: () => null, crewInput: '', crewPanel: '',
     crewTaskService: {
       detail: async (projectId, taskId) => {
@@ -368,7 +375,7 @@ test('B09 reopened FIELD drafts require manual review and reject a local mismatc
   const render = () => {
     stateIndex = 0
     return CrewAssignment({ projectId: 'p', scope: 'cross-device', detail: { task: w18Task, etag: 'W/"crew-9"' },
-      blocked: false, onError: async error => errors.push(error), onAssigned: () => {} })
+      blocked: false, onError: async error => errors.push(error), onAssigned: () => {} }).props.children(() => {})
   }
   const submit = panel => panel.props.onSubmit({ preventDefault() {} })
   const button = panel => find(panel, node => node.type === 'button' && node.props.type === 'submit')
@@ -409,10 +416,18 @@ test('B09 reopened FIELD drafts require manual review and reject a local mismatc
 test('one dispatch submits five unique rows, reads W18 and offers to the selected crew', async () => {
   const render = () => CrewMeasureForm({ projectId: 'project', scope: 'pm', route: { routeId: 'route' }, onAssigned: id => assert.equal(id, 'task') })
   find(render(), node => node.type === 'button' && /^Chọn tất cả/u.test(node.props.children)).props.onClick()
-  const create = find(render(), node => node.type === 'button' && /Giao đo đạc/u.test(String(node.props.children)))
+  const create = find(render(), node => node.type === 'button' && node.props.children === 'Tạo bản nháp')
   assert.equal(create.props.disabled, false)
-  await create.props.onClick()
+  create.props.onClick()
+  await settleDispatch()
   assert.equal(form.draft?.taskId, 'task')
+  assert.equal(cleared, false)
+  const dialog = find(render(), node => node.type === 'dialog')
+  const assignment = dialog.props.children(() => {})
+  assert.equal(find(assignment, node => node.props.type === 'submit').props.disabled, false)
+  assignment.props.onSubmit({ preventDefault() {} })
+  await settleDispatch()
+  assert.equal(offers, 1)
   assert.equal(cleared, true)
   assert.deepEqual(submitted.defectIds, ids)
   assert.equal(submitted.routeId, 'route')
@@ -436,13 +451,15 @@ test('W19 Reporter FIELD rechecks the selected route and sends only the Reporter
   const [target] = w18Cases.expected
   const reporter = { session: [1, 'actor', 'PROJECT_MANAGER'], target }
   const dispatch = () => find(CrewMeasureForm({ projectId: 'project', scope: 'pm', route: { routeId: 'route' }, reporter,
-    onAssigned: id => assert.equal(id, 'task') }), node => node.type === 'button' && String(node.props.children).includes('Giao xác minh'))
+    onAssigned: id => assert.equal(id, 'task') }), node => node.type === 'button' && node.props.children === 'Tạo bản nháp')
   freshGeometry = 'changed'
   assert.equal(dispatch().props.disabled, false)
-  await dispatch().props.onClick()
+  dispatch().props.onClick()
+  await settleDispatch()
   assert.equal(submitted, undefined)
   freshGeometry = 'reviewed'
-  await dispatch().props.onClick()
+  dispatch().props.onClick()
+  await settleDispatch()
   assert.deepEqual(dispatchReads.splice(0), Array(2).fill({ session: reporter.session, projectId: 'project', target, routeId: 'route' }))
   assert.deepEqual(submitted, { kind: 'FIELD', routeId: 'route', defectIds: [], verificationTargets: [target], endsAt: submitted.endsAt })
   await crewTaskService.create('project', { body: submitted, key: 'reporter-field' })
@@ -453,9 +470,10 @@ test('W19 Crew FIELD follow-up preserves its source-result target', async () => 
   form = { picks: {}, due: endsAt, crewId: 'crew', revisionId: 'policy' }
   const [followUp] = w18Cases.followUp
   const button = find(CrewMeasureForm({ projectId: 'project', scope: 'pm', route: { routeId: 'route' }, followUp,
-    onAssigned: id => assert.equal(id, 'task') }), node => node.type === 'button' && String(node.props.children).includes('Giao xác minh'))
+    onAssigned: id => assert.equal(id, 'task') }), node => node.type === 'button' && node.props.children === 'Tạo bản nháp')
   assert.equal(button.props.disabled, false)
-  await button.props.onClick()
+  button.props.onClick()
+  await settleDispatch()
   assert.equal(submitted.kind, 'FIELD')
   assert.deepEqual(submitted.defectIds, [])
   assert.deepEqual(submitted.verificationTargets, [followUp])
@@ -468,12 +486,15 @@ test('B09 W19 preserves a FIELD draft when W18 has a different source tuple', as
   const [target] = w18Cases.expected
   savedTargets = [w18Cases.differentReport[1]]
   try {
-    const button = find(CrewMeasureForm({ projectId: 'project', scope: 'b09-mismatch', route: { routeId: 'route' },
-      reporter: { session: [1, 'actor', 'PROJECT_MANAGER'], target }, onAssigned: () => assert.fail('unexpected assignment') }),
-    node => node.type === 'button' && String(node.props.children).includes('Giao xác minh'))
-    await button.props.onClick()
+    const render = () => CrewMeasureForm({ projectId: 'project', scope: 'b09-mismatch', route: { routeId: 'route' },
+      reporter: { session: [1, 'actor', 'PROJECT_MANAGER'], target }, onAssigned: () => assert.fail('unexpected assignment') })
+    const button = find(render(), node => node.type === 'button' && node.props.children === 'Tạo bản nháp')
+    button.props.onClick()
+    await settleDispatch()
     assert.equal(form.draft.taskId, 'task')
     assert.deepEqual(fieldIdentity.readFieldDraft('b09-mismatch', 'project', 'task').verificationTargets, [target])
+    assert.equal(find(render(), node => node.type === 'dialog'), undefined)
+    assert.ok(find(render(), node => node.props.role === 'alert'))
     assert.equal(offers, offerCount)
   } finally {
     savedTargets = undefined

@@ -104,13 +104,13 @@ export function SupDashboard() {
           : warranty?.status === 'EXPIRED' ? 'Hết bảo hành'
             : warranty?.status === 'PENDING' ? 'Chưa hiệu lực' : '—'
         return <li key={project.projectId}>
-          <Link className="sup-project-row" to={dashboardProject(project.projectId!)}>
+          <Link className="sup-project-columns sup-project-row" to={dashboardProject(project.projectId!)}>
             <span className="operations-row-number">{String(index + 1).padStart(2, '0')}</span>
             <span className="operations-row-copy">
               <strong>{project.name || project.projectCode || project.projectId}</strong>
               {project.name && project.projectCode && <small className="font-mono">{project.projectCode}</small>}
             </span>
-            <small className="sup-warranty" data-active={warranty?.status === 'ACTIVE'}>{status}</small>
+            <small className="sup-warranty" data-status={warranty?.status} data-active={warranty?.status === 'ACTIVE'}>{status}</small>
             <ChevronRight size={16} aria-hidden="true" />
           </Link>
         </li>
