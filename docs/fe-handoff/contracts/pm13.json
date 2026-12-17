@@ -1,0 +1,1508 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "RoadGuard PM13 response additions only | Web",
+    "version": "4.1.0+pm13.bebb11ce",
+    "description": "Partial overlay. Merge by method and path into existing contract. pm13-prefixed operationIds are local aliases. Keep existing authentication, required query parameters, errors and media types. WebP only when thumbnail=true."
+  },
+  "paths": {
+    "/api/v1/projects/{projectId}/operations/tasks": {
+      "get": {
+        "operationId": "SearchOperationsTasks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "taskId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "taskCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Điều phối và khóa tuyến"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/operations/defects": {
+      "get": {
+        "operationId": "SearchOperationsDefects",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "defectId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "defectCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Kho lỗi và gói sửa"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/operations/packages": {
+      "get": {
+        "operationId": "SearchOperationsPackages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "packageId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "packageCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Kho lỗi và gói sửa"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/operations/results": {
+      "get": {
+        "operationId": "SearchOperationsResults",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "resultId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "resultCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          },
+                          "revisionId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "measurements": {
+                            "type": "object",
+                            "properties": {}
+                          },
+                          "before": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "fileId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "sourceId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              }
+                            }
+                          },
+                          "after": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "fileId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "sourceId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Kết quả hiện trường"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/operations/drone-missions": {
+      "get": {
+        "operationId": "searchProjectDroneMissions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "missionId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "missionCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Chuyến bay và nguồn AI"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/operations/routes": {
+      "get": {
+        "operationId": "SearchOperationsRoutes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "heldByTaskId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "heldByTaskCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          },
+                          "holds": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "taskId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "taskCode": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                                  "example": "K7M3P"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Điều phối và khóa tuyến"
+        ]
+      }
+    },
+    "/api/v1/cases": {
+      "get": {
+        "operationId": "pm13Cases",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "caseCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/routing-inbox": {
+      "get": {
+        "operationId": "searchRoutingInbox",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "caseCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          },
+                          "reportCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Điều phối phản ánh"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/operations/verification-inbox": {
+      "get": {
+        "operationId": "searchProjectVerificationInbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "caseCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          },
+                          "reportCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Xác minh Case"
+        ]
+      }
+    },
+    "/api/v1/cases/{caseId}/reports": {
+      "get": {
+        "operationId": "pm13ReportsByCase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "caseId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "caseCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          },
+                          "reportCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          },
+                          "progress": {
+                            "type": "object",
+                            "properties": {
+                              "publicStatus": {
+                                "type": "string"
+                              },
+                              "completed": {
+                                "type": "integer"
+                              },
+                              "total": {
+                                "type": "integer"
+                              },
+                              "complete": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Xác minh Case"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/validation-runs": {
+      "get": {
+        "operationId": "listProjectValidationRuns",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "runOffset",
+            "schema": {
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "pairOffset",
+            "schema": {
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "runId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "modelVersionId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "datasetSplitId": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "measurementType": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "pairs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "groundTruthId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "derivedMeasurementId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "sampleId": {
+                            "type": "string"
+                          },
+                          "roadSectionVersionId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "measurementType": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "derivedUnit": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "nextRunOffset": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "nextPairOffset": {
+                      "type": "integer",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Thực nghiệm AI"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/evidence/{fileId}/content": {
+      "get": {
+        "operationId": "ProjectEvidenceContent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sourceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "proof",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "thumbnail",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Kết quả hiện trường"
+        ]
+      }
+    },
+    "/api/v1/projects/operations/summary": {
+      "get": {
+        "operationId": "GetPortfolioOperationsSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "pm": {
+                          "type": "object",
+                          "properties": {
+                            "verificationCases": {
+                              "type": "integer"
+                            },
+                            "verifiedDefects": {
+                              "type": "integer"
+                            },
+                            "pendingResults": {
+                              "type": "integer"
+                            },
+                            "returnedPackages": {
+                              "type": "integer"
+                            },
+                            "acceptedCrews": {
+                              "type": "integer"
+                            },
+                            "submittedCrews": {
+                              "type": "integer"
+                            },
+                            "missions": {
+                              "type": "integer"
+                            },
+                            "completeMissions": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "supervisor": {
+                          "type": "object",
+                          "properties": {
+                            "pendingApproval": {
+                              "type": "integer"
+                            },
+                            "newPlans": {
+                              "type": "integer"
+                            },
+                            "resubmittedPlans": {
+                              "type": "integer"
+                            },
+                            "pendingAcceptance": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "projectId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "pm": {
+                            "type": "object",
+                            "properties": {
+                              "verificationCases": {
+                                "type": "integer"
+                              },
+                              "verifiedDefects": {
+                                "type": "integer"
+                              },
+                              "pendingResults": {
+                                "type": "integer"
+                              },
+                              "returnedPackages": {
+                                "type": "integer"
+                              },
+                              "acceptedCrews": {
+                                "type": "integer"
+                              },
+                              "submittedCrews": {
+                                "type": "integer"
+                              },
+                              "missions": {
+                                "type": "integer"
+                              },
+                              "completeMissions": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "supervisor": {
+                            "type": "object",
+                            "properties": {
+                              "pendingApproval": {
+                                "type": "integer"
+                              },
+                              "newPlans": {
+                                "type": "integer"
+                              },
+                              "resubmittedPlans": {
+                                "type": "integer"
+                              },
+                              "pendingAcceptance": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "mapRoutes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "routeId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "geometryVersion": {
+                                  "type": "string"
+                                },
+                                "start": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  }
+                                },
+                                "roadSectionIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "warranties": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "warrantyId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "scope": {
+                                  "type": "string"
+                                },
+                                "roadSectionId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "warrantyEndDate": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Tổng quan và lịch"
+        ]
+      }
+    },
+    "/api/v1/projects/operations/schedule": {
+      "get": {
+        "operationId": "ListPortfolioOperationsSchedule",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "taskCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          },
+                          "missionCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          },
+                          "sourceKind": {
+                            "type": "string"
+                          },
+                          "operatorId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "operatorName": {
+                            "type": "string"
+                          },
+                          "missionId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "dueAt": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Tổng quan và lịch"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/operations/schedule": {
+      "get": {
+        "operationId": "ListProjectOperationsSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "taskCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          },
+                          "missionCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                            "example": "K7M3P"
+                          },
+                          "sourceKind": {
+                            "type": "string"
+                          },
+                          "operatorId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "operatorName": {
+                            "type": "string"
+                          },
+                          "missionId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "dueAt": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Tổng quan và lịch"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/crew-tasks/{taskId}": {
+      "get": {
+        "operationId": "W18",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taskCode": {
+                      "type": "string",
+                      "nullable": true,
+                      "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                      "example": "K7M3P"
+                    },
+                    "heldByTaskCode": {
+                      "type": "string",
+                      "nullable": true,
+                      "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                      "example": "K7M3P"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Điều phối và khóa tuyến"
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/drone-missions/{missionId}": {
+      "get": {
+        "operationId": "W33",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "missionId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PM13 additive fields only. Retain base response and access controls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "missionCode": {
+                      "type": "string",
+                      "nullable": true,
+                      "pattern": "^[A-HJ-NP-Z2-9]{5}$",
+                      "example": "K7M3P"
+                    },
+                    "route": {
+                      "type": "object",
+                      "properties": {
+                        "centerline": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "sections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {}
+                          }
+                        }
+                      }
+                    },
+                    "aiState": {
+                      "type": "string",
+                      "enum": [
+                        "NOT_CONNECTED",
+                        "WAITING_FOR_CLIPS",
+                        "PROCESSING",
+                        "RETRYING",
+                        "FAILED",
+                        "COMPLETED"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Chuyến bay và nguồn AI"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Tổng quan và lịch"
+    },
+    {
+      "name": "Điều phối và khóa tuyến"
+    },
+    {
+      "name": "Điều phối phản ánh"
+    },
+    {
+      "name": "Xác minh Case"
+    },
+    {
+      "name": "Kho lỗi và gói sửa"
+    },
+    {
+      "name": "Kết quả hiện trường"
+    },
+    {
+      "name": "Chuyến bay và nguồn AI"
+    },
+    {
+      "name": "Thực nghiệm AI"
+    }
+  ]
+}

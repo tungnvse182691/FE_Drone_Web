@@ -1,3 +1,5 @@
+> V2 dùng DESIGN.md và AGENTS.md ở gốc repo. Hướng dẫn thẩm mỹ dưới đây chỉ dành cho giao diện cũ. Giữ các điều kiện nghiệp vụ và kiểm thử còn áp dụng.
+
 # Đối chiếu HTML Hoàng Hải
 
 Dùng [skill dựng HTML](../../skills/roadguard-web/SKILL.md) cho từng vai trò. Chuẩn UI là `PM.html` và `SUP.html` tại `G:/My Drive/ChatGPTRP/Web/Nhiem vu 29 - SUP theo PM/`. Handoff hiện hành là Supervisor `1da39eb9` và PM13 `bebb11ce`.

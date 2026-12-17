@@ -68,6 +68,7 @@ const RepairProposals = lazy(() => import('./pages/(pm)/RepairProposals').then(m
 const NotificationsHandoffHub = lazy(() => import('./pages/(pm)/NotificationsHandoffHub').then(module => ({ default: module.NotificationsHandoffHub })))
 
 // Supervisor Pages
+const DispatchPage = lazy(() => import('./features/dispatch/DispatchGuard').then(module => ({ default: module.DispatchGuard })))
 const SupDashboard = lazy(() => import('./pages/(sup)/SupDashboard').then(module => ({ default: module.SupDashboard })))
 const DroneRegistry = lazy(() => import('./pages/(sup)/DroneRegistry').then(module => ({ default: module.DroneRegistry })))
 const ProposalApprovalDetail = lazy(() => import('./pages/(sup)/ProposalApprovalDetail').then(module => ({ default: module.ProposalApprovalDetail })))
@@ -176,6 +177,8 @@ const router = createBrowserRouter(createRoutesFromElements(
 
     {/* Supervisor routes */}
     <Route element={<ProtectedRoute allowedRole={RoleCode.SUPERVISOR} />}>
+      <Route path="/sup/cases/:caseId?" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><RouteErrorBoundary><DispatchPage /></RouteErrorBoundary></React.Suspense>} />
+      <Route path="/sup/ai-inbox" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><RouteErrorBoundary><DispatchPage /></RouteErrorBoundary></React.Suspense>} />
       <Route path="/sup" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><SupLayout /></React.Suspense>}>
         <Route index element={<Navigate to="/sup/dashboard" replace />} />
         <Route path="dashboard" element={<OfficeDashboardRoute role="sup"><SupDashboard /></OfficeDashboardRoute>} />
@@ -192,9 +195,6 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="surveys/:id/review" element={<DroneMissionAIReview />} />
         <Route path="drone-mission" element={<DroneMissionAIReview />} />
         <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
-        <Route path="cases" element={<AIReviewInbox />} />
-        <Route path="ai-inbox" element={<AIReviewInbox />} />
-        <Route path="cases/:caseId" element={<AIReviewInbox />} />
         <Route path="history" element={<PublicationProgress />} />
         <Route path="fast-track" element={<FastTrackDispatch />} />
         <Route path="dispatch" element={<FastTrackDispatch />} />

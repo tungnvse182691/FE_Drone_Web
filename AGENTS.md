@@ -1,13 +1,7 @@
-# Hoàng Hải Web · PM và Giám sát
+# RoadGuard UI V2 · Quyết định 18/12/2026
 
-## Nguồn chuẩn và phạm vi
+Đọc DESIGN.md, docs/fe-handoff/01–04, operations.json và S1.controls.json. HTML cũ chỉ tra hành vi. Quy tắc V2 thay luật HTML-first và dark mode riêng cho V2. Giữ kiểm thử Q01–18, Q04b ở phạm vi áp dụng. Sol 6.2 medium thực hiện thay đổi code, Astra lập kế hoạch, điều phối và review. Dùng Superpowers, fe-contract-screen, fe-local-verify. UI UX Pro Max hỗ trợ bố cục và Impeccable rà ảnh. Quyết định chủ dự án cao hơn đề xuất từ skill.
 
-- Dùng [skill dựng HTML](skills/roadguard-web/SKILL.md) cho giao diện và thao tác. UI chuẩn là `PM.html` và `SUP.html` đóng băng tại `G:/My Drive/ChatGPTRP/Web/Nhiem vu 29 - SUP theo PM/`. Tài liệu lịch sử dùng để tra cứu.
-- Tra `G:/My Drive/ChatGPTRP/News/news.md` và bản tin QA PM29 `G:/My Drive/ChatGPTRP/News/Web/20261217-2216-RoadGuard-Web-PM29-54bf8afa.md` (17/12/2026, BE `54bf8afa`). Mở `README.md` trong ZIP cùng tên rồi đọc `maps.md`, `operations.md` hoặc `communications.md` theo phạm vi. Dùng `openapi.pm29.json` cho 33 đường dẫn thay đổi trên nền PM13 `bebb11ce`. Tra handoff Supervisor `1da39eb9` cho phần còn áp dụng và xem [trạng thái PM29](docs/design/sup-html/BE-UX-PM-SUP.md#trạng-thái-pm29--17122026). Nếu thiếu căn cứ về trường, quyền hoặc luồng, ghi rõ để chủ dự án chốt.
-- Dùng **Sol 6.2 medium** cho implementation, gồm cả các lần sửa code. **Astra** chỉ dùng cho spec, kế hoạch và review.
+Chỉ FE00–02, SUP /sup/cases và alias. Dừng sau ảnh duyệt 1440×900, 1280×720, 390×844. Không deploy. Không push hay cập nhật server BE nếu chưa được chủ dự án xác nhận. Tách nhánh BE nếu phải chuẩn bị code.
 
-## Quy tắc dựng và kiểm tra
-
-- PM và SUP dùng chung shell, token, kích thước và thành phần trong [DESIGN](skills/roadguard-web/DESIGN.md) và [LAYOUT](skills/roadguard-web/LAYOUT.md). Giữ phạm vi và hành vi riêng theo vai trò. Trước khi đổi menu/route, đọc `src/config/navigationCore.ts`, `src/components/layout/Sidebar.tsx` và `src/App.tsx`.
-- Dùng MapLibre theo version hiện có. ROAD WIDTH của tuyến R4 lấy từng đoạn W39, vẽ hai mép hở lệch `widthM/2` mét theo phiên bản. Map lỗi có list. Lọc 1–2 điều kiện inline, từ 3 dùng popup/sheet. Sort trong scope đang lọc. Kiểm popup/Back, cuộn và focus, lịch tuần/tháng Việt Nam, ảnh theo nguồn, loading/error/empty, sáng/tối và responsive theo [rule layout](.agents/rules/web-layout.md).
-- Trước khi triển khai, đối chiếu [ma trận HTML-first](docs/ai-handover/HTML-FIRST-UI-WORKFLOW.md). Giữ Q01–Q16 và Q04b của Supervisor, kịch bản PM ghi riêng. Chạy `node docs/design/pm-rebuild/check-source-reference.mjs`. Gắn `CURRENT_VERIFIED`, `TARGET_CONFIRMED`, `PROPOSED` hoặc `UNKNOWN` theo đúng loại bằng chứng. Checker xác nhận cấu trúc nguồn; ca chưa chạy trên API thật giữ `UNKNOWN`.
+Guard và quyền server là bắt buộc. Không tạo API mới từ tên nút. Bảng S1 trong 03 là phạm vi nghiệp vụ, thao tác cục bộ không phát sinh ghi. Ảnh và bản đồ đúng Report. Không ghi QA chung. Fixture chỉ nằm ở test. Không log thông tin riêng, token hoặc URL proof. Giữ Auth, CSRF, ETag, QueryClient, router, alias và MapLibre. CSS V2 cách ly. Không dọn thay đổi ngoài phạm vi. Không thêm nút chết, thống kê tự tính hoặc dữ liệu giả trong app.

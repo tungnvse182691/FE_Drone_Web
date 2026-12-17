@@ -1,0 +1,2457 @@
+[
+  {
+    "key": "W12",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/ai-candidates",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "Candidates",
+    "referenceOnly": false
+  },
+  {
+    "key": "W13",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/ai-candidates/{candidateId}/decision",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "Candidates",
+    "referenceOnly": false
+  },
+  {
+    "key": "searchProjectAiCandidates",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/ai-candidates",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "searchProjectAiCandidates",
+    "group": "Candidates",
+    "referenceOnly": false
+  },
+  {
+    "key": "Photo",
+    "method": "GET",
+    "path": "/api/v1/cases/{caseId}/reports/{reportId}/files/{fileId}/content",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": "CaseReportPreviewContent",
+    "group": "CaseReportDetails",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReportEvidence",
+    "method": "GET",
+    "path": "/api/v1/cases/{caseId}/reports/{reportId}/evidence/{evidenceId}/content",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CaseReportDetails",
+    "referenceOnly": false
+  },
+  {
+    "key": "Reports",
+    "method": "GET",
+    "path": "/api/v1/cases/{caseId}/reports",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CaseReportDetails",
+    "referenceOnly": false
+  },
+  {
+    "key": "W41",
+    "method": "GET",
+    "path": "/api/v1/cases/{caseId}/reports/{reportId}/files/{fileId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CaseReportDetails",
+    "referenceOnly": false
+  },
+  {
+    "key": "CompanyMap",
+    "method": "GET",
+    "path": "/api/v1/company/road-map",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CaseRouting",
+    "referenceOnly": false
+  },
+  {
+    "key": "W07",
+    "method": "GET",
+    "path": "/api/v1/cases/{caseId}/routing",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CaseRouting",
+    "referenceOnly": false
+  },
+  {
+    "key": "W08",
+    "method": "POST",
+    "path": "/api/v1/cases/{caseId}/route",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CaseRouting",
+    "referenceOnly": false
+  },
+  {
+    "key": "W10",
+    "method": "GET",
+    "path": "/api/v1/cases/{caseId}/verification",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CaseRouting",
+    "referenceOnly": false
+  },
+  {
+    "key": "W36",
+    "method": "GET",
+    "path": "/api/v1/routing-inbox",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CaseRouting",
+    "referenceOnly": false
+  },
+  {
+    "key": "W37",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/verification-inbox",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CaseRouting",
+    "referenceOnly": false
+  },
+  {
+    "key": "searchProjectVerificationInbox",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/verification-inbox",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "searchProjectVerificationInbox",
+    "group": "CaseRouting",
+    "referenceOnly": false
+  },
+  {
+    "key": "searchRoutingInbox",
+    "method": "GET",
+    "path": "/api/v1/operations/routing-inbox",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": "searchRoutingInbox",
+    "group": "CaseRouting",
+    "referenceOnly": false
+  },
+  {
+    "key": "Cases",
+    "method": "GET",
+    "path": "/api/v1/cases",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Cases",
+    "referenceOnly": false
+  },
+  {
+    "key": "W11",
+    "method": "POST",
+    "path": "/api/v1/cases/{caseId}/conclusions",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "Cases",
+    "referenceOnly": false
+  },
+  {
+    "key": "W45",
+    "method": "POST",
+    "path": "/api/v1/cases/{caseId}/publications",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "Cases",
+    "referenceOnly": false
+  },
+  {
+    "key": "W46",
+    "method": "GET",
+    "path": "/api/v1/cases/{caseId}",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "Cases",
+    "referenceOnly": false
+  },
+  {
+    "key": "RouteCreate",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/routes",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "CreateProjectRoute",
+    "group": "CrewTaskRoutes",
+    "referenceOnly": false
+  },
+  {
+    "key": "RouteList",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/routes",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "ListProjectRoutes",
+    "group": "CrewTaskRoutes",
+    "referenceOnly": false
+  },
+  {
+    "key": "RouteReplace",
+    "method": "PUT",
+    "path": "/api/v1/projects/{projectId}/routes/{routeId}",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "ReplaceProjectRoute",
+    "group": "CrewTaskRoutes",
+    "referenceOnly": false
+  },
+  {
+    "key": "RouteSources",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/route-candidates",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "ListRouteCandidates",
+    "group": "CrewTaskRoutes",
+    "referenceOnly": false
+  },
+  {
+    "key": "W39",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/routes/{routeId}",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "W39",
+    "group": "CrewTaskRoutes",
+    "referenceOnly": false
+  },
+  {
+    "key": "W40",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/assignees",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "W40",
+    "group": "CrewTaskRoutes",
+    "referenceOnly": false
+  },
+  {
+    "key": "CrewTaskEvidenceContent",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/crew-tasks/{taskId}/evidence/{fileId}/content",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "CrewTaskEvidenceContent",
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "M06",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/crew-tasks/{taskId}/evidence/{fileId}",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W17",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/crew-tasks",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W18",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/crew-tasks/{taskId}",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W18IncidentConclude",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/crew-tasks/{taskId}/incidents/{incidentId}/conclude",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W18IncidentRequestVerification",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/crew-tasks/{taskId}/incidents/{incidentId}/request-verification",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W19",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/crew-tasks",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W20",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/crew-tasks/{taskId}/assign",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W21",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/crew-tasks/{taskId}/reassign",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W22",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/results",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W23",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/results/{resultId}/review",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W24",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/repair-packages/submissions",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W25",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/repair-packages/submissions",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W26",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W27",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/decision",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W28",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/dispatch",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W29",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/execution",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W30",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/attempts/{attemptId}/review",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W31",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/final-confirmation",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W42",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/crew-tasks/{taskId}/deadline",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W43",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/withdraw",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W44",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/recurrences",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "CrewTasks",
+    "referenceOnly": false
+  },
+  {
+    "key": "W01",
+    "method": "GET",
+    "path": "/api/v1/catalog/defect-types",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "DefectTypes",
+    "referenceOnly": false
+  },
+  {
+    "key": "W14",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/defects/worklist",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Defects",
+    "referenceOnly": false
+  },
+  {
+    "key": "W15",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/routes/{routeId}/source-decisions",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "Defects",
+    "referenceOnly": false
+  },
+  {
+    "key": "W16",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/routes/{routeId}/density",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Defects",
+    "referenceOnly": false
+  },
+  {
+    "key": "W35",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/evidence/{fileId}",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Defects",
+    "referenceOnly": false
+  },
+  {
+    "key": "Exports",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/exports",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "DiscoveryCollections",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReadProjectsAiMockRuns",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/ai-mock-runs",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "DiscoveryCollections",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReadProjectsOfflinePackages",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/offline/packages",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "DiscoveryCollections",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReadProjectsRetentionEvaluations",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/retention/evaluations",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "DiscoveryCollections",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReadProjectsSurveyPlans",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/survey-plans",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "DiscoveryCollections",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReadProjectsSurveyTasks",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/survey-tasks",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "DiscoveryCollections",
+    "referenceOnly": false
+  },
+  {
+    "key": "W32",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/drone-missions",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "W32",
+    "group": "DroneMissions",
+    "referenceOnly": false
+  },
+  {
+    "key": "W33",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/drone-missions/{missionId}",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "W33",
+    "group": "DroneMissions",
+    "referenceOnly": false
+  },
+  {
+    "key": "W34",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/drone-missions/{missionId}/supplements",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "W34",
+    "group": "DroneMissions",
+    "referenceOnly": false
+  },
+  {
+    "key": "W38",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/drone-missions",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "W38",
+    "group": "DroneMissions",
+    "referenceOnly": false
+  },
+  {
+    "key": "confirmDroneStrips",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/drone-missions/{missionId}/strip-confirmations",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "confirmDroneStrips",
+    "group": "DroneMissions",
+    "referenceOnly": false
+  },
+  {
+    "key": "searchProjectDroneMissions",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/drone-missions",
+    "roles": [
+      "PM"
+    ],
+    "operationId": "searchProjectDroneMissions",
+    "group": "DroneMissions",
+    "referenceOnly": false
+  },
+  {
+    "key": "DroneAdd",
+    "method": "POST",
+    "path": "/api/v1/drones",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Drones",
+    "referenceOnly": false
+  },
+  {
+    "key": "DroneEdit",
+    "method": "PATCH",
+    "path": "/api/v1/drones/{droneId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Drones",
+    "referenceOnly": false
+  },
+  {
+    "key": "DroneInfo",
+    "method": "GET",
+    "path": "/api/v1/drones/{droneId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Drones",
+    "referenceOnly": false
+  },
+  {
+    "key": "DroneList",
+    "method": "GET",
+    "path": "/api/v1/drones",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Drones",
+    "referenceOnly": false
+  },
+  {
+    "key": "CheckDraft",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/road-geometry-drafts/{draftId}/readiness",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "CrsList",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/crs-profiles",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "CrsNew",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/crs-profiles",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "Geo",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/versions/{routeVersionId}/geometry",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "GeoApprove",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-geometry-drafts/{draftId}/confirm",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "GeoDraft",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/road-geometry-drafts/{draftId}",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "GeoNew",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-geometry-drafts",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "GeoPackage",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/geometry-package",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "GeoPreview",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-geometry-drafts/{draftId}/preview",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "GeoQueue",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/road-geometry-submission",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "GeoReject",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-geometry-drafts/{draftId}/reject",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "GeoSave",
+    "method": "PUT",
+    "path": "/api/v1/projects/{projectId}/road-geometry-drafts/{draftId}",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "GeoSubmit",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-geometry-drafts/{draftId}/submit",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "PublishSet",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/versions/{routeVersionId}/segment-sets/{setId}/publish",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "Segments",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/versions/{routeVersionId}/segment-sets",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "SetCreate",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/versions/{routeVersionId}/segment-sets",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "SetDetail",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/versions/{routeVersionId}/segment-sets/{setId}",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "SetPreview",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/versions/{routeVersionId}/segment-sets/preview",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "SetSave",
+    "method": "PUT",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/versions/{routeVersionId}/segment-sets/{setId}",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "SystemNew",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/route-systems",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "Systems",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/route-systems",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "GeometryWorkflow",
+    "referenceOnly": false
+  },
+  {
+    "key": "ListOperationsNotifications",
+    "method": "GET",
+    "path": "/api/v1/notifications/operations",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "ListOperationsNotifications",
+    "group": "H6NotificationOperations",
+    "referenceOnly": false
+  },
+  {
+    "key": "NoticeBatch",
+    "method": "POST",
+    "path": "/api/v1/notifications/read-batch",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "H6NotificationOperations",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReadNotice",
+    "method": "POST",
+    "path": "/api/v1/notifications/{notificationId}/read",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Notifications",
+    "referenceOnly": false
+  },
+  {
+    "key": "GetPortfolioOperationsSummary",
+    "method": "GET",
+    "path": "/api/v1/projects/operations/summary",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "GetPortfolioOperationsSummary",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "Lines",
+    "method": "GET",
+    "path": "/api/v1/projects/operations/route-geometries",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "ListPortfolioRouteGeometries",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "ListPortfolioOperationsPriorities",
+    "method": "GET",
+    "path": "/api/v1/projects/operations/priorities",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "ListPortfolioOperationsPriorities",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "ListPortfolioOperationsSchedule",
+    "method": "GET",
+    "path": "/api/v1/projects/operations/schedule",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "ListPortfolioOperationsSchedule",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "ListProjectOperationsPriorities",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/priorities",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "ListProjectOperationsPriorities",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "ListProjectOperationsSchedule",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/schedule",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "ListProjectOperationsSchedule",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "Pins",
+    "method": "GET",
+    "path": "/api/v1/projects/operations/defect-pins",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "ListPortfolioDefectPins",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "SearchOperationsDefects",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/defects",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "SearchOperationsDefects",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "SearchOperationsPackages",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/packages",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "SearchOperationsPackages",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "SearchOperationsResults",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/results",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "SearchOperationsResults",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "SearchOperationsRoutes",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/routes",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "SearchOperationsRoutes",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "SearchOperationsTasks",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/tasks",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "SearchOperationsTasks",
+    "group": "Operations",
+    "referenceOnly": false
+  },
+  {
+    "key": "Validation",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/validation-runs",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "listProjectValidationRuns",
+    "group": "ProcessingV",
+    "referenceOnly": false
+  },
+  {
+    "key": "W02",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/fast-track-policies/current",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "ProjectFastTrackPolicies",
+    "referenceOnly": false
+  },
+  {
+    "key": "W03",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/fast-track-policies/drafts",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "ProjectFastTrackPolicies",
+    "referenceOnly": false
+  },
+  {
+    "key": "W04",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/fast-track-policies/drafts/{draftId}",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "ProjectFastTrackPolicies",
+    "referenceOnly": false
+  },
+  {
+    "key": "W05",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/fast-track-policies/drafts/{draftId}/publish",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "ProjectFastTrackPolicies",
+    "referenceOnly": false
+  },
+  {
+    "key": "W06",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/fast-track-policies/revisions/{revisionId}",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "ProjectFastTrackPolicies",
+    "referenceOnly": false
+  },
+  {
+    "key": "Work",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/work-package",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "ProjectWorkPackages",
+    "referenceOnly": false
+  },
+  {
+    "key": "EditProject",
+    "method": "PUT",
+    "path": "/api/v1/projects/{projectId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Projects",
+    "referenceOnly": false
+  },
+  {
+    "key": "GivePM",
+    "method": "PUT",
+    "path": "/api/v1/projects/{projectId}/primary-project-manager",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Projects",
+    "referenceOnly": false
+  },
+  {
+    "key": "NewProject",
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Projects",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReadProjects",
+    "method": "GET",
+    "path": "/api/v1/projects",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Projects",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReadProjectsReportsItems",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/reports/items",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Reporting",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReadProjectsReportsTimeline",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/reports/timeline",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Reporting",
+    "referenceOnly": false
+  },
+  {
+    "key": "W09",
+    "method": "POST",
+    "path": "/api/v1/cases/{caseId}/supplement-requests",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Reports",
+    "referenceOnly": false
+  },
+  {
+    "key": "AddMember",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/members",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "StaffDirectory",
+    "referenceOnly": false
+  },
+  {
+    "key": "ListEligibleProjectMembers",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/members/eligible",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "StaffDirectory",
+    "referenceOnly": false
+  },
+  {
+    "key": "ListOperationsProjectMembers",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/operations/members",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": "ListOperationsProjectMembers",
+    "group": "StaffDirectory",
+    "referenceOnly": false
+  },
+  {
+    "key": "ListProjectMembers",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/members",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "StaffDirectory",
+    "referenceOnly": false
+  },
+  {
+    "key": "ProjectPM",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/primary-project-manager",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "StaffDirectory",
+    "referenceOnly": false
+  },
+  {
+    "key": "ReadUsers",
+    "method": "GET",
+    "path": "/api/v1/users",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "StaffDirectory",
+    "referenceOnly": false
+  },
+  {
+    "key": "Video",
+    "method": "GET",
+    "path": "/api/v1/files/{fileId}/preview",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "Uploads",
+    "referenceOnly": false
+  },
+  {
+    "key": "VideoRange",
+    "method": "GET",
+    "path": "/api/v1/files/{fileId}/preview/content",
+    "roles": [
+      "PM"
+    ],
+    "operationId": null,
+    "group": "Uploads",
+    "referenceOnly": false
+  },
+  {
+    "key": "AuthCsrf",
+    "method": "GET",
+    "path": "/api/v1/auth/web/csrf",
+    "roles": [
+      "ALL"
+    ],
+    "operationId": null,
+    "group": "WebAuth",
+    "referenceOnly": false
+  },
+  {
+    "key": "AuthLogin",
+    "method": "POST",
+    "path": "/api/v1/auth/web/login",
+    "roles": [
+      "ALL"
+    ],
+    "operationId": null,
+    "group": "WebAuth",
+    "referenceOnly": false
+  },
+  {
+    "key": "AuthLogout",
+    "method": "POST",
+    "path": "/api/v1/auth/web/logout",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "WebAuth",
+    "referenceOnly": false
+  },
+  {
+    "key": "AuthRenew",
+    "method": "POST",
+    "path": "/api/v1/auth/web/renew",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "WebAuth",
+    "referenceOnly": false
+  },
+  {
+    "key": "AuthSession",
+    "method": "GET",
+    "path": "/api/v1/auth/web/session",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "WebAuth",
+    "referenceOnly": false
+  },
+  {
+    "key": "Contacts",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/member-contacts",
+    "roles": [
+      "PM",
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "WebCoordination",
+    "referenceOnly": false
+  },
+  {
+    "key": "SWG-001",
+    "method": "POST",
+    "path": "/api/v1/admin/users/{userId}/password-reset",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · AdminUsers",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-004",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/ai-mock-runs/{runId}/result",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · AiMockRuns",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-005",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/ai-candidates/{detectionId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · AiMockRuns",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-014",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/receiving-requests",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · BusinessDuty",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-015",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/receiving-requests/{requestId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · BusinessDuty",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-017",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/receiving-requests/{requestId}/appointment",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · BusinessDuty",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-023",
+    "method": "POST",
+    "path": "/api/v1/cases/{caseId}/triage",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Cases",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-028",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/clocks/{clockId}/extensions",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ClockDuty",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-029",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/clocks/{clockId}/appointments",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ClockDuty",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-030",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/defect-statistics",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · DefectStatistics",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-036",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/exports",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Exports",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-037",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/exports/{exportId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Exports",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-038",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/exports/{exportId}/manifest",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Exports",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-039",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/exports/{exportId}/content",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Exports",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-041",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/field-inspection-tasks",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · FieldInspectionWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-042",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/field-inspection-tasks/{taskId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · FieldInspectionWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-043",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/field-inspection-tasks/{taskId}/history",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · FieldInspectionWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-044",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/field-inspection-tasks/{taskId}/start-origin",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · FieldInspectionWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-045",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/field-inspection-tasks/{taskId}/geometry",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · FieldInspectionWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-053",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/field-inspection-tasks/{taskId}/submissions/{submissionId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · FieldInspectionWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-057",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/field-inspection-tasks/{taskId}/evidence/{fileId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · FieldInspectionWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-058",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/field-inspection-tasks/{taskId}/evidence/{fileId}/content",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · FieldInspectionWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-061",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/crs-profiles/{profileId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · GeometryWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-070",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/geometry-drafts/{draftId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · GeometryWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-072",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/geometry-drafts/{draftId}/preview",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · GeometryWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-074",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/geometry-drafts/{draftId}/confirm",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · GeometryWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-086",
+    "method": "POST",
+    "path": "/api/v1/invitations",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Invitations",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-094",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/offline/devices/{registrationId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · OfflineWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-097",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/offline/snapshots/{snapshotId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · OfflineWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-100",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/offline/packages/prepare",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · OfflineWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-101",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/offline/packages/{packageId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · OfflineWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-102",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/offline/grants",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · OfflineWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-103",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/offline/grants/{grantId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · OfflineWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-104",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/offline/grants/{grantId}/revoke",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · OfflineWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-106",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/offline/batches/{batchId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · OfflineWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-107",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/offline/origins/{originId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · OfflineWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-110",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/offline/artifacts/{artifactId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · OfflineWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-112",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/pavement-layouts/{layoutId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · PavementWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-115",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/geometry-map-publications/{publicationId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · PavementWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-116",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/geometry-map-publications/{publicationId}/layers/{layer}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · PavementWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-118",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/geometry-location-impacts",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · PavementWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-119",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/geometry-location-impacts/{impactId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · PavementWorkflow",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-121",
+    "method": "POST",
+    "path": "/api/v1/processing-jobs",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ProcessingV",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-122",
+    "method": "GET",
+    "path": "/api/v1/processing-jobs/{jobId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ProcessingV",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-123",
+    "method": "POST",
+    "path": "/api/v1/processing-jobs/{jobId}/retry",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ProcessingV",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-126",
+    "method": "GET",
+    "path": "/api/v1/validation-runs/{runId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ProcessingV",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-129",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/lifecycle",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ProjectLifecycle",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-130",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/lifecycle/renewed-handling-scope",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ProjectLifecycle",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-131",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/lifecycle/{command}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ProjectLifecycle",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-132",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-sections",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ProjectRoadSections",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-133",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-sections/{roadSectionId}/versions",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ProjectRoadSections",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-134",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/warranties",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · ProjectWarranties",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-139",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}/eligibility",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · RepairEligibility",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-150",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}/approve",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · RepairPackages",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-152",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}/final-confirmation",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · RepairPackages",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-160",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}/safety-measures/{measureId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · RepairSafety",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-164",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Repairs",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-165",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}/history",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Repairs",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-166",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}/corrections",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Repairs",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-178",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/reports/summary",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Reporting",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-186",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/retention/files/{fileId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Retention",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-187",
+    "method": "PUT",
+    "path": "/api/v1/projects/{projectId}/retention/files/{fileId}/basis",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Retention",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-188",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/retention/evaluations",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Retention",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-189",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/retention/evaluations/{id}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Retention",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-190",
+    "method": "POST",
+    "path": "/api/v1/retention/holds",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Retention",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-191",
+    "method": "GET",
+    "path": "/api/v1/retention/holds/{id}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Retention",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-192",
+    "method": "POST",
+    "path": "/api/v1/retention/holds/{id}/release",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Retention",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-193",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/road-coverage",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · RoadCoverage",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-194",
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/road-coverage",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · RoadCoverage",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-196",
+    "method": "GET",
+    "path": "/api/v1/datasets/{id}/assessments/{assessmentId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · SurveyAssessments",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-198",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/baseline-selections",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · SurveyAssessments",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-199",
+    "method": "GET",
+    "path": "/api/v1/projects/{projectId}/baseline-selections/{id}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · SurveyAssessments",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-206",
+    "method": "GET",
+    "path": "/api/v1/survey-tasks/{taskId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · SurveyV",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-207",
+    "method": "GET",
+    "path": "/api/v1/survey-plans/{id}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · SurveyV",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-208",
+    "method": "GET",
+    "path": "/api/v1/datasets/{id}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · SurveyV",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-209",
+    "method": "GET",
+    "path": "/api/v1/survey-tasks/{id}/work-package",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · SurveyV",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-212",
+    "method": "GET",
+    "path": "/api/v1/datasets/{datasetId}/coverage",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · SurveyV",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-223",
+    "method": "POST",
+    "path": "/api/v1/uploads",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Uploads",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-224",
+    "method": "GET",
+    "path": "/api/v1/uploads/{uploadId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Uploads",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-226",
+    "method": "POST",
+    "path": "/api/v1/uploads/{uploadId}/part-urls",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Uploads",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-227",
+    "method": "POST",
+    "path": "/api/v1/uploads/{uploadId}/complete",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Uploads",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-228",
+    "method": "GET",
+    "path": "/api/v1/files/{fileId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Uploads",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-229",
+    "method": "GET",
+    "path": "/api/v1/files/{fileId}/content",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Uploads",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-230",
+    "method": "GET",
+    "path": "/api/v1/users/{userId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Users",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-231",
+    "method": "PATCH",
+    "path": "/api/v1/users/{userId}",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Users",
+    "referenceOnly": true
+  },
+  {
+    "key": "SWG-232",
+    "method": "POST",
+    "path": "/api/v1/users/{userId}/password-reset",
+    "roles": [
+      "SUP"
+    ],
+    "operationId": null,
+    "group": "Tra cứu SUP · Users",
+    "referenceOnly": true
+  }
+]

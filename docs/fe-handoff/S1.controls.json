@@ -1,0 +1,34 @@
+{
+  "role": "SUP",
+  "screen": "S1",
+  "controls": [
+    [
+      "Hàng chờ",
+      "searchRoutingInbox"
+    ],
+    [
+      "Đọc phản ánh",
+      "W07"
+    ],
+    [
+      "Vùng bản đồ",
+      "CompanyMap"
+    ],
+    [
+      "Xin quyền xem ảnh",
+      "W41"
+    ],
+    [
+      "Nội dung ảnh",
+      "Photo"
+    ],
+    [
+      "Chuyển dự án",
+      "W08"
+    ],
+    [
+      "Yêu cầu bổ sung",
+      "W09"
+    ]
+  ]
+}

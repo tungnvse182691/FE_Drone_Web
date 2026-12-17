@@ -1,3 +1,5 @@
+> V2 dùng DESIGN.md và AGENTS.md ở gốc repo. Hướng dẫn thẩm mỹ dưới đây chỉ dành cho giao diện cũ. Giữ các điều kiện nghiệp vụ và kiểm thử còn áp dụng.
+
 # Thiết kế HTML Hoàng Hải
 
 `PM.html` và `SUP.html` trong `G:/My Drive/ChatGPTRP/Web/Nhiem vu 29 - SUP theo PM/` là hai bản UI đóng băng. Lấy cascade cuối và trạng thái tương đương của đúng vai trò. Handoff Supervisor `1da39eb9` và PM13 `bebb11ce` quy định API, quyền và hành trình.

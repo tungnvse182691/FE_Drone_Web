@@ -2,6 +2,8 @@
 name: roadguard-web
 description: Dựng và đối chiếu Web PM và Giám sát từ HTML đóng băng với route và API thật theo bàn giao BE.
 ---
+> V2 dùng DESIGN.md và AGENTS.md ở gốc repo. Hướng dẫn thẩm mỹ dưới đây chỉ dành cho giao diện cũ. Giữ các điều kiện nghiệp vụ và kiểm thử còn áp dụng.
+
 
 # Từ HTML đến Web
 
