@@ -1,3 +1,4 @@
+import { CalendarDays, ClipboardCheck, Clock3, Eye, SlidersHorizontal } from 'lucide-react'
 import { DEFECT_TYPE_LABELS } from '../../../api/services/surveyService'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -49,11 +50,12 @@ export function CrewFastTrackPolicy() {
   const { state } = useLocation()
   const back = typeof state?.crewPolicyBack === 'string' && /^\/pm\/(?:field-tasks|fast-track|repair-batches\/assign)\?/.test(state.crewPolicyBack)
     ? state.crewPolicyBack : crewTaskUrl(projectId)
-  const title = editing ? 'Soạn chính sách' : draftId && !revisionId ? 'Bản nháp chính sách' : 'Chính sách sửa nhanh'
+  const title = revisionId ? 'Phiên bản chính sách sửa nhanh' : editing ? 'Soạn chính sách'
+    : draftId ? 'Bản nháp chính sách' : 'Chính sách sửa nhanh'
   return <div className="pm-crew stack">
     <header className="page-head">
       <h1>{title}</h1>
-      <Link className="rg-btn" to={back}>Quay lại công việc</Link>
+      <Link className="rg-btn" to={back}>{back.startsWith('/pm/fast-track?') ? 'Quay lại kết quả' : 'Quay lại công việc'}</Link>
     </header>
     <CrewError error={catalog.error} retry={() => void catalog.refetch()} />
     {catalog.isPending && <p role="status">Đang đọc dự án…</p>}
@@ -143,7 +145,7 @@ function ProjectPolicy({ scope, projectId, draftId, revisionId, editing }: Polic
       </div>
       <aside className="panel policy-version" aria-label="Phiên bản chính sách">
         <div className="policy-version-head">
-          <div className="crew-title"><h2>Phiên bản chính sách</h2></div>
+          <div className="crew-title"><SlidersHorizontal aria-hidden="true" size={17} /><h2>Phiên bản chính sách</h2></div>
           {(editing || shownDraft) && <span className="pill warn">{editing ? 'Đang soạn' : 'Bản nháp'}</span>}
           {shownRevision && <span className={'pill ' + (activeRevision ? 'good' : 'info')}>
             V{shownRevision.revisionNo} · {activeRevision ? 'Đang áp dụng' : 'Đã phát hành'}
@@ -163,7 +165,7 @@ function ProjectPolicy({ scope, projectId, draftId, revisionId, editing }: Polic
         </div>}
         {!editing && isDraft && shownDraft && editable && <Link className="rg-btn" to={open({ draftId, policyMode: 'edit' })} state={location.state}>Sửa nháp</Link>}
         {!revisionId && headId && <nav className="policy-history" aria-label="Phiên bản đã phát hành">
-          <h3>Phiên bản đã phát hành</h3>
+          <h3><Clock3 aria-hidden="true" size={14} /> Phiên bản đã phát hành</h3>
           <div><Link className="rg-btn" to={open({ revisionId: headId })} state={location.state}>
             {status?.current ? 'V' + status.current.revisionNo : 'Phiên bản gần nhất'}
           </Link></div>
@@ -187,8 +189,8 @@ function PolicyRules({ content, labels }: { content?: PolicyContent | null; labe
   })).filter(group => group.rules.length)
   return <>
     {!!conditional.length && <section className="panel policy-fast">
-      <div className="crew-title"><h2>{policyModes.CONDITIONAL}</h2></div>
-      {conditional.map(rule => <article className="policy-pothole" key={rule.code}>
+      <div className="crew-title"><ClipboardCheck aria-hidden="true" size={17} /><h2>{policyModes.CONDITIONAL}</h2></div>
+      {conditional.map(rule => <article className="policy-rule" key={rule.code}>
         <h3>{labels.get(rule.code) ?? rule.code}</h3>
         <dl className="policy-measures">
           {(rule.code === 'POTHOLE' ? potholeLimits : [['maxOpeningMmExclusive', 'Độ mở nhỏ hơn (mm)']] as const)
@@ -200,7 +202,7 @@ function PolicyRules({ content, labels }: { content?: PolicyContent | null; labe
     </section>}
     {!!other.length && <div className="policy-other">
       {other.map(({ mode, rules }) => <section key={mode} className="panel">
-        <h2>{policyModes[mode]}</h2>
+        <h2>{mode === 'NORMAL_ONLY' ? <CalendarDays aria-hidden="true" size={16} /> : <Eye aria-hidden="true" size={16} />}{policyModes[mode]}</h2>
         <ul className="policy-types">{rules.map(rule => <li key={rule.code}>{labels.get(rule.code) ?? rule.code}</li>)}</ul>
       </section>)}
     </div>}

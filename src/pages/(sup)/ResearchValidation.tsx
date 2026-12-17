@@ -16,6 +16,7 @@ import { TrainingLabelsPanel } from './research/TrainingLabelsPanel'
 import './risk-analytics/officeReporting.css'
 
 const initialOffsets = { runOffset: 0, pairOffset: 0 }
+const pageSize = 25
 type SessionScope = readonly [number, string | undefined, RoleCode | undefined]
 
 function statusOf(error: unknown) {
@@ -50,13 +51,14 @@ function measurementLabel(type: string) {
   }
 }
 
-function TableSection({ title, columns, emptyText, offset, loading, hasNext, onNext, children }: {
+function TableSection({ title, columns, emptyText, offset, loading, hasNext, onPrevious, onNext, children }: {
   title: string
   columns: string[]
   emptyText: string
   offset: number
   loading: boolean
   hasNext: boolean
+  onPrevious: () => void
   onNext: () => void
   children: ReactNode[]
 }) {
@@ -64,7 +66,10 @@ function TableSection({ title, columns, emptyText, offset, loading, hasNext, onN
     <section className="office-reporting-panel overflow-hidden" aria-label={title} aria-busy={loading}>
       <div className="office-reporting-section-head">
         <h2>{title}</h2>
-        {hasNext && <button type="button" className="rg-btn" onClick={onNext}>Trang sau</button>}
+        {(offset > 0 || hasNext) && <div role="group" aria-label={`Phân trang · ${title}`} className="flex flex-wrap gap-2">
+          <button type="button" className="rg-btn" disabled={offset === 0} onClick={onPrevious}>Trang trước</button>
+          <button type="button" className="rg-btn" disabled={!hasNext} onClick={onNext}>Trang sau</button>
+        </div>}
       </div>
       {loading ? <p role="status" className="p-4 text-sm text-[var(--text-muted)]">Đang tải…</p>
         : children.length ? (
@@ -136,7 +141,7 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
   function catalogOptions(offsets: ValidationOffsets) {
     return {
       queryKey: ['pm13-validation-catalog', ...scope, projectId, offsets] as const,
-      queryFn: ({ signal }: { signal: AbortSignal }) => pm13ValidationService.list(projectId, offsets, signal),
+      queryFn: ({ signal }: { signal: AbortSignal }) => pm13ValidationService.list(projectId, offsets, signal, pageSize),
       retry: false,
       staleTime: 0,
       gcTime: 0,
@@ -169,6 +174,7 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
   const currentOffsets = { runOffset: runPage.runOffset, pairOffset: pairPage.pairOffset }
   const nextRun = nextValidationOffsets(currentOffsets, 'runs', runs.data?.nextRunOffset ?? null)
   const nextPair = nextValidationOffsets(currentOffsets, 'pairs', pairs.data?.nextPairOffset ?? null)
+  const result = detail.isSuccess && detail.data.unit === activeRun?.unit ? detail.data : undefined
 
   return <>
     {catalogError && <ErrorState
@@ -178,7 +184,9 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
         if (pairs.isError) void pairs.refetch({ cancelRefetch: false })
       }}
     />}
-    <ValidationMetrics run={activeRun} result={detail.isSuccess ? detail.data : undefined} />
+    <ValidationMetrics run={activeRun} result={result} />
+    {activeRun && detail.isSuccess && !result && <ErrorState title="Đơn vị kết quả kiểm định không khớp"
+      message="Kết quả trả về dùng đơn vị khác với đợt kiểm định đã chọn." onRetry={() => void detail.refetch()} />}
     {activeRun && detail.isLoading && <p role="status" className="text-sm">Đang tải kết quả đợt kiểm định…</p>}
     {detail.isError && <ErrorState title="Không tải được kết quả đợt kiểm định" message={readError(detail.error)} onRetry={() => void detail.refetch()} />}
 
@@ -186,6 +194,10 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
       columns={['Mẫu', 'Phiên bản đoạn đường', 'Đại lượng', 'Đơn vị thực địa', 'Đơn vị AI']}
       emptyText={pairs.isError ? 'Không tải được trang cặp mẫu.' : 'Chưa có cặp mẫu đối soát.'}
       loading={pairs.isPending} offset={pairPage.pairOffset} hasNext={pairs.isSuccess && !!nextPair}
+      onPrevious={() => {
+        setPairPage({ ...currentOffsets, pairOffset: Math.max(0, currentOffsets.pairOffset - pageSize) })
+        setSelectedPairKey(undefined)
+      }}
       onNext={() => { if (nextPair) { setPairPage(nextPair); setSelectedPairKey(undefined) } }}>
       {pairRows.map((pair, index) => {
         const key = validationPairKey(pair)
@@ -216,6 +228,10 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
       columns={['Mã đợt', 'Phiên bản mô hình', 'Tập mẫu', 'Đại lượng', 'Đơn vị', 'Trạng thái']}
       emptyText={runs.isError ? 'Không tải được trang đợt kiểm định.' : 'Chưa có đợt kiểm định.'}
       loading={runs.isPending} offset={runPage.runOffset} hasNext={runs.isSuccess && !!nextRun}
+      onPrevious={() => {
+        setRunPage({ ...currentOffsets, runOffset: Math.max(0, currentOffsets.runOffset - pageSize) })
+        setSelectedRunId(undefined)
+      }}
       onNext={() => { if (nextRun) { setRunPage(nextRun); setSelectedRunId(undefined) } }}>
       {runRows.map((run, index) => (
         <tr key={run.runId} className={activeRun === run ? 'bg-[var(--surface-subtle)]' : undefined}>

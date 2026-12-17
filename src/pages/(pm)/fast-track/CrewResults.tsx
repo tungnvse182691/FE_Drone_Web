@@ -86,7 +86,9 @@ export function CrewResults() {
     {!resultId && list.isPending && <p className="empty" role="status">Đang đọc kết quả…</p>}
     {list.isSuccess && !rows.length && <p className="empty">{state ? 'Không có kết quả khớp trong trang hiện tại.' : search || canReview ? 'Không có kết quả phù hợp với bộ lọc.' : 'Chưa có kết quả đồng bộ phù hợp.'}</p>}
     {!!rows.length && <div className="crew-results">
-      <div className="crew-stt-head crew-result-head"><span>STT</span><span>Hồ sơ</span></div>
+      <div className="crew-stt-head crew-result-head">
+        <span>STT</span><span>Hồ sơ</span><span className="crew-result-photo-title">Ảnh hiện trường</span>
+      </div>
       {rows.map((row, index) => {
         const next = new URLSearchParams(params)
         next.set('resultId', row.resultId)
@@ -108,14 +110,17 @@ export function CrewResults() {
               <div><dt>Chính sách</dt><dd>{row.revisionId ? <Link className="mono" to={crewPolicyUrl(projectId, { revisionId: row.revisionId })}
                 state={{ crewPolicyBack: '/pm/fast-track?' + params }}>{row.revisionId}</Link> : 'Chưa ghi nhận'}</dd></div>
             </dl>
-            {photos.some(({ photo }) => photo) && <div className="crew-card-photos">
-              {photos.map(({ photo, label }) => photo && <ResultSourcePhoto key={[label, photo.fileId, photo.sourceId].join(':')}
-                projectId={projectId} photo={photo} label={label} preview />)}
-            </div>}
             <Link className="crew-result-action" to={'/pm/fast-track?' + next} aria-label={row.resultCode ? 'Mở kết quả ' + row.resultCode : 'Mở kết quả'}>
               Mở kết quả <ArrowRight aria-hidden="true" />
             </Link>
           </div>
+          {photos.some(({ photo }) => photo) && <section className="crew-result-photos" aria-label={'Ảnh hiện trường · ' + title}>
+            <h4 className="crew-label crew-result-photo-heading">Ảnh hiện trường</h4>
+            <div className="crew-card-photos">
+              {photos.map(({ photo, label }) => photo && <ResultSourcePhoto key={[label, photo.fileId, photo.sourceId].join(':')}
+                projectId={projectId} photo={photo} label={label} preview />)}
+            </div>
+          </section>}
         </article>
       })}
     </div>}

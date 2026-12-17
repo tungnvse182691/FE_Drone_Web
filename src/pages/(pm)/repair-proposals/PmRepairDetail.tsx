@@ -12,7 +12,7 @@ import { AppDialog } from '../../../components/ui/OverlayKit'
 import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 import { PmRepairEditor } from './PmRepairEditor'
 import {
-  control, dateLabel, Evidence, Failure, futureDate, Heading, mono, muted, panel, split,
+  control, dateLabel, displayCode, Evidence, Failure, futureDate, Heading, mono, muted, panel, split,
   Status, TaskLink, type RepairScope, useRepairWrite,
 } from './pmRepairControls'
 
@@ -35,6 +35,7 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
     queryFn: ({ signal }) => service.plan(session, project, id, signal),
   })
   const plan = planQuery.data
+  const detailCode = displayCode(packageCode)
   const hasExecution = plan?.kind === 'NORMAL' && ['DISPATCHED', 'CLOSED'].includes(plan.state)
   const executionQuery = useQuery({
     queryKey: ['pm-repair-execution', ...session, project, id], enabled: !!hasExecution && view === 'execution', retry: false,
@@ -59,7 +60,7 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
   return <div className="repair-stack">
     <Heading title={showExecution ? 'Thi công và nghiệm thu' : 'Chi tiết gói sửa chữa'}
       actions={<Button variant="secondary" onClick={onBack}>Về danh sách</Button>}>
-      {packageCode && <p className={mono}>{packageCode}</p>}<p className={muted}>Tuyến <span className={mono}>{plan.routeId}</span>{revision ? ' · Bản ' + revision : ''}</p>
+      {detailCode && <p className={mono}>{detailCode}</p>}<p className={muted}>Tuyến <span className={mono}>{plan.routeId}</span>{revision ? ' · Bản ' + revision : ''}</p>
     </Heading>
     {hasExecution && <div className="flex flex-wrap gap-2" aria-label="Nội dung gói">
       <Button variant={showExecution ? 'secondary' : 'primary'} aria-pressed={!showExecution} onClick={() => setView('plan')}>Kế hoạch</Button>
@@ -80,8 +81,7 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
             return <article key={item.defectId} className="repair-item repair-technical">
               <div className="repair-stack">
                 <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
-                  <h3 className="repair-id">{defect?.code || item.defectId}</h3>
-                  {defect?.code && <p className="repair-muted">{item.defectId}</p>}
+                  <h3 className="repair-id">{defect?.code || 'Lỗi hiện trạng'}</h3>
                   {defect?.point && <p className="repair-muted">{defect.point.latitude}, {defect.point.longitude}</p>}
                 </div></div>
                 <div><p className="repair-muted">Cách xử lý</p><p className="whitespace-pre-wrap">{item.method}</p></div>
@@ -93,7 +93,7 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
           {plan.fastTrackSummary.length > 0 && <section className="repair-item space-y-3">
             <h3 className="font-semibold">Kết quả sửa nhanh</h3>
             {plan.fastTrackSummary.map(result => <div key={result.resultId} className="space-y-2">
-              <p className={mono}>{result.resultId}</p>
+              <p>Kết quả sửa nhanh</p>
               <Evidence {...scope} label="Bằng chứng sửa nhanh" refs={result.evidenceRefs ?? []} />
             </div>)}
           </section>}
@@ -151,12 +151,12 @@ function ExecutionView({ session, project, plan, execution, onReview }: RepairSc
   return <div className={split}>
     <div className="repair-stack">
       <section className={panel}>
-        <h2 className="font-semibold">Tiến độ vòng {execution.round}</h2>
+        <div className="repair-between"><h2>Tiến độ vòng {execution.round}</h2><Status value={execution.state} /></div>
         <div className="repair-progress">
           <div><span className="repair-muted">Lỗi đạt</span><strong>{execution.acceptedCount}/{execution.total}</strong>
             <progress className="repair-meter" aria-label="Lỗi đạt" value={execution.acceptedCount} max={Math.max(1, execution.total)} /></div>
           <div><span className="repair-muted">Đã nộp vòng này</span><strong>{execution.currentRoundReceivedCount}/{execution.currentRoundRequiredCount}</strong>
-            <progress className="repair-meter" aria-label="Đã nộp vòng này" value={execution.currentRoundReceivedCount}
+            <progress className="repair-meter repair-meter-received" aria-label="Đã nộp vòng này" value={execution.currentRoundReceivedCount}
               max={Math.max(1, execution.currentRoundRequiredCount)} /></div>
         </div>
         <div className="repair-date-grid">
@@ -167,7 +167,7 @@ function ExecutionView({ session, project, plan, execution, onReview }: RepairSc
       {execution.rows.map((row, index) => <article className="repair-panel" key={row.attemptId ?? row.defectId}>
         <div className="repair-section-head">
           <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
-            <h3>{plan.defects.find(defect => defect.defectId === row.defectId)?.code || 'Hạng mục'}</h3><p className={mono}>{row.defectId}</p>
+            <h3>{plan.defects.find(defect => defect.defectId === row.defectId)?.code ?? 'Hạng mục'}</h3>
           </div></div>
           {row.state === 'SUBMITTED' ? <span className={muted}>Đã nộp bằng chứng</span> : <Status value={row.state} />}
         </div>
@@ -323,7 +323,7 @@ function RepairAction({ session, project, plan, execution, action, nextDate, onD
             value={ends} onChange={event => setEnds(event.target.value)} /></label>
         </>}
         {action.kind === 'review' && <>
-          <p className={mono}>{action.row.defectId}</p>
+          <p>{plan.defects.find(defect => defect.defectId === action.row.defectId)?.code ?? 'Lỗi hiện trạng'}</p>
           <label className="block">Kết quả<select className={control} value={decision} onChange={event => setDecision(event.target.value as ReviewDecision)}>
             {Object.entries(reviews).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>

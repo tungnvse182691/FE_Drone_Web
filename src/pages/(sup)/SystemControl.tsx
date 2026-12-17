@@ -28,14 +28,25 @@ const SystemControlWorkspace: React.FC = () => {
   const selectedProject = params.get('projectId')?.toLowerCase()
   const activeTab = canSeeTabs && params.get('tab') === 'defect-catalog' ? 'defect-catalog' : 'retention-legal-hold'
   const s = useSystemControlState(user, isSupervisor, activeTab)
+  const { setShowProjectDetailModal, setShowLegalHoldModal } = s
+  React.useEffect(() => {
+    setShowProjectDetailModal(false)
+    setShowLegalHoldModal(false)
+  }, [activeTab, selectedProject, setShowProjectDetailModal, setShowLegalHoldModal])
+
   const setActiveTab = (tab: typeof activeTab) => {
+    if (tab === activeTab) return
     const next = new URLSearchParams(params)
     next.set('tab', tab)
-    setParams(next, { replace: true })
+    setParams(next)
   }
+  const hasProjectFilter = !!selectedProject && selectedProject !== 'all'
   const scopedProjects = s.legalHoldProjects.filter(project =>
-    !selectedProject || selectedProject === 'all' || project.project_id.toLowerCase() === selectedProject,
+    !hasProjectFilter || project.project_id.toLowerCase() === selectedProject,
   )
+  const activeProject = scopedProjects[0]?.project_id
+  const inRetentionScope = (projectId?: string) => activeTab === 'retention-legal-hold' &&
+    scopedProjects.some(project => project.project_id === projectId)
 
   return (
     <div className="office-support">
@@ -53,6 +64,7 @@ const SystemControlWorkspace: React.FC = () => {
               size="sm"
               variant={activeTab === 'retention-legal-hold' ? 'primary' : 'secondary'}
               aria-pressed={activeTab === 'retention-legal-hold'}
+              aria-controls="system-control-content"
               onClick={() => setActiveTab('retention-legal-hold')}
               className="gap-1.5 whitespace-nowrap"
             >
@@ -65,6 +77,7 @@ const SystemControlWorkspace: React.FC = () => {
               size="sm"
               variant={activeTab === 'defect-catalog' ? 'primary' : 'secondary'}
               aria-pressed={activeTab === 'defect-catalog'}
+              aria-controls="system-control-content"
               onClick={() => setActiveTab('defect-catalog')}
               className="gap-1.5 whitespace-nowrap"
             >
@@ -76,7 +89,7 @@ const SystemControlWorkspace: React.FC = () => {
             <select
               className="rg-input max-w-full sm:!w-auto"
               aria-label="Dự án lưu trữ"
-              value={scopedProjects.length === 1 && selectedProject && selectedProject !== 'all' ? scopedProjects[0].project_id : ''}
+              value={hasProjectFilter ? activeProject ?? 'unavailable' : ''}
               onChange={event => {
                 const next = new URLSearchParams(params)
                 if (event.target.value) next.set('projectId', event.target.value)
@@ -85,6 +98,7 @@ const SystemControlWorkspace: React.FC = () => {
               }}
             >
               <option value="">Tất cả dự án</option>
+              {hasProjectFilter && !activeProject && <option value="unavailable" disabled>Dự án ngoài phạm vi</option>}
               {s.legalHoldProjects.map(project => (
                 <option key={project.project_id} value={project.project_id}>{project.project_name}</option>
               ))}
@@ -94,7 +108,7 @@ const SystemControlWorkspace: React.FC = () => {
       )}
 
       {/* 3. Nội dung trang */}
-      <div className="w-full">
+      <div id="system-control-content" className="w-full">
         {activeTab === 'retention-legal-hold' && s.isLoading && <SkeletonLayout variant="table" />}
         {activeTab === 'retention-legal-hold' && s.readError && (
           <ErrorState
@@ -127,16 +141,16 @@ const SystemControlWorkspace: React.FC = () => {
       {/* 6. Modal xem chi tiết hồ sơ lưu trữ & quyết định phong tỏa pháp lý của từng dự án */}
       <ProjectRetentionDetailModal
         project={s.selectedProjectForDetail}
-        isOpen={s.showProjectDetailModal}
-        onClose={() => s.setShowProjectDetailModal(false)}
+        isOpen={s.showProjectDetailModal && inRetentionScope(s.selectedProjectForDetail?.project_id)}
+        onClose={() => setShowProjectDetailModal(false)}
       />
 
       {/* 7. Modal thiết lập / gỡ bỏ phong tỏa pháp lý (Legal Hold - QT14, BR-45) */}
       <LegalHoldModal
-        isOpen={s.showLegalHoldModal}
+        isOpen={isSupervisor && s.showLegalHoldModal && inRetentionScope(s.projectToSetLegalHold?.project_id)}
         project={s.projectToSetLegalHold}
         createHold={s.createHold}
-        onClose={() => s.setShowLegalHoldModal(false)}
+        onClose={() => setShowLegalHoldModal(false)}
         onConfirm={s.handleConfirmLegalHold}
       />
     </div>

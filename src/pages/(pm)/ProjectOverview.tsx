@@ -122,6 +122,12 @@ export const ProjectOverview: React.FC = () => {
 
   return (
     <div className="office-projects-ui font-body">
+      <header className="page-head">
+        <h1>{project.name}</h1>
+        <Link className="rg-btn" to={basePath + '/projects'}>
+          <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
+        </Link>
+      </header>
       {projectError && (
         <ErrorState
           message={projectError}
@@ -149,12 +155,6 @@ export const ProjectOverview: React.FC = () => {
         />
       )}
 
-      <header className="page-head">
-        <h1>{project.name}</h1>
-        <Link className="rg-btn" to={basePath + '/projects'}>
-          <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
-        </Link>
-      </header>
       <div className="office-project-layout">
         <div className="office-project-stack">
           <section className="office-panel" aria-labelledby="project-facts-heading">

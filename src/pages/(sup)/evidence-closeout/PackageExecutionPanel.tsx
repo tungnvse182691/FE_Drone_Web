@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Button } from '../../../components/arc/button/button'
 import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { useAuthStore } from '../../../store/authStore'
-import { supervisorPackageService, type PackageEvidence, type PackageExecution } from '../../../api/services/supervisorPackageService'
+import { supervisorPackageService, type PackageEvidence, type PackageExecution, type PackagePlan } from '../../../api/services/supervisorPackageService'
+import { control } from '../../(pm)/repair-proposals/pmRepairControls'
 import { beErrorText, fmtTime } from './acceptanceLabels'
 
 function PackagePhoto({ project, evidence, label }: { project: string; evidence: PackageEvidence; label: string }) {
@@ -22,11 +23,11 @@ export function PackagePhotos({ project, evidence, label }: { project: string; e
   const [selected, setSelected] = useState('')
   const ref = evidence.find(row => `${row.sourceId}:${row.fileId}` === selected)
   return (
-    <div className="space-y-2 text-sm">
+    <div className="min-w-0 space-y-2 text-sm">
       <label className="grid gap-1">{label}
-        <select className="rounded-lg border bg-[var(--rg-surface)] p-2" value={ref ? selected : ''} disabled={!evidence.length} onChange={e => setSelected(e.target.value)}>
+        <select className={control} value={ref ? selected : ''} disabled={!evidence.length} onChange={e => setSelected(e.target.value)}>
           <option value="">{evidence.length ? `Chọn ảnh (${evidence.length})` : 'Chưa có ảnh có thể xem'}</option>
-          {evidence.map((row, index) => <option key={`${row.sourceId}:${row.fileId}`} value={`${row.sourceId}:${row.fileId}`}>Ảnh {index + 1} · {row.fileId}</option>)}
+          {evidence.map((row, index) => <option key={`${row.sourceId}:${row.fileId}`} value={`${row.sourceId}:${row.fileId}`}>Ảnh {index + 1}</option>)}
         </select>
       </label>
       {ref && <PackagePhoto project={project} evidence={ref} label={label} />}
@@ -39,7 +40,11 @@ const attemptStates: Record<string, string> = {
   ACCEPTED: 'PM đã duyệt', REWORK: 'Làm lại', VERIFY_AGAIN: 'Xác minh lại',
 }
 
-export function PackageExecutionPanel({ project, execution }: { project: string; execution: PackageExecution }) {
+export function PackageExecutionPanel({ project, execution, defects }: {
+  project: string
+  execution: PackageExecution
+  defects: PackagePlan['defects']
+}) {
   const [selectedRound, setRound] = useState<number>()
   const round = execution.rounds.find(item => item.round === selectedRound) ?? execution.rounds.find(item => item.round === execution.round)
   const current = !round || round.round === execution.round
@@ -54,7 +59,7 @@ export function PackageExecutionPanel({ project, execution }: { project: string;
         <div className="repair-between">
           <h2>Thi công và hậu kiểm</h2>
           {execution.rounds.length > 0 && <label className="flex flex-wrap items-center gap-2 text-sm">Xem vòng
-            <select value={round?.round ?? ''} onChange={e => setRound(Number(e.target.value))} className="rounded-lg border bg-[var(--rg-surface)] p-2">
+            <select value={round?.round ?? ''} onChange={e => setRound(Number(e.target.value))} className={control}>
               {execution.rounds.map(item => <option key={item.round} value={item.round}>Vòng {item.round}{item.round === execution.round ? ' · Hiện hành' : ''}</option>)}
             </select>
           </label>}
@@ -76,9 +81,9 @@ export function PackageExecutionPanel({ project, execution }: { project: string;
         const before = row.evidenceRefs.filter(ref => row.beforeFileIds.includes(ref.fileId))
         const after = row.evidenceRefs.filter(ref => row.afterFileIds.includes(ref.fileId))
         return (
-          <article key={row.defectId} className="repair-panel">
+          <article key={row.attemptId ?? row.defectId} className="repair-panel">
             <div className="repair-section-head">
-              <h3 className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><span>{row.defectId}</span></h3>
+              <h3 className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><span>{defects.find(defect => defect.defectId === row.defectId)?.code ?? 'Lỗi hiện trạng'}</span></h3>
               <span className="repair-badge" data-tone={row.state === 'ACCEPTED' ? 'good' : row.state === 'REWORK' || row.state === 'VERIFY_AGAIN' ? 'warn' : 'info'}>{attemptStates[row.state] ?? row.state}</span>
             </div>
             <div className="repair-pad repair-stack">

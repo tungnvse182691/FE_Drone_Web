@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { ArrowUpRight, ClipboardCheck, FileCheck, ListTodo, Package } from 'lucide-react'
+import { ArrowUpRight, ClipboardCheck, ClipboardList, FileCheck, FilePenLine, Files, MapPin } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { type OperationsProjectTotals, type OperationsSummary, type Pm12Session } from '../../../api/pm12'
@@ -10,15 +10,21 @@ import { readCounter, type Counter, type DrilldownRow, type PmCounter, type SupC
 import { operationError, readDenied } from './useOperationsDashboardState'
 
 const definitions = {
-  verificationCases: { label: 'Hồ sơ cần xác minh', icon: ClipboardCheck },
-  verifiedDefects: { label: 'Lỗi đã xác minh', icon: FileCheck },
-  pendingResults: { label: 'Kết quả chờ hậu kiểm', icon: ListTodo },
-  returnedPackages: { label: 'Gói cần chỉnh sửa', icon: Package },
+  verificationCases: { label: 'Hồ sơ xác minh', icon: Files },
+  verifiedDefects: { label: 'Lỗi đã xác nhận', icon: MapPin },
+  pendingResults: { label: 'Chờ hậu kiểm', icon: ClipboardList },
+  returnedPackages: { label: 'Gói cần chỉnh sửa', icon: FilePenLine },
   pendingApproval: { label: 'Gói chờ duyệt', icon: ClipboardCheck },
   pendingAcceptance: { label: 'Gói chờ nghiệm thu', icon: FileCheck },
 } as const
 
 const pmCounters: PmCounter[] = ['verificationCases', 'verifiedDefects', 'pendingResults', 'returnedPackages']
+const pmPages: Record<PmCounter, string> = {
+  verificationCases: 'ai-inbox?history=ACTIVE',
+  verifiedDefects: 'defects?status=VERIFIED',
+  pendingResults: 'fast-track?view=results&canReview=true',
+  returnedPackages: 'proposals?state=RETURNED',
+}
 const supCounters: SupCounter[] = ['pendingApproval', 'pendingAcceptance']
 const number = new Intl.NumberFormat('vi-VN')
 
@@ -98,6 +104,11 @@ function CounterCard({ counter, count, detail, session, projectId, projects, onO
     <strong>{number.format(count)}</strong>
     <span>{label}{detail && <small className="operations-counter-detail">{detail}</small>}</span>
   </>
+  if (projectId && counter !== 'pendingApproval' && counter !== 'pendingAcceptance' && !open) {
+    return <Link to={'/pm/' + pmPages[counter] + '&projectId=' + encodeURIComponent(projectId)}>
+      {contents}<ArrowUpRight size={15} aria-hidden="true" className="operations-external" />
+    </Link>
+  }
   return <Dialog open={open} onOpenChange={next => setQueue(next)}>
     <DialogTrigger asChild><button type="button">{contents}
       <ArrowUpRight size={15} aria-hidden="true" className="operations-external" />

@@ -13,6 +13,9 @@ export const split = 'repair-layout'
 export const control = 'min-w-0 w-full rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-sm'
 export const muted = 'text-sm text-[var(--text-secondary)]'
 export const mono = 'break-all font-mono text-sm'
+export function displayCode(value: unknown) {
+  return typeof value === 'string' && /^[A-HJ-NP-Z2-9]{5}$/.test(value) ? value : undefined
+}
 export type RepairScope = { session: Pm12Session; project: string }
 export const states: Record<string, string> = {
   SUBMITTED: 'Chờ giám sát', RETURNED: 'Đã trả lại', APPROVED: 'Đã duyệt', DISPATCHED: 'Đã giao',
@@ -46,7 +49,7 @@ export function Heading({ title, children, actions }: { title: string; children?
 }
 export function TaskLink({ task, project }: { task: string; project: string }) {
   return <Link className="block break-all text-sm font-medium text-[var(--accent-ink)] underline"
-    to={'/pm/field-tasks?' + new URLSearchParams({ taskId: task, taskProjectId: project })}>Phân công {task}</Link>
+    to={'/pm/field-tasks?' + new URLSearchParams({ taskId: task, taskProjectId: project })}>Xem nhiệm vụ</Link>
 }
 export function Evidence({ session, project, refs, files, label }: RepairScope & {
   refs: EvidenceRef[]; files?: string[]; label: string

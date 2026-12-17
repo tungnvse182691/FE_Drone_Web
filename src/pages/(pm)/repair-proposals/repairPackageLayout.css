@@ -26,9 +26,9 @@
 .repair-row-title { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 8px; align-items: start; }
 .repair-technical { display: grid; grid-template-columns: minmax(0,1fr) minmax(112px,26%); align-items: start; gap: 16px; }
 .repair-id { font-family: var(--font-mono, monospace); color: var(--repair-brand); font-weight: 700; text-underline-offset: 3px; }
-a.repair-id:hover { text-decoration: underline; }
+:is(a,button).repair-id:hover { text-decoration: underline; }
 .repair-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.repair-table :is(th, td) { padding: 11px 9px; border-bottom: 1px solid var(--repair-line); text-align: left; vertical-align: middle; font-size: 13px; }
+.repair-table :is(th, td) { padding: 11px 9px; border-bottom: 1px solid var(--repair-line); text-align: left; vertical-align: middle; font-size: 13px; font-variant-numeric: tabular-nums; }
 .repair-table thead th { background: var(--repair-soft); color: var(--repair-muted); font-size: 12px; font-weight: 650; }
 .repair-table tbody th { font-weight: inherit; background: transparent; color: inherit; }
 .repair-table tbody tr:hover { background: var(--repair-soft); }
@@ -50,8 +50,10 @@ a.repair-id:hover { text-decoration: underline; }
 .repair-meter::-webkit-progress-bar { background: var(--repair-soft); }
 .repair-meter::-webkit-progress-value { background: var(--success); }
 .repair-meter::-moz-progress-bar { background: var(--success); }
+.repair-meter-received::-webkit-progress-value { background: var(--accent-ink); }
+.repair-meter-received::-moz-progress-bar { background: var(--accent-ink); }
 .repair-progress, .repair-date-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-.repair-progress strong { display: block; font-size: 27px; line-height: 1.2; }
+.repair-progress strong { display: block; font-size: 27px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .repair-date-grid { border-top: 1px solid var(--repair-line); padding-top: 12px; }
 @container repair-package (max-width: 670px) {
   .repair-pad, .repair-section-head, .repair-item { padding: 15px; }

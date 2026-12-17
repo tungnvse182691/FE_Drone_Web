@@ -16,9 +16,10 @@ const statusTone = { ACTIVE: 'ok', MAINTENANCE: 'warn', RETIRED: 'neutral' } as 
 type DroneFormValues = DroneFields & { serialNo: string }
 type Selection = { mode: 'create' | 'pending' } | { mode: 'view' | 'edit'; id: string; read: number }
 
-function DroneForm({ drone, busy, onSave }: {
+function DroneForm({ drone, busy, onCancel, onSave }: {
   drone?: DroneRegistryRow
   busy: boolean
+  onCancel: () => void
   onSave: (values: DroneFormValues) => void
 }) {
   const [values, setValues] = useState<DroneFormValues>(() => ({
@@ -70,6 +71,7 @@ function DroneForm({ drone, busy, onSave }: {
         </div>
       </fieldset>
       <StickyFormFooter>
+        <PanelButton type="button" disabled={busy} onClick={onCancel}>Hủy</PanelButton>
         <PanelButton type="submit" variant="primary" loading={busy}>
           {drone ? 'Lưu thay đổi' : 'Đăng ký'}
         </PanelButton>
@@ -237,7 +239,7 @@ export function DroneRegistry() {
             <div className="flex flex-wrap items-end gap-2">
               <div className="w-56 max-w-full">
                 <RgSelect
-                  label="Trạng thái"
+                  label="Trạng thái thiết bị"
                   value={filter}
                   onValueChange={next => {
                     setFilter(next as DroneStatus | '')
@@ -304,7 +306,7 @@ export function DroneRegistry() {
         {selection && (
           <div className="space-y-4 text-sm">
             <Feedback {...feedback} />
-            {selection.mode === 'create' && <DroneForm busy={busy} onSave={values => save(() => droneRegistryService.create(values))} />}
+            {selection.mode === 'create' && <DroneForm busy={busy} onCancel={close} onSave={values => save(() => droneRegistryService.create(values))} />}
             {selectedDrone && (
               <>
                 {detail.isPending && <Loading>Đang tải chi tiết Drone…</Loading>}
@@ -320,7 +322,7 @@ export function DroneRegistry() {
                   { k: 'Phiên bản checklist', v: drone.checklistVersion ?? '—' },
                 ]} />}
                 {selectedDrone.mode === 'edit' && detail.data?.etag && (
-                  <DroneForm key={selectedDrone.read} drone={detail.data.drone} busy={busy} onSave={values => {
+                  <DroneForm key={selectedDrone.read} drone={detail.data.drone} busy={busy} onCancel={close} onSave={values => {
                     const snapshot = detail.data
                     if (snapshot) save(() => droneRegistryService.update(snapshot, values), selectedDrone.id)
                   }} />

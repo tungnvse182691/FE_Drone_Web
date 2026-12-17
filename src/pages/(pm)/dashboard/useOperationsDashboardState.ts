@@ -48,7 +48,9 @@ export function useOperationsDashboardState(role: OfficeRole, showCalendar = tru
     { ...(projectId ? { projectId } : portfolio), limit: 10 },
   )
   const schedule = useInfiniteQuery({ ...scheduleOptions, enabled: showCalendar && scheduleOptions.enabled, getNextPageParam: nextOperationsCursor })
-  const priorities = useInfiniteQuery({ ...priorityOptions, getNextPageParam: nextOperationsCursor })
+  const priorities = useInfiniteQuery({ ...priorityOptions,
+    enabled: priorityOptions.enabled && (role !== 'pm' || !!projectId || summary.isError),
+    getNextPageParam: nextOperationsCursor })
 
   function updateFilters(changes: Record<string, string | undefined>) {
     setParams(current => {

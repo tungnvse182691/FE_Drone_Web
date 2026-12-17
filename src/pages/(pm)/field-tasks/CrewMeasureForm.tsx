@@ -234,7 +234,11 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
     <CrewError error={routeError || policy.error || worklist.error || crews.error} retry={() => void reload()} />
     <CrewError error={create.error || assignError || offer.error} projectId={projectId} />
     {reporter ? <>
-      <p className="break-all">Điểm {reporter.target.pointId}<br />Báo cáo {reporter.target.reportId}</p>
+      <dl className="crew-target-identity">
+        <div><dt>Hồ sơ</dt><dd>{reporter.target.caseId}</dd></div>
+        <div><dt>Phản ánh</dt><dd>{reporter.target.reportId}</dd></div>
+        <div><dt>Điểm xác minh</dt><dd>{reporter.target.pointId}</dd></div>
+      </dl>
       <Link className="rg-btn" to={'/pm/ai-inbox?' + new URLSearchParams({ projectId, ...reporter.target, record: 'operations' })}>
         Về điểm xác minh
       </Link>

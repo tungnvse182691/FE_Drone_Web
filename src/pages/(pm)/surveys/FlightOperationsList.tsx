@@ -1,7 +1,7 @@
 import { useDeferredValue, useLayoutEffect, useRef } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 import { pm12InfiniteQueryOptions, type DroneMissionOperationsItem, type Pm12Session } from '../../../api/pm12'
 import { flightDeadlineRefreshInterval, flightDroneLabel, flightError, flightErrorCode, flightId, flightLateLabel, flightMissionLabel,
   flightTimeLabel, listFlightRoutes, type FlightMissionTiming } from '../../../api/services/pm12FlightService'
@@ -16,21 +16,24 @@ const stateLabels: Record<string, string> = { OFFERED: 'Đã giao', ACCEPTED: '�
 
 export function FlightOperationsList({ session, projects }: { session: Pm12Session; projects: HubProject[] }) {
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
   const requestedProject = params.get('flightProject') ?? ''
   const projectId = projects.some(project => project.id === requestedProject) ? requestedProject : ''
   const change = (key: string, value: string) => {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)
-    setParams(next, { replace: true })
+    setParams(next, { replace: true, state: location.state })
   }
   return <section className="pm-flight">
     <div className="pm-flight-head">
       <div>
-        <h1 className="text-xl font-semibold">Chuyến bay</h1>
+        <h1 className="pm-flight-title">Chuyến bay</h1>
         {projectId && <p className="pm-flight-meta">{projects.find(project => project.id === projectId)?.name}</p>}
       </div>
-      {projectId && <Link className="rg-btn rg-btn-primary" to={'/pm/surveys/create?' + new URLSearchParams({ mode: 'b6', projectId })}>Tạo chuyến bay</Link>}
+      {projectId && <Link className="rg-btn rg-btn-primary" state={{ surveyListSearch: params.toString() }}
+        to={'/pm/surveys/create?' + new URLSearchParams({ mode: 'b6', projectId })}>
+        <Plus size={16} aria-hidden="true" />Tạo chuyến bay</Link>}
     </div>
     {projectId ? <ProjectFlights key={projectId} projectId={projectId} session={session} params={params} change={change} />
       : <p className="rg-empty">{projects.length ? 'Chọn dự án trên thanh đầu trang để xem chuyến bay.' : 'Chưa có dự án được phép đọc.'}</p>}
@@ -112,7 +115,7 @@ function ProjectFlights({ projectId, session, params, change }: {
       onRetry={() => { if (routes.isError) void routes.refetch(); if (missions.isError) reset() }} />}
     {(missions.isPending || deferredSearch !== search.trim()) ? <p role="status">Đang đọc chuyến bay…</p> : <>
       {!missions.isError && unique.length > 0 ? <>
-        <h2 id="pm-flight-list-title" className="font-semibold">{unique.length} chuyến bay đã tải</h2>
+        <h2 id="pm-flight-list-title" className="pm-flight-list-title">{unique.length} chuyến bay đã tải</h2>
         <div className="pm-flight-list">
           <section className="rg-panel pm-flight-ledger" aria-labelledby="pm-flight-list-title">
             <div className="pm-flight-ledger-label">STT</div>
@@ -120,10 +123,10 @@ function ProjectFlights({ projectId, session, params, change }: {
               <span className="pm-flight-meta pt-3">{index + 1}</span>
               <div className="min-w-0">
                 <div className="pm-flight-card-head">
-                  <Link state={browseState} className="rg-link font-mono font-semibold" to={detailHref(row.missionId)}>
+                  <Link state={browseState} className="rg-link pm-flight-card-title" to={detailHref(row.missionId)}>
                     {flightMissionLabel(row.missionCode)}<ChevronRight size={14} className="shrink-0" aria-hidden="true" />
                   </Link>
-                  <div className="text-sm font-semibold">
+                  <div className="pm-flight-card-status">
                     {stateLabels[row.state ?? ''] ?? row.state ?? '—'}
                     {row.needsSupplement && <span className="block text-[var(--warning)]">Cần bổ sung</span>}
                   </div>
@@ -147,7 +150,7 @@ function ProjectFlights({ projectId, session, params, change }: {
           </section>
           {priority.length > 0 && <aside className="rg-panel pm-flight-priority" aria-labelledby="pm-flight-priority-title">
             <div className="pm-flight-head p-3">
-              <h2 id="pm-flight-priority-title" className="font-semibold">Cần bổ sung</h2>
+              <h2 id="pm-flight-priority-title" className="pm-flight-list-title">Cần bổ sung</h2>
               <span className="pm-flight-meta">{priority.length} chuyến đã tải</span>
             </div>
             <ul role="list">{priority.map(row => <li key={row.missionId}>

@@ -27,7 +27,7 @@ export function CrewFieldTasks() {
   const reportId = params.get('reportId')
   const reporterRequested = params.has('caseId') || params.has('reportId')
   const followUpRequested = params.has('sourceResultId') || params.has('sourceTaskId') || (!reporterRequested && params.has('pointId'))
-  const invalidFollowUp = followUpRequested && !(followUpId && followUpTask && pointId)
+  const invalidFollowUp = followUpRequested && !(isCaseId(followUpId) && isCaseId(followUpTask) && isCaseId(pointId))
   const reporter = reporterRequested && !followUpRequested && session && isCaseId(projectId) &&
     isCaseId(caseId) && isCaseId(reportId) && isCaseId(pointId) && isCaseId(params.get('routeId'))
     ? { session, target: { caseId, reportId, pointId }, geometryVersion: params.get('geometryVersion') ?? undefined } : undefined
@@ -111,7 +111,7 @@ export function CrewFieldTasks() {
               </select>
             </label>
           </div>
-          {invalidFollowUp && <p role="alert">Liên kết xác minh thiếu mã kết quả, công việc hoặc điểm.</p>}
+          {invalidFollowUp && <p role="alert">Liên kết xác minh thiếu mã hợp lệ của kết quả, công việc hoặc điểm.</p>}
           {reporterRequested && !reporter && <p role="alert">Cần dự án, tuyến, hồ sơ, báo cáo và điểm xác minh hợp lệ.</p>}
           {reporter && routeQuery.isSuccess && !route && <p role="alert">Tuyến đã chọn không còn trong dự án.</p>}
           {!reporterRequested && followUpRequested && !invalidFollowUp && followUpResult.isPending && <p>Đang đọc kết quả nguồn…</p>}

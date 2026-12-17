@@ -12,7 +12,7 @@ import { apiClient } from '../../api/client'
 import { projectService } from '../../api/services/projectService'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { Tabs, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
 import { FormSection, RgInput, RgPasswordField, RgSearchField, StickyFormFooter } from '../../components/ui/FormControls'
 import { SkeletonLayout } from '../../components/ui/StateBlocks'
 
@@ -244,13 +244,6 @@ export const ProfilePage: React.FC = () => {
         </section>
       </div>
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profile' | 'security')}>
-        <TabsList>
-          <TabsTrigger value="profile">Thông tin cá nhân</TabsTrigger>
-          <TabsTrigger value="security">Đổi mật khẩu tài khoản</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
       {/* Thông báo Alert */}
       {notice && (
         <div
@@ -268,11 +261,15 @@ export const ProfilePage: React.FC = () => {
         </div>
       )}
 
-      {/* Nội dung theo Tab */}
-      <div className="office-support-panel p-4 sm:p-5">
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profile' | 'security')}>
+        <TabsList aria-label="Hồ sơ cá nhân và bảo mật">
+          <TabsTrigger value="profile">Thông tin cá nhân</TabsTrigger>
+          <TabsTrigger value="security">Đổi mật khẩu tài khoản</TabsTrigger>
+        </TabsList>
+        <TabsContent value="profile" className="office-support-panel p-4 sm:p-5">
         {loading ? (
           <SkeletonLayout variant="detail" />
-        ) : activeTab === 'profile' ? (
+        ) : (
           <form onSubmit={handleSaveProfile} className="space-y-6">
             <FormSection
               title="Thông tin nhân sự & Phân quyền"
@@ -339,7 +336,10 @@ export const ProfilePage: React.FC = () => {
               </ArcButton>
             </StickyFormFooter>
           </form>
-        ) : (
+        )}
+        </TabsContent>
+        <TabsContent value="security" className="office-support-panel p-4 sm:p-5">
+        {loading ? <SkeletonLayout variant="detail" /> : (
           <form onSubmit={handleChangePassword} className="space-y-5 max-w-xl">
             <div className="p-3.5 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-xs text-[var(--foreground)] flex items-start gap-2.5">
               <span className="material-symbols-outlined text-[20px] text-[var(--accent-ink)] shrink-0 mt-0.5">
@@ -391,7 +391,8 @@ export const ProfilePage: React.FC = () => {
             </StickyFormFooter>
           </form>
         )}
-      </div>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

@@ -14,6 +14,45 @@
   gap: 8px 12px;
 }
 
+.pm-flight-title {
+  font-size: clamp(23px, 2.05vw, 32px);
+  line-height: 1.25;
+  letter-spacing: -.04em;
+  font-weight: 730;
+}
+
+.pm-flight-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.pm-flight-mission-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  margin-top: 4px;
+}
+
+.pm-flight-mission-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pm-flight-mission-meta svg { flex: none; color: var(--accent-ink); }
+
+.pm-flight-list-title, .pm-flight-card-title {
+  font-size: 1rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.pm-flight-card-title { gap: 8px; }
+.pm-flight-card-status { font-size: .75rem; font-weight: 600; text-align: end; }
+.pm-flight-card-head { align-items: start; }
+
 .pm-flight-filters { align-items: end; }
 
 .pm-flight-filters, .pm-flight-legs {
@@ -32,8 +71,9 @@
 
 .pm-flight-card {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr);
   gap: 4px 8px;
+  padding: 12px;
 }
 
 .pm-flight-card, .pm-flight-priority li, .pm-flight-player-controls {
@@ -59,6 +99,10 @@
   align-items: start;
   gap: 16px;
 }
+
+.pm-flight-list { gap: 12px 20px; }
+
+.pm-flight .pm-flight-jump { display: inline-flex; }
 
 .pm-flight-board { grid-template-areas: 'legs' 'inspect' 'map'; }
 .pm-flight-planning { grid-area: legs; }
@@ -142,12 +186,16 @@
   white-space: normal;
 }
 
-@container (min-width: 54rem) {
+@container (width > 740px) {
+  .pm-flight-list:has(.pm-flight-priority) { grid-template-columns: minmax(0, 1fr) minmax(284px, 36%); }
+}
+
+@container (width > 700px) {
+  .pm-flight .pm-flight-jump { display: none; }
   .pm-flight-mission-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .pm-flight-list:has(.pm-flight-priority) { grid-template-columns: minmax(0, 1fr) minmax(15rem, 32%); }
   .pm-flight-board {
-    grid-template-columns: minmax(0, 1.85fr) minmax(15rem, 1fr);
+    grid-template-columns: minmax(0, 1.85fr) minmax(250px, 1fr);
     grid-template-areas: 'legs inspect' 'map inspect';
   }
-  .pm-flight-ai-grid { grid-template-columns: minmax(0, 1fr) minmax(15rem, 31%); }
+  .pm-flight-ai-grid { grid-template-columns: minmax(0, 1fr) minmax(265px, 31%); }
 }

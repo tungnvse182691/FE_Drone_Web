@@ -42,10 +42,6 @@
 
 .office-projects-ui .office-ghost { background: transparent; }
 .office-projects-ui .office-ghost:hover { background: var(--surface-subtle); }
-.office-projects-ui .office-account-filters { justify-content: start; }
-.office-projects-ui .office-account-filters select { width: auto; min-width: 0; }
-.office-projects-ui .office-account-directory > .rg-holo-card { border-radius: 16px; padding: var(--office-pad); }
-.office-projects-ui .office-account-directory > .rg-holo-card > div:first-child { display: none; }
 .office-projects-ui .office-scroll-table:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
 
 @container office-projects (max-width: 860px) {

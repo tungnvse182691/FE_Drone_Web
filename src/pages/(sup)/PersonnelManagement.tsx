@@ -41,7 +41,12 @@ function PmPersonnel({ session }: SessionProps) {
     : undefined
   return (
     <div className="office-projects-ui">
-      <header className="page-head"><h1>Nhân sự dự án</h1></header>
+      <header className="page-head">
+        <div>
+          <h1>Nhân sự dự án</h1>
+          {project && <p className="mt-1 text-sm text-[var(--text-secondary)]">{project.name}</p>}
+        </div>
+      </header>
       {catalog.isPending && <p role="status">Đang tải dự án…</p>}
       {catalog.isError && <ErrorState title="Không tải được danh mục dự án"
         message={personnelMessage(catalog.error)} onRetry={() => { void catalog.refetch() }} />}
@@ -146,25 +151,8 @@ function SupervisorPersonnel({ session }: SessionProps) {
           retryLabel="Tải lại dự án và phân công"
         />
       )}
-      <div className="office-panel section-head office-account-filters">
-        <select aria-label="Trạng thái tài khoản" className="rg-field max-w-full" value={status}
-          onChange={event => setStatus(event.target.value)}>
-          <option value="">Mọi trạng thái tài khoản</option>
-          <option value="ACTIVE">Đang hoạt động</option>
-          <option value="PENDING">Chờ kích hoạt</option>
-          <option value="SUSPENDED">Đã đình chỉ</option>
-        </select>
-        <ArcButton type="button" size="sm" variant="secondary"
-          disabled={!status && !p.userSearchTerm && p.userRoleFilter === 'all'}
-          onClick={() => { setStatus(''); p.setUserSearchTerm(''); p.setUserRoleFilter('all') }}>
-          Đặt lại
-        </ArcButton>
-      </div>
-      {p.userRoleFilter === 'all' && (
-        <p className="text-xs text-[var(--text-secondary)]">Chọn vai trò Người phản ánh để tra tài khoản phản ánh.</p>
-      )}
       {/* Nội dung danh sách nhân sự */}
-      <div className="min-w-0 office-account-directory">
+      <div className="min-w-0">
         <AccountsTab
           isSupervisor
           currentUser={user}
@@ -179,8 +167,9 @@ function SupervisorPersonnel({ session }: SessionProps) {
           setUserSearchTerm={value => p.setUserSearchTerm(value.slice(0, 255))}
           userRoleFilter={p.userRoleFilter}
           setUserRoleFilter={p.setUserRoleFilter}
-          setAddPersonnelTab={p.setAddPersonnelTab}
-          setShowAddPersonnelModal={p.setShowAddPersonnelModal}
+          accountStatus={status}
+          setAccountStatus={setStatus}
+          onResetFilters={() => { setStatus(''); p.setUserSearchTerm(''); p.setUserRoleFilter('all') }}
           setSelectedUserDetail={p.openDetail}
           handleOpenEdit={p.handleOpenEdit}
           handleRestoreUser={p.handleRestoreUser}

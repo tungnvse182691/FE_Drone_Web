@@ -155,6 +155,15 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
     setPending(kind === 'packages' || !actorId ? null : intentJournal.get<Pending>(journalKey(actorId, projectId, kind, id)))
     try { const detail = await readDetail(id); if (detail) setSelected({ id, loading: false, detail }) } catch (e) { if (openSeq.current === seq && ctxRef.current === c && !detailAbort.current?.signal.aborted) setSelected({ id, loading: false, error: `Không đọc được chi tiết: ${offlineError(e)}` }) }
   }
+  const closeDetail = () => {
+    detailAbort.current?.abort()
+    openSeq.current += 1
+    setSelected(null)
+    setPending(null)
+    setReason('')
+    setMessage('')
+    setError('')
+  }
 
   const detail = selected?.detail?.data
   // PM chỉ thu hồi đăng ký của chính actor + đúng vai trò; Giám sát thu hồi cấp quyền. BE vẫn là nơi kiểm quyền cuối.
@@ -162,17 +171,18 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   const revoked = !!detail && (kind === 'devices' ? deviceState(detail) === 'REVOKED' : grantEffect(detail) === 'REVOKED')
   const canRevoke = !!detail && !revoked && ((kind === 'devices' && ownDevice) || (kind === 'grants' && isSup))
 
-  const finishRevoked = async (id: string, text: string, c: string) => {
+  const finishRevoked = async (id: string, text: string, c: string, seq: number) => {
     const fresh = await offlineCoordinationService.detail(projectId, kind, id)
     if (ctxRef.current !== c) return
     const done = kind === 'devices' ? deviceState(fresh.data) === 'REVOKED' && fresh.data.actorId === actorId : grantEffect(fresh.data) === 'REVOKED'
     if (!done) throw new Error('Đọc lại chưa thấy tài nguyên này bị thu hồi.')
-    intentJournal.clear(journalKey(actorId, projectId, kind, id)); setPending(null)
-    setSelected({ id, loading: false, detail: fresh }); setMessage(text); void load()
+    intentJournal.clear(journalKey(actorId, projectId, kind, id)); void load()
+    if (openSeq.current !== seq) return
+    setPending(null); setSelected({ id, loading: false, detail: fresh }); setMessage(text)
   }
   const send = async (replay: boolean) => {
     if (!selected || !actorId || kind === 'packages' || !guard.acquire()) return
-    const c = ctxRef.current, id = selected.id, k = kind
+    const c = ctxRef.current, id = selected.id, k = kind, seq = openSeq.current
     const jk = journalKey(actorId, projectId, k, id)
     let intent = intentJournal.get<Pending>(jk)
     if (!intent) { if (!reason.trim()) { guard.release(); return } intent = { reason: reason.trim(), key: crypto.randomUUID(), phase: 'sent' }; intentJournal.set(jk, intent) } else if (!replay) { guard.release(); return }
@@ -181,11 +191,11 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
       const out = await offlineCoordinationService.revoke(projectId, k, id, intent.reason, intent.key)
       intent = { ...intent, phase: 'received', status: out.status }; intentJournal.set(jk, intent)
       if (ctxRef.current !== c) return
-      setPending(intent)
+      if (openSeq.current === seq) setPending(intent)
       if (out.data.id !== id) throw new Error('Phản hồi thu hồi không khớp tài nguyên đã chọn.')
-      await finishRevoked(id, k === 'devices' ? 'Đã thu hồi thiết bị.' : 'Đã thu hồi quyền bàn giao.', c)
+      await finishRevoked(id, k === 'devices' ? 'Đã thu hồi thiết bị.' : 'Đã thu hồi quyền bàn giao.', c, seq)
     } catch (e: any) {
-      if (ctxRef.current !== c) return
+      if (ctxRef.current !== c || openSeq.current !== seq) return
       const code = e?.response?.data?.code
       if (intent.phase === 'received') { setPending(intent); setError(offlineError(e)) }
       else if (isUnknownOutcome(e)) { setPending(intent); setError('Chưa nhận được phản hồi. Vui lòng đối soát yêu cầu.') }
@@ -198,10 +208,10 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   }
   const reconcile = async () => {
     if (!selected || !actorId || kind === 'packages' || !pending || !guard.acquire()) return
-    const c = ctxRef.current, id = selected.id
+    const c = ctxRef.current, id = selected.id, seq = openSeq.current
     setBusy(true); setError(''); setMessage('')
-    try { await finishRevoked(id, `Đã đối soát: ${KIND_LABEL[kind].toLowerCase()} ${short(id)} đã bị thu hồi (đọc lại từ máy chủ).`, c) }
-    catch (e: any) { if (ctxRef.current === c) setError(offlineError(e)) }
+    try { await finishRevoked(id, `Đã đối soát: ${KIND_LABEL[kind].toLowerCase()} ${short(id)} đã bị thu hồi (đọc lại từ máy chủ).`, c, seq) }
+    catch (e: any) { if (ctxRef.current === c && openSeq.current === seq) setError(offlineError(e)) }
     finally { setBusy(false); guard.release() }
   }
 
@@ -216,7 +226,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
 
   return (
     <div className="office-support" data-testid="offline-coordination">
-      <PageHeader
+      {!selected && <PageHeader
         breadcrumbs={[
           { label: 'Trang chủ', to: isSup ? '/sup/dashboard' : '/pm/dashboard' },
           { label: 'Điều phối ngoại tuyến' }
@@ -257,7 +267,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
                   onClick={() => {
                     const next = new URLSearchParams(params)
                     next.set('tab', k)
-                    setParams(next, { replace: true })
+                    if (k !== activeTab) setParams(next)
                   }}
                 >
                   {TABS[k]}
@@ -271,7 +281,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
             )}
           </div>
         }
-      />
+      />}
 
       {showRetention ? (projectId && (isPM || isSup) ?
         <OfflineRetentionEvaluations key={ctx} projectId={projectId} session={session} /> :
@@ -279,13 +289,13 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
       ) : selected && !showSync ? (
         <PageSubView
           breadcrumbs={[
-            { label: 'Điều phối ngoại tuyến', onClick: () => setSelected(null) },
+            { label: 'Điều phối ngoại tuyến', onClick: closeDetail },
             { label: `${KIND_LABEL[kind]} ${short(selected.id)}` }
           ]}
           title={`Chi tiết ${KIND_LABEL[kind].toLowerCase()} ${short(selected.id)}`}
           subtitle="Chỉ hiển thị các trường nghiệp vụ; payload mật mã, manifest, chữ ký và khóa không hiển thị."
           backLabel="Quay lại danh sách ngoại tuyến"
-          onBack={() => setSelected(null)}
+          onBack={closeDetail}
           actions={
             detail ? (
               <CopyButton value={selected.id} label="Sao chép" />
@@ -433,7 +443,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
                             {dev === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : dev === 'NOT_REVOKED' ? 'Chưa thu hồi' : 'Thiếu thông tin'}
                           </Pill>
                         )}
-                        <ArcButton type="button" variant="secondary" size="sm" onClick={() => { void open(r.id) }}>
+                        <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={() => { void open(r.id) }}>
                           Chi tiết
                         </ArcButton>
                       </div>
@@ -450,10 +460,14 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
         </PanelShell>
       )}
       {isSup && projectId && !showSync && !showRetention && kind === 'packages' && (
-        <OfflinePackagePrepare key={ctx} projectId={projectId} onPrepared={() => { if (ctxRef.current === ctx) void load() }} />
+        <div hidden={!!selected}>
+          <OfflinePackagePrepare key={ctx} projectId={projectId} onPrepared={() => { if (ctxRef.current === ctx) void load() }} />
+        </div>
       )}
       {isSup && projectId && !showSync && !showRetention && kind === 'grants' && (
-        <OfflineSupervisorActions key={ctx} projectId={projectId} onChanged={() => { if (ctxRef.current === ctx) void load() }} />
+        <div hidden={!!selected}>
+          <OfflineSupervisorActions key={ctx} projectId={projectId} onChanged={() => { if (ctxRef.current === ctx) void load() }} />
+        </div>
       )}
     </div>
   )

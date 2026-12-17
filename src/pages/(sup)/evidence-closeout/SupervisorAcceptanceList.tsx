@@ -1,14 +1,13 @@
-import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { EmptyState, ErrorState, NoSearchResultsState, SelectProjectState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { pm12QueryOptions, selectPm12Session } from '../../../api/pm12'
 import { useShallow } from 'zustand/react/shallow'
-import { createPmCursor, PmCursorPagination, resetPmCursor } from '../../../components/ui/PmListControls'
+import { createPmCursor, PmCursorPagination, resetPmCursor, type PmCursorState } from '../../../components/ui/PmListControls'
 import { RoleCode } from '../../../types/enums'
 import { useAuthStore } from '../../../store/authStore'
 import { beErrorText } from './acceptanceLabels'
-import '../../(pm)/repair-proposals/repairPackageLayout.css'
+import { control, displayCode } from '../../(pm)/repair-proposals/pmRepairControls'
 
 export const packageStates: Record<string, string> = {
   SUBMITTED: 'Đã trình', RETURNED: 'Đã trả lại', APPROVED: 'Đã duyệt',
@@ -27,6 +26,7 @@ export function packageKind(row: { kind?: string | null }, fastTrackCount = 0) {
 export function SupervisorAcceptanceList() {
   const session = useAuthStore(useShallow(selectPm12Session))
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
   const canRead = session?.[2] === RoleCode.SUPERVISOR
   const requestedProject = params.get('projectId') ?? ''
   // OfficeLayout validates the header selection against the session's project catalog.
@@ -40,10 +40,8 @@ export function SupervisorAcceptanceList() {
     (params.has('state') && (status === 'SUBMITTED' || status === 'DISPATCHED'))
   const filtered = !!(keyword || status || waitingOnly)
   const criteria = JSON.stringify([session, projectId, keyword, status, waitingOnly])
-  const [stored, setCursor] = useState(() => createPmCursor(criteria))
-  const activeCriteria = useRef(criteria)
-  const cursor = activeCriteria.current === criteria ? resetPmCursor(stored, criteria) : createPmCursor(criteria)
-  activeCriteria.current = criteria
+  const cursor = resetPmCursor(location.state?.acceptanceCursor ?? createPmCursor(criteria), criteria)
+  const setCursor = (next: PmCursorState) => setParams(params, { replace: true, state: { acceptanceCursor: next } })
 
   const list = useQuery({
     ...pm12QueryOptions(canRead && projectId ? session : null, 'SearchOperationsPackages', {
@@ -72,7 +70,6 @@ export function SupervisorAcceptanceList() {
   const closed = counts.get('CLOSED') ?? 0
 
   function updateFilters(patch: Partial<Record<'q' | 'search' | 'state' | 'status' | 'waitingFor', string>>) {
-    setCursor(createPmCursor(''))
     setParams(current => {
       const next = new URLSearchParams(current)
       for (const [key, value] of Object.entries(patch)) {
@@ -105,11 +102,11 @@ export function SupervisorAcceptanceList() {
               <h2>{list.isPending || list.error ? 'Bản trình' : rows.length + ' gói trên trang'}</h2>
               <div className="grid w-full gap-3 sm:grid-cols-2">
                 <label className="grid gap-1 text-sm">Tìm mã gói, hồ sơ hoặc lỗi
-                  <input className="rounded-lg border bg-[var(--rg-surface)] p-2" type="search" value={search} maxLength={255}
+                  <input className={control} type="search" value={search} maxLength={255}
                     onChange={e => updateFilters({ search: e.target.value, q: '' })} />
                 </label>
                 <label className="grid gap-1 text-sm">Trạng thái
-                  <select className="rounded-lg border bg-[var(--rg-surface)] p-2" value={status}
+                  <select className={control} value={status}
                     onChange={e => updateFilters({ status: e.target.value, state: '', waitingFor: '' })}>
                     <option value="">Tất cả</option>
                     {Object.entries(packageStates).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -130,17 +127,22 @@ export function SupervisorAcceptanceList() {
                   <tbody>{rows.map((row, index) => {
                     const review = row.kind === 'NORMAL' && row.state === 'SUBMITTED'
                     const query = new URLSearchParams({ projectId, source: 'r4' })
-                    const label = row.packageCode || 'Gói sửa chữa'
+                    const label = displayCode(row.packageCode) ?? 'Gói sửa chữa'
                     const target = {
                       to: `/sup/${review ? 'proposals' : 'acceptance'}/${encodeURIComponent(row.packageId)}?${query}`,
-                      state: { acceptanceListSearch: params.toString(), repairPackage: { projectId, id: row.packageId, code: row.packageCode } },
+                      state: {
+                        acceptanceListSearch: params.toString(), acceptanceCursor: cursor,
+                        repairPackage: { projectId, id: row.packageId, code: row.packageCode,
+                          revision: row.revision, planRevisionId: row.planRevisionId },
+                      },
                     }
                     return <tr key={row.packageId}>
                       <td className="repair-stt">{String(cursor.offset + index + 1).padStart(2, '0')}</td>
                       <th scope="row"><Link className="repair-id" {...target}>{label}</Link></th>
-                      <td className="repair-meta">{row.round != null ? 'Vòng ' + row.round : row.revision != null ? 'Bản ' + row.revision : '—'}</td>
-                      <td className="repair-status"><SupervisorPackageStatus value={row.state} /></td>
-                      <td className="repair-meta">{packageKind(row)}</td>
+                      <td className="repair-meta"><span className="min-[841px]:sr-only">Phiên bản · </span>{row.round != null ? 'Vòng ' + row.round : row.revision != null ? 'Bản ' + row.revision : '—'}</td>
+                      <td className="repair-status"><SupervisorPackageStatus value={row.state} label={row.waitingFor === 'SUPERVISOR'
+                        ? review ? 'Chờ Giám sát' : row.state === 'DISPATCHED' ? 'Chờ xác nhận cuối' : undefined : undefined} /></td>
+                      <td className="repair-meta"><span className="min-[841px]:sr-only">Loại gói · </span>{packageKind(row)}</td>
                       <td className="repair-open"><Link className="repair-button" {...target}
                         aria-label={`${review ? 'Xét bản trình' : 'Xem hồ sơ'} ${label}`}>Mở</Link></td>
                     </tr>
@@ -167,7 +169,7 @@ export function SupervisorAcceptanceList() {
   )
 }
 
-export function SupervisorPackageStatus({ value }: { value?: string | null }) {
+export function SupervisorPackageStatus({ value, label }: { value?: string | null; label?: string }) {
   const tone = value === 'RETURNED' ? 'warn' : value === 'APPROVED' || value === 'CLOSED' ? 'good' : 'info'
-  return <span className="repair-badge" data-tone={tone}>{value ? packageStates[value] ?? value : '—'}</span>
+  return <span className="repair-badge" data-tone={tone}>{label ?? (value ? packageStates[value] ?? value : '—')}</span>
 }

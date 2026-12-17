@@ -178,7 +178,7 @@ function ProjectHistory({ projectId, projectName, projectPicker }: {
         </select>
       </label>
       <label className="grid min-w-0 gap-1">Loại sự kiện
-        <select className="rg-field truncate" aria-describedby="audit-event-filter-hint" value={eventType} onChange={event => { setEventType(event.target.value); resetPage() }}>
+        <select className="rg-field truncate" aria-describedby="audit-event-filter-hint" value={eventType} onChange={event => { setEventType(event.target.value); setSelectedId('') }}>
           <option value="">Tất cả sự kiện</option>
           {eventType && !eventTypes.includes(eventType) && <option value={eventType}>{actions[eventType]}</option>}
           {eventTypes.map(action => <option key={action} value={action}>{actions[action]}</option>)}
@@ -186,7 +186,7 @@ function ProjectHistory({ projectId, projectName, projectPicker }: {
       </label>
       <PanelButton className="h-9 justify-self-start" disabled={query.isFetching} onClick={() => { setReadTo(Date.now()); resetPage() }}>Tải lại</PanelButton>
     </div>
-    <p id="audit-event-filter-hint" className="sr-only">Loại sự kiện trong dữ liệu đã tải.</p>
+    <p id="audit-event-filter-hint" className="px-4 pb-2 text-xs text-[var(--text-secondary)]">Loại sự kiện lọc trong dữ liệu đã tải.</p>
     <div className="flex flex-wrap items-end gap-3 px-4 pb-3">
       <RgSearchField label="Tìm sự kiện" placeholder="Người thực hiện, hành động hoặc mã nguồn"
         value={search} maxLength={255} onValueChange={value => { setSearch(value); resetPage() }} />

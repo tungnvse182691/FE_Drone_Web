@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarDays, ChevronRight, CircleAlert, Clock3, Layers, ListTodo, MapPin, Package, Plus, Users, Video, Waypoints } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { projectCatalogOptions } from '../../api/services/projectCatalog'
+import type { OperationsProjectTotals } from '../../api/pm12'
 import { projectNavigationPath } from '../../components/layout/officeProjectScope'
 import { EmptyState, ErrorState } from '../../components/ui/StateBlocks'
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '../../components/arc/dialog/dialog'
@@ -41,7 +44,20 @@ export function PMDashboard() {
   const state = useOperationsDashboardState('pm', showCalendar)
   const { session, projectId, scopeDenied, summary, priorities, priorityItems, priorityFilter, retryPage, updateFilters } = state
   const data = scopeDenied ? undefined : summary.data
-  const projects = data?.projects?.filter(project => !!project?.projectId) ?? []
+  // Summary can fail for an entire portfolio while the authorized catalog remains available.
+  const catalog = useQuery({
+    ...projectCatalogOptions(session?.[0] ?? -1, session?.[1], session?.[2]),
+    enabled: !!session && !scopeDenied && summary.isError,
+  })
+  const projects: OperationsProjectTotals[] = data?.projects?.filter(project => !!project?.projectId) ??
+    (session && summary.isError && !scopeDenied && !catalog.isError
+      ? catalog.data?.items.filter(row => !state.projectIds.length ||
+        state.projectIds.some(id => id.toLowerCase() === row.projectId.toLowerCase())) ?? []
+      : [])
+  const [projectSearch, setProjectSearch] = useState('')
+  const keyword = projectSearch.trim().toLocaleLowerCase('vi')
+  const visibleProjects = projects.filter(row =>
+    [row.name, row.projectCode].some(value => value?.toLocaleLowerCase('vi').includes(keyword)) || !keyword)
   const activeProject = projects.find(project => project.projectId?.toLowerCase() === projectId?.toLowerCase())
   const projectNames = new Map(projects.map(project => [
     project.projectId!.toLowerCase(), project.name || project.projectCode || project.projectId!,
@@ -124,19 +140,24 @@ export function PMDashboard() {
       <Link className="pm-dashboard-link" to="/pm/projects">Danh mục dự án <ArrowUpRight size={16} aria-hidden="true" /></Link>
     </header>
     {summary.isPending && <p className="operations-message" role="status">Đang tải dự án…</p>}
-    {summary.isError && <ErrorState className="operations-message" title="Không tải được dự án"
+    {summary.isError && <ErrorState className="operations-message" title={projects.length ? "Chưa tải được số liệu tổng quan" : "Không tải được dự án"}
       message={operationError(summary.error)} onRetry={() => void summary.refetch()} />}
     {projects.length > 0 && <>
+      <input type="search" className="operations-filter pm-project-search" aria-label="Tìm theo tên hoặc mã dự án"
+        placeholder="Tìm theo tên hoặc mã dự án" value={projectSearch} onChange={event => setProjectSearch(event.target.value)} />
+      {!visibleProjects.length && <p className="operations-message" role="status">Không có dự án phù hợp.</p>}
       <div className="pm-project-columns operations-column-label" aria-hidden="true">
-        <span>STT</span><span>Dự án</span><span>Lỗi đang mở</span>
+        <span>STT</span><span>Dự án / Bảo hành</span><span>Lỗi đang mở</span>
       </div>
       <ol className="operations-rows">
-        {projects.map((project, index) => <li key={project.projectId}>
+        {visibleProjects.map((project, index) => <li key={project.projectId}>
           <Link className="pm-project-columns pm-project-row" to={scopeLink(project.projectId)}>
             <span className="operations-row-number">{index + 1}</span>
             <span className="pm-dashboard-line">
               <b>{project.name || project.projectCode || project.projectId}</b>
               {project.name && project.projectCode && <small className="font-mono">{project.projectCode}</small>}
+              {project.warranties?.filter(w => w.scope === 'PROJECT' && w.warrantyEndDate).map(w =>
+                <small className="pm-warranty" key={w.warrantyId}>Bảo hành đến {w.warrantyEndDate.slice(0, 10).split('-').reverse().join('/')}</small>)}
             </span>
             <strong>{count(project.openDefects)}<span className="sr-only"> lỗi đang mở</span></strong>
             <ChevronRight size={15} aria-hidden="true" />
@@ -224,8 +245,8 @@ export function PMDashboard() {
             message={operationError(summary.error)} onRetry={() => void summary.refetch()} />}
         </section>}
 
-        <OperationsCounters key={JSON.stringify([session, state.projectIds])} role="pm" data={data} session={session}
-          projectId={projectId} projects={projects} onRefresh={summary.refetch} />
+        {(projectId || params.has('workQueue')) && <OperationsCounters key={JSON.stringify([session, state.projectIds])} role="pm" data={data} session={session}
+          projectId={projectId} projects={projects} onRefresh={summary.refetch} />}
         {showClocks && projectId && <section aria-label="Quản lý thời hạn">
           <button ref={closeClocks} type="button" className="rg-btn mb-2"
             onClick={() => updateFilters({ clocks: undefined })}>Đóng quản lý thời hạn</button>
@@ -253,14 +274,14 @@ export function PMDashboard() {
                 {summary.isPending ? 'Đang tải phạm vi bản đồ…' : summary.isError ? 'Không đọc được phạm vi bản đồ.' : 'Chưa có dự án để hiển thị trên bản đồ.'}
               </p>}
             </section>}
-            {data?.totals?.pm && <Suspense fallback={<p className="operations-message" role="status">Đang mở tiến độ…</p>}>
+            {projectId && data?.totals?.pm && <Suspense fallback={<p className="operations-message" role="status">Đang mở tiến độ…</p>}>
               <Progress key={JSON.stringify([session, state.projectIds])} projectId={projectId} projectIds={state.projectIds}
                 session={session} progress={data.totals.pm} />
             </Suspense>}
           </div>
         </div>
 
-        {!projectId && priorityPanel}
+        {!projectId && summary.isError && priorityPanel}
         <nav className="operations-actions" aria-label="Đi tới công việc">
           {projectId && <Link className="rg-btn" to={scopeLink()}>Tất cả dự án</Link>}
           {projectId && !showClocks && <button type="button" className="rg-btn"

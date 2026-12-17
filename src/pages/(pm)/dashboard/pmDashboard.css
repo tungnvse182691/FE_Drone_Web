@@ -180,6 +180,17 @@
   font-weight: 650;
 }
 
+.pm-project-search {
+  margin: 0 var(--operations-padding) 10px;
+  width: calc(100% - 2 * var(--operations-padding));
+}
+
+.pm-project-row .pm-warranty {
+  flex-basis: 100%;
+  color: var(--rg-text-muted);
+  font-size: 13px;
+}
+
 .pm-project-columns {
   display: grid;
   grid-template-columns: var(--operations-stt) minmax(0, 1fr) 83px 16px;

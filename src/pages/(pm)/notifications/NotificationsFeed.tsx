@@ -9,14 +9,13 @@ interface NotificationsFeedProps {
   error?: string
   busy?: boolean
   hasMore?: boolean
-  expanded: string | null
   filteredNotifications: NotificationItem[]
   onMarkAsRead: (id: string, e?: React.MouseEvent) => void
   onNavigateAction: (item: NotificationItem) => void
 }
 
 export const NotificationsFeed: React.FC<NotificationsFeedProps> = ({
-  loading, error, busy, hasMore, expanded, filteredNotifications, onMarkAsRead, onNavigateAction,
+  loading, error, busy, hasMore, filteredNotifications, onMarkAsRead, onNavigateAction,
 }) => (
   <div>
     {loading && <SkeletonLayout variant="grid" />}
@@ -53,7 +52,7 @@ export const NotificationsFeed: React.FC<NotificationsFeedProps> = ({
             </ArcButton>
           )}
           <ArcButton type="button" size="sm" variant="secondary" onClick={() => onNavigateAction(item)}>
-            {expanded === item.id ? 'Đang mở' : 'Xem chi tiết'}
+            Xem chi tiết
           </ArcButton>
         </div>
       </article>

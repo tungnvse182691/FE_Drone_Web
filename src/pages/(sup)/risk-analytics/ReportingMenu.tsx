@@ -13,6 +13,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { StatisticsMenuPanel } from './StatisticsMenuPanel'
 import { DossierMenuPanel } from './DossierMenuPanel'
+import './officeReporting.css'
 const ReportingGeometryMap = lazy(() => import('./ReportingGeometryMap').then(m => ({ default: m.ReportingGeometryMap })))
 import { ReportOverview } from './ReportOverview'
 import { availabilityLabel, availabilityTone, dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, sourceTypeLabel, unitLabel } from './reportMenuLabels'
@@ -23,7 +24,7 @@ const auditOnly = new Set(['validationMetrics'])
 const caseCodes = ['casesByStatus', 'repairItemsByStatus', 'matchedDistinctDefects']
 const surveyCodes = ['surveyTasksByStatus', 'legacyUnclassified', 'baselineCoverageByBand', 'verifiedSourceBytes']
 const reportTabs = { sources: 'Nguồn & lịch sử', export: 'Xuất hồ sơ' } as const
-const headerClass = 'rg-holo-card flex flex-wrap items-center justify-between gap-3 rounded-xl p-4'
+const headerClass = 'office-reporting-page-head'
 
 function Availability({ value }: { value: Pick<Metric, 'availability' | 'reasonCodes'> }) {
   if (value.availability === 'AVAILABLE' && !value.reasonCodes.length) return null
@@ -356,7 +357,7 @@ export function ReportingMenu() {
 
   const heading = <>
     <div className="min-w-0 flex-[1_1_12rem]">
-      <h1 className="font-sansation text-2xl font-bold text-[var(--foreground)]">
+      <h1>
         {isPM ? 'Báo cáo KPI' : 'Báo cáo KPI & Rủi ro'}
       </h1>
     </div>

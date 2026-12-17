@@ -12,6 +12,7 @@ interface ProjectTableViewProps {
   totalProjectsCount: number
   isSupervisor?: boolean
   onNavigateDetail: (projectId: string) => void
+  onOpenDetails: (project: HubProject, trigger: HTMLButtonElement) => void
   onOpenCloseModal?: (prj: HubProject) => void
   onOpenEditModal?: (prj: HubProject) => void
 }
@@ -20,18 +21,23 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
   filteredProjects,
   isSupervisor,
   onNavigateDetail,
+  onOpenDetails,
   onOpenCloseModal,
   onOpenEditModal,
 }) => {
   return (
     <div className="space-y-4">
-      <div className="office-panel overflow-hidden">
+      <section className="office-panel overflow-hidden" aria-labelledby="catalog-table-heading">
+        <div className="section-head">
+          <h2 id="catalog-table-heading">{isSupervisor ? 'Dự án trong phạm vi' : 'Dự án đã bàn giao'}</h2>
+        </div>
         <div className="office-scroll-table" role="region" aria-label="Danh sách dự án" tabIndex={0}>
           <table className="rg-table text-left">
             <thead className="office-column-label">
               <tr>
                 <th scope="col" className="office-stt">STT</th>
-                <th scope="col">Dự án &amp; phạm vi lý trình</th>
+                <th scope="col">Dự án</th>
+                <th scope="col">Tuyến</th>
                 <th scope="col">PM phụ trách</th>
                 <th scope="col" className="text-center">Tiến độ bảo hành</th>
                 <th scope="col" className="text-center">Lỗi mở</th>
@@ -62,12 +68,11 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                             <MapPin className="w-3 h-3 inline" />
                             {prj.region || prj.location_detail || 'Chưa thiết lập địa bàn'}
                           </span>
-                          <span>·</span>
-                          <span>{prj.stationing_text}</span>
                         </span>
                       }
                     />
                   </td>
+                  <td>{prj.stationing_text || 'Chưa có lý trình'}</td>
                   <td>
                     {prj.is_assigned ? (
                       <div className="space-y-0.5">
@@ -122,34 +127,20 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                     </div>
                   </td>
                   <td className="text-right">
-                    <div className="inline-flex items-center justify-end gap-1.5">
+                    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <ArcButton variant="secondary" size="sm" aria-haspopup="dialog"
+                        onClick={event => onOpenDetails(prj, event.currentTarget)}>
+                        Chi tiết dự án
+                      </ArcButton>
+                      <ArcButton variant="ghost" size="sm" onClick={() => onNavigateDetail(prj.id)}>
+                        {prj.status === 'CLOSED' ? <Archive className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
+                        <span>{prj.status === 'CLOSED' ? 'Tra cứu (BC10)' : 'Tổng quan'}</span>
+                      </ArcButton>
                       {isSupervisor && onOpenEditModal && (
-                        <ArcButton
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onOpenEditModal(prj)}
-                          aria-label={`Sửa ${prj.code}`}
-                        >
+                        <ArcButton variant="secondary" size="sm" onClick={() => onOpenEditModal(prj)}
+                          aria-label={`Sửa dự án ${prj.code}`}>
                           <Pencil className="w-3.5 h-3.5" />
-                        </ArcButton>
-                      )}
-                      {prj.status === 'CLOSED' ? (
-                        <ArcButton
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => onNavigateDetail(prj.id)}
-                        >
-                          <Archive className="w-3.5 h-3.5" />
-                          <span>Tra cứu (BC10)</span>
-                        </ArcButton>
-                      ) : (
-                        <ArcButton
-                          variant="primary"
-                          size="sm"
-                          onClick={() => onNavigateDetail(prj.id)}
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Chi tiết</span>
+                          <span>Sửa dự án</span>
                         </ArcButton>
                       )}
                       {closeAction && onOpenCloseModal && (
@@ -171,7 +162,7 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
       <TablePagination
         currentPage={1}

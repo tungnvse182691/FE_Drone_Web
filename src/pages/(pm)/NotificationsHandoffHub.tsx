@@ -43,10 +43,13 @@ function lookupNote(error: unknown, subject: string) {
 export const NotificationsHandoffHub: React.FC = () => {
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
-  return <NotificationInbox key={JSON.stringify([authEpoch,user?.id,user?.role])} />
+  const [params] = useSearchParams()
+  const requestedProject = params.get('projectId')
+  const projectFilter = requestedProject?.toLowerCase() === 'all' ? null : requestedProject
+  return <NotificationInbox key={JSON.stringify([authEpoch, user?.id, user?.role, projectFilter])} projectFilter={projectFilter} />
 }
 
-const NotificationInbox: React.FC = () => {
+const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ projectFilter }) => {
   const user = useAuthStore((s) => s.user)
   const epoch = useAuthStore((s) => s.authEpoch)
   const sessionScope = `${epoch}:${user?.id}:${user?.role}`
@@ -71,8 +74,6 @@ const NotificationInbox: React.FC = () => {
   const show = useToastStore(state => state.show)
   const [expanded, setExpanded] = useState<string | null>(null)
   const role = user?.role
-  const [params] = useSearchParams()
-  const projectFilter = params.get('projectId') === 'ALL' ? '' : params.get('projectId')
   const [period, setPeriod] = useState('ALL')
   const [periodEnd, setPeriodEnd] = useState(Date.now)
   const periodHours = Number(period) || 0
@@ -173,6 +174,7 @@ const NotificationInbox: React.FC = () => {
       }
     } catch (error) {
       if (currentSession()) { setApiError(notificationError(error)); await refresh() }
+      throw error
     } finally {
       if (currentSession()) setBusy(false)
     }
@@ -183,8 +185,17 @@ const NotificationInbox: React.FC = () => {
     try {
       const updated = await notificationService.markAllRead(head.data?.asOf)
       if (currentSession()) show('success', 'Đã đánh dấu ' + updated + ' thông báo đã đọc.', 'amber')
-    } catch (error) { if (currentSession()) setApiError(notificationError(error)) }
+    } catch (error) {
+      if (currentSession()) setApiError(notificationError(error))
+      throw error
+    }
     finally { if (currentSession()) { await refresh(); if (currentSession()) setBusy(false) } }
+  }
+  const closeDetail = () => {
+    pendingDetail.current?.abort()
+    setDetailLoading('')
+    setDetailError('')
+    setExpanded(null)
   }
   const handleNavigateAction = async (item: NotificationItem) => {
     pendingDetail.current?.abort()
@@ -322,7 +333,7 @@ const NotificationInbox: React.FC = () => {
 
   return (
     <div className="office-support" data-testid="notifications-hub">
-      <PageHeader
+      {!selectedItem && <PageHeader
         breadcrumbs={[
           { label: 'Trang chủ', to: `${basePath}/dashboard` },
           { label: 'Trung tâm thông báo' }
@@ -348,18 +359,18 @@ const NotificationInbox: React.FC = () => {
             />
           </div>
         }
-      />
+      />}
 
       {selectedItem ? (
         <PageSubView
           breadcrumbs={[
-            { label: 'Trung tâm thông báo', onClick: () => setExpanded(null) },
+            { label: 'Trung tâm thông báo', onClick: closeDetail },
             { label: selectedItem.code || selectedItem.title }
           ]}
           title={selectedItem.title}
           subtitle={`${selectedItem.projectName ? `${selectedItem.projectName} · ` : ''}${selectedItem.timeAgo}`}
           backLabel="Quay lại hộp thư thông báo"
-          onBack={() => setExpanded(null)}
+          onBack={closeDetail}
           actions={
             (!selectedItem.read || notificationService.hasPendingRead(selectedItem.id)) ? (
               <ActionButton
@@ -373,6 +384,7 @@ const NotificationInbox: React.FC = () => {
           }
         >
           <div className="rg-holo-card p-6 space-y-4 text-xs">
+            {apiError && <p role="alert" className="text-[var(--danger)]">{apiError}</p>}
             <div className="flex flex-wrap gap-2">
               <span className={`px-2.5 py-0.5 rounded-full font-semibold border ${
                 selectedItem.priority === 'HIGH'
@@ -476,7 +488,7 @@ const NotificationInbox: React.FC = () => {
               {priorityFilter !== 'ALL' && <span className="text-[var(--text-muted)]">Mức ưu tiên trong thông báo đã tải</span>}
               {projectQuery.isError && <span className="text-rose-600 dark:text-rose-400" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
             </div>
-            <NotificationsFeed expanded={expanded} loading={head.isLoading} error={apiError || (head.error ? notificationError(head.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} busy={busy} filteredNotifications={filtered} hasMore={hasNextPage} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
+            <NotificationsFeed loading={head.isLoading} error={apiError || (head.error ? notificationError(head.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} busy={busy} filteredNotifications={filtered} hasMore={hasNextPage} onMarkAsRead={id => { void handleMarkAsRead(id).catch(() => {}) }} onNavigateAction={handleNavigateAction} />
             {hasNextPage && !repeatedCursor && (
               <ArcButton type="button" variant="secondary" size="sm" className="m-3" disabled={head.isFetching || busy || head.isError} onClick={() => void head.fetchNextPage({ cancelRefetch: false })}>
                 Tải thêm thông báo

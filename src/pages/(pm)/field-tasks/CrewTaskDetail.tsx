@@ -207,6 +207,7 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack }: { projectI
   const holder = task.heldByTaskId === undefined ? route?.heldByTaskId : task.heldByTaskId
   const holderCode = task.heldByTaskCode || (route?.heldByTaskId === holder ? route?.heldByTaskCode : null)
   const savedPoints = task.kind === 'FIELD' ? fieldTargets(task.verificationTargets) : undefined
+  const defectIssues = crewProblem(error).issues.filter(issue => issue.defectId)
   const routeStatus = holder === task.taskId ? 'Công việc này đang giữ tuyến' : holder ? 'Tuyến do công việc khác giữ'
     : task.routeReleased ? 'Đã nhả tuyến' : route?.locked ? 'Tuyến đang bận' : route ? 'Tuyến còn trống' : 'Chưa đọc được tình trạng tuyến'
   return <>
@@ -222,7 +223,14 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack }: { projectI
           <div><dt>Đội được giao</dt><dd>{task.crewId ?? 'Chưa giao'}</dd></div>
           <div><dt>Hạn hoàn thành</dt><dd className="line">{crewTime(task.endsAt)} {task.overdue && <span className="pill bad">Trễ hạn</span>}</dd></div>
           <div><dt>Chính sách ghim</dt><dd>{task.revisionId ? <CrewPolicyLink projectId={projectId} revisionId={task.revisionId}>{task.revisionId}</CrewPolicyLink> : 'Ghim khi giao'}</dd></div>
-          <div><dt>Hư hỏng</dt><dd>{task.defects.map(row => row.code || 'Hư hỏng').join(', ') || 'Chưa ghi nhận'}</dd></div>
+          <div><dt>Hư hỏng</dt><dd>
+            {task.defects.map(row => row.code || 'Hư hỏng').join(', ') || 'Chưa ghi nhận'}
+            {!!defectIssues.length && <ul className="mt-2 space-y-1" role="alert">
+              {defectIssues.map(({ defectId, field, reason }, index) => <li key={index}>
+                {(task.defects.find(row => row.defectId === defectId)?.code || 'Hư hỏng ' + defectId)} · {field} · {reason}
+              </li>)}
+            </ul>}
+          </dd></div>
           {savedPoints && <div><dt>Điểm xác minh đã lưu</dt><dd>
             {savedPoints.rows.length > 0 && <ul className="space-y-1 font-mono break-words">
               {savedPoints.rows.map((point, index) => <li key={index}>{point}</li>)}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import { pm12InfiniteQueryOptions, type Pm12Session } from '../../../api/pm12'
 import { flightDueAtFromInput, flightError, flightErrorCode, flightId, flightPositions, flightRanges, isFlightDueAtError,
   listFlightRoutes, offerFlight, readFlightRoute,
@@ -10,6 +11,8 @@ import { Button } from '../../../components/arc/button/button'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { FlightRouteDiagram, flightRangeLabel } from './FlightRouteDiagram'
 import { FlightRouteMap } from './FlightRouteMap'
+import { flightListReturnSearch } from '../surveys/surveyListNavigation'
+import '../surveys/flightWorkspace.css'
 import { verificationCaseService } from '../../../api/services/verificationCaseService'
 
 type VerificationTarget = FlightOffer['verificationTargets'][number]
@@ -17,6 +20,7 @@ type VerificationTarget = FlightOffer['verificationTargets'][number]
 export function CreateFlightMission({ session, requestedProject, requestedRoute, verificationParams }: {
   session: Pm12Session; requestedProject: string; requestedRoute: string; verificationParams: URLSearchParams
 }) {
+  const location = useLocation()
   const catalog = useQuery(projectCatalogQuery(...session))
   const [selection, setSelection] = useState(requestedProject)
   const projectId = catalog.data?.find(project => project.id === selection || project.code === selection)?.id ?? ''
@@ -34,8 +38,13 @@ export function CreateFlightMission({ session, requestedProject, requestedRoute,
   })
   return <section className="pm-flight">
     <div className="pm-flight-head">
-      <h1 className="text-xl font-semibold">Tạo chuyến bay</h1>
-      <Link className="rg-link" to={'/pm/surveys?' + new URLSearchParams({ flightMode: 'b6', flightProject: projectId })}>Về chuyến bay</Link>
+      <h1 className="pm-flight-title">Tạo chuyến bay</h1>
+      <Link className="rg-link pm-flight-back" state={location.state}
+        to={'/pm/surveys?' + flightListReturnSearch(
+          (location.state as { surveyListSearch?: string } | null)?.surveyListSearch, projectId,
+        )}>
+        <ArrowLeft size={16} aria-hidden="true" />Danh sách chuyến
+      </Link>
     </div>
     {catalog.isError && <ErrorState title="Không đọc được dự án" message={flightError(catalog.error)} onRetry={() => void catalog.refetch()} />}
     <label className="grid max-w-md gap-1 text-sm">Dự án
@@ -88,6 +97,7 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute }: {
 }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const location = useLocation()
   const ranges = flightRanges(route.sections)
   const [selected, setSelected] = useState(0)
   const [positions, setPositions] = useState<Record<string, FlightPosition[]>>({})
@@ -99,6 +109,7 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute }: {
   const [dueError, setDueError] = useState('')
   const request = useRef<{ fingerprint: string; offer: FlightOffer; key: string; sent: boolean } | null>(null)
   const running = useRef(false)
+  const operatorField = useRef<HTMLSelectElement>(null)
   const live = useRef(true)
   useEffect(() => {
     live.current = true
@@ -156,7 +167,8 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute }: {
         void queryClient.invalidateQueries({ queryKey: ['case-operations', session] })
         void queryClient.invalidateQueries({ queryKey: ['pm12', ...session, 'searchProjectVerificationInbox'] })
       }
-      if (live.current) navigate('/pm/drone-mission/' + mission.missionId + '?' + new URLSearchParams({ mode: 'b6', projectId }))
+      if (live.current) navigate('/pm/drone-mission/' + mission.missionId + '?' + new URLSearchParams({ mode: 'b6', projectId }),
+        { replace: true, state: location.state })
     } catch (failure) {
       if (!live.current) return
       if (isFlightDueAtError(failure)) setDueError('Máy chủ từ chối hạn nộp. Vui lòng kiểm tra lại.')
@@ -197,11 +209,13 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute }: {
       </fieldset>}
       {videoCount > 200 && <p role="alert">Chuyến bay vượt quá 200 ô nộp video.</p>}
       {needsReview && <Button size="sm" variant="secondary" disabled={busy} onClick={() => setReviewedVersion(route.geometryVersion)}>Đã kiểm tra lại tuyến và chặng</Button>}
+      <button type="button" className="rg-btn pm-flight-jump" disabled={busy || operators.isPending}
+        onClick={() => operatorField.current?.focus()}>Chọn người điều khiển</button>
     </section>
     <form className="rg-panel pm-flight-inspect p-4 space-y-4" onSubmit={event => void submit(event)}>
       <h2 className="font-semibold">Giao chuyến bay</h2>
       <label className="grid gap-1 text-sm">Người điều khiển
-        <select className="rg-input" value={operatorId} onChange={event => setOperatorId(event.target.value)} disabled={busy || operators.isPending} required>
+        <select ref={operatorField} className="rg-input" value={operatorId} onChange={event => setOperatorId(event.target.value)} disabled={busy || operators.isPending} required>
           <option value="">Chọn người điều khiển</option>
           {people.filter(person => flightId(person.userId)).map(person => <option key={person.userId} value={person.userId}>{person.displayName ?? person.userId}</option>)}
         </select>

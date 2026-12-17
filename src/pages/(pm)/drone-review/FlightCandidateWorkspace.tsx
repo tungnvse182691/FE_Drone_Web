@@ -1,10 +1,11 @@
-import { useCallback, useDeferredValue, useEffect, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useState, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, List } from 'lucide-react'
 import { pm12InfiniteQueryOptions, type AiCandidateOperationsItemDto, type Pm12Session } from '../../../api/pm12'
 import { flightError, flightId, isFlightSourceNotReady } from '../../../api/services/pm12FlightService'
 import { projectCatalogQuery } from '../../../api/services/projectQueries'
+import { Dialog, DialogContent, DialogTrigger } from '../../../components/arc/dialog/dialog'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { flightListReturnSearch } from '../surveys/surveyListNavigation'
 import { FlightMissionDetail } from './FlightMissionDetail'
@@ -29,22 +30,29 @@ export function FlightCandidateWorkspace({ session, missionId }: { session: Pm12
     (location.state as { surveyListSearch?: string } | null)?.surveyListSearch, projectId,
   )
 
+  const listBack = <Link className="rg-link pm-flight-back" state={location.state} to={'/pm/surveys?' + backParams}>
+    <ArrowLeft size={16} aria-hidden="true" />Danh sách chuyến
+  </Link>
+  const canOpen = !!projectId && (!missionId || flightId(missionId))
+
   return <div className="pm-flight">
-    <Link className="rg-link" state={location.state} to={'/pm/surveys?' + backParams}>Về danh sách chuyến bay</Link>
+    {!canOpen && listBack}
     {catalog.isPending && <p role="status">Đang đọc dự án…</p>}
     {catalog.isError && <ErrorState title="Không đọc được dự án" message={flightError(catalog.error)} onRetry={() => void catalog.refetch()} />}
     {!missionId && !requested && catalog.isSuccess &&
       <p className="rg-empty">Chọn dự án trên thanh đầu trang để xem ứng viên AI.</p>}
     {catalog.isSuccess && ((requested && !projectId) || (missionId && (!projectId || !flightId(missionId)))) &&
       <p role="alert" className="rg-alert rg-alert-error">Dự án hoặc mã chuyến bay ngoài phạm vi được phép đọc.</p>}
-    {projectId && (!missionId || flightId(missionId)) &&
+    {canOpen &&
       (missionId && params.get('view') !== 'ai'
-        ? <FlightMissionDetail key={projectId + ':' + missionId} session={session} projectId={projectId} missionId={missionId} />
-        : <CandidateQueue key={projectId + ':' + (missionId ?? '')} session={session} projectId={projectId} missionId={missionId} />)}
+        ? <FlightMissionDetail key={projectId + ':' + missionId} session={session} projectId={projectId} missionId={missionId} back={listBack} />
+        : <CandidateQueue key={projectId + ':' + (missionId ?? '')} session={session} projectId={projectId} missionId={missionId} listBack={listBack} />)}
   </div>
 }
 
-function CandidateQueue({ session, projectId, missionId }: { session: Pm12Session; projectId: string; missionId?: string }) {
+function CandidateQueue({ session, projectId, missionId, listBack }: {
+  session: Pm12Session; projectId: string; missionId?: string; listBack: ReactNode
+}) {
   const [params, setParams] = useSearchParams()
   const client = useQueryClient()
   const location = useLocation()
@@ -78,9 +86,14 @@ function CandidateQueue({ session, projectId, missionId }: { session: Pm12Sessio
 
   return <section className="pm-flight">
     <div className="pm-flight-head">
-      <h1 className="text-xl font-semibold">Ứng viên AI {missionId ? 'của chuyến bay' : 'theo dự án'}</h1>
-      {missionId && <Link className="rg-link" state={location.state}
-        to={'/pm/drone-mission/' + missionId + '?' + detailParams}>Chi tiết chuyến bay</Link>}
+      <div>
+        <h1 className="pm-flight-title">Thẩm định AI</h1>
+        <p className="pm-flight-meta">{missionId ? 'Ứng viên của chuyến bay' : 'Ứng viên theo dự án'}</p>
+      </div>
+      {missionId ? <Link className="rg-link pm-flight-back" state={location.state}
+        to={'/pm/drone-mission/' + missionId + '?' + detailParams}>
+        <ArrowLeft size={16} aria-hidden="true" />Chi tiết chuyến bay
+      </Link> : listBack}
     </div>
     <div className="pm-flight-filters">
       <label className="grid gap-1 text-sm">Mã ứng viên, nguồn hoặc loại lỗi
@@ -104,6 +117,7 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
   rows: AiCandidateOperationsItemDto[]; projectId: string; session: Pm12Session; onRetry: () => void
 }) {
   const [selected, setSelected] = useState<string>()
+  const [queueOpen, setQueueOpen] = useState(false)
   const [sourceError, setSourceError] = useState<unknown>(null)
   const [mode, setMode] = useState<'photo' | 'video'>('photo')
   const [showRegion, setShowRegion] = useState(true)
@@ -114,7 +128,7 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
     setSourceError(error)
   }, [])
   useEffect(() => {
-    if (sourceError) return
+    if (sourceError || queueOpen) return
     const step = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
           (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, button, video, [contenteditable]'))) return
@@ -126,7 +140,7 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
     }
     window.addEventListener('keydown', step)
     return () => window.removeEventListener('keydown', step)
-  }, [current, rows, sourceError])
+  }, [current, rows, sourceError, queueOpen])
   const navigation = <div className="pm-flight-ai-nav" role="group" aria-label="Chuyển ứng viên">
     <button type="button" className="rg-btn" aria-label="Ứng viên trước" aria-keyshortcuts="ArrowLeft"
       disabled={current <= 0} onClick={() => setSelected(rows[current - 1].candidateId)}><ChevronLeft size={16} aria-hidden="true" />Trước</button>
@@ -136,31 +150,38 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
   </div>
   if (sourceError) return <ErrorState title="Chưa có nguồn ứng viên AI" message={flightError(sourceError)} onRetry={onRetry} />
   return <>
-    <details className="rg-panel min-w-0 p-3 space-y-3">
-      <summary className="font-semibold cursor-pointer">Hàng chờ thẩm định</summary>
-      {([['Khiếm khuyết', rows.filter(item => item.code !== 'REPAIR_PATCH')],
-        ['Vết vá', rows.filter(item => item.code === 'REPAIR_PATCH')]] as const).map(([title, group]) => group.length > 0 &&
-        <section key={title} className="space-y-1">
-          <h2 className="font-semibold">{title}</h2>
-          <ol role="list">{group.map((item, index) => <li key={item.candidateId}>
-            <button type="button" aria-pressed={item === row}
-              onClick={() => setSelected(item.candidateId)}
-              className="pm-flight-choice pm-flight-card w-full text-left text-sm">
-              <span className="pm-flight-meta">{index + 1}</span>
-              <span>
-                <strong>{candidateLabel(item)}</strong>
-                <span className="block font-mono text-xs">{item.candidateId}</span>
-                <span className="pm-flight-meta block">{candidateSourceLabels[item.sourceStatus as keyof typeof candidateSourceLabels] ?? item.sourceStatus}
-                  {' · '}{decisionLabels[item.decision as keyof typeof decisionLabels] ?? item.decision}</span>
-              </span>
-            </button>
-          </li>)}</ol>
-        </section>)}
-    </details>
-    {navigation}
+    <Dialog open={queueOpen} onOpenChange={setQueueOpen}>
+      <DialogTrigger asChild>
+        <button type="button" className="rg-btn justify-self-end">
+          <List size={16} aria-hidden="true" />Hàng chờ
+        </button>
+      </DialogTrigger>
+      <DialogContent title="Hàng chờ thẩm định" description={rows.length + ' ứng viên đã tải'}>
+        <div className="space-y-3">
+          {([['Khiếm khuyết', rows.filter(item => item.code !== 'REPAIR_PATCH')],
+            ['Vết vá', rows.filter(item => item.code === 'REPAIR_PATCH')]] as const).map(([title, group]) => group.length > 0 &&
+            <section key={title} className="space-y-1">
+              <h2 className="font-semibold">{title}</h2>
+              <ol role="list">{group.map((item, index) => <li key={item.candidateId}>
+                <button type="button" aria-pressed={item === row}
+                  onClick={() => { setSelected(item.candidateId); setQueueOpen(false) }}
+                  className="pm-flight-choice pm-flight-card w-full text-left text-sm">
+                  <span className="pm-flight-meta">{index + 1}</span>
+                  <span>
+                    <strong>{candidateLabel(item)}</strong>
+                    <span className="block font-mono text-xs">{item.candidateId}</span>
+                    <span className="pm-flight-meta block">{candidateSourceLabels[item.sourceStatus as keyof typeof candidateSourceLabels] ?? item.sourceStatus}
+                      {' · '}{decisionLabels[item.decision as keyof typeof decisionLabels] ?? item.decision}</span>
+                  </span>
+                </button>
+              </li>)}</ol>
+            </section>)}
+        </div>
+      </DialogContent>
+    </Dialog>
     {row ? <FlightCandidateEvidence key={row.candidateId} row={row} rows={rows} session={session} projectId={projectId}
-      mode={mode} setMode={setMode} showRegion={showRegion} toggleRegion={() => setShowRegion(value => !value)}
+      mode={mode} setMode={setMode} paused={queueOpen} navigation={navigation} showRegion={showRegion} toggleRegion={() => setShowRegion(value => !value)}
       onSelect={next => setSelected(next.candidateId)} onSourceUnavailable={onSourceUnavailable} />
-      : <p className="rg-empty">Chọn ứng viên để xem bằng chứng.</p>}
+      : <>{navigation}<p className="rg-empty">Chọn ứng viên để xem bằng chứng.</p></>}
   </>
 }

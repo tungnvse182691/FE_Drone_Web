@@ -8,7 +8,7 @@ import { repairId } from '../../../api/services/pmRepairPackageService'
 import { createPmCursor, PmCursorPagination, resetPmCursor } from '../../../components/ui/PmListControls'
 import { PmRepairDetail } from './PmRepairDetail'
 import { PmRepairEditor } from './PmRepairEditor'
-import { control, dateLabel, Failure, Heading, mono, muted, panel, split, states, Status } from './pmRepairControls'
+import { control, dateLabel, displayCode, Failure, Heading, mono, muted, panel, split, states, Status } from './pmRepairControls'
 
 const packageStates = ['SUBMITTED', 'RETURNED', 'APPROVED', 'DISPATCHED', 'CLOSED', 'WITHDRAWN']
 const kindLabels: Record<string, string> = { NORMAL: 'Có sửa theo kế hoạch', FAST_TRACK_ONLY: 'Chỉ sửa nhanh' }
@@ -137,7 +137,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
                     <tbody>{records.map((row, index) => <tr key={row.packageId}>
                       <td className="repair-stt">{String(cursor.offset + index + 1).padStart(2, '0')}</td>
                       <th scope="row">
-                        <button type="button" className="repair-id text-left" onClick={() => open(row)}>{row.packageCode || 'Gói sửa chữa'}</button>
+                        <button type="button" className="repair-id text-left" onClick={() => open(row)}>{displayCode(row.packageCode) ?? 'Gói sửa chữa'}</button>
                         {row.kind && <p className={muted}>{kindLabels[row.kind] ?? row.kind}</p>}
                         {row.routeId && <p className={mono + ' text-[var(--text-secondary)]'}>{row.routeId}</p>}
                       </th>
@@ -146,7 +146,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
                         {row.round != null && <p className={muted}>Vòng {row.round}</p>}</td>
                       <td className="repair-status"><Status value={row.state} /></td>
                       <td className="repair-meta"><span className="min-[841px]:sr-only">Ngày trình · </span>{dateLabel(row.submittedAt)}</td>
-                      <td className="repair-open"><button type="button" className="repair-button" aria-label={row.packageCode ? 'Mở gói ' + row.packageCode : 'Mở gói sửa chữa'}
+                      <td className="repair-open"><button type="button" className="repair-button" aria-label={displayCode(row.packageCode) ? 'Mở gói ' + row.packageCode : 'Mở gói sửa chữa'}
                         onClick={() => open(row)}>Mở</button></td>
                     </tr>)}</tbody>
                   </table> : <div className="repair-pad">{search.trim() || state || kind
@@ -167,7 +167,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
               <section className={panel}><h2 className="font-semibold">Cần theo dõi</h2>
                 {records.filter(row => row.waitingFor === 'PROJECT_MANAGER').map(row => <Button key={row.packageId} variant="secondary"
                   className="h-auto w-full justify-start whitespace-normal text-left" onClick={() => open(row)}>
-                  <span><span className={mono}>{row.packageCode || 'Gói sửa chữa'}</span><br />{waiting[row.waitingFor!]}</span>
+                  <span><span className={mono}>{displayCode(row.packageCode) ?? 'Gói sửa chữa'}</span><br />{waiting[row.waitingFor!]}</span>
                 </Button>)}
                 {!records.some(row => row.waitingFor === 'PROJECT_MANAGER') && <p className={muted}>Trang này không có gói chờ Quản lý dự án.</p>}
               </section>

@@ -28,7 +28,16 @@ const statusLabels: Record<string, string> = { VERIFIED: 'Đã xác minh', RESOL
 const routeLabel = (route: OperationsRoute) =>
   [...new Set((route.sections ?? []).map(section => section.name || section.code).filter(Boolean))].join(' · ') || route.routeId
 
-type Props = { projectId: string; allDefects?: boolean; initialStatus?: string; onOpenAlignment?: () => void }
+export type MapSelection = { routeId?: string; roadSectionId: string; defectId: string }
+
+type Props = {
+  projectId: string
+  allDefects?: boolean
+  initialStatus?: string
+  onOpenAlignment?: () => void
+  selection?: MapSelection
+  onSelectionChange?: (selection: MapSelection) => void
+}
 
 export function ProjectMapPreviewCard(props: Props) {
   const session = useAuthStore(useShallow(selectPm12Session))
@@ -38,19 +47,24 @@ export function ProjectMapPreviewCard(props: Props) {
   return <ProjectOperationsMap key={JSON.stringify([...session, props.projectId])} {...props} session={session} />
 }
 
-function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects, initialStatus }: Props & { session: Pm12Session }) {
+function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects, initialStatus, selection, onSelectionChange }: Props & { session: Pm12Session }) {
   const titleId = useId()
   const [routeFilter, setRouteFilter] = useState<{ search?: string; locked?: boolean }>({})
-  const [selectedRouteId, setSelectedRouteId] = useState<string | undefined>(allDefects ? '' : undefined)
+  const [localRouteId, setLocalRouteId] = useState<string | undefined>()
+  const selectedRouteId = selection ? selection.routeId : localRouteId
+  function setSelectedRouteId(routeId: string | undefined) {
+    if (onSelectionChange) onSelectionChange({ routeId, roadSectionId: '', defectId: '' })
+    else setLocalRouteId(routeId)
+  }
   const routesRead = useInfiniteQuery(pm12InfiniteQueryOptions(session, 'SearchOperationsRoutes', {
     projectId, limit: 25, ...routeFilter,
   }))
   const routes = routesRead.isError ? [] : routesRead.data?.pages.flatMap(page => page.items ?? []) ?? []
   const availableRoutes = [...new Map(routes.filter(item => item.routeId && item.projectId === projectId)
     .map(item => [item.routeId, item])).values()]
-  const activeRouteId = selectedRouteId ?? availableRoutes[0]?.routeId
   const unfiltered = !routeFilter.search && routeFilter.locked === undefined
-  const showProjectDefects = selectedRouteId === '' || (routesRead.isSuccess && unfiltered && !availableRoutes.length)
+  const activeRouteId = selectedRouteId ?? (allDefects && unfiltered ? '' : availableRoutes[0]?.routeId)
+  const showProjectDefects = activeRouteId === '' || (routesRead.isSuccess && unfiltered && !availableRoutes.length)
   const route = availableRoutes.find(item => item.routeId === activeRouteId)
   const routeRead = useQuery(routeMapQuery(session, projectId, route?.routeId ?? '', route?.geometryVersion))
   const geometry = route && !routeRead.isError ? routeRead.data : undefined
@@ -126,22 +140,26 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects,
         initialStatus={initialStatus}
         geometry={geometry}
         routeList={routeList}
+        selection={selection}
+        onSelectionChange={onSelectionChange}
       /> : routeList}
     </section>
   )
 }
 
-function OperationsDefects({ projectId, session, route, geometry, routeList, initialStatus }: {
+function OperationsDefects({ projectId, session, route, geometry, routeList, initialStatus, selection, onSelectionChange }: {
   initialStatus?: string
   projectId: string
   session: Pm12Session
   route?: OperationsRoute
   geometry?: RouteMapRead
   routeList: ReactNode
+  selection?: MapSelection
+  onSelectionChange?: (selection: MapSelection) => void
 }) {
-  const [sectionIndex, setSectionIndex] = useState('')
+  const [localSectionId, setLocalSectionId] = useState('')
   const [filters, setFilters] = useState<{ search?: string; severity?: string; status?: string }>({ status: initialStatus })
-  const [selectedId, setSelectedId] = useState('')
+  const [localDefectId, setLocalDefectId] = useState('')
   const [evidenceOpen, setEvidenceOpen] = useState('')
   const [widthIndex, setWidthIndex] = useState<number>()
   const [densityEnabled, setDensityEnabled] = useState(false)
@@ -150,7 +168,9 @@ function OperationsDefects({ projectId, session, route, geometry, routeList, ini
   const density = useQuery(routeDensityQuery(session, projectId,
     densityEnabled ? route?.routeId ?? '' : '', from, to))
   const sections = (route?.sections ?? []).filter(section => section.roadSectionId)
-  const section = sectionIndex ? sections[Number(sectionIndex)] : undefined
+  const sectionId = selection?.roadSectionId ?? localSectionId
+  const selectedId = selection?.defectId ?? localDefectId
+  const section = sections.find(item => item.roadSectionId === sectionId)
   const read = useInfiniteQuery(pm12InfiniteQueryOptions(session, 'SearchOperationsDefects', {
     projectId, routeId: route?.routeId, roadSectionId: section?.roadSectionId, limit: 25, ...filters,
   }))
@@ -167,10 +187,11 @@ function OperationsDefects({ projectId, session, route, geometry, routeList, ini
     number: index + 1, position: item.coordinates,
   })), [records])
   const selectDefect = useCallback((id: string) => {
-    setSelectedId(id)
+    if (onSelectionChange) onSelectionChange({ routeId: route?.routeId ?? selection?.routeId, roadSectionId: sectionId, defectId: id })
+    else setLocalDefectId(id)
     setWidthIndex(undefined)
     setEvidenceOpen(openId => openId === id ? openId : '')
-  }, [])
+  }, [onSelectionChange, route?.routeId, sectionId, selection?.routeId])
   const selected = records.find(item => item.defectId === selectedId)
   const fromM = section?.fromM, toM = section?.toM
   const widthRange = widthIndex === undefined ? undefined : geometry?.sections[widthIndex]
@@ -194,12 +215,19 @@ function OperationsDefects({ projectId, session, route, geometry, routeList, ini
         })
       }}>
         {sections.length > 0 && <label className="grid min-w-0 gap-1 text-xs">Đoạn đường
-          <select className={inputClass} value={sectionIndex} onChange={event => {
-            setSectionIndex(event.target.value)
-            selectDefect('')
+          <select className={inputClass} value={section?.roadSectionId ?? ''} onChange={event => {
+            const roadSectionId = event.target.value
+            if (onSelectionChange) {
+              onSelectionChange({ routeId: route?.routeId, roadSectionId, defectId: '' })
+              setWidthIndex(undefined)
+              setEvidenceOpen('')
+            } else {
+              setLocalSectionId(roadSectionId)
+              selectDefect('')
+            }
           }}>
             <option value="">Tất cả đoạn</option>
-            {sections.map((item, index) => <option key={index} value={index}>
+            {sections.map(item => <option key={item.roadSectionId} value={item.roadSectionId}>
               {item.code || item.name || item.roadSectionId}{item.fromM != null && item.toM != null ? ` · ${item.fromM}–${item.toM} m` : ''}
             </option>)}
           </select>

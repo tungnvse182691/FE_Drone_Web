@@ -66,10 +66,15 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
   const projectId = readOfficeProjectIds(location.pathname, location.search)[0]?.toLowerCase() ?? ''
   const caseId = params.get('caseId')
   const reportId = params.get('reportId')
+  const pointId = params.get('pointId')
   const listHeading = useRef<HTMLHeadingElement>(null)
+  const listScroll = useRef(0)
   const previousCase = useRef(caseId)
   useLayoutEffect(() => {
-    if (!caseId && previousCase.current) listHeading.current?.focus({ preventScroll: true })
+    if (!caseId && previousCase.current) {
+      listHeading.current?.focus({ preventScroll: true })
+      window.scrollTo(0, listScroll.current)
+    }
     previousCase.current = caseId
   }, [caseId])
   const history = historyOptions.find(option => option.value === params.get('history'))?.value ?? 'ACTIVE'
@@ -105,6 +110,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
   const rows: Row[] = queue.data?.items ?? []
   const invalidRow = rows.some(row => !isCaseId(row.caseId) || !isCaseId(row.reportId) ||
     (supervisor ? row.state !== 'AWAITING_ROUTING' : row.projectId !== projectId || !isCaseId(row.pointId)))
+  const pendingPoints = pm ? rows.filter(row => !row.isHistorical && row.ready === false) : []
   const groupedRows = new Map<string, Row[]>()
   rows.forEach(row => {
     const groupKey = supervisor ? `${row.caseId}:${row.reportId}` : `${row.caseId}:${!!row.isHistorical}`
@@ -115,6 +121,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
   const listUrl = new URLSearchParams(params)
   for (const name of ['caseId', 'reportId', 'pointId', 'record', 'historicalRecord']) listUrl.delete(name)
   const updating = waitingSearch || queue.isFetching && !queue.data
+  const showPriority = pendingPoints.length > 0 && !queue.isError && !invalidRow && !invalidCriteria && !updating
   const invalidCursor = caseProblemCode(queue.error) === 'invalid_cursor'
   const listTitle = supervisor ? 'Định tuyến phản ánh' : 'Xác minh phản ánh'
   const changeFilter = (name: string, value: string) => {
@@ -128,6 +135,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
 
   async function refreshInbox(message?: string) {
     setCursor(createPmCursor(key))
+    await queryClient.cancelQueries({ queryKey: ['pm12', ...(session ?? []), operation] })
     await queryClient.invalidateQueries({
       queryKey: ['pm12', ...(session ?? []), operation], refetchType: 'none',
     })
@@ -152,15 +160,20 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
     return '?' + next.toString()
   }
 
+  function rememberListScroll() {
+    listScroll.current = window.scrollY
+  }
+
   if (!session || !supervisor && !pm) return null
   if (caseId) {
     const back = { pathname: location.pathname, search: listUrl.toString() }
-    const pointId = params.get('pointId')
+    const invalidPoint = (reportId !== null && !isCaseId(reportId)) ||
+      (pointId !== null && (!isCaseId(pointId) || !reportId))
     return (
       <section className="case-workspace space-y-4">
         <Link className="rg-row-title inline-block" to={back} replace>← {listTitle}</Link>
-        {!isCaseId(caseId) || (supervisor ? !isCaseId(reportId) : !isCaseId(projectId)) ?
-          <p role="alert">Thiếu thông tin hồ sơ, báo cáo hoặc dự án.</p> :
+        {!isCaseId(caseId) || (supervisor ? !isCaseId(reportId) : !isCaseId(projectId) || invalidPoint) ?
+          <p role="alert">Kiểm tra lại hồ sơ, phản ánh, điểm xác minh và dự án.</p> :
           supervisor && reportId ?
             <RoutingCaseDetail key={`${caseId}:${reportId}`} session={session} caseId={caseId} reportId={reportId} onRefreshInbox={refreshInbox} /> :
             <VerificationCaseDetail key={JSON.stringify([projectId, caseId, reportId, pointId, params.get('historicalRecord')])} session={session} projectId={projectId}
@@ -180,6 +193,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
       </header>
       {notice && <p role="status">{notice}</p>}
       {pm && !isCaseId(projectId) ? <p>Chọn dự án trong bộ chọn ở đầu trang để xem hàng chờ.</p> :
+        <div className={showPriority ? 'case-split' : undefined}>
         <div className="case-panel case-list">
           <div className="case-list-tools space-y-3">
             <PmListToolbar search={{ value: search, onValueChange: value => changeFilter('q', value),
@@ -218,7 +232,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
                 <thead>
                   <tr>
                     <th scope="col" className="w-10 py-2">STT</th>
-                    <th scope="col">Hồ sơ và báo cáo</th>
+                    <th scope="col">{supervisor ? 'Hồ sơ và báo cáo' : 'Hồ sơ'}</th>
                     {pm && <th scope="col" className="case-list-wide case-list-progress">Tiến độ</th>}
                     <th scope="col" className="hidden w-36 py-2 lg:table-cell">Vào hàng chờ</th>
                     <th scope="col" className="w-24 py-2 sm:w-40">Trạng thái</th>
@@ -228,15 +242,15 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
                   {Array.from(groupedRows, ([groupKey, [row, ...otherPoints]], index) => <tr key={groupKey}>
                     <td className="case-list-stt">{(supervisor ? cursor.offset : 0) + index + 1}</td>
                     <td>
-                      <Link to={rowUrl(row, false)} className="rg-row-title inline-block text-[var(--accent-ink)]">
+                      <Link to={rowUrl(row, false)} onClick={rememberListScroll} className="rg-row-title inline-block text-[var(--accent-ink)]">
                         <Code value={row.caseCode} title="Hồ sơ" />
-                        <Code value={row.reportCode} title="Phản ánh" />
+                        {supervisor && <Code value={row.reportCode} title="Phản ánh" />}
                       </Link>
                       {pm && <details className="mt-1">
                         <summary className="cursor-pointer">{1 + otherPoints.length} điểm trên trang</summary>
                         <ul className="space-y-2 pt-1">
                           {[row, ...otherPoints].map(point => <li key={`${point.reportId}:${point.pointId}`}>
-                            <Link to={rowUrl(point)} className="rg-row-title block">
+                            <Link to={rowUrl(point)} onClick={rememberListScroll} className="rg-row-title block">
                               <Code value={point.reportCode} title="Phản ánh" />
                               <Code value={point.pointId} title="Điểm" />
                             </Link>
@@ -266,6 +280,22 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
                   resetPmCursor(previous, key).queryKey === source.queryKey &&
                   resetPmCursor(previous, key).cursor === source.cursor ? target : previous)} /></div>
             </>}
+        </div>
+        {showPriority &&
+          <aside className="case-panel space-y-2" aria-labelledby="case-priority-heading">
+            <h2 id="case-priority-heading">Điểm cần xử lý</h2>
+            <p className="case-workspace-meta">{pendingPoints.length} điểm trên trang</p>
+            <ol className="case-priority-list">
+              {pendingPoints.map((point, index) => <li key={`${point.caseId}:${point.reportId}:${point.pointId}`}>
+                <span className="case-list-stt">{index + 1}</span>
+                <Link to={rowUrl(point)} onClick={rememberListScroll} className="rg-row-title block py-2">
+                  <Code value={point.reportCode} title="Phản ánh" />
+                  <Code value={point.pointId} title="Điểm" />
+                  <Code value={point.caseCode} title="Hồ sơ" />
+                </Link>
+              </li>)}
+            </ol>
+          </aside>}
         </div>}
     </section>
   )

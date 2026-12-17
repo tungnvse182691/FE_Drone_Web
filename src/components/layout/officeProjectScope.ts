@@ -13,6 +13,7 @@ const listProjectParams: Readonly<Record<string, string>> = {
   'rpt-10': 'projectId',
   'risk-analytics': 'projectId',
   reports: 'projectId',
+  'research-validation': 'projectId',
   personnel: 'projectId',
   team: 'projectId',
   acceptance: 'projectId',

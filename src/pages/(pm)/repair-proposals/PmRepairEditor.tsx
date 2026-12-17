@@ -4,7 +4,7 @@ import { Button } from '@/components/arc/button/button'
 import { pm12InfiniteQueryOptions, readPm12 } from '../../../api/pm12'
 import { pmRepairPackageService, proposalBody, repairId, type PlanItem, type PmRepairPlan } from '../../../api/services/pmRepairPackageService'
 import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
-import { control, Evidence, Failure, Heading, mono, muted, panel, type RepairScope, useRepairWrite } from './pmRepairControls'
+import { control, displayCode, Evidence, Failure, Heading, mono, muted, panel, type RepairScope, useRepairWrite } from './pmRepairControls'
 
 const included = (record: Record<string, boolean>) => Object.keys(record).filter(id => record[id])
 
@@ -112,13 +112,13 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
           {normal.map(row => <label key={row.defectId} className="flex items-start gap-3">
             <input type="checkbox" className="mt-1" checked={!!items[row.defectId!]} onChange={event =>
               setItem(row.defectId!, event.target.checked ? { defectId: row.defectId!, method: '', feasible: false, checkIds: [] } : undefined)} />
-            <span>{row.code} · <span className={mono}>{row.defectId}</span></span>
+            <span>Lỗi{row.code ? ' · ' + row.code : ''}{displayCode(row.resultCode) ? ' · Kết quả ' + row.resultCode : ''}</span>
           </label>)}
           {fastTrack.map(row => <label key={row.resultId} className="flex items-start gap-3">
             <input type="checkbox" className="mt-1" checked={!!fast[row.resultId!]} onChange={event => {
               setDirty(true); setFast({ ...fast, [row.resultId!]: event.target.checked })
             }} />
-            <span>Sửa nhanh · <span className={mono}>{row.resultId}</span></span>
+            <span>Sửa nhanh{displayCode(row.resultCode) ? ' · ' + row.resultCode : ''}</span>
           </label>)}
           {candidates.hasNextPage && <Button type="button" variant="secondary" disabled={candidates.isFetching}
             onClick={() => void candidates.fetchNextPage()}>Tải thêm kết quả</Button>}
@@ -133,8 +133,7 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
             return <article className="repair-item repair-technical" key={item.defectId}>
               <div className="repair-stack">
                 <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
-                  <h3 className="repair-id">{code || item.defectId}</h3>
-                  {code && <p className="repair-muted">{item.defectId}</p>}
+                  <h3 className="repair-id">{code || 'Lỗi hiện trạng'}</h3>
                 </div></div>
                 <label className="block">Phương án kỹ thuật<textarea className={control} required maxLength={2000}
                 value={item.method} onChange={event => setItem(item.defectId, { ...item, method: event.target.value })} /></label>

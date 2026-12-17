@@ -1,4 +1,5 @@
 import React from 'react'
+import { useLocation } from 'react-router-dom'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../utils/maplibre'
@@ -35,6 +36,7 @@ void RoleCode
 void alignmentService
 
 export const AlignmentSegments: React.FC = () => {
+  const { state } = useLocation()
   const [operationsMapOpen, setOperationsMapOpen] = React.useState(false)
   const [inspectorOpen, setInspectorOpen] = React.useState(true)
   const [mapExpanded, setMapExpanded] = React.useState(false)
@@ -182,6 +184,12 @@ export const AlignmentSegments: React.FC = () => {
       showToast(`Đang chọn Toàn tuyến nhánh: [${currentBranch.code}] ${currentBranch.name}`)
     }
   }
+
+  const fromMap = selectedProjectId && state?.mapProjectId === selectedProjectId
+  const mapParams = new URLSearchParams(fromMap && typeof state.mapSearch === 'string' ? state.mapSearch : '')
+  if (selectedProjectId) mapParams.set('projectId', selectedProjectId)
+  const mapPage = fromMap && basePath === '/pm' && state.mapDefects === true ? '/defects' : '/map'
+  const mapHref = selectedProjectId ? basePath + mapPage + '?' + mapParams : undefined
 
   return (
     <div className="rg-geo-workspace space-y-4">
@@ -350,7 +358,7 @@ export const AlignmentSegments: React.FC = () => {
       </fieldset>
       {/* TOP HEADER */}
       <AlignmentHeader
-        basePath={basePath}
+        mapHref={mapHref}
         alignmentActions={alignmentActions}
         segmentActions={segmentActions}
         recoveryActions={recoveryActions}

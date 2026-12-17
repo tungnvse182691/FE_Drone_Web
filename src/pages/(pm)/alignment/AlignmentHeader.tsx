@@ -1,5 +1,6 @@
 import React, { useId } from 'react'
-import { Building2, Lock, Send, Trash2, Upload, Verified, AlertCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Building2, Lock, Send, Trash2, Upload, Verified, AlertCircle, Map } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { HoldToConfirm } from '@/components/arc/hold-to-confirm/hold-to-confirm'
 import { RgSelect } from '../../../components/ui/FormControls'
@@ -22,7 +23,7 @@ export interface AlignmentHeaderProps {
   commandBusy?: boolean
   saveDisabledReason?: string
   confirmDisabledReason?: string
-  basePath: string
+  mapHref?: string
   alignmentStatus: 'DRAFT' | 'PENDING_APPROVAL' | 'SUBMITTED' | 'REJECTED' | 'CONFIRMED'
   selectedProjectId: string
   assignedProjects: AssignedProjectOption[]
@@ -40,7 +41,7 @@ export interface AlignmentHeaderProps {
 }
 
 export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
-  basePath: _basePath,
+  mapHref,
   alignmentActions,
   segmentActions,
   recoveryActions,
@@ -132,6 +133,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          {mapHref && <Link className="rg-btn" to={mapHref}><Map size={16} aria-hidden="true" /> Bản đồ</Link>}
           <div className="flex items-center gap-2 min-w-0 w-full sm:w-[270px] lg:w-[310px]" data-testid="alignment-project-selector">
             <Building2 className="w-4 h-4 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
             <div className="flex-1 min-w-0">

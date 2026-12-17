@@ -33,6 +33,7 @@ import { ProjectListKpis } from './projects/ProjectListKpis'
 import { ProjectListFilters } from './projects/ProjectListFilters'
 import { ProjectGridView } from './projects/ProjectGridView'
 import { ProjectTableView } from './projects/ProjectTableView'
+import { ProjectDetailsDialog } from './projects/ProjectDetailsDialog'
 import { CreateProjectModal, PmOption } from './projects/CreateProjectModal'
 import { CloseProjectModal } from './projects/CloseProjectModal'
 import { projectClosureQuery } from './projects/projectClosureQuery'
@@ -62,7 +63,9 @@ export const ProjectList: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('')
   const [catalogStatus, setCatalogStatus] = useState<ProjectCatalogStatus>('')
   const [mapProjectId, setMapProjectId] = useState('')
-  const [viewMode, setViewMode] = useState<ProjectViewMode>('grid')
+  const [detailsId, setDetailsId] = useState('')
+  const detailsTrigger = useRef<HTMLButtonElement>(null)
+  const [viewMode, setViewMode] = useState<ProjectViewMode>(isSupervisor ? 'table' : 'grid')
   const catalogSearchKey = ['pm12-project-list', authEpoch, user?.id, user?.role] as const
   const directory = useQuery({
     queryKey: [...catalogSearchKey, searchQuery.trim(), catalogStatus],
@@ -330,6 +333,13 @@ export const ProjectList: React.FC = () => {
     showCounts && allSubmissionsResolved && submissionErrors.length === 0
 
   const mapProject = filteredProjects.find(project => project.id === mapProjectId) ?? filteredProjects[0]
+  const detailProject = filteredProjects.find(project => project.id === detailsId)
+
+  const openDetails = (project: HubProject, trigger: HTMLButtonElement) => {
+    detailsTrigger.current = trigger
+    setDetailsId(project.id)
+  }
+
 
   const showProjectOnMap = (projectId: string) => {
     setMapProjectId(projectId)
@@ -461,7 +471,7 @@ export const ProjectList: React.FC = () => {
             filteredProjects={filteredProjects}
             isSupervisor={isSupervisor}
             onNavigateAlignment={handleNavigateAlignment}
-            onShowMap={showProjectOnMap}
+            onOpenDetails={openDetails}
             onOpenCloseModal={setClosingProject}
             onOpenEditModal={project => setEditingProjectId(project.id)}
           />
@@ -484,6 +494,7 @@ export const ProjectList: React.FC = () => {
           totalProjectsCount={projects.length}
           isSupervisor={isSupervisor}
           onNavigateDetail={handleNavigateDetail}
+          onOpenDetails={openDetails}
           onOpenCloseModal={(prj) => setClosingProject(prj)}
           onOpenEditModal={prj=>setEditingProjectId(prj.id)}
         />

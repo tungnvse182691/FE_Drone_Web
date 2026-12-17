@@ -1,5 +1,5 @@
 import React from 'react'
-import { Ban, Eye, KeyRound, Mail, Pencil, Phone, RotateCcw, Users } from 'lucide-react'
+import { Ban, Eye, KeyRound, Mail, Pencil, Phone, RotateCcw } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { RgSearchField, RgSelect } from '../../../components/ui/FormControls'
@@ -18,8 +18,9 @@ interface AccountsTabProps {
   setUserSearchTerm: (term: string) => void
   userRoleFilter: string
   setUserRoleFilter: (role: string) => void
-  setAddPersonnelTab: (tab: 'NEW' | 'ASSIGN') => void
-  setShowAddPersonnelModal: (show: boolean) => void
+  accountStatus: string
+  setAccountStatus: (status: string) => void
+  onResetFilters: () => void
   setSelectedUserDetail: (u: SystemUserAccount | null) => void
   handleOpenEdit: (u: SystemUserAccount) => void
   handleRestoreUser: (id: string) => void
@@ -40,6 +41,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   setUserSearchTerm,
   userRoleFilter,
   setUserRoleFilter,
+  accountStatus,
+  setAccountStatus,
+  onResetFilters,
   setSelectedUserDetail,
   handleOpenEdit,
   handleRestoreUser,
@@ -49,21 +53,12 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   setShowResetPasswordModal
 }) => {
   return (
-    <div className="rg-holo-card rounded-xl p-3 sm:p-4 flex flex-col gap-3 w-full relative overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-white/10">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-[10px] bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400 shrink-0">
-            <Users className="w-4 h-4" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold">
-              Danh sách nhân sự hệ thống
-            </h2>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+    <section className="office-panel overflow-hidden" aria-labelledby="account-directory-heading">
+      <div className="section-head">
+        <h2 id="account-directory-heading">Danh sách tài khoản</h2>
+      </div>
+      <div className="office-filter grid gap-2">
+        <div className="office-line">
           <div className="w-full sm:w-56">
             <RgSearchField
               label="Tìm kiếm nhân sự"
@@ -73,7 +68,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
             />
           </div>
 
-          <div className="w-52">
+          <div className="w-52 max-w-full">
             <RgSelect
               label="Lọc theo vai trò"
               hideLabel
@@ -89,7 +84,21 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               ]}
             />
           </div>
+          <div className="w-52 max-w-full">
+            <RgSelect label="Trạng thái tài khoản" hideLabel value={accountStatus}
+              onValueChange={setAccountStatus} options={[
+                { value: '', label: 'Mọi trạng thái tài khoản' },
+                { value: 'ACTIVE', label: 'Đang hoạt động' },
+                { value: 'PENDING', label: 'Chờ kích hoạt' },
+                { value: 'SUSPENDED', label: 'Đã đình chỉ' },
+              ]} />
+          </div>
+          <ArcButton type="button" size="sm" variant="secondary" onClick={onResetFilters}
+            disabled={!accountStatus && !userSearchTerm && userRoleFilter === 'all'}>Đặt lại</ArcButton>
         </div>
+        {userRoleFilter === 'all' && (
+          <p className="text-xs text-[var(--text-secondary)]">Chọn vai trò Người phản ánh để tra tài khoản phản ánh.</p>
+        )}
       </div>
 
       {/* Thông báo lỗi */}
@@ -119,16 +128,16 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
           icon="person_off"
         />
       ) : (
-        <div className="rg-table-wrap min-w-0 max-w-full overflow-x-auto rounded-[14px]">
+        <div className="office-scroll-table" role="region" aria-label="Danh sách tài khoản" tabIndex={0}>
           <table className="rg-table w-full min-w-[540px] text-left border-collapse text-xs">
-            <thead>
+            <thead className="office-column-label">
               <tr>
                 <th className="w-12 text-center">STT</th>
                 <th>Thành viên</th>
                 <th>Liên hệ</th>
                 <th>Vai trò &amp; Dự án phụ trách</th>
                 <th>Trạng thái tài khoản</th>
-                <th className="text-right">Hành động</th>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -333,6 +342,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
           </table>
         </div>
       )}
-    </div>
+    </section>
   )
 }

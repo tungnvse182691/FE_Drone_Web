@@ -83,6 +83,14 @@
   color: var(--text-secondary);
 }
 
+.case-priority-list li {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+}
+
 .case-list-progress { width: 112px; }
 .case-list-narrow { display: none; }
 .case-point-progress { display: grid; gap: 2px; }

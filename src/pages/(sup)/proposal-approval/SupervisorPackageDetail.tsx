@@ -7,6 +7,7 @@ import { ErrorState, PermissionDeniedState, SkeletonLayout } from '../../../comp
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
 import { selectPm12Session } from '../../../api/pm12'
+import { control, displayCode } from '../../(pm)/repair-proposals/pmRepairControls'
 import { useShallow } from 'zustand/react/shallow'
 import { RoleCode } from '../../../types/enums'
 import {
@@ -38,7 +39,7 @@ function PlanContents({ project, plan, editable, disabled, draft, change }: {
           return <article key={item.defectId} className="repair-item repair-technical">
             <div className="repair-stack">
               <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
-                <h3 className="repair-id">{defect?.code || item.defectId}</h3>
+                <h3 className="repair-id">{defect?.code || 'Lỗi hiện trạng'}</h3>
                 {defect?.severity && <p className="repair-muted">Mức độ {defect.severity}</p>}
                 {defect?.point && <p className="repair-muted">Vị trí {defect.point.latitude}, {defect.point.longitude}</p>}
               </div></div>
@@ -46,13 +47,13 @@ function PlanContents({ project, plan, editable, disabled, draft, change }: {
               <div><span className="repair-badge" data-tone={item.feasible ? 'good' : 'warn'}>{item.feasible ? 'Khả thi' : 'Chưa xác nhận khả thi'}</span></div>
               {item.checkIds.length > 0 && <p className="repair-muted">Hạng mục kiểm tra {item.checkIds.join(', ')}</p>}
               {editable && <fieldset className="space-y-2" disabled={disabled}>
-                <legend className="text-sm font-medium">Đánh giá {defect?.code || item.defectId}</legend>
+                <legend className="text-sm font-medium">Đánh giá {defect?.code || 'lỗi ' + (index + 1)}</legend>
                 <div className="flex flex-wrap gap-4 text-sm">
                   <label><input type="radio" name={item.defectId} checked={row.decision === 'PASS'} onChange={() => change(item.defectId, { ...row, decision: 'PASS' })} /> Đạt</label>
                   <label><input type="radio" name={item.defectId} checked={row.decision === 'RETURN'} onChange={() => change(item.defectId, { ...row, decision: 'RETURN' })} /> Trả lại</label>
                 </div>
                 {row.decision === 'RETURN' && <label className="block text-sm">Lý do trả lại
-                  <textarea className="mt-1 w-full rounded-lg border bg-[var(--rg-surface)] p-2" rows={3} maxLength={2000}
+                  <textarea className={control + " mt-1"} rows={3} maxLength={2000}
                     value={row.reason} onChange={e => change(item.defectId, { ...row, reason: e.target.value })} />
                 </label>}
               </fieldset>}
@@ -66,10 +67,11 @@ function PlanContents({ project, plan, editable, disabled, draft, change }: {
         <div className="repair-sequence">STT</div>
         {plan.fastTrackResultIds.map((id, index) => {
           const row = plan.fastTrackSummary.find(result => result.resultId === id)
+          const defectCode = plan.defects.find(defect => defect.defectId === row?.defectId)?.code
           return <article key={id} className="repair-item space-y-2 text-sm">
-            <h3 className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><span>{id}</span></h3>
+            <h3 className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><span>Kết quả sửa nhanh</span></h3>
             <p>{row?.state === 'ACCEPTED' ? 'PM đã duyệt' : row?.state ?? 'Chưa tải được kết quả'}</p>
-            {row?.defectId && <p className="break-all">Mã lỗi {row.defectId}</p>}
+            {defectCode && <p>Mã lỗi {defectCode}</p>}
             {row?.point && <p>Vị trí {row.point.latitude}, {row.point.longitude}</p>}
             <PackagePhotos project={project} evidence={row?.evidenceRefs ?? []} label="Bằng chứng Fast Track" />
           </article>
@@ -109,7 +111,7 @@ function PackageDocument({ project, screen, plan, execution, pending, busy, send
     <>
       <div className="repair-layout">
         <div className="repair-stack">
-          {execution && <PackageExecutionPanel project={project} execution={execution.data} />}
+          {execution && <PackageExecutionPanel project={project} execution={execution.data} defects={plan.data.defects} />}
           <PlanContents project={project} plan={plan.data} editable={editable} disabled={busy || pending} draft={draft}
             change={(id, row) => setDraft(previous => ({ ...previous, [id]: row }))} />
         </div>
@@ -133,8 +135,8 @@ function PackageDocument({ project, screen, plan, execution, pending, busy, send
           </section>}
         </aside>
       </div>
-      <PageModalSlot title={title} isOpen={!!confirmed} onClose={close}>
-        <div className="repair-panel repair-pad repair-stack max-w-xl">
+      <PageModalSlot title={title} isOpen={!!confirmed} onClose={close} presentation="dialog" preventClose={busy}>
+        <div className="space-y-4">
           <p className="break-all text-sm">Bản trình <span className="font-mono">{plan.data.planRevisionId}</span></p>
           {confirmed?.body.items && <p className="text-sm">
             {confirmed.body.items.filter(row => row.decision === 'PASS').length} đạt · {confirmed.body.items.filter(row => row.decision === 'RETURN').length} trả lại
@@ -222,8 +224,10 @@ function PackageDetail({ scope, project, id, screen, session }: {
   }
   const search = typeof state?.acceptanceListSearch === 'string' ? state.acceptanceListSearch : new URLSearchParams({ projectId: project }).toString()
   const listRecord = state?.repairPackage
-  const packageCode = data && listRecord?.id === id && listRecord.projectId === project &&
-    typeof listRecord.code === 'string' && /^[A-HJ-NP-Z2-9]{5}$/.test(listRecord.code) ? listRecord.code : undefined
+  const sameRecord = listRecord?.id === id && listRecord.projectId === project
+  const packageCode = sameRecord ? displayCode(listRecord.code) : undefined
+  const revision = sameRecord && data?.planRevisionId === listRecord.planRevisionId &&
+    Number.isSafeInteger(listRecord.revision) ? listRecord.revision : undefined
   const peerParams = new URLSearchParams({ projectId: project, source: 'r4' })
   const other = screen === 'approval' ? 'acceptance' : 'proposals'
   const executionMismatch = !!execution.data && (execution.data.etag !== plan.data?.etag ||
@@ -236,7 +240,7 @@ function PackageDetail({ scope, project, id, screen, session }: {
           <h1>{screen === 'approval' ? 'Xét bản trình sửa chữa' : 'Nghiệm thu đợt sửa chữa'}</h1>
           {data && <p className="repair-muted">
             {packageCode && <><span className="font-mono">{packageCode}</span> · </>}
-            {packageKind(data, data.fastTrackResultIds.length)}
+            {packageKind(data, data.fastTrackResultIds.length)}{revision ? ` · Bản ${revision}` : ''}
           </p>}
           {data && <dl className="repair-muted">
             <div><dt className="inline">Bản trình </dt><dd className="inline">{data.planRevisionId}</dd></div>
@@ -245,7 +249,7 @@ function PackageDetail({ scope, project, id, screen, session }: {
           </dl>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link className="repair-button" to={`/sup/acceptance?${search}`}>Về danh sách</Link>
+          <Link className="repair-button" to={`/sup/acceptance?${search}`} state={{ acceptanceCursor: state?.acceptanceCursor }}>Về danh sách</Link>
           {data && <Link className="repair-button" state={state} to={`/sup/${other}/${encodeURIComponent(id)}?${peerParams}`}>
             {screen === 'approval' ? 'Mở nghiệm thu' : 'Xem bản trình'}
           </Link>}

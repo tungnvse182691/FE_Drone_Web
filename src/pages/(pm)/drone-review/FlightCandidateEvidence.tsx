@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { AiCandidateOperationsItemDto, AiCandidateTraceDto, Pm12Session } from '../../../api/pm12'
 import { readFlightFrame, verifyFlightCandidateFiles } from '../../../api/services/pm12FlightMedia'
@@ -19,8 +19,9 @@ function region(trace?: AiCandidateTraceDto) {
   return { left: x * 100 + '%', top: y * 100 + '%', width: width * 100 + '%', height: height * 100 + '%' }
 }
 
-export function FlightCandidateEvidence({ row, rows, session, projectId, mode, setMode, showRegion, toggleRegion, onSelect, onSourceUnavailable }: {
+export function FlightCandidateEvidence({ row, rows, session, projectId, mode, setMode, paused, navigation, showRegion, toggleRegion, onSelect, onSourceUnavailable }: {
   row: AiCandidateOperationsItemDto; rows: AiCandidateOperationsItemDto[]; session: Pm12Session; projectId: string
+  paused: boolean; navigation: ReactNode
   mode: 'photo' | 'video'; setMode: (mode: 'photo' | 'video') => void; showRegion: boolean; toggleRegion: () => void
   onSelect: (row: AiCandidateOperationsItemDto) => void; onSourceUnavailable: (error: unknown) => void
 }) {
@@ -73,7 +74,7 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
     <section className="rg-panel min-w-0 p-4 space-y-3" aria-label="Bằng chứng ứng viên AI">
       <div className="pm-flight-head">
         <dl className="pm-flight-ai-sources text-sm">
-          <div><dt className="sr-only">Chuyến bay</dt><dd>{flightMissionLabel(evidence?.mission.missionCode)}</dd></div>
+          <div><dt className="pm-flight-meta">Chuyến bay</dt><dd>{flightMissionLabel(evidence?.mission.missionCode)}</dd></div>
           {evidence && <div>
             <dt className="pm-flight-meta">{mode === 'photo' ? 'Ảnh khung hình' : 'Đoạn quay'}</dt>
             <dd className="font-mono">{mode === 'photo' ? evidence.trace.frameFileId : evidence.clip.clipId}</dd>
@@ -99,13 +100,18 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
             </div></div> : <p role="status">Đang đọc ảnh khung hình…</p>)
             : <FlightClipPlayer key={evidence.clip.clipId} fileId={evidence.clip.videoFileId} session={session}
               version={evidence.trace.sourceVideoFileVersion!} timestampMs={evidence.trace.timestampMs!} sourceAspect={ratio}
-              onTime={setTime} overlay={ratio && Math.abs(visibleTime * 1000 - evidence.trace.timestampMs!) <= 250 ? overlay : undefined} />}
-          <div className="pm-flight-tools pm-flight-ai-tools">
+              onTime={setTime} paused={paused} overlay={ratio && Math.abs(visibleTime * 1000 - evidence.trace.timestampMs!) <= 250 ? overlay : undefined} />}
+        </>}
+        <div className="pm-flight-tools pm-flight-ai-tools">
+          {navigation}
+          {evidence && <div className="flex flex-wrap gap-2">
             <button type="button" className="rg-btn pm-flight-choice" disabled={!region(evidence.trace)} aria-pressed={showRegion}
               onClick={toggleRegion}>Vùng AI</button>
             {located && <button type="button" className="rg-btn" aria-expanded={mapOpen} aria-controls={mapId}
               onClick={() => setMapOpen(value => !value)}>Bản đồ</button>}
-          </div>
+          </div>}
+        </div>
+        {evidence && <>
           {located && <>
             <p className="pm-flight-meta">GPS {point.latitude!.toFixed(6)}, {point.longitude!.toFixed(6)}
               {Number.isFinite(point.accuracyMeters) && point.accuracyMeters! >= 0 && ' · ±' + point.accuracyMeters + ' m'}</p>
