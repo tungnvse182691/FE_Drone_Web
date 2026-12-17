@@ -7,6 +7,7 @@ import { Icon } from '../../../components/ui/Icon'
 
 interface DefectVerifyHeaderProps {
   defect: Defect
+  title: string
   severity: Severity | ''
   viewMode: 'SINGLE' | 'TEMPORAL' | 'GIS_MAP'
   setViewMode: (mode: 'SINGLE' | 'TEMPORAL' | 'GIS_MAP') => void
@@ -19,6 +20,7 @@ interface DefectVerifyHeaderProps {
 
 export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
   defect,
+  title,
   severity,
   viewMode,
   setViewMode,
@@ -32,24 +34,16 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
   const location = useLocation()
 
   return (
-    <div className="relative rg-holo-card rounded-[20px] p-5 overflow-hidden flex items-center justify-between gap-4 flex-wrap font-body">
-      <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />
-      {/* Cột trái: Nút quay lại + Tiêu đề + Badge + Selector đổi ứng viên AI / Defect từ API CSDL */}
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="p-2 bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] rounded-xl text-[var(--text-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer border border-[var(--border)]"
-          title="Quay lại danh sách"
-        >
-          <Icon name="arrow_back" size={20} />
+    <header className="space-y-3 font-body">
+      <div className="min-w-0 space-y-1.5">
+        <button type="button" onClick={onBack} className="rg-row-title inline-flex items-center gap-1.5">
+          <Icon name="arrow_back" size={16} />
+          Quay lại danh sách
         </button>
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
-            <h1 className="text-xl md:text-2xl font-bold text-[var(--foreground)] tracking-tight font-headline">
-              Thẩm Định Khiếm Khuyết CSDL: {defect.code}
-            </h1>
+        <div className="min-w-0">
+          <h1 className="case-workspace-title">{title || 'Chi tiết hư hỏng'}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span className="break-all font-mono text-[var(--accent-ink)]">{defect.code}</span>
             <StatusBadge status={defect.status} />
             {severity && <StatusBadge status={severity} />}
             {defect.decision_kind === 'LINK_EXISTING' && (
@@ -77,7 +71,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
 
             {/* Selector nhanh giữa các AI Candidate / Defect thực tế trong CSDL */}
             {availableItems.length > 0 && (
-              <div className="ml-2 flex items-center gap-1.5 text-xs bg-[var(--surface-subtle)] px-3 py-1 rounded-full border border-[var(--border)]">
+              <div className="flex min-w-0 max-w-full items-center gap-1.5 text-xs bg-[var(--surface-subtle)] px-3 py-1 rounded-full border border-[var(--border)]">
                 <Icon name="swap_horiz" size={16} className="text-[var(--text-muted)]" />
                 <span className="text-[var(--text-muted)] font-semibold">Hồ sơ CSDL:</span>
                 <select
@@ -88,8 +82,8 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
                       { state: location.state }
                     )
                   }
-                  className="bg-transparent font-bold text-[var(--foreground)] cursor-pointer focus:outline-none max-w-[280px] truncate"
-                  title="Chuyển sang xem khiếm khuyết khác từ CSDL Backend"
+                  className="min-w-0 max-w-[280px] cursor-pointer truncate bg-transparent font-bold text-[var(--foreground)]"
+                  aria-label="Chuyển hồ sơ hư hỏng"
                 >
                   {availableItems.map((item) => (
                     <option key={item.id} value={item.id}>
@@ -119,9 +113,10 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
       </div>
 
       {/* Cột phải: View Mode Toggle */}
-      <div className="flex items-center bg-[var(--surface-subtle)] p-1.5 rounded-full border border-[var(--border)] gap-1">
+      <div role="group" aria-label="Bằng chứng và vị trí" className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[11px] border border-[var(--border)] bg-[var(--surface-subtle)] p-1">
         <button
           type="button"
+          aria-pressed={viewMode === 'SINGLE'}
           onClick={() => {
             setViewMode('SINGLE')
             navigate(`${basePath}/defects/${defect.id}/verify-a${location.search}`, { replace: true, state: location.state })
@@ -138,6 +133,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
 
         <button
           type="button"
+          aria-pressed={viewMode === 'TEMPORAL'}
           onClick={() => {
             setViewMode('TEMPORAL')
             navigate(`${basePath}/defects/${defect.id}/verify-b${location.search}`, { replace: true, state: location.state })
@@ -154,6 +150,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
 
         <button
           type="button"
+          aria-pressed={viewMode === 'GIS_MAP'}
           onClick={() => setViewMode('GIS_MAP')}
           className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
             viewMode === 'GIS_MAP'
@@ -165,7 +162,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
           <span>Vị trí GIS & Không gian</span>
         </button>
       </div>
-    </div>
+    </header>
   )
 }
 

@@ -14,7 +14,14 @@ const row = { eventId: 'first', source: { id: 'source', type: 'RepairItem', vers
 
 function render(result) {
   const module = { exports: {} }
-  const dependencies = { React, useState: React.useState, useQuery: () => result, isAxiosError: () => false,
+  const dependencies = { React, useState: React.useState, useInfiniteQuery: () => result,
+    pm12InfiniteQueryOptions: () => ({ queryKey: ['timeline'] }),
+    selectPm12Session: () => ['s'],
+    useAuthStore: { getState: () => ({}) },
+    collectTimeline: data => data,
+    eventKey: event => event.eventId,
+    RgSearchField: () => null,
+    isAxiosError: () => false,
     Fragment: React.Fragment, Feedback: ({ error }) => React.createElement('p', null, error),
     Empty: ({ children }) => React.createElement('p', null, children), Loading: () => null,
     PanelButton: ({ children }) => React.createElement('button', null, children),
@@ -28,6 +35,7 @@ test('a partial history keeps visible rows during reload without opening details
   assert.match(html, /Phê duyệt hạng mục sửa chữa/)
   assert.match(html, /02\/12\/2026 01:20:00/)
   assert.match(html, /Hệ thống/)
+  assert.match(html, />STT<\/th>/)
   assert.doesNotMatch(html, /Chi tiết sự kiện/)
   assert.match(html, /<details[^>]*>/)
 })

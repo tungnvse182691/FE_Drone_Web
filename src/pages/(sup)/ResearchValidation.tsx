@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import './risk-analytics/officeReporting.css'
 import {
   MeasurementValidationSample,
   MeasurementValidationRun
@@ -28,10 +30,14 @@ const beErrorText = (err: unknown): string => {
 
 export const ResearchValidation: React.FC = () => {
   // Scope Dự án (Phục vụ PM được giao 1 hoặc nhiều dự án)
-  const [selectedProject, setSelectedProject] = useState<string>('')
+  const [params, setParams] = useSearchParams()
+  const selection = params.get('projectId') ?? ''
   const isPM = useAuthStore((s) => s.user?.role) === RoleCode.PROJECT_MANAGER
   const authEpoch = useAuthStore(s => s.authEpoch)
   const [projectOptions, setProjectOptions] = useState<ValidationProjectOption[]>([])
+  const selectedProject = selection
+    ? projectOptions.find(option => option.id.toLowerCase() === selection.toLowerCase())?.id ?? ''
+    : projectOptions[0]?.id ?? ''
 
   // Loading & In-Memory Data State
   const [loading, setLoading] = useState<boolean>(true)
@@ -50,7 +56,7 @@ export const ResearchValidation: React.FC = () => {
     useToastStore.getState().success(msg)
   }, [])
 
-  // Tải dữ liệu bất đồng bộ từ validationService (In-Memory Mock API)
+  // Danh mục dự án đến từ máy chủ. Nguồn liệt kê kết quả kiểm định chưa khả dụng.
   const [readError, setReadError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   useEffect(() => {
@@ -58,7 +64,6 @@ export const ResearchValidation: React.FC = () => {
     const active = () => !controller.signal.aborted && useAuthStore.getState().authEpoch === authEpoch
     setLoading(true)
     setReadError(false)
-    setSelectedProject('')
     setProjectOptions([])
     validationService.getValidationOverview(controller.signal).then(res => {
       if (!active()) return
@@ -67,7 +72,6 @@ export const ResearchValidation: React.FC = () => {
       setRuns(res.runs)
       setActiveJob(res.activeJob)
       setProjectOptions(res.projects)
-      setSelectedProject(res.projects[0]?.id ?? '')
     }).catch(() => { if (active()) setReadError(true) })
       .finally(() => { if (active()) setLoading(false) })
     return () => controller.abort()
@@ -75,7 +79,11 @@ export const ResearchValidation: React.FC = () => {
 
   // Xử lý khi PM chuyển dự án
   const handleSelectProject = (newProjId: string) => {
-    setSelectedProject(newProjId)
+    setParams(current => {
+      const next = new URLSearchParams(current)
+      next.set('projectId', newProjId)
+      return next
+    })
     const targetProj = projectOptions.find((p) => p.id === newProjId)
     showToast(`Đã chuyển sang tập dữ liệu kiểm nghiệm: ${targetProj?.name || newProjId}`)
   }
@@ -152,7 +160,7 @@ export const ResearchValidation: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 text-[#1E293B]">
+    <div className="space-y-5 min-w-0 pb-16 text-[var(--foreground)]">
       {/* 1. Header, Dropdown chọn dự án & Active Model Specs */}
       <ResearchHeader
         selectedProject={selectedProject}
@@ -161,18 +169,17 @@ export const ResearchValidation: React.FC = () => {
         activeRun={activeRun}
       />
 
+      {selection && !selectedProject && <ErrorState title="Dự án nằm ngoài phạm vi tài khoản" message="Chọn dự án được cấp quyền để xem dữ liệu kiểm định." />}
       {!activeRun && <p role="status" className="rg-alert rg-alert-warn">Chưa có nguồn danh sách kết quả kiểm định để hiển thị.</p>}
 
       {/* 3. BỘ 4 THẺ CHỈ SỐ SAI SỐ KỸ THUẬT MET-12 CÓ ĐIỂM NHẤN */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {/* KPI 1: Mẫu hợp lệ kiểm định (#047857 Emerald) */}
-        <div className="relative rounded-[20px] border-[1.5px] border-[#047857]/25 bg-gradient-to-b from-[#047857]/[0.04] via-white/50 to-white p-5 shadow-2xs overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(4,120,87,0.15)] flex flex-col justify-between">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#047857] to-emerald-200" />
+        <div className="office-reporting-panel office-reporting-metric">
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#047857] ring-4 ring-[#047857]/20" />
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <span className="office-reporting-metric-label">
                   Mẫu hợp lệ kiểm định
                 </span>
               </div>
@@ -181,26 +188,24 @@ export const ResearchValidation: React.FC = () => {
               </span>
             </div>
             <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-3xl font-bold font-sansation text-slate-900 tracking-tight">
+              <span className="office-reporting-metric-value">
                 {activeRun ? `${validRatio}%` : '—'}
               </span>
-              <span className="text-xs text-slate-500 font-medium">tỷ lệ hợp lệ</span>
+              <span className="text-xs text-[var(--text-muted)] font-medium">tỷ lệ hợp lệ</span>
             </div>
           </div>
-          <div className="text-[11px] text-slate-500 mt-4 pt-3 border-t border-slate-100 flex items-center justify-between font-medium">
+          <div className="text-[11px] text-[var(--text-muted)] mt-4 pt-3 border-t border-[var(--border)] flex items-center justify-between font-medium">
             <span>Bị loại: <strong className="text-rose-600 font-bold">{activeRun ? excludedCount : '—'}</strong> mẫu</span>
-            <span className="text-slate-600 font-semibold">Quy chuẩn DD-C09</span>
+            <span className="text-[var(--text-secondary)] font-semibold">Quy chuẩn DD-C09</span>
           </div>
         </div>
 
         {/* KPI 2: Độ lệch trung bình (Bias) (#1E40AF Blue) */}
-        <div className="relative rounded-[20px] border-[1.5px] border-[#1E40AF]/25 bg-gradient-to-b from-[#1E40AF]/[0.04] via-white/50 to-white p-5 shadow-2xs overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(30,64,175,0.15)] flex flex-col justify-between">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1E40AF] to-blue-200" />
+        <div className="office-reporting-panel office-reporting-metric">
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#1E40AF] ring-4 ring-[#1E40AF]/20" />
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <span className="office-reporting-metric-label">
                   Độ lệch trung bình
                 </span>
               </div>
@@ -209,13 +214,13 @@ export const ResearchValidation: React.FC = () => {
               </span>
             </div>
             <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-3xl font-bold font-sansation text-slate-900 tracking-tight">
+              <span className="office-reporting-metric-value">
                 {activeRun ? (bias > 0 ? `+${bias.toFixed(1)}` : bias.toFixed(1)) : '—'}
               </span>
-              <span className="text-xs text-slate-500 font-bold font-mono">mm</span>
+              <span className="text-xs text-[var(--text-muted)] font-bold font-mono">mm</span>
             </div>
           </div>
-          <div className="text-[11px] text-slate-500 mt-4 pt-3 border-t border-slate-100 font-medium line-clamp-1">
+          <div className="text-[11px] text-[var(--text-muted)] mt-4 pt-3 border-t border-[var(--border)] font-medium line-clamp-1">
             {!activeRun ? 'Chưa có dữ liệu kiểm định' : bias > 0
               ? `Ước lượng sâu hơn thực tế ${Math.abs(bias).toFixed(1)} mm`
               : `Ước lượng nông hơn thực tế ${Math.abs(bias).toFixed(1)} mm`}
@@ -223,13 +228,11 @@ export const ResearchValidation: React.FC = () => {
         </div>
 
         {/* KPI 3: Sai số tuyệt đối trung bình (MAE) (#047857 Emerald / #B45309 Amber) */}
-        <div className="relative rounded-[20px] border-[1.5px] border-[#047857]/25 bg-gradient-to-b from-[#047857]/[0.04] via-white/50 to-white p-5 shadow-2xs overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(4,120,87,0.15)] flex flex-col justify-between">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#047857] to-emerald-200" />
+        <div className="office-reporting-panel office-reporting-metric">
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#047857] ring-4 ring-[#047857]/20" />
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <span className="office-reporting-metric-label">
                   Sai số tuyệt đối
                 </span>
               </div>
@@ -238,26 +241,24 @@ export const ResearchValidation: React.FC = () => {
               </span>
             </div>
             <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-3xl font-bold font-sansation text-slate-900 tracking-tight">
+              <span className="office-reporting-metric-value">
                 {activeRun ? mae.toFixed(1) : '—'}
               </span>
-              <span className="text-xs text-slate-500 font-bold font-mono">mm</span>
+              <span className="text-xs text-[var(--text-muted)] font-bold font-mono">mm</span>
             </div>
           </div>
-          <div className="text-[11px] text-[#047857] mt-4 pt-3 border-t border-slate-100 font-semibold flex items-center gap-1">
+          <div className="text-[11px] text-[#047857] mt-4 pt-3 border-t border-[var(--border)] font-semibold flex items-center gap-1">
             <span className="material-symbols-outlined text-[15px]">check_circle</span>
             <span>{totalCount > 0 ? 'Đạt nghiệm thu (< 5.0 mm)' : 'Chưa có dữ liệu kiểm định'}</span>
           </div>
         </div>
 
         {/* KPI 4: Căn sai số toàn phương (RMSE) */}
-        <div className="relative rg-holo-card rounded-[20px] p-5 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between">
-          <div className="absolute top-0 left-0 right-0 h-[3px] bg-[var(--accent)]" />
+        <div className="office-reporting-panel office-reporting-metric">
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
-                <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                <span className="office-reporting-metric-label">
                   Căn sai số toàn phương
                 </span>
               </div>
@@ -266,7 +267,7 @@ export const ResearchValidation: React.FC = () => {
               </span>
             </div>
             <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-3xl font-bold font-sansation text-[var(--foreground)] tracking-tight">
+              <span className="office-reporting-metric-value">
                 {activeRun ? rmse.toFixed(1) : '—'}
               </span>
               <span className="text-xs text-[var(--text-muted)] font-bold font-mono">mm</span>
@@ -280,15 +281,13 @@ export const ResearchValidation: React.FC = () => {
       </div>
 
       {/* 4. BẢNG 1: ĐỐI SOÁT CẶP MẪU THỰC ĐỊA & AI */}
-      <div className="relative rg-holo-card rounded-[20px] overflow-hidden">
-        <div className="h-[3px] w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
+      <div className="office-reporting-panel overflow-hidden">
 
         {/* Header bảng & Bộ lọc */}
         <div className="p-5 border-b border-[var(--border)] flex flex-col gap-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-orange-500 ring-4 ring-orange-500/20" />
                 <h2 className="text-base font-bold text-[var(--foreground)]">
                   Bảng đối soát cặp mẫu: Thực địa &amp; AI
                 </h2>
@@ -390,9 +389,9 @@ export const ResearchValidation: React.FC = () => {
                       </span>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-slate-600">
-                    <div className="font-semibold text-slate-800">{s.instrument_name}</div>
-                    <div className="text-[11px] text-slate-500">{s.measured_by}</div>
+                  <td className="py-3 px-4 text-[var(--text-secondary)]">
+                    <div className="font-semibold text-[var(--foreground)]">{s.instrument_name}</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">{s.measured_by}</div>
                     {s.exclusion_reason && (
                       <div className="text-[11px] text-rose-600 mt-0.5">
                         Lý do: {s.exclusion_reason}
@@ -407,13 +406,11 @@ export const ResearchValidation: React.FC = () => {
       </div>
 
       {/* 5. BẢNG 2: LỊCH SỬ CÁC ĐỢT KIỂM ĐỊNH THỰC NGHIỆM */}
-      <div className="relative rg-holo-card rounded-[20px] overflow-hidden">
-        <div className="h-[3px] w-full bg-[var(--accent)] opacity-80" />
+      <div className="office-reporting-panel overflow-hidden">
         
         {/* Header bảng */}
         <div className="p-5 border-b border-[var(--border)]">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
             <h2 className="text-base font-bold text-[var(--foreground)]">
               Lịch Sử Các Đợt Kiểm Định Thực Nghiệm (FR-31 / MET-12)
             </h2>
@@ -448,25 +445,25 @@ export const ResearchValidation: React.FC = () => {
                       <span className="material-symbols-outlined text-[15px] text-[var(--accent-ink)]">analytics</span>
                       <span>{r.run_code}</span>
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
+                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                       {formatMeasurementType(r.measurement_type)}
                     </div>
                   </td>
                   <td className="py-3 px-4">
-                    <div className="font-semibold text-slate-800">{r.algorithm_version}</div>
-                    <div className="text-[11px] text-slate-500 line-clamp-1" title={r.method_name}>
+                    <div className="font-semibold text-[var(--foreground)]">{r.algorithm_version}</div>
+                    <div className="text-[11px] text-[var(--text-muted)] line-clamp-1" title={r.method_name}>
                       {r.method_name}
                     </div>
                   </td>
                   <td className="py-3 px-4">
-                    <div className="font-semibold text-slate-700">{r.dataset_name}</div>
-                    <div className="text-[10px] text-slate-500">
+                    <div className="font-semibold text-[var(--text-secondary)]">{r.dataset_name}</div>
+                    <div className="text-[10px] text-[var(--text-muted)]">
                       Tổng số: {r.sample_count} cặp đối soát
                     </div>
                   </td>
                   <td className="py-3 px-4 text-center">
                     {r.is_mock_data ? (
-                      <span className="px-[12px] py-[4px] rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                      <span className="px-[12px] py-[4px] rounded-full text-[10px] font-bold bg-slate-100 text-[var(--text-secondary)] border border-slate-200">
                         GIẢ LẬP
                       </span>
                     ) : (
@@ -490,8 +487,8 @@ export const ResearchValidation: React.FC = () => {
                     {r.rmse.toFixed(1)}
                   </td>
                   <td className="py-3 px-4">
-                    <div className="font-semibold text-slate-700">{r.triggered_by_name}</div>
-                    <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
+                    <div className="font-semibold text-[var(--text-secondary)]">{r.triggered_by_name}</div>
+                    <div className="text-[10px] text-[var(--text-muted)] flex items-center gap-1 mt-0.5">
                       <span className="material-symbols-outlined text-[13px]">schedule</span>
                       <span>{r.executed_at}</span>
                     </div>
@@ -521,7 +518,7 @@ export const ResearchValidation: React.FC = () => {
       </div>
 
       {/* 6. Minimalist Floating Toast */}
-      {selectedProject && <AiRunDetailPanel projectId={selectedProject} />}
+      {selectedProject && <AiRunDetailPanel key={selectedProject} projectId={selectedProject} />}
 
       {isPM && selectedProject && <TrainingLabelsPanel projectId={selectedProject} />}
     </div>

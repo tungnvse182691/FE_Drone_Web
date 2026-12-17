@@ -23,7 +23,7 @@ export const SortableTh: React.FC<SortableThProps> = ({
 }) => {
   const alignClass = align === 'right' ? 'justify-end text-right' : align === 'center' ? 'justify-center text-center' : 'justify-start text-left'
   return (
-    <th className={className} title={title}>
+    <th scope="col" className={className} title={title} aria-sort={onSort && active ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}>
       {onSort ? (
         <button
           type="button"
@@ -33,12 +33,12 @@ export const SortableTh: React.FC<SortableThProps> = ({
           <span>{label}</span>
           {active ? (
             direction === 'asc' ? (
-              <ArrowUp className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+              <ArrowUp aria-hidden="true" className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
             ) : (
-              <ArrowDown className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+              <ArrowDown aria-hidden="true" className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
             )
           ) : (
-            <ArrowUpDown className="w-3.5 h-3.5 opacity-45 shrink-0" />
+            <ArrowUpDown aria-hidden="true" className="w-3.5 h-3.5 opacity-45 shrink-0" />
           )}
         </button>
       ) : (
@@ -149,4 +149,19 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
       <ButtonGroup label="Phân trang bảng" size="sm" items={items} collapseLabels={false} />
     </div>
   )
+}
+
+const sttColumnClass = 'w-12 px-2 text-center text-xs text-[var(--text-secondary)]'
+
+export function TableSttHeading() {
+  return <th scope="col" className={sttColumnClass}>STT</th>
+}
+
+export function PmStt({ index, offset = 0 }: { index: number; offset?: number }) {
+  const position = offset + index + 1
+  return <span className="font-mono tabular-nums">{String(position).padStart(2, '0')}</span>
+}
+
+export function TableSttCell({ index, offset }: { index: number; offset?: number }) {
+  return <td className={sttColumnClass}><PmStt index={index} offset={offset} /></td>
 }

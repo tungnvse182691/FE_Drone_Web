@@ -14,6 +14,8 @@ import {
   Trash2,
   Check,
   X,
+  Scan,
+  Ruler,
   PanelRightClose,
   PanelRightOpen
 } from 'lucide-react'
@@ -24,6 +26,12 @@ import { summarizePavementPreview, type PavementPreview } from './alignmentPavem
 import { MapWorkspaceBar, MapToolButton } from '../../../components/ui/MapWorkspaceBar'
 
 export interface AlignmentMapProps {
+  routeAction?: React.ReactNode
+  expanded: boolean
+  onToggleExpanded: () => void
+  onFitRoute: () => void
+  widthSegments: SegmentItem[]
+  onSelectWidth: (segment: SegmentItem) => void
   mapContainerRef: React.RefObject<HTMLDivElement | null>
   mapRef: React.RefObject<any>
   mapLayer: 'SATELLITE' | 'VECTOR'
@@ -58,6 +66,12 @@ export interface AlignmentMapProps {
 }
 
 export const AlignmentMap: React.FC<AlignmentMapProps> = ({
+  routeAction,
+  expanded,
+  onToggleExpanded,
+  onFitRoute,
+  widthSegments,
+  onSelectWidth,
   mapContainerRef,
   mapRef,
   mapLayer,
@@ -89,6 +103,8 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   // Thu gọn mặc định Mặt cắt ngang để giải phóng tối đa không gian bản đồ
   const [isCrossSectionMinimized, setIsCrossSectionMinimized] = useState<boolean>(true)
   const pickedLenKm = calculateCoordsLengthKm(pickedCoords)
+  const widthRows = widthSegments.filter(row => Number.isFinite(row.roadWidthM) && row.roadWidthM > 0)
+  const maxWidth = widthRows.reduce((max, row) => Math.max(max, row.roadWidthM), 0)
 
   // Resize MapLibre smoothly whenever Sidebar/Inspector panel collapses or expands
   useEffect(() => {
@@ -113,7 +129,8 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   }, [mapContainerRef, mapRef])
 
   return (
-    <div className="rg-holo-card flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl">
+    <div className="rg-geo-panel rg-geo-map-panel" data-map-expanded={expanded || undefined}>
+      <div className="rg-geo-panel-head"><h2>Hình học tuyến</h2>{routeAction}</div>
       <MapWorkspaceBar
         variant="docked"
         left={
@@ -156,6 +173,15 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         }
         right={
           <>
+            <MapToolButton data-map-expand="" aria-pressed={expanded} onClick={onToggleExpanded}>
+              {expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
+            </MapToolButton>
+            <MapToolButton onClick={onFitRoute} aria-label="Xem toàn tuyến" title="Xem toàn tuyến">
+              <Scan aria-hidden="true" size={15} />
+            </MapToolButton>
+            <MapToolButton active={rulerActive} aria-pressed={rulerActive} onClick={onToggleRuler} title="Đo khoảng cách">
+              <Ruler aria-hidden="true" size={15} /> Đo khoảng cách
+            </MapToolButton>
             <div className="flex items-center gap-0.5 bg-[var(--surface-raised)] border border-[var(--border)] p-0.5 rounded-lg">
               <button
                 type="button"
@@ -199,7 +225,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         }
       />
 
-      <div className="relative isolate flex h-[clamp(22rem,65dvh,41.25rem)] flex-col justify-end overflow-hidden bg-slate-950 select-none xl:h-auto xl:min-h-0 xl:flex-1">
+      <div className={`rg-geo-map-shell ${expanded ? 'rg-geo-expanded-map' : 'rg-geo-alignment-map'} flex flex-col justify-end select-none`}>
         {/* FLOATING ACTION BAR: CHẾ ĐỘ CHẤM ĐIỂM TIM TUYẾN TRÊN BẢN ĐỒ */}
         {isPickingOnMap && (
           <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto flex items-center gap-3 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 rounded-2xl text-white shadow-2xl border border-amber-500/70 animate-in fade-in zoom-in-95 max-w-2xl w-[94%] sm:w-full">
@@ -433,6 +459,19 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
           <AlignmentMapLegend />
         </div>
       </div>
-  </div>
+      {widthRows.length > 0 && <section className="grid gap-2" aria-label="Bề rộng mặt đường">
+        <div className="rg-geo-panel-head"><h3>Bề rộng mặt đường</h3><span>Cùng tỷ lệ, chọn đoạn để xem gần</span></div>
+        <div className="rg-geo-widths">
+          {widthRows.map(row => <button type="button" key={row.id} aria-pressed={selectedSegmentId === row.id}
+            onClick={() => onSelectWidth(row)}>
+            <span>{row.code}</span><strong>{formatQuantity(row.roadWidthM)} m</strong>
+            <span className="rg-geo-width-scale" aria-hidden="true"><i style={{ width: `${row.roadWidthM / maxWidth * 100}%` }} /></span>
+            {Number.isFinite(row.startKm) && Number.isFinite(row.endKm) && <small>
+              {formatQuantity(row.startKm * 1000)} – {formatQuantity(row.endKm * 1000)} m
+            </small>}
+          </button>)}
+        </div>
+      </section>}
+    </div>
   )
 }

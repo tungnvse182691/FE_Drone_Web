@@ -5,7 +5,7 @@ import { DefectRecurrenceHistory } from './defect-verify/DefectRecurrenceHistory
 import { DefectSourcesPanel } from './defect-verify/DefectSourcesPanel'
 import { DefectRecurrenceForm } from './defect-verify/DefectRecurrenceForm'
 import type { RecurrenceInput } from '../../api/services/defectRecurrenceService'
-import { Card } from '../../components/ui/Card'
+import './ai-review/caseWorkspace.css'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import {
@@ -187,7 +187,8 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const detailParams = new URLSearchParams(location.search)
   const detailDatasetId = detailParams.get('dataset') || ''
   const detailProjectId = detailParams.get('project') || ''
-  const detailScope = JSON.stringify([authEpoch, id, detailDatasetId, detailProjectId])
+  const scopedDefectProjectId = detailParams.get('projectId') || ''
+  const detailScope = JSON.stringify([authEpoch, id, detailDatasetId, detailProjectId, scopedDefectProjectId])
   const latestDetailScope = useRef(detailScope)
   latestDetailScope.current = detailScope
   const isDetailCurrent = useCallback(
@@ -238,6 +239,17 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
         if (current()) setAllDetections([{ item, projectId, projectName: '' }])
         return
       }
+      if (scopedDefectProjectId && id) {
+        const { data } = await apiClient.get<BackendDefectDto>(
+          `/projects/${encodeURIComponent(scopedDefectProjectId)}/defects/${encodeURIComponent(id)}`, { signal },
+        )
+        if (data?.id !== id || data.projectId !== scopedDefectProjectId) {
+          throw new Error('Khiếm khuyết không khớp dự án đang chọn.')
+        }
+        if (current()) setAllDefects([{ dto: data, projectId: scopedDefectProjectId, projectName: '' }])
+        return
+      }
+
       const projects = await queryClient.fetchQuery(projectCatalogQuery(authEpoch, user?.id, user?.role))
       signal.throwIfAborted()
 
@@ -371,7 +383,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     } finally {
       if (current()) setIsLoading(false)
     }
-  }, [id, isSupervisor, user, detailDatasetId, detailProjectId, isDetailCurrent])
+  }, [id, isSupervisor, user, detailDatasetId, detailProjectId, scopedDefectProjectId, isDetailCurrent])
 
   useEffect(() => {
     if (workspace) return
@@ -807,7 +819,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   )
 
   return (
-    <div className={workspace ? 'min-w-0 space-y-2' : 'space-y-6'} onChangeCapture={workspace ? () => workspace.onDraftChange(true) : undefined}>
+    <div className={workspace ? 'min-w-0 space-y-2' : 'case-workspace space-y-[18px]'} onChangeCapture={workspace ? () => workspace.onDraftChange(true) : undefined}>
       {/* Error Banner minh bạch nếu API trả lỗi */}
       {apiError && (
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start justify-between gap-3 text-xs">
@@ -848,23 +860,21 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       )}
 
       {workspace ? form : <>
-      {/* 1. Header & Switcher */}
-      <DefectVerifyHeader
-        defect={defect}
-        severity={severity}
-        viewMode={viewMode}
-        setViewMode={setViewMode}
-        onBack={() => navigate(returnUrl)}
-        availableItems={availableItems}
-        basePath={basePath}
-        isRecurrent={isRecurrent}
-        linkedPriorCode={linkedPriorCode}
-      />
+        <DefectVerifyHeader
+          defect={defect}
+          title={formatDefectTypeLabel(defect.defect_type)}
+          severity={severity}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
+          onBack={() => navigate(returnUrl)}
+          availableItems={availableItems}
+          basePath={basePath}
+          isRecurrent={isRecurrent}
+          linkedPriorCode={linkedPriorCode}
+        />
 
-      {/* 2. Main Grid: Left is Photo Viewer / GIS Map, Right is Verification Form */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-4">
-          <Card>
+        <div className="case-split">
+          <div className="case-panel">
             {viewMode === 'GIS_MAP' && (
               <React.Suspense fallback={<SkeletonLayout variant="detail" />}>
                 <DefectGisMapViewer
@@ -886,19 +896,18 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
             )}
 
             {viewMode === 'TEMPORAL' && <DefectTemporalComparison defect={defectWithAuthImage || defect} />}
-          </Card>
-        </div>
+          </div>
 
-        <div className="space-y-4">
-          {form}
-          {user?.role === RoleCode.PROJECT_MANAGER && activeRecord?.kind === 'DEFECT' && defect.id.toLowerCase() === targetId && defect.project_id && (
-            <>
-              <Card className="p-4"><DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} /></Card>
-              <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
-            </>
-          )}
+          <div className="min-w-0 space-y-4">
+            {form}
+            {user?.role === RoleCode.PROJECT_MANAGER && activeRecord?.kind === 'DEFECT' && defect.id.toLowerCase() === targetId && defect.project_id && (
+              <>
+                <div className="case-panel"><DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} /></div>
+                <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
+              </>
+            )}
+          </div>
         </div>
-      </div>
       </>}
     </div>
   )

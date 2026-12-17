@@ -31,6 +31,7 @@ const AcceptInvitation = lazy(() => import('./pages/(auth)/AcceptInvitation').th
 const PMLayout = lazy(() => import('./pages/(pm)/PMLayout').then(module => ({ default: module.PMLayout })))
 const SupLayout = lazy(() => import('./pages/(sup)/SupLayout').then(module => ({ default: module.SupLayout })))
 // PM Pages
+const OfficeMap = lazy(() => import('./pages/(pm)/OfficeMap'))
 const PMDashboard = lazy(() => import('./pages/(pm)/PMDashboard').then(module => ({ default: module.PMDashboard })))
 const ProjectList = lazy(() => import('./pages/(pm)/ProjectList').then(module => ({ default: module.ProjectList })))
 const ProjectOverview = lazy(() => import('./pages/(pm)/ProjectOverview').then(module => ({ default: module.ProjectOverview })))
@@ -116,6 +117,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="projects" element={<ProjectList />} />
         <Route path="projects/:id" element={<ProjectOverview />} />
         <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
+        <Route path="map" element={<OfficeMap />} />
         <Route path="alignment" element={<AlignmentSegments />} />
         <Route path="surveys" element={<SurveyRequests />} />
         <Route path="surveys/create" element={<CreateSurvey />} />
@@ -124,6 +126,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="drone-mission" element={<DroneMissionAIReview />} />
         <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
         <Route path="ai-inbox" element={<AIReviewInbox />} />
+        <Route path="defects" element={<OfficeMap defects />} />
         <Route path="defects/:id/verify" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify-a" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify-b" element={<DefectDetailVerify />} />
@@ -174,6 +177,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="projects" element={<ProjectList />} />
         <Route path="projects/:id" element={<ProjectOverview />} />
         <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
+        <Route path="map" element={<OfficeMap />} />
         <Route path="alignment" element={<AlignmentSegments />} />
         <Route path="surveys" element={<SurveyRequests />} />
         <Route path="surveys/:id" element={<DroneMissionAIReview />} />

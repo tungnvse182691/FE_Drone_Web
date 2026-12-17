@@ -25,18 +25,18 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      <div className="rg-holo-card overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="office-panel overflow-hidden">
+        <div className="office-scroll-table" role="region" aria-label="Danh sách dự án" tabIndex={0}>
           <table className="rg-table text-left">
-            <thead>
+            <thead className="office-column-label">
               <tr>
-                <th className="w-14 text-center">STT</th>
-                <th>Dự án &amp; phạm vi lý trình</th>
-                <th>PM phụ trách</th>
-                <th className="text-center">Tiến độ bảo hành</th>
-                <th className="text-center">Lỗi mở</th>
-                <th>Trạng thái</th>
-                <th className="text-right">Thao tác</th>
+                <th scope="col" className="office-stt">STT</th>
+                <th scope="col">Dự án &amp; phạm vi lý trình</th>
+                <th scope="col">PM phụ trách</th>
+                <th scope="col" className="text-center">Tiến độ bảo hành</th>
+                <th scope="col" className="text-center">Lỗi mở</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col" className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>

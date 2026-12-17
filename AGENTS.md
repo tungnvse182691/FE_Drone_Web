@@ -1,5 +1,7 @@
 # AGENTS.md — RoadGuard FE_Web (Hoàng Hải Dashboard)
 
+**PM và Giám sát · ưu tiên giao diện** — [HTML B đã duyệt và quy trình đối chiếu](docs/design/pm-rebuild/README.md) quyết định bố cục, màu, chữ, khoảng cách và tương tác khi có khác biệt với V2, Stitch hoặc Mobile. Với màn riêng của Giám sát, dựng HTML cùng khung B và đúng quyền trước. Chỉ chuyển từng màn sang React sau khi kiểm ảnh sáng/tối, phạm vi dự án và responsive. Dữ liệu mẫu chỉ dùng trong HTML và kiểm thử.
+
 > **Nguồn-sự-thật cho mọi AI làm việc trong repo này.**  
 > Dự án do **Hoàng** phụ trách solo frontend web. Đọc hết file này TRƯỚC khi viết code.
 
@@ -57,9 +59,9 @@ Nguyên nhân AI "ngáo": **viết trước khi đọc đủ** (premature commit
 ### Checklist Chống Bịa (Kiểm tra trước mỗi lần sinh code)
 - [ ] **Đường dẫn file:** Đã kiểm tra file tồn tại trong cấu trúc phẳng `src/pages/(pm)/` hoặc `src/pages/(sup)/`.
 - [ ] **Bảo tồn giao diện:** Không xóa bỏ hoặc rút gọn bất kỳ UI component hay tương tác người dùng nào hiện có.
-- [ ] **Tham khảo Stitch:** Chỉ tham khảo bố cục khung hình, vị trí thành phần và mã màu từ `docs/stitch-designs/`. Không bê nguyên text/nội dung/dữ liệu giả của Stitch vào.
+- [ ] **Tham khảo Stitch:** Tham khảo bố cục khung hình và vị trí thành phần từ `docs/stitch-designs/`. Đối chiếu màu với token V2. Không bê nguyên text/nội dung/dữ liệu giả của Stitch vào.
 - [ ] **Nội dung & Dữ liệu chuẩn 17_10:** Nghiệp vụ, field dữ liệu, nhãn hiển thị đối chiếu 100% theo tài liệu `17_10` (`docs/specs/17_10/`), `src/types/domain.ts` và `src/types/enums.ts`.
-- [ ] **Màu sắc & Phông chữ:** Dùng đúng tokens trong `src/design-tokens.ts` (Vàng đồng `#C9A227`, Navy `#2D3748`, Dark `#1A1D20`).
+- [ ] **Màu sắc & Phông chữ:** Dùng token ngữ nghĩa Web V2 trong `src/components/arc/foundation.css` và component hiện có.
 - [ ] **Không scope creep & không suy luận thêm:** Chỉ sửa/tạo đúng màn hình hoặc tính năng Hoàng yêu cầu, spec không có thì không tự vẽ ra.
 - [ ] **100% Dữ liệu Database thật khi gắn API:** Không âm thầm nuốt lỗi rồi trả mock data giả mạo. API lỗi thì báo lỗi rõ ràng, CSDL rỗng thì hiển thị trạng thái rỗng (Empty state), tuyệt đối không tự chèn mock data vào.
 
@@ -91,7 +93,7 @@ Phiên bản Web Dashboard phục vụ **2 vai trò chính tại văn phòng**:
 7. **Đổi mật khẩu lần đầu (`force-change-password`):** Nếu `user.must_change_password === true`, mọi route phải bị chặn và bắt buộc chuyển hướng đến trang đổi mật khẩu.
 8. **Trạng thái đợt sửa (`RepairBatchStatus`):** Tuân thủ đúng máy trạng thái: `DRAFT` $\rightarrow$ `PENDING_APPROVAL` $\rightarrow$ `APPROVED` hoặc `REVISION_REQUIRED` $\rightarrow$ `ASSIGNED` $\rightarrow$ `IN_PROGRESS` $\rightarrow$ `PENDING_INSPECTION` $\rightarrow$ `COMPLETED`.
 9. **Ký số đóng đợt (`Sign-off`):** Chỉ thực hiện được khi 100% hạng mục trong đợt đã qua bước Nghiệm thu đạt yêu cầu (`PASSED`).
-10. **Design System:** Màu vàng đồng `#C9A227` là màu thương hiệu Hoàng Hải — chỉ dành cho 1 nút CTA chính/màn, tab đang chọn hoặc chỉ số KPI nổi bật. Không lạm dụng làm màu nền tràn lan.
+10. **Design System:** Dùng Solar Orange Light và Obsidian Dark. Màu cam thương hiệu dành cho hành động chính, lựa chọn đang hoạt động và điểm nhấn có chủ đích.
 
 ---
 
@@ -172,6 +174,16 @@ Mọi Developer hoặc AI Coding Agent khi bắt đầu task trên repository n�
 9. Chạy đủ cổng kiểm chứng: `tsc -b`, `node --test tests/*.test.mjs`, clean `npm run build` (unset `VITE_ENABLE_SYSTEM_LAB`, xác nhận `LAB_CHUNKS=0`).
 10. Báo cáo trung thực mọi regression, blocker hoặc phần chưa đo trên backend thật (`NOT VERIFIED`).
 11. Cập nhật tài liệu trong `docs/ai-handover/` ngay trong cùng PR nếu thay đổi component dùng chung, token, query convention, auth hoặc baseline hiệu năng.
+
+### Thông báo cập nhật máy chủ khi làm Web
+
+Trước khi kiểm thử tích hợp, khi mất kết nối và trước khi thử lại lệnh ghi, kiểm tra `G:/My Drive/ChatGPTRP/News/news.md` cùng bản bàn giao mới nhất trong `News/Web` dưới cùng thư mục ChatGPTRP. Xem thêm `News/Mobile` nếu thử luồng liên vai trò. Nếu có lịch gián đoạn, ghi nhận thời gian dự kiến, tiếp tục kiểm thử cục bộ và kiểm tra lại thông báo cùng trạng thái API khi hết thời gian chờ. Không coi thiếu thông báo hoặc hết giờ dự kiến là bằng chứng máy chủ đã sẵn sàng. Đối chiếu phiên bản, phạm vi dữ liệu và biên nhận trước khi tiếp tục. Không tự phát lại lệnh ghi chưa rõ kết quả.
+
+### Thiết kế Web đồng bộ với Mobile
+
+Trước khi triển khai danh sách PM hoặc gắn API, đọc [quyền PM, cột STT, bộ lọc và câu hỏi gửi BE](docs/design/pm-task-1/PM-BO-LOC-BE-11.md). Đối chiếu bản bàn giao đợt 06 và Swagger đích. Cập nhật bảng khi BE phản hồi. Đặt STT ở cột riêng theo kết quả đã lọc, giữ mã nghiệp vụ và số ghim bản đồ. PM chỉ xem dự án Giám sát bàn giao. Theo quyết định ngày 17/12/2026, PM được thêm người bay và đội hiện trường vào dự án theo PM12. Danh bạ có cột trạng thái tham gia. Tách thành viên hiện hành, ứng viên gia nhập và người đủ điều kiện giao việc. Ưu tiên PM12 b3efaa3b, PM11, R4/B6 rồi PM06. Phân biệt lọc dữ liệu đã tải với truy vấn toàn phạm vi được phép.
+
+Với tác vụ UI Web, mở [skill RoadGuard Web](skills/roadguard-web/SKILL.md), [rule layout](.agents/rules/web-layout.md), [DESIGN.md](skills/roadguard-web/DESIGN.md) và [hướng dẫn dựng màn](docs/ai-handover/WEB-MOBILE-LAYOUT-GUIDE.md) và [quy trình từ HTML đến triển khai](docs/ai-handover/HTML-FIRST-UI-WORKFLOW.md). Dùng Superpowers theo giai đoạn và UI/UX Pro Max khi có trong môi trường. Với màn mới hoặc thay đổi thứ tự thao tác, chuẩn bị preview để duyệt trước khi nối API. Dùng HTML B làm mẫu nhận diện PM và Giám sát, giữ quyền và nghiệp vụ theo hợp đồng Web.
 
 ### Task-Based Reading Matrix
 

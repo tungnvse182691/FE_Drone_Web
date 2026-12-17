@@ -12,7 +12,9 @@ import { FormField, RgTextarea, StickyFormFooter } from '../../components/ui/For
 
 import { AlignmentHeader, alignmentControl, alignmentPrimary } from './alignment/AlignmentHeader'
 import { RouteSystemsRead } from './alignment/RouteSystemsRead'
+import { ProjectMapPreviewCard } from './project-overview/ProjectMapPreviewCard'
 import { AlignmentMap } from './alignment/AlignmentMap'
+import './alignment/geoWorkspace.css'
 import { confirmedRouteCoordinates, fitServerCoordinates } from './alignment/alignmentSelection'
 import { segmentSetLabel } from './alignment/alignmentLabels'
 import { AlignmentSidebar } from './alignment/AlignmentSidebar'
@@ -33,7 +35,9 @@ void RoleCode
 void alignmentService
 
 export const AlignmentSegments: React.FC = () => {
+  const [operationsMapOpen, setOperationsMapOpen] = React.useState(false)
   const [inspectorOpen, setInspectorOpen] = React.useState(true)
+  const [mapExpanded, setMapExpanded] = React.useState(false)
   const {
     isSupervisor,
     basePath,
@@ -163,6 +167,10 @@ export const AlignmentSegments: React.FC = () => {
     return <AlignmentApprovalList />
   }
 
+  const selectSegment = (segment: (typeof displayedSegments)[number]) => segmentsState.handleSelectSegment(segment,
+    currentBranch ? getBranchLineCoords(segment.startKm, segment.endKm, currentBranch.coords, currentBranch.lengthKm)
+      : segmentLine(segment, currentCoords, currentKmPoints))
+
   const handleSelectAllRoute = () => {
     if (isMainline) {
       segmentsState.handleSelectAllRoute(confirmedRouteCoordinates(geometryRead.geometry))
@@ -176,7 +184,7 @@ export const AlignmentSegments: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="rg-geo-workspace space-y-4">
       <PageModalSlot
         isOpen={draftWorkflow.reasonModalOpen}
         onClose={draftWorkflow.cancelReason}
@@ -296,6 +304,8 @@ export const AlignmentSegments: React.FC = () => {
       <AlignmentModals
         isImportModalOpen={!contentLocked && importState.isImportModalOpen}
         importDisabled={contentLocked || draftWorkflow.busy || !!draftWorkflow.pending}
+        importPreview={importState.filePreview?.coordinates}
+        onApplyImportPreview={importState.applyFilePreview}
         importStatus={importState.readMessage ? `${importState.readMessage}${missingDraftInput.length ? ` Cần nguồn được xác minh cho: ${missingDraftInput.join('; ')}.` : draftWorkflow.saveReason ? ` ${draftWorkflow.saveReason}` : ''}` : ''}
         onCloseImportModal={() => importState.setIsImportModalOpen(false)}
         importTab={importState.importTab}
@@ -303,7 +313,7 @@ export const AlignmentSegments: React.FC = () => {
         onLoadPreset={importState.handleLoadPreset}
         onProcessGeoJsonFile={importState.processGeoJSONFile}
         manualCoordsText={importState.manualCoordsText}
-        onSetManualCoordsText={text => { importState.setManualCoordsText(text); markLocalDraft() }}
+        onSetManualCoordsText={text => { importState.updateManualImportText(text); markLocalDraft() }}
         onProcessManualCoordinates={importState.processManualCoordinates}
         activeProject={activeProject}
 
@@ -341,7 +351,6 @@ export const AlignmentSegments: React.FC = () => {
       {/* TOP HEADER */}
       <AlignmentHeader
         basePath={basePath}
-        routeAction={routeAction}
         alignmentActions={alignmentActions}
         segmentActions={segmentActions}
         recoveryActions={recoveryActions}
@@ -406,9 +415,24 @@ export const AlignmentSegments: React.FC = () => {
         </div>
       )}
 
-      {/* WORKSPACE GRID: MAP-FIRST + COLLAPSIBLE INSPECTOR */}
-      <section className={`grid grid-cols-1 gap-4 xl:h-[max(34rem,calc(100dvh_-_var(--rg-header-offset,4rem)_-_8.5rem))] ${inspectorOpen ? 'xl:grid-cols-[minmax(0,1fr)_390px]' : 'xl:grid-cols-1'} xl:grid-rows-[minmax(0,1fr)]`}>
+      {selectedProjectId && (
+        <details className="rg-holo-card min-w-0 rounded-xl" onToggle={event => setOperationsMapOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Xem tuyến bảo hành và khiếm khuyết</summary>
+          {operationsMapOpen && <ProjectMapPreviewCard projectId={urlProjectId || selectedProjectId} />}
+        </details>
+      )}
+
+      <section className="rg-geo-layout rg-geo-editor" data-inspector={inspectorOpen}>
         <AlignmentMap
+          routeAction={routeAction}
+          expanded={mapExpanded}
+          onToggleExpanded={() => setMapExpanded(open => !open)}
+          widthSegments={displayedSegments}
+          onSelectWidth={selectSegment}
+          onFitRoute={() => {
+            const coords = currentBranch ? currentBranch.coords : currentCoords
+            if (!fitServerCoordinates(mapState.mapRef.current, coords)) showToast('Chưa có tim tuyến để định vị.')
+          }}
           mapContainerRef={mapState.mapContainerRef}
           mapRef={mapState.mapRef}
           mapLayer={mapState.mapLayer}
@@ -459,9 +483,7 @@ export const AlignmentSegments: React.FC = () => {
           onSetRightTab={setRightTab}
           segments={rightTab === 'SLABS' ? pavementWorkflow.display?.segments || activeSegments : displayedSegments}
           selectedSegmentId={segmentsState.selectedSegmentId}
-          onSelectSegment={segment => segmentsState.handleSelectSegment(segment,
-            currentBranch ? getBranchLineCoords(segment.startKm, segment.endKm, currentBranch.coords, currentBranch.lengthKm)
-              : segmentLine(segment, currentCoords, currentKmPoints))}
+          onSelectSegment={selectSegment}
           splitDistance={activeSplitDistance}
           onSetSplitDistance={handleSetSplitDistance}
           splitSortOrder={segmentsState.splitSortOrder}

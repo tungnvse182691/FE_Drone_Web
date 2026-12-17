@@ -1,13 +1,13 @@
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
-import React, { useState } from 'react'
+import React from 'react'
 import { Link } from 'react-router-dom'
-import { UserPlus, Users } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectMember } from './types'
 import { HubProject } from '../projects/types'
 import { PrimaryProjectManagerReadDto } from '../../../api/services/personnelService'
-import { AddProjectMemberModal } from './AddProjectMemberModal'
+import { ProjectMemberDirectory } from './ProjectMemberDirectory'
 
 interface ProjectPersonnelCardProps {
   loading: boolean
@@ -30,54 +30,20 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
   showToast = () => {}
 }) => {
   const isSupervisor = useAuthStore(state => state.user?.role === RoleCode.SUPERVISOR)
-  const canAdd = useAuthStore(state => state.user?.role === RoleCode.PROJECT_MANAGER)
-  const today=new Date().toISOString().slice(0,10)
-  const currentMembers=members.filter(m=>m.membership_status==='ACTIVE'&&!!m.valid_from&&m.valid_from<=today&&(!m.valid_to||m.valid_to>=today))
-  const count=new Set(currentMembers.map(m=>m.user_id||m.id)).size
-  const primaryListed=!!primaryPm&&members.some(m=>m.user_id===primaryPm.userId)
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
-
   return (
-    <>
-      <div className="relative rg-holo-card rounded-[20px] p-5 overflow-hidden flex flex-col gap-4 font-body">
-        <div className="absolute top-0 left-0 right-0 h-[3px] bg-[var(--accent)] opacity-85" />
-        
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
-              <h2 className="text-base font-bold text-[var(--foreground)] font-headline">
-                Cơ cấu nhân sự thực hiện
-              </h2>
-            </div>
-          </div>
-          
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border)]">
-              {memberError || currentMembers.some(m=>!m.user_id) ? 'Chưa tải đầy đủ số nhân sự' : `Số nhân sự: ${count}`}
-            </span>
-            {canAdd && <button
-              type="button"
-              onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition shadow-2xs cursor-pointer"
-              title="Thêm Drone Operator hoặc Repair Crew vào dự án"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Thêm thành viên</span>
-            </button>}
-          </div>
-        </div>
-
-        {loading ? <p role="status" className="text-xs text-[var(--text-muted)]">Đang tải nhân sự dự án…</p> : <div className="text-xs text-[var(--text-secondary)] space-y-2">
-          {primaryError ? <p role="alert" className="text-rose-700">{primaryError}</p> : primaryListed ? null : <p>PM chính: {primaryPm ? primaryPm.displayName || 'Chưa cập nhật tên' : 'Chưa có phân công PM chính'}</p>}
+    <div className="min-w-0 space-y-4">
+      <section className="office-panel" aria-labelledby="project-team-heading">
+        <div className="section-head"><h2 id="project-team-heading">Cơ cấu nhân sự thực hiện</h2></div>
+        {loading && includeHistory ? <p role="status" className="office-filter text-sm text-[var(--text-muted)]">Đang tải nhân sự dự án…</p> : <div className="office-filter space-y-2 text-sm text-[var(--text-secondary)]">
+          {primaryError ? <p role="alert" className="text-rose-700">{primaryError}</p> : <p>PM chính: {primaryPm ? primaryPm.displayName || 'Chưa cập nhật tên' : 'Chưa có phân công PM chính'}</p>}
           {primaryPm && !primaryError && <p>Hiệu lực từ {primaryPm.validFrom}{primaryPm.validTo ? ` đến ${primaryPm.validTo}` : ''}</p>}
           {isSupervisor && <label className="flex gap-2"><input type="checkbox" checked={includeHistory} onChange={e => onChangeHistory?.(e.target.checked)} />Xem lịch sử thành viên</label>}
           {isSupervisor && <Link to="/sup/personnel" className="inline-block underline text-[var(--accent-ink)]">Đổi PM chính: Nhân sự → Điều chuyển &amp; Bàn giao dự án</Link>}
-          {memberError && <p role="alert" className="text-rose-700">{memberError}</p>}
-          {(memberError || primaryError) && <button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={() => { void onReloadMembers() }}>Thử lại phân công</button>}
+          {includeHistory && memberError && <p role="alert" className="text-rose-700">{memberError}</p>}
+          {((includeHistory && memberError) || primaryError) && <button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={() => { void onReloadMembers() }}>Thử lại phân công</button>}
         </div>}
         {/* Personnel List */}
-        {!loading && (members.length === 0 && !memberError ? (
+        {isSupervisor && includeHistory && !loading && (members.length === 0 && !memberError ? (
           <div className="py-8 px-4 text-center border border-dashed border-[var(--border)] rounded-xl bg-[var(--surface-subtle)] flex flex-col items-center gap-2.5">
             <Users className="w-8 h-8 text-[var(--text-muted)]" />
             <div className="text-xs font-semibold text-[var(--text-secondary)]">
@@ -86,13 +52,15 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
           </div>
         ) : (
           <div role="region" aria-label="Danh sách thành viên" tabIndex={members.length > 3 ? 0 : undefined}
-            className="max-h-[174px] space-y-1.5 overflow-y-auto overscroll-contain rounded-xl">
-            {members.map((mem) => (
+            className="max-h-60 overflow-y-auto overscroll-contain divide-y divide-[var(--border)]">
+            <div className="office-column-label office-card-heading"><span className="office-stt">STT</span><span>Thành viên</span></div>
+            {members.map((mem, index) => (
               <div
                 key={mem.id}
                 className="flex min-h-[54px] items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1.5 transition-colors hover:border-[var(--accent-border)]"
               >
                 <div className="flex min-w-0 items-center gap-2">
+                  <span className="font-mono text-xs">{index + 1}</span>
                   <div className="flex min-w-0 items-center gap-2.5">
                     <div className="relative shrink-0">
                       {mem.avatar ? <img
@@ -127,17 +95,14 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
             ))}
           </div>
         ))}
-      </div>
-
-      {/* Modal Thêm Nhân Sự Vào Dự Án */}
-      {canAdd && isAddModalOpen && <AddProjectMemberModal
-        onClose={() => setIsAddModalOpen(false)}
+      </section>
+      {!(isSupervisor && includeHistory) && <ProjectMemberDirectory
         projectId={project.id}
-        projectName={project.name || project.code || 'Dự án'}
-        activeMemberIds={new Set(currentMembers.flatMap(member => member.user_id ? [member.user_id] : []))}
-        onMemberAdded={onReloadMembers}
+        projectName={project.name}
+        projectActive={project.status === 'ACTIVE' && project.operationalClosure !== 'CONFIRMED'}
         showToast={showToast}
+        onReloadMembers={onReloadMembers}
       />}
-    </>
+    </div>
   )
 }

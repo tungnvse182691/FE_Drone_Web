@@ -1,244 +1,329 @@
-import React, { useRef, useEffect } from 'react'
-import * as maplibregl from 'maplibre-gl'
-import 'maplibre-gl/dist/maplibre-gl.css'
-import { getMapLibreStyle } from '../../../utils/maplibre'
-import { Icon } from '../../../components/ui/Icon'
-import { HubProject } from '../projects/types'
+import { ChevronRight } from 'lucide-react'
+import { lazy, Suspense, useCallback, useId, useMemo, useState, type ReactNode } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import type { FeatureCollection, LineString } from 'geojson'
+import {
+  pm12InfiniteQueryOptions, selectPm12Session,
+  type OperationsDefect, type OperationsRoute, type Pm12Session,
+} from '../../../api/pm12'
+import { useAuthStore } from '../../../store/authStore'
+import { RoleCode } from '../../../types/enums'
+import { MapToolButton } from '../../../components/ui/MapWorkspaceBar'
+import { isMapPosition, operationsRouteGeometry, type MapPosition } from '../alignment/operationsMapGeometry'
+import { routeDensityQuery, routeMapQuery, type RouteMapRead } from '../alignment/operationsMapReads'
+import { OperationsMapCanvas } from './OperationsMapCanvas'
 
+const DefectSourcesPanel = lazy(() =>
+  import('../defect-verify/DefectSourcesPanel').then(module => ({ default: module.DefectSourcesPanel })))
 
+const emptyGeometry: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] }
+const emptyLine: MapPosition[] = []
+const quantity = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
+const inputClass = 'min-w-0 rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-1.5 text-sm'
+const severityLabels: Record<string, string> = {
+  CRITICAL: 'Nghiêm trọng', HIGH: 'Cao', MEDIUM: 'Trung bình', LOW: 'Thấp', UNKNOWN: 'Chưa xác định',
+}
+const statusLabels: Record<string, string> = { VERIFIED: 'Đã xác minh', RESOLVED: 'Đã xử lý', CLOSED: 'Đã đóng' }
+const routeLabel = (route: OperationsRoute) =>
+  [...new Set((route.sections ?? []).map(section => section.name || section.code).filter(Boolean))].join(' · ') || route.routeId
 
-interface ProjectMapPreviewCardProps {
-  project: HubProject
-  basePath: string
-  isSupervisor?: boolean
-  onNavigate: (path: string) => void
-  activeTab?: 'MAINLINE' | 'BRANCHES'
+type Props = { projectId: string; allDefects?: boolean; onOpenAlignment?: () => void }
+
+export function ProjectMapPreviewCard(props: Props) {
+  const session = useAuthStore(useShallow(selectPm12Session))
+  const allowed = session?.[2] === RoleCode.PROJECT_MANAGER || session?.[2] === RoleCode.SUPERVISOR
+  if (!allowed || !session || !props.projectId) return null
+
+  return <ProjectOperationsMap key={JSON.stringify([...session, props.projectId])} {...props} session={session} />
 }
 
-export const ProjectMapPreviewCard: React.FC<ProjectMapPreviewCardProps> = ({
-  project,
-  basePath,
-  isSupervisor = false,
-  onNavigate,
-  activeTab = 'MAINLINE'
-}) => {
-  const previewMapContainerRef = useRef<HTMLDivElement>(null)
-  const previewMapInstanceRef = useRef<maplibregl.Map | null>(null)
-  const routes = project.server_facts?.routes || []
-  const mapRoutes = routes.filter(route => route.wgs84.length >= 2)
-  const hasAlignment = mapRoutes.length > 0
+function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects }: Props & { session: Pm12Session }) {
+  const titleId = useId()
+  const [routeFilter, setRouteFilter] = useState<{ search?: string; locked?: boolean }>({})
+  const [selectedRouteId, setSelectedRouteId] = useState<string | undefined>(allDefects ? '' : undefined)
+  const routesRead = useInfiniteQuery(pm12InfiniteQueryOptions(session, 'SearchOperationsRoutes', {
+    projectId, limit: 25, ...routeFilter,
+  }))
+  const routes = routesRead.isError ? [] : routesRead.data?.pages.flatMap(page => page.items ?? []) ?? []
+  const availableRoutes = [...new Map(routes.filter(item => item.routeId && item.projectId === projectId)
+    .map(item => [item.routeId, item])).values()]
+  const activeRouteId = selectedRouteId ?? availableRoutes[0]?.routeId
+  const unfiltered = !routeFilter.search && routeFilter.locked === undefined
+  const showProjectDefects = selectedRouteId === '' || (routesRead.isSuccess && unfiltered && !availableRoutes.length)
+  const route = availableRoutes.find(item => item.routeId === activeRouteId)
+  const routeRead = useQuery(routeMapQuery(session, projectId, route?.routeId ?? '', route?.geometryVersion))
+  const geometry = route && !routeRead.isError ? routeRead.data : undefined
 
-  useEffect(() => {
-    if (!previewMapContainerRef.current || !hasAlignment) return
+  const routeList = <section className="rg-geo-panel grid gap-2" aria-label="Tuyến bảo hành">
+    <div className="rg-geo-panel-head"><h3>Tuyến bảo hành</h3><span>{availableRoutes.length} tuyến đã tải</span></div>
+    <MapToolButton aria-pressed={showProjectDefects} onClick={() => setSelectedRouteId('')}>Toàn dự án · điểm lỗi</MapToolButton>
+    {!!availableRoutes.length && <ol className="rg-geo-points">
+      {availableRoutes.map((item, index) => <li key={item.routeId}>
+        <button type="button" className="rg-geo-point" aria-pressed={item.routeId === route?.routeId}
+          onClick={() => setSelectedRouteId(item.routeId)}>
+          <span className="rg-geo-point-number">{index + 1}</span>
+          <span><strong>{routeLabel(item)}</strong>{item.locked && <small>Đang giữ tuyến</small>}</span>
+          <ChevronRight aria-hidden="true" size={15} />
+        </button>
+      </li>)}
+    </ol>}
+    {routesRead.hasNextPage && !routesRead.isError && (
+      <MapToolButton disabled={routesRead.isFetching} onClick={() => void routesRead.fetchNextPage()}>Tải thêm tuyến</MapToolButton>
+    )}
+  </section>
 
-    if (previewMapInstanceRef.current) {
-      previewMapInstanceRef.current.remove()
-      previewMapInstanceRef.current = null
-    }
-
-    const corridorCoords: [number, number][] = mapRoutes[0]?.wgs84 || []
-    if (corridorCoords.length < 2) return
-    const branchesList = mapRoutes.slice(1).map(route => ({id: route.routeVersionId, code: route.code, name: route.name, coords: route.wgs84}))
-
-    const centerPoint = corridorCoords[Math.floor(corridorCoords.length / 2)]
-
-    const map = new maplibregl.Map({
-      container: previewMapContainerRef.current,
-      style: getMapLibreStyle('SATELLITE'),
-      center: centerPoint,
-      zoom: 11,
-      minZoom: 6,
-      maxZoom: 18,
-      pitch: 28
-    })
-
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-
-    map.on('load', () => {
-      // 1. Tuyến chính (Mainline)
-      map.addSource('corridor-line', {
-        type: 'geojson',
-        data: {
-          type: 'Feature',
-          geometry: { type: 'LineString', coordinates: corridorCoords },
-          properties: {}
-        }
-      })
-
-      map.addLayer({
-        id: 'corridor-glow',
-        type: 'line',
-        source: 'corridor-line',
-        paint: {
-          'line-color': '#f97316',
-          'line-width': 8,
-          'line-opacity': activeTab === 'MAINLINE' ? 0.6 : 0.25,
-          'line-blur': 3
-        }
-      })
-
-      map.addLayer({
-        id: 'corridor-core',
-        type: 'line',
-        source: 'corridor-line',
-        paint: {
-          'line-color': '#FFFFFF',
-          'line-width': activeTab === 'MAINLINE' ? 3.5 : 2,
-          'line-opacity': activeTab === 'MAINLINE' ? 1.0 : 0.45
-        }
-      })
-
-      // 2. Tuyến phụ (Branches)
-      if (branchesList.length > 0) {
-        const branchFeatures = branchesList.map((b: any) => ({
-          type: 'Feature' as const,
-          geometry: {
-            type: 'LineString' as const,
-            coordinates: b.coords
-          },
-          properties: {
-            id: b.id,
-            code: b.code,
-            name: b.name
-          }
-        }))
-
-        map.addSource('branches-line', {
-          type: 'geojson',
-          data: {
-            type: 'FeatureCollection',
-            features: branchFeatures
-          }
-        })
-
-        map.addLayer({
-          id: 'branches-glow',
-          type: 'line',
-          source: 'branches-line',
-          paint: {
-            'line-color': '#D97706',
-            'line-width': 8,
-            'line-opacity': activeTab === 'BRANCHES' ? 0.65 : 0.25,
-            'line-blur': 3
-          }
-        })
-
-        map.addLayer({
-          id: 'branches-core',
-          type: 'line',
-          source: 'branches-line',
-          paint: {
-            'line-color': '#F59E0B',
-            'line-width': activeTab === 'BRANCHES' ? 4.0 : 2.5,
-            'line-opacity': activeTab === 'BRANCHES' ? 1.0 : 0.45
-          }
-        })
-      }
-
-      // 3. Fit bounds theo activeTab
-      const bounds = new maplibregl.LngLatBounds()
-      if (activeTab === 'BRANCHES' && branchesList.length > 0) {
-        branchesList.forEach((b: any) => {
-          b.coords.forEach((c: [number, number]) => bounds.extend(c))
-        })
-        map.fitBounds(bounds, { padding: 35, duration: 800 })
-      } else if (corridorCoords.length >= 2) {
-        corridorCoords.forEach((c) => bounds.extend(c))
-        map.fitBounds(bounds, { padding: 30, duration: 800 })
-      }
-    })
-
-    previewMapInstanceRef.current = map
-
-    return () => {
-      map.remove()
-      previewMapInstanceRef.current = null
-    }
-  }, [hasAlignment, project.id, project.server_facts, activeTab])
-
-  // Lấy số lượng nhánh thực tế để hiển thị Legend
-  const branchesCount = project.server_facts?.branchesCount
 
   return (
-    <div className="rg-holo-card rounded-xl p-5 flex flex-col gap-3 font-body">
-      <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
-        <div>
-          <h2 className="text-base font-bold text-[var(--foreground)] flex items-center gap-2 font-headline">
-            <Icon name="map" size={20} className="text-[var(--accent-ink)]" />
-            <span>Không gian địa lý &amp; Bản đồ</span>
-          </h2>
-          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-            Hành lang tim tuyến WGS84 EPSG:4326
-          </p>
-        </div>
+    <section className="rg-geo-workspace rg-holo-card min-w-0 rounded-xl p-4 space-y-4" aria-labelledby={titleId}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={titleId} className="text-lg font-bold font-display">Bản đồ tuyến và khiếm khuyết</h2>
+        {onOpenAlignment && <MapToolButton onClick={onOpenAlignment}>Hình học và phân đoạn</MapToolButton>}
       </div>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+        event.preventDefault()
+        const values = new FormData(event.currentTarget)
+        const locked = values.get('locked')
+        const nextFilter = { search: String(values.get('search') ?? '').trim(), locked: locked === '' ? undefined : locked === 'true' }
+        if ((routeFilter.search ?? '') !== nextFilter.search || routeFilter.locked !== nextFilter.locked) {
+          setSelectedRouteId(undefined)
+          setRouteFilter(nextFilter)
+        }
+      }}>
+        <label className="grid min-w-0 gap-1 text-xs">Tìm tuyến
+          <input name="search" type="search" maxLength={255} placeholder="Tên đoạn, mã tuyến hoặc mã việc" className={inputClass} />
+        </label>
+        <label className="grid gap-1 text-xs">Khóa tuyến
+          <select name="locked" className={inputClass}>
+            <option value="">Tất cả</option>
+            <option value="true">Đang giữ tuyến</option>
+            <option value="false">Không khóa</option>
+          </select>
+        </label>
+        <MapToolButton type="submit">Tìm tuyến</MapToolButton>
 
-      {hasAlignment ? (
-        <>
-          <div className="relative w-full h-44 rounded-xl overflow-hidden border border-[var(--border)]">
-            <div ref={previewMapContainerRef} className="w-full h-full" />
+      </form>
+      {routesRead.isLoading && <p role="status" className="text-sm">Đang tải danh sách tuyến…</p>}
+      {routesRead.isError && <p role="alert" className="flex flex-wrap gap-2 text-sm">
+        Không tải được danh sách tuyến.
+        <MapToolButton onClick={() => void routesRead.refetch()}>Thử lại</MapToolButton>
+      </p>}
+      {routesRead.isSuccess && !availableRoutes.length && <p role="status" className="text-sm">Không có tuyến phù hợp.</p>}
+      {route?.locked && <p role="status" className="break-words text-sm">
+        Tuyến đang bị giữ{route.heldByTaskId ? ` · Việc ${route.heldByTaskId}` : ''}
+      </p>}
+      {route && routeRead.isLoading && <p role="status" className="text-sm">Đang tải hình học tuyến…</p>}
+      {route && routeRead.isError && <p role="alert" className="flex flex-wrap gap-2 text-sm">
+        Không tải được hình học tuyến. {routeRead.error.message}
+        <MapToolButton onClick={() => { void routesRead.refetch(); void routeRead.refetch() }}>Tải lại tuyến</MapToolButton>
+      </p>}
+      {geometry?.sourceCurrent === false && <p role="status" className="text-sm text-[var(--accent-ink)]">Nguồn hình học đã thay đổi. Bản đồ đang hiển thị phiên bản tuyến đã lưu.</p>}
+      {(route || showProjectDefects) ? <OperationsDefects
+        key={route?.routeId ?? ''}
+        projectId={projectId}
+        session={session}
+        route={route}
+        geometry={geometry}
+        routeList={routeList}
+      /> : routeList}
+    </section>
+  )
+}
 
-            {/* Map Legend: Phân biệt Tuyến chính vs Tuyến phụ */}
-            <div className="absolute top-2 left-2 flex items-center gap-2 bg-[var(--surface)]/92 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[var(--foreground)] text-[10px] font-mono border border-[var(--border)] shadow-xs">
-              <span className="flex items-center gap-1">
-                <span className={`w-2 h-2 rounded-full ${activeTab === 'MAINLINE' ? 'bg-[var(--accent)] ring-1 ring-[var(--accent-border)]' : 'bg-[var(--accent)]/60'}`} />
-                <span className={activeTab === 'MAINLINE' ? 'font-bold text-[var(--foreground)]' : 'text-[var(--text-secondary)]'}>Trục chính</span>
-              </span>
-              {branchesCount != null && branchesCount > 0 && (
-                <>
-                  <span className="text-[var(--text-muted)]">•</span>
-                  <span className="flex items-center gap-1">
-                    <span className={`w-2 h-2 rounded-full ${activeTab === 'BRANCHES' ? 'bg-amber-500 ring-1 ring-amber-400/50' : 'bg-amber-500/60'}`} />
-                    <span className={activeTab === 'BRANCHES' ? 'font-bold text-[var(--accent-ink)]' : 'text-[var(--text-secondary)]'}>Tuyến phụ ({branchesCount})</span>
+function OperationsDefects({ projectId, session, route, geometry, routeList }: {
+  projectId: string
+  session: Pm12Session
+  route?: OperationsRoute
+  geometry?: RouteMapRead
+  routeList: ReactNode
+}) {
+  const [sectionIndex, setSectionIndex] = useState('')
+  const [filters, setFilters] = useState<{ search?: string; severity?: string; status?: string }>({})
+  const [selectedId, setSelectedId] = useState('')
+  const [evidenceOpen, setEvidenceOpen] = useState('')
+  const [widthIndex, setWidthIndex] = useState<number>()
+  const [densityEnabled, setDensityEnabled] = useState(false)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const density = useQuery(routeDensityQuery(session, projectId,
+    densityEnabled ? route?.routeId ?? '' : '', from, to))
+  const sections = (route?.sections ?? []).filter(section => section.roadSectionId)
+  const section = sectionIndex ? sections[Number(sectionIndex)] : undefined
+  const read = useInfiniteQuery(pm12InfiniteQueryOptions(session, 'SearchOperationsDefects', {
+    projectId, routeId: route?.routeId, roadSectionId: section?.roadSectionId, limit: 25, ...filters,
+  }))
+  const records = useMemo(() => {
+    if (read.isError) return []
+    const byId = new Map<string, OperationsDefect & { defectId: string }>()
+    for (const item of read.data?.pages.flatMap(page => page.items ?? []) ?? []) {
+      if (item.defectId && item.projectId === projectId) byId.set(item.defectId, { ...item, defectId: item.defectId })
+    }
+    return [...byId.values()]
+  }, [read.data, read.isError, projectId])
+  const pins = useMemo(() => records.map((item, index) => ({
+    id: item.defectId, label: `${item.typeName || item.typeCode || 'Khiếm khuyết'} · ${item.defectId}`,
+    number: index + 1, position: item.coordinates,
+  })), [records])
+  const selectDefect = useCallback((id: string) => {
+    setSelectedId(id)
+    setWidthIndex(undefined)
+    setEvidenceOpen(openId => openId === id ? openId : '')
+  }, [])
+  const selected = records.find(item => item.defectId === selectedId)
+  const fromM = section?.fromM, toM = section?.toM
+  const widthRange = widthIndex === undefined ? undefined : geometry?.sections[widthIndex]
+  const routeDisplay = useMemo(() => geometry
+    ? operationsRouteGeometry(geometry.centerline, geometry.sections,
+      widthRange ?? (fromM != null && toM != null ? { fromM, toM } : undefined))
+    : undefined, [geometry, fromM, toM, widthRange])
+  const widthRows = routeDisplay?.canDrawEdges ? geometry?.sections ?? [] : []
+  const maxWidth = widthRows.reduce((max, section) => Math.max(max, section.widthM), 0)
+
+  return (
+    <>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+        event.preventDefault()
+        const values = new FormData(event.currentTarget)
+        selectDefect('')
+        setFilters({
+          search: String(values.get('search') ?? '').trim(),
+          severity: String(values.get('severity') || '') || undefined,
+          status: String(values.get('status') || '') || undefined,
+        })
+      }}>
+        {sections.length > 0 && <label className="grid min-w-0 gap-1 text-xs">Đoạn đường
+          <select className={inputClass} value={sectionIndex} onChange={event => {
+            setSectionIndex(event.target.value)
+            selectDefect('')
+          }}>
+            <option value="">Tất cả đoạn</option>
+            {sections.map((item, index) => <option key={index} value={index}>
+              {item.code || item.name || item.roadSectionId}{item.fromM != null && item.toM != null ? ` · ${item.fromM}–${item.toM} m` : ''}
+            </option>)}
+          </select>
+        </label>}
+        <label className="grid min-w-0 gap-1 text-xs">Tìm khiếm khuyết
+          <input name="search" type="search" maxLength={255} placeholder="Mã lỗi, loại lỗi, đoạn đường" className={inputClass} />
+        </label>
+        <label className="grid gap-1 text-xs">Mức độ
+          <select name="severity" className={inputClass}>
+            <option value="">Tất cả</option>
+            {Object.entries(severityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs">Trạng thái
+          <select name="status" className={inputClass}>
+            <option value="">Tất cả</option>
+            {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <MapToolButton type="submit">Tìm lỗi</MapToolButton>
+      </form>
+
+      {geometry && !routeDisplay?.canDrawEdges && <p role="status" className="text-sm">
+        Chưa có hồ sơ bề rộng liên tục để vẽ hai mép đường.
+      </p>}
+      <div className="rg-geo-layout">
+        <section className="rg-geo-map-panel rg-geo-panel">
+          <div className="rg-geo-panel-head">
+            <h3>Vị trí theo tuyến</h3>
+            {read.isSuccess && <span>{records.length} lỗi đã tải</span>}
+          </div>
+          <OperationsMapCanvas
+            data={routeDisplay?.data ?? emptyGeometry}
+            focusLine={routeDisplay?.selectedLine ?? geometry?.centerline ?? emptyLine}
+            pins={pins}
+            selectedId={selected?.defectId ?? ''}
+            onSelect={selectDefect}
+            crossSection={widthRange ? routeDisplay?.crossSection : undefined}
+            density={route ? {
+              points: density.isError ? emptyLine : density.data?.points ?? emptyLine,
+              enabled: densityEnabled,
+              onToggle: () => setDensityEnabled(value => !value),
+            } : undefined}
+          />
+          {densityEnabled && route && <div className="flex flex-wrap items-end gap-2">
+            <label className="grid gap-1 text-xs">Từ ngày
+              <input className={inputClass} type="date" value={from} onChange={event => setFrom(event.target.value)} />
+            </label>
+            <label className="grid gap-1 text-xs">Đến trước ngày
+              <input className={inputClass} type="date" value={to} onChange={event => setTo(event.target.value)} />
+            </label>
+            <div role="status" className="text-xs text-[var(--text-secondary)]">
+              {from && to ? from >= to ? 'Ngày kết thúc phải sau ngày bắt đầu.'
+                : density.isLoading ? 'Đang tải mật độ…'
+                : density.data && !density.isError ? `${quantity.format(density.data.count)} lỗi xác nhận${density.data.count > 0 && !density.data.points.length ? ' · Chưa có điểm để hiển thị' : ''}` : ''
+                : 'Chọn khoảng ngày (giờ Việt Nam).'}
+            </div>
+            {density.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-xs">
+              Không tải được mật độ tuyến.
+              <MapToolButton onClick={() => void density.refetch()}>Thử lại</MapToolButton>
+            </div>}
+          </div>}
+          {widthRows.length > 0 && <div className="grid gap-2">
+            <div className="rg-geo-panel-head">
+              <h3>Bề rộng mặt đường</h3><span>Cùng tỷ lệ, chọn đoạn để xem gần</span>
+            </div>
+            <div className="rg-geo-widths">
+              {widthRows.map((row, index) => <button key={row.fromM} type="button" aria-pressed={widthIndex === index}
+                onClick={() => { selectDefect(''); setWidthIndex(index) }}>
+                <span>Đoạn {index + 1}</span><strong>{quantity.format(row.widthM)} m</strong>
+                <span className="rg-geo-width-scale" aria-hidden="true"><i style={{ width: `${row.widthM / maxWidth * 100}%` }} /></span>
+                <small>{quantity.format(row.fromM)} – {quantity.format(row.toM)} m</small>
+              </button>)}
+            </div>
+          </div>}
+          <p className="text-xs text-[var(--text-secondary)]">Số ghim tương ứng với số thứ tự trong danh sách lỗi.</p>
+        </section>
+        <aside className="grid min-w-0 gap-4">
+          <section className="rg-geo-panel grid min-w-0 gap-2" aria-label="Khiếm khuyết">
+            <div className="rg-geo-panel-head"><h3>Khiếm khuyết</h3></div>
+            {read.isLoading && <p role="status" className="text-sm">Đang tải khiếm khuyết…</p>}
+            {read.isError && <p role="alert" className="text-sm">
+              Không tải được danh sách khiếm khuyết.
+              <MapToolButton onClick={() => void read.refetch()}>Thử lại</MapToolButton>
+            </p>}
+            {read.isSuccess && !records.length && <p role="status" className="text-sm">Không có khiếm khuyết phù hợp.</p>}
+            {selected && <div key={selected.defectId} className="rounded-lg border border-[var(--border)] p-2 text-xs break-words" aria-live="polite">
+              <p className="font-bold">{selected.typeName || selected.typeCode || 'Khiếm khuyết'}</p>
+              <p>{selected.defectId}</p>
+              <p>{isMapPosition(selected.coordinates) ? selected.coordinates.join(', ') : 'Chưa có tọa độ hiển thị'}</p>
+              {session[2] === RoleCode.PROJECT_MANAGER && <div className="mt-1 space-y-1">
+                <MapToolButton aria-expanded={evidenceOpen === selected.defectId}
+                  onClick={() => setEvidenceOpen(openId => openId === selected.defectId ? '' : selected.defectId)}>
+                  {evidenceOpen === selected.defectId ? 'Ẩn minh chứng' : 'Xem minh chứng'}
+                </MapToolButton>
+                {evidenceOpen === selected.defectId && (
+                  <Suspense fallback={<p role="status">Đang mở minh chứng…</p>}>
+                    <DefectSourcesPanel projectId={projectId} defectId={selected.defectId} />
+                  </Suspense>
+                )}
+              </div>}
+            </div>}
+            {!!records.length && <ol className="rg-geo-points">
+              {records.map((item, index) => <li key={item.defectId}>
+                <button type="button" className="rg-geo-point"
+                  aria-pressed={item.defectId === selected?.defectId} onClick={() => selectDefect(item.defectId)}>
+                  <span className="rg-geo-point-number">{index + 1}</span>
+                  <span className="min-w-0">
+                    <strong>{item.typeName || item.typeCode || 'Khiếm khuyết'}</strong>
+                    <small className="font-mono">{item.defectId}</small>
+                    <small>
+                      {[severityLabels[item.severity ?? ''] ?? item.severity, statusLabels[item.status ?? ''] ?? item.status,
+                        !isMapPosition(item.coordinates) ? 'Chưa có tọa độ' : undefined].filter(Boolean).join(' · ')}
+                    </small>
                   </span>
-                </>
-              )}
-            </div>
-
-            <div className="absolute bottom-2 left-2 px-2 py-1 bg-[var(--surface)]/92 backdrop-blur-xs text-[var(--foreground)] border border-[var(--border)] rounded text-[10px] font-mono">
-              Tọa độ WGS84 từ server
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate(`${basePath}/projects/${project.id}/alignment`)}
-            className="w-full py-2 px-3 bg-[var(--surface-subtle)] border border-[var(--border)] hover:[background:var(--cta-bg)] hover:text-[var(--cta-fg)] hover:border-transparent text-[var(--foreground)] rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer mt-1"
-          >
-            <span>Mở bản đồ GIS chi tiết</span>
-            <Icon name="arrow_forward" size={14} />
-          </button>
-        </>
-      ) : (
-        <div className="p-6 rounded-xl bg-[var(--surface-subtle)] border border-dashed border-[var(--border)] text-center flex flex-col items-center justify-center gap-2">
-          <div className="w-10 h-10 rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)] flex items-center justify-center">
-            <Icon name="alt_route" size={20} />
-          </div>
-          <span className="text-xs font-bold text-[var(--foreground)]">{project.geometry_read_error ? 'Không tải được dữ liệu tim tuyến' : routes.length ? 'Chưa có tọa độ WGS84 server để hiển thị bản đồ' : 'Chưa có tim tuyến hiện hành'}</span>
-          <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-            {project.geometry_read_error ? 'Đọc dữ liệu tuyến thất bại; không coi là chưa thiết lập.' : routes.length ? 'Đã có geometry server; bản đồ này chỉ hiển thị khi server cung cấp tọa độ WGS84 hợp lệ.' : 'Chưa có tuyến hiện hành trong hồ sơ server.'}
-          </p>
-          {project.status === 'CLOSED' ? (
-            <span className="text-[11px] font-medium text-[var(--text-secondary)] bg-[var(--surface-muted)] px-2.5 py-1 rounded border border-[var(--border)] flex items-center gap-1">
-              <Icon name="lock" size={13} />
-              <span>Hồ sơ đã khóa chỉ đọc</span>
-            </span>
-          ) : !isSupervisor ? (
-            <button
-              type="button"
-              onClick={() => onNavigate(`${basePath}/projects/${project.id}/alignment`)}
-              className="mt-1 px-3 py-1.5 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
-            >
-              <Icon name="alt_route" size={14} />
-              <span>Thiết lập tim tuyến</span>
-            </button>
-          ) : (
-            <span className="text-[11px] font-medium rg-badge-warning px-2.5 py-1 rounded border">
-              {routes.length ? project.kml_status : 'Chưa có dữ liệu tuyến hiện hành'}
-            </span>
-          )}
-        </div>
-      )}
-    </div>
+                  <ChevronRight aria-hidden="true" size={15} />
+                </button>
+              </li>)}
+            </ol>}
+            {read.hasNextPage && !read.isError && (
+              <MapToolButton disabled={read.isFetching} onClick={() => void read.fetchNextPage()}>Tải thêm lỗi</MapToolButton>
+            )}
+          </section>
+          {routeList}
+        </aside>
+      </div>
+    </>
   )
 }

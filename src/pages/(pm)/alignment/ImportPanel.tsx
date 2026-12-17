@@ -35,13 +35,13 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
             <TabsTrigger value="FILE">
               <span className="inline-flex items-center gap-1.5">
                 <FileUp className="w-4 h-4" />
-                <span>Tải tệp tin (GeoJSON / KML / GPX)</span>
+                <span>Tệp GeoJSON / RoadGuard Draft</span>
               </span>
             </TabsTrigger>
             <TabsTrigger value="MANUAL">
               <span className="inline-flex items-center gap-1.5">
                 <FileText className="w-4 h-4" />
-                <span>Dán chuỗi tọa độ (Manual Polyline)</span>
+                <span>Dán GeoJSON / tọa độ</span>
               </span>
             </TabsTrigger>
           </TabsList>
@@ -52,14 +52,14 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
       {importTab === 'FILE' && (
         <div className="flex flex-col gap-3">
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-1">
-            Tải lên tệp trắc địa tim tuyến thực tế (GeoJSON, KML, GPX) từ máy tính:
+            Chọn tệp tim tuyến GeoJSON hoặc RoadGuard Draft.
           </p>
 
           <RgFileDropzone
             label="Tải tệp trắc địa tim tuyến"
-            description="Kéo thả hoặc bấm để tải tệp trắc địa lên (GeoJSON, JSON, KML, GPX)"
+            description="Kéo thả hoặc chọn tệp GeoJSON, JSON"
             inputAriaLabel="Tệp trắc địa tim tuyến"
-            accept=".geojson,.json,.kml,.gpx"
+            accept=".geojson,.json"
             note="Kiểm tra một tim tuyến GeoJSON LineString; chưa lưu bản nháp."
             onFileSelect={(file) => {
               if (file) onProcessGeoJsonFile(file)
@@ -73,7 +73,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[var(--text-secondary)]">
-              Nhập tọa độ nguồn [X, Y]:
+              GeoJSON hoặc tọa độ nguồn [X, Y]
             </span>
             <button
               type="button"
@@ -91,7 +91,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
             value={manualCoordsText}
             onValueChange={onSetManualCoordsText}
             className="font-mono text-xs"
-            placeholder="Mỗi dòng: X, Y theo hệ tọa độ nguồn"
+            placeholder="Dán một GeoJSON LineString hoặc nhập X, Y theo từng dòng"
           />
 
           <div className="flex justify-end">
@@ -102,7 +102,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
               className="gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Giữ bản nhập tọa độ</span>
+              <span>Kiểm tra nội dung nhập</span>
             </ArcButton>
           </div>
         </div>

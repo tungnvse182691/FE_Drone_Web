@@ -27,7 +27,8 @@ function setup(send, readback = members => [...members.values()]) {
       },
     } },
     '../../types/enums': { RoleCode: { PROJECT_MANAGER: 'PROJECT_MANAGER' } },
-    './projectService': { projectService: { fetchProjectMembers: async () => readback(members) } },
+    './projectService': { projectService: { readAddedProjectMember: async (_project, userId, role) =>
+      (await readback(members)).find(row => row.userId === userId && (!role || row.role === role) && row.status === 'ACTIVE') } },
     './userDirectory': {},
     '../../store/authStore': { useAuthStore: { getState: () => auth } },
   }

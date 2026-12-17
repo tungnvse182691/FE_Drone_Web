@@ -1,0 +1,134 @@
+import { lazy, Suspense, useId, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import type { AiCandidateOperationsItemDto, AiCandidateTraceDto, Pm12Session } from '../../../api/pm12'
+import { readFlightFrame, verifyFlightCandidateFiles } from '../../../api/services/pm12FlightMedia'
+import { candidateDecisionTag, currentCandidateClip, flightError, matchesCandidateSource, readFlightMission,
+  readMissionCandidate } from '../../../api/services/pm12FlightService'
+import { useBlobUrl } from '../../../hooks/useBlobUrl'
+import { ErrorState } from '../../../components/ui/StateBlocks'
+import { FlightClipPlayer, flightTime } from './FlightClipPlayer'
+import { FlightCandidateDecision } from './FlightCandidateDecision'
+
+const RoutingMapView = lazy(() => import('../ai-review/RoutingMapView').then(module => ({ default: module.RoutingMapView })))
+
+function region(trace?: AiCandidateTraceDto) {
+  const { x, y, width, height } = trace?.boundingBox ?? {}
+  if (x === undefined || y === undefined || width === undefined || height === undefined ||
+      ![x, y, width, height].every(Number.isFinite) || x < 0 || y < 0 || width <= 0 || height <= 0 ||
+      x + width > 1 || y + height > 1) return undefined
+  return { left: x * 100 + '%', top: y * 100 + '%', width: width * 100 + '%', height: height * 100 + '%' }
+}
+
+export function FlightCandidateEvidence({ row, rows, session, projectId, mode, setMode, showRegion, toggleRegion, onSelect }: {
+  row: AiCandidateOperationsItemDto; rows: AiCandidateOperationsItemDto[]; session: Pm12Session; projectId: string
+  mode: 'photo' | 'video'; setMode: (mode: 'photo' | 'video') => void; showRegion: boolean; toggleRegion: () => void
+  onSelect: (row: AiCandidateOperationsItemDto) => void
+}) {
+  const [time, setTime] = useState<number>()
+  const [mapOpen, setMapOpen] = useState(false)
+  const mapId = useId()
+  const source = useQuery({
+    queryKey: ['b6-candidate-evidence', ...session, projectId, row.missionId, row.candidateId, row.version, row.decision, row.canDecide],
+    enabled: row.sourceStatus === 'READY', retry: false, gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const [{ mission }, candidate] = await Promise.all([
+        readFlightMission(projectId, row.missionId!, signal),
+        row.decision === 'UNDECIDED' ? readMissionCandidate(projectId, row.missionId!, row.candidateId!, signal) : null,
+      ])
+      const trace = candidate?.trace ?? row.trace
+      const clip = currentCandidateClip(row, mission)
+      if (!clip || !trace || (row.decision === 'UNDECIDED' && !matchesCandidateSource(row, candidate, mission))) {
+        throw new Error('W12, hàng chờ và clip hiện hành không khớp.')
+      }
+      await verifyFlightCandidateFiles(trace.frameFileId!, trace.frameFileVersion!, clip.videoFileId, trace.sourceVideoFileVersion!, signal)
+      return { mission, point: candidate?.point ?? row.point, trace, clip, tag: candidateDecisionTag(row, candidate, mission) }
+    },
+  })
+  const evidence = source.isFetching || source.isError || row.sourceStatus !== 'READY' ? undefined : source.data
+  const frame = useQuery({
+    queryKey: ['b6-frame', ...session, projectId, evidence?.trace.frameFileId, evidence?.trace.frameFileVersion],
+    enabled: !!evidence && mode === 'photo', retry: false, gcTime: 0,
+    queryFn: ({ signal }) => readFlightFrame(evidence!.trace.frameFileId!, evidence!.trace.frameFileVersion!, signal),
+  })
+  const photo = useBlobUrl(frame.isError || frame.isFetching ? undefined : frame.data)
+  const box = showRegion && region(evidence?.trace)
+  const overlay = box ? <span aria-hidden="true" className="pointer-events-none absolute border-2 border-amber-400" style={box} /> : null
+  const point = evidence?.point
+  const located = evidence?.trace.coordinateSystem === 'EPSG:4326' && point &&
+    Number.isFinite(point.latitude) && Math.abs(point.latitude!) <= 90 &&
+    Number.isFinite(point.longitude) && Math.abs(point.longitude!) <= 180
+  const ratio = evidence?.trace.frameWidth && evidence.trace.frameHeight && evidence.trace.frameWidth > 0 && evidence.trace.frameHeight > 0
+    ? evidence.trace.frameWidth / evidence.trace.frameHeight : undefined
+  const clipFrames = evidence ? rows.filter(item => currentCandidateClip(item, evidence.mission)?.clipId === evidence.clip.clipId &&
+    item.trace?.clipGeneration === evidence.trace.clipGeneration && item.trace?.sourceVideoFileVersion === evidence.trace.sourceVideoFileVersion)
+    .sort((a, b) => a.trace!.timestampMs! - b.trace!.timestampMs!) : []
+  const visibleTime = time ?? (evidence?.trace.timestampMs ?? 0) / 1000
+  const playbackFrame = mode === 'video' && time !== undefined
+    ? [...clipFrames].reverse().find(item => item.trace!.timestampMs! / 1000 <= visibleTime) : row
+
+  return <div className="pm-flight-ai-grid">
+    <section className="rg-panel min-w-0 p-4 space-y-3" aria-label="Bằng chứng ứng viên AI">
+      <div className="pm-flight-head">
+        <dl className="pm-flight-ai-sources text-sm">
+          <div><dt className="pm-flight-meta">Chuyến bay</dt><dd className="font-mono">{row.missionId}</dd></div>
+          {evidence && <div>
+            <dt className="pm-flight-meta">{mode === 'photo' ? 'Ảnh khung hình' : 'Đoạn quay'}</dt>
+            <dd className="font-mono">{mode === 'photo' ? evidence.trace.frameFileId : evidence.clip.clipId}</dd>
+          </div>}
+        </dl>
+        {evidence && <div className="flex flex-wrap gap-2" role="group" aria-label="Chế độ xem nguồn AI">
+          <button type="button" className="rg-btn pm-flight-choice" aria-pressed={mode === 'video'}
+            onClick={() => { setTime(undefined); setMode('video') }}>Đoạn quay</button>
+          <button type="button" className="rg-btn pm-flight-choice" aria-pressed={mode === 'photo'} onClick={() => setMode('photo')}>Ảnh</button>
+        </div>}
+      </div>
+      {row.sourceStatus !== 'READY' ? <p role="status">{row.sourceStatus === 'HISTORICAL'
+        ? 'Nguồn thuộc bản clip lưu lịch sử. Quyết định đã khóa.' : 'Nguồn khung hình đang chờ xác minh.'}</p> :
+        source.isError ? <ErrorState title="Không xác minh được nguồn ứng viên" message={flightError(source.error)}
+          onRetry={() => void source.refetch()} /> : !evidence ? <p role="status">Đang đối chiếu khung hình và clip…</p> : <>
+          {mode === 'photo' ? (frame.isError ? <ErrorState title="Không đọc được ảnh khung hình" message={flightError(frame.error)}
+            onRetry={() => void frame.refetch()} /> : photo
+            ? <div className="pm-flight-player flex justify-center !bg-black"><div className="relative">
+              <img className="block max-h-[52vh] max-w-full object-contain" src={photo} alt="Khung hình chứa phát hiện AI" />
+              {overlay}
+            </div></div> : <p role="status">Đang đọc ảnh khung hình…</p>)
+            : <FlightClipPlayer key={evidence.clip.clipId} fileId={evidence.clip.videoFileId} session={session}
+              version={evidence.trace.sourceVideoFileVersion!} timestampMs={evidence.trace.timestampMs!} sourceAspect={ratio}
+              onTime={setTime} overlay={ratio && Math.abs(visibleTime * 1000 - evidence.trace.timestampMs!) <= 250 ? overlay : undefined} />}
+          <div className="pm-flight-tools pm-flight-ai-tools">
+            <button type="button" className="rg-btn pm-flight-choice" disabled={!region(evidence.trace)} aria-pressed={showRegion}
+              onClick={toggleRegion}>Vùng AI</button>
+            {located && <button type="button" className="rg-btn" aria-expanded={mapOpen} aria-controls={mapId}
+              onClick={() => setMapOpen(value => !value)}>Bản đồ</button>}
+          </div>
+          {located && <>
+            <p className="pm-flight-meta">GPS {point.latitude!.toFixed(6)}, {point.longitude!.toFixed(6)}
+              {Number.isFinite(point.accuracyMeters) && point.accuracyMeters! >= 0 && ' · ±' + point.accuracyMeters + ' m'}</p>
+            <div id={mapId} hidden={!mapOpen}>
+              {mapOpen && <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}>
+                <RoutingMapView gps={{ lat: point.latitude!, lng: point.longitude! }} company={false}
+                  selectionKey={row.candidateId!} focus={null} />
+              </Suspense>}
+            </div>
+          </>}
+          {clipFrames.length > 0 && <div className="space-y-2">
+            <h2 className="font-semibold">Khung hình</h2>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Khung hình trong clip hiện hành">
+              {clipFrames.map(item => <button type="button" key={item.candidateId} className="rg-btn pm-flight-choice"
+              aria-current={playbackFrame?.candidateId === item.candidateId ? 'true' : undefined}
+              aria-pressed={item.candidateId === row.candidateId}
+              onClick={() => onSelect(item)}>{flightTime(item.trace!.timestampMs! / 1000)} · {item.code || 'AI'}</button>)}
+            </div>
+          </div>}
+        </>}
+    </section>
+    <aside className="rg-panel min-w-0 p-4 space-y-3">
+      <div className="border-b border-[var(--border)] pb-3">
+        <p className="pm-flight-meta font-mono">{row.candidateId}</p>
+        <h2 className="text-lg font-semibold">{row.code === 'REPAIR_PATCH' ? 'Vết vá' : row.code || 'Ứng viên AI'}</h2>
+      </div>
+      {evidence?.tag ? <FlightCandidateDecision key={row.version} row={row} session={session} projectId={projectId} tag={evidence.tag} />
+        : <p role="status" className="pm-flight-locked text-sm">Chưa thể thay đổi quyết định của ứng viên này.</p>}
+    </aside>
+  </div>
+}

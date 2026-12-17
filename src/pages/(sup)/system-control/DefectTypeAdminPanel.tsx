@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { defectTypeAdminService, type DefectTypeAdmin } from '../../../api/services/defectTypeAdminService'
 import { exportError } from '../../../api/services/projectExportService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
-import { Empty, Feedback, Field, Loading, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
+import { Empty, Feedback, Field, Loading, PanelButton, Pill } from '../../../components/ui/PanelKit'
 
 /** Supervisor quản trị danh mục loại hư hỏng (mã bất biến; ngừng áp dụng giữ hàng dữ liệu cho hồ sơ cũ). */
 export const DefectTypeAdminPanel: React.FC = () => {
@@ -40,16 +40,16 @@ export const DefectTypeAdminPanel: React.FC = () => {
   }
 
   return (
-    <div className="space-y-3" data-testid="defect-type-admin">
-      <div className="flex items-center justify-between gap-2">
-        <SectionTitle icon="category">Danh mục loại hư hỏng (Giám sát quản trị)</SectionTitle>
+    <div data-testid="defect-type-admin">
+      <div className="office-support-tools justify-end">
+        {error && !editing && <PanelButton disabled={busy} onClick={() => void load()}>Tải lại</PanelButton>}
         <PanelButton variant="primary" disabled={busy || editing !== ''} onClick={() => begin()}>Thêm loại hư hỏng</PanelButton>
       </div>
       <Feedback error={error} message={message} />
       {rows === null && <Loading>Đang tải danh mục từ máy chủ…</Loading>}
       {rows && rows.length === 0 && !error && <Empty icon="category">Chưa có loại hư hỏng trong danh mục.</Empty>}
       {editing && (
-        <div className="rg-subcard space-y-3">
+        <div className="rg-subcard m-3 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Mã (bất biến)" span=""><input aria-label="Mã loại hư hỏng" className="rg-field uppercase" value={code} disabled={busy || editing !== '__new'} maxLength={80} onChange={(e) => setCode(e.target.value.toUpperCase())} /></Field>
             <Field label="Tên" span=""><input aria-label="Tên loại hư hỏng" className="rg-field" value={name} disabled={busy} maxLength={150} onChange={(e) => setName(e.target.value)} /></Field>
@@ -64,16 +64,27 @@ export const DefectTypeAdminPanel: React.FC = () => {
         </div>
       )}
       {rows && rows.length > 0 && (
-        <ul className="space-y-2">
-          {rows.map((r) => (
-            <li key={r.code} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-brand-border bg-white px-3 py-2">
-              <span className="font-mono text-xs font-semibold text-brand-dark">{r.code}</span>
-              <span className="text-xs text-slate-800 min-w-0 flex-1 truncate">{r.name}{r.description ? <span className="text-slate-500"> · {r.description}</span> : null}</span>
-              <Pill tone={r.isActive ? 'ok' : 'neutral'}>{r.isActive ? 'Đang áp dụng' : 'Ngừng áp dụng'}</Pill>
-              <PanelButton disabled={busy || editing !== ''} onClick={() => begin(r)} aria-label={`Sửa ${r.code}`}>Sửa</PanelButton>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="office-support-row office-support-columns" aria-hidden="true">
+            <span>STT</span><span>Tên / Mã loại hư hỏng</span><span>Trạng thái và thao tác</span>
+          </div>
+          <ul>
+            {rows.map((row, index) => (
+              <li key={row.code} className="office-support-row">
+                <span className="office-support-number" aria-label={`STT ${index + 1}`}>{index + 1}</span>
+                <div>
+                  <strong className="office-support-title">{row.name}</strong>
+                  <span className="office-support-meta office-support-code">{row.code}</span>
+                  {row.description && <span className="office-support-meta">{row.description}</span>}
+                </div>
+                <div className="office-support-actions">
+                  <Pill tone={row.isActive ? 'ok' : 'neutral'}>{row.isActive ? 'Đang áp dụng' : 'Ngừng áp dụng'}</Pill>
+                  <PanelButton disabled={busy || editing !== ''} onClick={() => begin(row)} aria-label={`Sửa ${row.code}`}>Sửa</PanelButton>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   )

@@ -1,3 +1,4 @@
+import './field-tasks/crewScreens.css'
 import React, { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { invalidateRepairWorkflow } from '../../api/services/repairQueryInvalidation'
@@ -13,12 +14,18 @@ import { useToastStore } from '../../store/toastStore'
 import { useAuthStore } from '../../store/authStore'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 import { fieldTimeInput, parseFieldDueAt } from '../../utils/fieldDueAt'
+import { CrewPackageAssignment } from './field-tasks/CrewPackageAssignment'
 
 type PendingAssignment = ReturnType<typeof repairService.pendingNormalAssignments>[number]
 
 const assignmentKey = ({ projectId, packageId, itemId }: PendingAssignment) => `${projectId}:${packageId}:${itemId}`
 
 export const AssignCrew: React.FC = () => {
+  const [params] = useSearchParams()
+  return params.has('itemId') || params.get('view') === 'legacy' ? <LegacyAssignCrew /> : <CrewPackageAssignment />
+}
+
+export const LegacyAssignCrew: React.FC = () => {
   const toast = useToastStore()
   const navigate = useNavigate()
   const submitGuard = useSubmitGuard()

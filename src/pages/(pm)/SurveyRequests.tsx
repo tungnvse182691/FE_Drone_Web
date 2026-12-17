@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react'
-import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import React, { useState, useEffect, useLayoutEffect, useCallback, useDeferredValue, useMemo, useRef } from 'react'
+import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { useAuthStore } from '../../store/authStore'
@@ -17,16 +17,36 @@ import { SurveyRecordDetailModal } from './surveys/SurveyRecordDetailModal'
 import type { SurveyCalendarView } from './surveys/SurveyCalendar'
 import { surveyPlanRelations } from './surveys/surveyCalendarDates'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
-import { surveyMissionQuery } from './surveys/surveyMissionQuery'
-import { surveyListView, surveyListSearch } from './surveys/surveyListNavigation'
+import { mergeSurveyMatches, surveyMissionKey, surveyMissionQuery } from './surveys/surveyMissionQuery'
+import { parseSurveyStation, surveyFilterSearch, surveyListView, surveyListSearch } from './surveys/surveyListNavigation'
 import { surveyTaskDisplayCodes } from './surveys/surveyTaskDisplayCodes'
 import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
+import { flightError, flightId, flightSession } from '../../api/services/pm12FlightService'
+import type { Pm12Session } from '../../api/pm12'
+import { FlightOperationsList } from './surveys/FlightOperationsList'
 
 const emptyMissions: SurveyMission[] = []
 
-export const SurveyRequests: React.FC = () => (
-  <CaseNavigationGuard recordParameter="surveyRecordId"><SurveyRequestsContent /></CaseNavigationGuard>
-)
+export const SurveyRequests: React.FC = () => {
+  const [params] = useSearchParams()
+  const session = flightSession(useAuthStore())
+  if (session && params.get('flightMode') === 'b6' && !params.has('surveyRecordId')) {
+    return <FlightRequests key={JSON.stringify(session)} session={session} />
+  }
+  return <CaseNavigationGuard recordParameter="surveyRecordId"><SurveyRequestsContent /></CaseNavigationGuard>
+}
+
+function FlightRequests({ session }: { session: Pm12Session }) {
+  const [params] = useSearchParams()
+  const catalog = useQuery(projectCatalogQuery(...session))
+  const previous = surveyListSearch(params)
+  return <div className="space-y-4">
+    <Link className="rg-link" to={'/pm/surveys?' + previous}>Kế hoạch và nhiệm vụ khảo sát</Link>
+    {catalog.isError ? <ErrorState title="Không đọc được dự án" message={flightError(catalog.error)} onRetry={() => void catalog.refetch()} />
+      : catalog.data ? <FlightOperationsList session={session} projects={catalog.data} />
+        : <p role="status">Đang đọc dự án…</p>}
+  </div>
+}
 
 const SurveyRequestsContent: React.FC = () => {
   const navigate = useNavigate()
@@ -43,12 +63,8 @@ const SurveyRequestsContent: React.FC = () => {
   const {
     view: calendarView, tab: activeTab, project: requestedProject, search: searchQuery, anchor,
   } = surveyListView(searchParams)
-  const updateFilter = (key: string, value: string) => {
-    const next = new URLSearchParams(searchParams)
-    if (value) next.set(key, value)
-    else next.delete(key)
-    setSearchParams(next, { replace: true, state: location.state })
-  }
+  const updateFilter = (key: string, value: string) =>
+    setSearchParams(surveyFilterSearch(searchParams, key, value), { replace: true, state: location.state })
   const setCalendarView = (view: SurveyCalendarView | null) => updateFilter('flightView', view === 'WEEK' ? '' : view ?? 'list')
   const catalog = useQuery({
     ...projectCatalogQuery(authEpoch, user?.id, user?.role),
@@ -63,22 +79,46 @@ const SurveyRequestsContent: React.FC = () => {
     }),
     enabled: Boolean(user?.id && (isPM || isSupervisor) && catalog.data !== undefined),
   })
-  const missions = list.data?.missions ?? emptyMissions
-  const relations = useMemo(() => surveyPlanRelations(missions), [missions])
-  const taskCodes = useMemo(() => surveyTaskDisplayCodes(
-    missions.filter(mission => mission.serverRecordKind === 'TASK').map(mission => mission.id),
-  ), [missions])
+  const baseMissions = list.data?.missions ?? emptyMissions
   const projects = useMemo(() => (list.data?.projects ?? []).map(p => ({
     id: p.projectId, code: p.projectCode, name: p.name, status: p.status,
   } as HubProject)), [list.data?.projects])
   const selectedRouteFilter = projects.some(project => project.id === requestedProject) ? requestedProject : 'ALL'
+  const search = useDeferredValue(searchQuery.trim().slice(0, 255))
+  const versions = Object.entries(list.data?.routeVersions ?? {})
+    .filter(([projectId]) => selectedRouteFilter === 'ALL' || projectId === selectedRouteFilter)
+    .flatMap(([, ids]) => ids).filter(flightId)
+  const requestedVersion = searchParams.get('surveyRouteVersion') ?? ''
+  const routeVersionId = versions.includes(requestedVersion) ? requestedVersion : undefined
+  const stationInput = searchParams.get('surveyStationM') ?? ''
+  const stationM = routeVersionId ? parseSurveyStation(stationInput) : undefined
+  const hasFilters = !!(search || routeVersionId)
+  const searchList = useQuery({
+    ...surveyMissionQuery({ authEpoch, userId: user?.id, role: user?.role, catalogProjects: catalog.data,
+      projectId: selectedRouteFilter === 'ALL' ? undefined : selectedRouteFilter, filters: { search, routeVersionId, stationM } }),
+    enabled: hasFilters && !!user?.id && (isPM || isSupervisor) && list.isSuccess,
+  })
+  const matchedMissions = hasFilters ? searchList.data?.missions ?? emptyMissions : emptyMissions
+  const searchMatches = useMemo(() => new Set(matchedMissions.map(surveyMissionKey)), [matchedMissions])
+  const missions = useMemo(() => mergeSurveyMatches(baseMissions, matchedMissions), [baseMissions, matchedMissions])
+  const relations = useMemo(() => surveyPlanRelations(missions), [missions])
+  const taskCodes = useMemo(() => surveyTaskDisplayCodes(
+    missions.filter(mission => mission.serverRecordKind === 'TASK').map(mission => mission.id),
+  ), [missions])
   const isLoading = catalog.isLoading || list.isLoading
   const readError = (catalog.isError && !catalog.data) || (list.isError && !list.data)
     ? 'Không đọc được danh sách khảo sát.'
     : ''
+  const filterStatus = search !== searchQuery.trim().slice(0, 255) || hasFilters && searchList.isLoading
+    ? <p role="status" className="rg-empty">Đang tìm kiếm hồ sơ khảo sát…</p>
+    : hasFilters && searchList.isError
+      ? <ErrorState title="Không tìm kiếm được danh sách khảo sát" message={flightError(searchList.error)} onRetry={() => void searchList.refetch()} />
+      : null
   const fetchMissions = async () => {
     await catalog.refetch()
-    return list.refetch()
+    const refreshed = await list.refetch()
+    if (hasFilters) await searchList.refetch()
+    return refreshed
   }
 
   useEffect(() => {
@@ -101,6 +141,8 @@ const SurveyRequestsContent: React.FC = () => {
         next.delete('flightFilter')
         next.delete('flightProject')
         next.delete('flightSearch')
+        next.delete('surveyRouteVersion')
+        next.delete('surveyStationM')
         return next
       }, { replace: true, state: location.state })
     }
@@ -212,13 +254,16 @@ const SurveyRequestsContent: React.FC = () => {
   const sim = useDroneSimulator(() => { void fetchMissions() })
 
   const projectMissions = missions.filter(m => selectedRouteFilter === 'ALL' || m.project_id === selectedRouteFilter)
-  const scopedMissions = isPM ? [...new Map(projectMissions.map(m => [`${m.project_id}:${m.serverRecordKind}:${m.id}`, m])).values()] : missions
+  const scopedMissions = isPM ? projectMissions : missions
   const filteredMissions = (isPM ? scopedMissions : projectMissions).filter((m) => {
     if (activeTab === 'PENDING' && m.serverRecordKind !== 'TASK') return false
     if (activeTab === 'SCHEDULED' && m.serverRecordKind !== 'PLAN') return false
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase()
+    if (hasFilters) {
+      if (searchMatches.has(surveyMissionKey(m))) return true
+      if (routeVersionId) return false
+      // Display labels and shortened codes are generated by the Web projection.
+      const q = search.toLowerCase()
       return (
         m.code.toLowerCase().includes(q) ||
         m.short_code?.toLowerCase().includes(q) ||
@@ -277,7 +322,7 @@ const SurveyRequestsContent: React.FC = () => {
   )
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden space-y-6">
+    <div className="pm-flight w-full">
       {selectedRecord && !readError && !!selectedMission && (
         detailPanel || <p role="status" className="rg-empty">Đang đọc chi tiết khảo sát…</p>
       )}
@@ -287,10 +332,14 @@ const SurveyRequestsContent: React.FC = () => {
           basePath={basePath}
           isSupervisor={isSupervisor}
           onNavigate={navigate}
+          flightAction={isPM && <Link className="rg-btn" state={location.state}
+            to={'/pm/surveys?' + new URLSearchParams([...surveyListSearch(searchParams), ['flightMode', 'b6']])}>Chuyến bay B6</Link>}
         />
 
         {/* 2. KPI Metrics Summary Cards */}
-        <SurveyKpiCards missions={scopedMissions} projectScoped={isPM} serverReadOnly loading={isLoading} readError={readError} />
+        <SurveyKpiCards missions={isPM && selectedRouteFilter !== 'ALL'
+          ? baseMissions.filter(m => m.project_id === selectedRouteFilter) : baseMissions}
+          projectScoped={isPM} serverReadOnly loading={isLoading} readError={readError} />
 
         {selectedRecord && !selectedMission && !list.isFetching && list.isSuccess && (
           <ArcAlert tone="danger" title="Không tìm thấy hồ sơ khảo sát">
@@ -310,20 +359,40 @@ const SurveyRequestsContent: React.FC = () => {
           ) : isLoading ? (
             <SkeletonLayout variant="grid" />
           ) : (
+            <>
+            <div className="mb-3 flex flex-wrap items-end gap-3">
+              <label className="grid min-w-0 max-w-full gap-1 text-sm">Phiên bản tuyến
+                <select className="rg-input min-w-0" value={routeVersionId ?? ''} onChange={event => updateFilter('surveyRouteVersion', event.target.value)}>
+                  <option value="">Tất cả phiên bản tuyến</option>
+                  {[...new Set(versions)].sort().map(id => <option key={id} value={id}>{id}</option>)}
+                </select>
+              </label>
+              {routeVersionId && <form key={routeVersionId + ':' + stationInput} className="flex items-end gap-2" onSubmit={event => {
+                event.preventDefault()
+                const value = new FormData(event.currentTarget).get('stationM')
+                if (typeof value !== 'string') return
+                const meters = parseSurveyStation(value)
+                if (!value || meters !== undefined) updateFilter('surveyStationM', meters === undefined ? '' : String(meters))
+              }}>
+                <label className="grid gap-1 text-sm">Lý trình (m)
+                  <input className="rg-input w-32" name="stationM" type="number" step="any"
+                    defaultValue={stationM} />
+                </label>
+                <button type="submit" className="rg-btn">Lọc lý trình</button>
+              </form>}
+            </div>
             <SurveyTable
               relations={relations}
               taskCodes={taskCodes}
-              projects={projects}
               missions={scopedMissions}
               filteredMissions={filteredMissions}
+              filterStatus={filterStatus}
               activeTab={activeTab}
               setActiveTab={tab => {
                 if (tab !== 'COMPLETED') {
                   updateFilter('flightFilter', tab === 'PENDING' ? 'TASK' : tab === 'SCHEDULED' ? 'PLAN' : '')
                 }
               }}
-              selectedRouteFilter={selectedRouteFilter}
-              setSelectedRouteFilter={project => updateFilter('flightProject', project === 'ALL' ? '' : project)}
               searchQuery={searchQuery}
               setSearchQuery={value => updateFilter('flightSearch', value)}
               highlightedCode={highlightCode}
@@ -339,6 +408,7 @@ const SurveyRequestsContent: React.FC = () => {
               selectedRecord={selectedRecord}
               selectedKind={selectedKind}
             />
+            </>
           )}
         </div>
       </div>

@@ -80,7 +80,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         </div>
       )}
 
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-end justify-between gap-4">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-[var(--foreground)] leading-[1.18]">
@@ -96,7 +96,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         </div>
 
         {actions && (
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full">
             {actions}
           </div>
         )}

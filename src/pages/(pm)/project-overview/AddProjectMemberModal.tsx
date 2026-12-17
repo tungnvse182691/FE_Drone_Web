@@ -21,6 +21,8 @@ type Role = 'OPERATOR' | 'CREW'
 type Member = Awaited<ReturnType<typeof personnelService.fetchEligibleProjectMembers>>['items'][number]
 type BatchResult = Awaited<ReturnType<typeof personnelService.addProjectMembers>>
 
+const vietnameseNames = new Intl.Collator('vi')
+const foldSearch = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
 const roleLabels: Record<Role, string> = { OPERATOR: 'Phi công Drone', CREW: 'Đội thi công' }
 
 export function AddProjectMemberModal({
@@ -80,14 +82,13 @@ export function AddProjectMemberModal({
   }, [projectId, epoch, role, reload])
 
   const alreadyAdded = (userId: string) => activeMemberIds.has(userId) || confirmed.includes(userId)
-  const query = search.trim().toLocaleLowerCase('vi')
-  const visible = members.filter(
-    (member) =>
-      member.role === role &&
-      !alreadyAdded(member.userId) &&
-      (member.displayName.toLocaleLowerCase('vi').includes(query) ||
-        member.userId.toLowerCase().includes(query)),
-  )
+  // The eligible endpoint searches displayName only. Read all eligible pages so this
+  // picker can also match an account UUID and Vietnamese names without accents.
+  const query = foldSearch(search.trim())
+  const visible = members
+    .filter(member => member.role === role && !alreadyAdded(member.userId) &&
+      (foldSearch(member.displayName).includes(query) || member.userId.toLowerCase().includes(query)))
+    .sort((a, b) => vietnameseNames.compare(a.displayName, b.displayName) || a.userId.localeCompare(b.userId))
   const ready = selected.filter((member) => !alreadyAdded(member.userId))
   const readyCount =
     ready.length + (held && !ready.some((member) => member.userId === held.userId) ? 1 : 0)
@@ -135,8 +136,8 @@ export function AddProjectMemberModal({
       subtitle={projectName}
       backLabel="Quay lại dự án"
     >
-      <div className="max-w-2xl rg-holo-card p-6 space-y-4 text-xs">
-        <div className="grid grid-cols-2 gap-2" aria-label="Lọc theo vai trò">
+      <div className="max-w-2xl space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-sm sm:p-5">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo vai trò">
           {(['OPERATOR', 'CREW'] as const).map((option) => (
             <ArcButton
               key={option}
@@ -145,7 +146,7 @@ export function AddProjectMemberModal({
               size="sm"
               aria-pressed={role === option}
               disabled={submitting}
-              onClick={() => setRole(option)}
+              onClick={() => { if (role !== option) { setLoading(true); setRole(option) } }}
             >
               {roleLabels[option]}
             </ArcButton>
@@ -159,6 +160,7 @@ export function AddProjectMemberModal({
           />
           <input
             type="search"
+            maxLength={255}
             aria-label="Tìm theo tên hoặc mã nhân sự"
             placeholder="Tìm theo tên hoặc mã nhân sự"
             value={search}
@@ -167,6 +169,9 @@ export function AddProjectMemberModal({
             className="rg-field w-full !pl-9"
           />
         </label>
+
+        {search && <ArcButton type="button" variant="secondary" size="sm" disabled={submitting}
+          onClick={() => setSearch('')}>Đặt lại tìm kiếm</ArcButton>}
 
         {held && !result?.pending && (
           <p role="status" className="text-amber-500 font-medium">
@@ -238,20 +243,24 @@ export function AddProjectMemberModal({
             description="Thử chọn vai trò khác hoặc thay đổi từ khóa tìm kiếm."
           />
         ) : (
-          <div className="space-y-2">
-            {visible.map((member) => {
+          <div className="overflow-hidden rounded-xl border border-[var(--border)]">
+            <div className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)]">
+              <span className="text-center">STT</span><span>Nhân sự đủ điều kiện</span>
+            </div>
+            {visible.map((member, index) => {
               const checked =
                 selected.some((item) => item.userId === member.userId) ||
                 held?.userId === member.userId
               return (
                 <label
                   key={member.userId}
-                  className={`flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer transition-colors ${
+                  className={`grid min-w-0 grid-cols-[2rem_1rem_minmax(0,1fr)] items-start gap-2 border-t border-[var(--border)] p-3 cursor-pointer transition-colors ${
                     checked
                       ? 'border-[#f97316] bg-[#f97316]/12'
                       : 'border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] hover:border-[#f97316]/45'
                   }`}
                 >
+                  <span className="text-center font-mono text-xs text-[var(--text-secondary)]">{index + 1}</span>
                   <input
                     type="checkbox"
                     checked={checked}

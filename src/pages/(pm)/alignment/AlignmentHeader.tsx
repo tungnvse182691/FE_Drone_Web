@@ -13,7 +13,6 @@ export const alignmentPrimary = `${controlSize} border-transparent [background:v
 const actionGroup = 'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden'
 
 export interface AlignmentHeaderProps {
-  routeAction?: React.ReactNode
   alignmentActions?: React.ReactNode
   segmentActions?: React.ReactNode
   recoveryActions?: React.ReactNode
@@ -42,7 +41,6 @@ export interface AlignmentHeaderProps {
 
 export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   basePath: _basePath,
-  routeAction,
   alignmentActions,
   segmentActions,
   recoveryActions,
@@ -88,8 +86,8 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
       {/* Row 1: Title + Status Badge + Project Selector + Length KPIs + Compact Notices */}
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <h1 className="text-base sm:text-lg font-bold font-display text-[var(--foreground)] tracking-tight">
-            Quản lý hình học tuyến &amp; phân đoạn
+          <h1 className="text-xl sm:text-2xl font-bold font-display text-[var(--foreground)] tracking-tight">
+            Tim tuyến &amp; phân đoạn
           </h1>
 
           {!serverDraftStatus &&
@@ -174,11 +172,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
 
       {/* Row 2: Unified Single Command Bar (Route select + Workflows + Segment Actions + Recovery) */}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2">
-        {routeAction && (
-          <div role="group" aria-label="Chọn tuyến" className={actionGroup}>
-            {routeAction}
-          </div>
-        )}
         <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
             {!isSupervisor && ['DRAFT', 'REJECTED'].includes(alignmentStatus) && (
               <ArcButton variant="secondary" size="sm" onClick={onOpenImportModal}>

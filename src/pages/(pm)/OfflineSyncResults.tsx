@@ -136,23 +136,26 @@ export function OfflineSyncResults({ projectId, isPM }: { projectId: string; isP
       <div><dt className="rg-label">Phần tệp</dt><dd>{artifact.chunkIndex + 1}</dd></div>
     </dl>}
     {items?.length === 0 && <Empty>Chưa có kết quả xử lý trong lô.</Empty>}
-    {!!items?.length && <ul className="divide-y divide-[var(--border)]">
-      {items.map(item => {
+    {!!items?.length && <ol className="office-support-panel">
+      {items.map((item, index) => {
         const [label, tone] = statuses[item.state] ?? ['Chưa xác định kết quả', 'warn']
         const reason = offlineResultReason(item.code)
-        return <li key={item.originId} className="space-y-1 py-2 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={item.durableAcknowledgment ? tone : tone === 'ok' ? 'warn' : tone}>{tone === 'ok' && !item.durableAcknowledgment ? 'Chưa xác nhận ghi nhận' : label}</Pill>
-            <span className="text-[var(--text-secondary)]">{new Date(item.serverReceivedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
+        return <li key={item.originId} className="office-support-row text-sm">
+          <span className="office-support-number" aria-label={`STT ${index + 1}`}>{index + 1}</span>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill tone={item.durableAcknowledgment ? tone : tone === 'ok' ? 'warn' : tone}>{tone === 'ok' && !item.durableAcknowledgment ? 'Chưa xác nhận ghi nhận' : label}</Pill>
+              <span className="text-[var(--text-secondary)]">{new Date(item.serverReceivedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
+            </div>
+            {reason && <p className="text-[var(--text-secondary)]">{reason}</p>}
+            <details className="text-xs text-[var(--text-muted)]">
+              <summary className="cursor-pointer">Mã đối chiếu</summary>
+              <p className="break-all">{item.originId}</p>
+            </details>
           </div>
-          {reason && <p className="text-[var(--text-secondary)]">{reason}</p>}
-          <details className="text-xs text-[var(--text-muted)]">
-            <summary className="cursor-pointer">Mã đối chiếu</summary>
-            <p className="break-all">{item.originId}</p>
-          </details>
         </li>
       })}
-    </ul>}
+    </ol>}
     {canReconcile && <PanelButton disabled={loading} onClick={() => void reconcile()}>
       Đối soát lệnh bắt đầu thi công
     </PanelButton>}

@@ -1,0 +1,34 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hoàng Hải | So sánh A và B</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e8e6e1;color:#342d27;font:14px "Segoe UI",sans-serif;display:flex;height:100dvh;flex-direction:column}header{display:flex;align-items:center;gap:20px;padding:9px 18px;background:#fff;border-bottom:1px solid #dbd5cc}strong{font-size:15px}nav{display:flex;padding:3px;background:#f2f0eb;border-radius:10px}button,select{font:inherit;font-weight:600;color:inherit;border-radius:7px;background:none;border:0;padding:8px 14px;cursor:pointer}select{border:1px solid #cac4bc;max-width:245px}button[aria-pressed=true]{background:#27201b;color:white}button:focus-visible,select:focus-visible{outline:2px solid #a53c17;outline-offset:2px}small{margin-left:auto;color:#72675e}main{flex:1;min-height:0;position:relative}iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:white}iframe[hidden]{display:none}#mobile{border:1px solid #cac4bc}main.phone iframe{max-width:390px;margin:auto;box-shadow:0 0 0 1px #0001} @media(max-width:930px){strong,small{display:none}header{justify-content:center;gap:8px}}@media(max-width:640px){#mobile{display:none}header{padding:6px;gap:6px}nav{flex-shrink:0}button,select{font-size:13px;padding:10px 8px}select{min-width:0;flex:1}}
+</style>
+<header><strong>So sánh giao diện</strong><nav aria-label="Phiên bản"><button aria-pressed="false">A – Gốc</button><button aria-pressed="true">B – Unslop</button></nav>
+<select aria-label="Màn hình"><option value="overview">Tổng quan</option><option value="reports">Báo cáo chỉ số</option><option value="notifications">Thông báo</option><option value="policy">Chính sách sửa nhanh</option><option value="results">Kết quả hiện trường</option><option value="drone">Chuyến bay</option><option value="" disabled>Màn khác</option></select>
+<small>Dữ liệu mẫu riêng cho từng bản</small><button id="mobile" aria-pressed="false">Xem ở 390 px</button></header>
+<main><iframe title="A | Gốc" hidden></iframe><iframe title="B | Unslop"></iframe></main>
+<script>
+const payload=__PAYLOAD__;
+const panels=[...document.querySelectorAll('iframe')],buttons=[...document.querySelectorAll('nav button')],menu=document.querySelector('select');
+let active=1,hash='#overview?project=kenh-dong',dark=false,rail=false;
+const bridge=`<script>
+function report(){parent.postMessage({type:'pm-view',hash:location.hash,dark:document.documentElement.dataset.theme==='dark',rail:document.body.classList.contains('rail')},'*')}
+addEventListener('message',event=>{if(event.source!==parent||event.data.type!=='pm-sync')return;
+const state=event.data;
+if(state.hash!==location.hash) location.replace(state.hash);
+if(state.dark!==(document.documentElement.dataset.theme==='dark')) document.querySelector('#theme').click();
+if(innerWidth>=768&&state.rail!==document.body.classList.contains('rail')) document.querySelector('#toggle').click();
+dispatchEvent(new Event('resize'));});
+addEventListener('hashchange',report);addEventListener('click',()=>setTimeout(report,0));report();
+<\/script>`;
+function sync(){panels[active].contentWindow.postMessage({type:'pm-sync',hash,dark,rail},'*')}
+addEventListener('message',e=>{if(e.source!==panels[active].contentWindow||e.data?.type!=='pm-view'||!e.data.hash.startsWith('#'))return;
+({hash,dark,rail}=e.data);menu.value=hash.slice(1).split('?')[0];if(menu.selectedIndex<0)menu.value=''});
+for(const [i,frame] of panels.entries()){
+ const html=payload[i].replace(/<\/body>\s*<\/html>\s*$/i,()=>bridge+'</body></html>');
+ const src=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+ frame.onload=()=>{if(active===i)sync()};frame.src=src+hash;
+ buttons[i].onclick=()=>{active=i;panels.forEach((panel,j)=>{panel.hidden=i!==j;buttons[j].setAttribute('aria-pressed',i===j)});sync()}
+}
+menu.onchange=()=>{const project=new URLSearchParams(hash.split('?')[1]).get('project')||'kenh-dong';hash='#'+menu.value+'?project='+encodeURIComponent(project);sync()};
+const mobile=document.querySelector('#mobile');mobile.onclick=()=>{const narrow=document.querySelector('main').classList.toggle('phone');mobile.setAttribute('aria-pressed',narrow);mobile.textContent=narrow?'Toàn chiều rộng':'Xem ở 390 px'};
+</script></html>

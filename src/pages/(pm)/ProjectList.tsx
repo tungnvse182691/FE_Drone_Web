@@ -1,5 +1,6 @@
+import { catalogDay } from '../../api/services/projectCatalog'
 import {projectListMetrics,nearWarrantyEnd,pendingRouteReview} from '../../utils/projectListMetrics'
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
+import React, { lazy, Suspense, useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -12,6 +13,7 @@ import { staffDirectoryQuery } from '../../api/services/personnelQueries'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService } from '../../api/services'
+import type { ProjectCatalogStatus } from './projects/ProjectListFilters'
 import { useToastStore } from '../../store/toastStore'
 import {
   BackgroundRefreshPill,
@@ -37,6 +39,11 @@ import { projectClosureQuery } from './projects/projectClosureQuery'
 import { projectSubmissionQuery } from './projects/projectSubmissionQuery'
 import { EditProjectModal } from './projects/EditProjectModal'
 
+import './projects/officeProjects.css'
+
+const CatalogMap = lazy(() => import('./project-overview/ProjectMapPreviewCard')
+  .then(module => ({ default: module.ProjectMapPreviewCard })))
+
 export type { HubProject }
 
 export const ProjectList: React.FC = () => {
@@ -50,6 +57,22 @@ export const ProjectList: React.FC = () => {
   const queryClient = useQueryClient()
   const projectKey = projectListKey(authEpoch, user?.id, user?.role)
   const catalogKey = ['project-catalog', authEpoch, user?.id, user?.role] as const
+
+  const [filterTab, setFilterTab] = useState<ProjectFilterTab>('ALL')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [catalogStatus, setCatalogStatus] = useState<ProjectCatalogStatus>('')
+  const [mapProjectId, setMapProjectId] = useState('')
+  const [viewMode, setViewMode] = useState<ProjectViewMode>('grid')
+  const catalogSearchKey = ['pm12-project-list', authEpoch, user?.id, user?.role] as const
+  const directory = useQuery({
+    queryKey: [...catalogSearchKey, searchQuery.trim(), catalogStatus],
+    queryFn: ({ signal }) => projectService.searchProjectCatalog({
+      search: searchQuery.trim(),
+      status: catalogStatus || undefined,
+    }, signal),
+    enabled: !!user,
+    retry: false,
+  })
 
   // 1. Danh mục dự án nhẹ dùng chung cache toàn ứng dụng
   const catalogQuery = useQuery({
@@ -73,29 +96,27 @@ export const ProjectList: React.FC = () => {
     return catalogQuery.data.map((base) => applyProjectOverviewToHub(base, overviews[base.id]))
   }, [catalogQuery.data, overviewsQuery.data])
 
-  const isLoading = catalogQuery.isPending
+  const isLoading = directory.isPending
   const loadError =
-    catalogQuery.isError && !catalogQuery.data
+    directory.isError
       ? 'Không thể tải danh sách dự án. Vui lòng thử lại.'
       : null
   const loadProjects = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: projectKey, refetchType: 'none' })
-    await catalogQuery.refetch()
+    await Promise.all([catalogQuery.refetch(), directory.refetch()])
     return overviewsQuery.refetch()
-  }, [queryClient, projectKey, catalogQuery, overviewsQuery])
+  }, [queryClient, projectKey, catalogQuery, directory, overviewsQuery])
   const refreshCatalog = useCallback(() => {
+    void queryClient.cancelQueries({ queryKey: catalogSearchKey })
+    void queryClient.invalidateQueries({ queryKey: catalogSearchKey })
     void queryClient.cancelQueries({ queryKey: catalogKey })
     void queryClient.invalidateQueries({ queryKey: catalogKey })
     void queryClient.invalidateQueries({ queryKey: ['project-overviews', authEpoch, user?.id, user?.role] })
     void queryClient.invalidateQueries({ queryKey: projectKey, refetchType: 'none' })
-  }, [queryClient, catalogKey, authEpoch, user?.id, user?.role, projectKey])
+  }, [queryClient, catalogKey, catalogSearchKey, authEpoch, user?.id, user?.role, projectKey])
 
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
-
-  const [filterTab, setFilterTab] = useState<ProjectFilterTab>('ALL')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [viewMode, setViewMode] = useState<ProjectViewMode>('grid')
 
   // Toast feedback
   const showToast = useCallback((msg: string) => {
@@ -129,10 +150,10 @@ export const ProjectList: React.FC = () => {
   const [newProjectCode, setNewProjectCode] = useState('')
   const [newProjectRegion, setNewProjectRegion] = useState('')
   const [newProjectPM, setNewProjectPM] = useState('')
-  const [newStartDate, setNewStartDate] = useState(() => new Date().toISOString().split('T')[0])
+  const [newStartDate, setNewStartDate] = useState(() => catalogDay(new Date().toISOString())!)
   const [newEndDate, setNewEndDate] = useState(() => {
-    const d = new Date()
-    d.setFullYear(d.getFullYear() + 3)
+    const d = new Date(catalogDay(new Date().toISOString())!)
+    d.setUTCFullYear(d.getUTCFullYear() + 3)
     return d.toISOString().split('T')[0]
   })
   const [handoverFile, setHandoverFile] = useState<File | null>(null)
@@ -169,9 +190,9 @@ export const ProjectList: React.FC = () => {
     setNewProjectCode('')
     setNewProjectRegion('')
     setNewProjectPM('')
-    setNewStartDate(new Date().toISOString().split('T')[0])
-    const d = new Date()
-    d.setFullYear(d.getFullYear() + 3)
+    setNewStartDate(catalogDay(new Date().toISOString())!)
+    const d = new Date(catalogDay(new Date().toISOString())!)
+    d.setUTCFullYear(d.getUTCFullYear() + 3)
     setNewEndDate(d.toISOString().split('T')[0])
     setHandoverFile(null)
     setCreateErrorMessage(null)
@@ -230,7 +251,7 @@ export const ProjectList: React.FC = () => {
   const [editingProjectId,setEditingProjectId]=useState('')
 
   // Chỉ đọc /lifecycle và /road-geometry-submission khi người dùng lọc đúng tab cần kiểm tra (hoặc đã có sẵn trong cache).
-  const currentProjects = projects
+  const currentProjects = catalogQuery.isError && !catalogQuery.data ? directory.data ?? projects : projects
   const needClosureStatus = filterTab === 'ACTIVE' || filterTab === 'CLOSED'
   const needSubmissionStatus = filterTab === 'PENDING_ALIGNMENT'
 
@@ -274,39 +295,47 @@ export const ProjectList: React.FC = () => {
     currentProjects.length === 0 || submissions.every((query) => query.isSuccess || query.isError)
   const statusFilterLoading = loadingClosures || loadingSubmissions
 
-  // Filter projects logic
   const filteredProjects = useMemo(() => {
-    return scopedProjects.filter((prj) => {
-      // Filter tab
-      if (filterTab === 'ACTIVE' && (prj.status !== 'ACTIVE' || prj.operationalClosure === 'CONFIRMED')) return false
-      if (filterTab === 'NEAR_EXPIRY' && nearWarrantyEnd(prj)!==true) return false
-      if (filterTab === 'PENDING_ALIGNMENT' && pendingRouteReview(prj)!==true) return false
-      if (filterTab === 'CLOSED' && prj.operationalClosure !== 'CONFIRMED') return false
-
-      // Search query
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase().trim()
-        const matchName = prj.name.toLowerCase().includes(query)
-        const matchCode = prj.code.toLowerCase().includes(query)
-        const matchPM = prj.pm_name.toLowerCase().includes(query)
-        const matchRegion = prj.region.toLowerCase().includes(query)
-        if (!matchName && !matchCode && !matchPM && !matchRegion) return false
-      }
-
+    if (loadError) return []
+    const details = new Map(scopedProjects.map(project => [project.id, project]))
+    return (directory.data ?? []).map((row) => {
+      const project = details.get(row.id)
+      return project ? {
+        ...project, name: row.name, code: row.code, pm_name: row.pm_name,
+        status: row.status, status_label: row.status_label, status_color: row.status_color,
+        pm_user_id: row.pm_user_id, pm_role_badge: row.pm_role_badge, is_assigned: row.is_assigned,
+      } : row
+    }).filter((prj) => {
+      if (!isSupervisor && prj.is_restricted_for_pm) return false
+      if (filterTab === 'ACTIVE') return prj.status === 'ACTIVE' && prj.operationalClosure !== 'CONFIRMED'
+      if (filterTab === 'NEAR_EXPIRY') return nearWarrantyEnd(prj) === true
+      if (filterTab === 'PENDING_ALIGNMENT') return pendingRouteReview(prj) === true
+      if (filterTab === 'CLOSED') return prj.operationalClosure === 'CONFIRMED'
       return true
     })
-  }, [scopedProjects, filterTab, searchQuery])
+  }, [scopedProjects, directory.data, filterTab, isSupervisor, loadError])
+
+  const resetFilters = () => {
+    setSearchQuery('')
+    setCatalogStatus('')
+    setFilterTab('ALL')
+  }
 
   // KPI Metrics Calculation
   const kpiStats=useMemo(()=>projectListMetrics(scopedProjects),[scopedProjects])
   const {activeCount,nearExpiryCount,pendingAlignmentCount,closedCount}=kpiStats
-  const showCounts = catalogQuery.data !== undefined
+  const showCounts = !loadError && catalogQuery.isSuccess
   const showClosureCounts = showCounts && allClosuresResolved && closureErrors.length === 0
   const showPendingAlignmentCount =
     showCounts && allSubmissionsResolved && submissionErrors.length === 0
 
-  const handleNavigateHome = () => {
-    navigate(`${basePath}/dashboard`)
+  const mapProject = filteredProjects.find(project => project.id === mapProjectId) ?? filteredProjects[0]
+
+  const showProjectOnMap = (projectId: string) => {
+    setMapProjectId(projectId)
+    requestAnimationFrame(() => {
+      document.getElementById('catalog-project-map')?.focus()
+    })
   }
 
   const handleNavigateAlignment = (projectId: string) => {
@@ -318,10 +347,10 @@ export const ProjectList: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="office-projects-ui">
       <ProjectListHeader
         isSupervisor={isSupervisor}
-        onNavigateHome={handleNavigateHome}
+        showMap={viewMode === 'grid' && !!mapProject && !statusFilterLoading}
         onOpenCreateModal={handleOpenCreateModal}
       />
 
@@ -343,6 +372,9 @@ export const ProjectList: React.FC = () => {
         closedCount={showClosureCounts ? closedCount : undefined}
         searchQuery={searchQuery}
         onChangeSearchQuery={setSearchQuery}
+        catalogStatus={catalogStatus}
+        onChangeCatalogStatus={setCatalogStatus}
+        onReset={resetFilters}
         viewMode={viewMode}
         onChangeViewMode={setViewMode}
       />
@@ -355,10 +387,18 @@ export const ProjectList: React.FC = () => {
         />
       )}
 
-      {(catalogQuery.isFetching || overviewsQuery.isFetching) && !isLoading && projects.length > 0 && (
+      {(directory.isFetching || catalogQuery.isFetching || overviewsQuery.isFetching) && !isLoading && projects.length > 0 && (
         <div className="flex justify-end">
           <BackgroundRefreshPill label="Đang cập nhật danh sách dự án..." />
         </div>
+      )}
+
+      {!loadError && catalogQuery.isError && !catalogQuery.data && (
+        <PartialFailureBanner
+          title="Chưa tải được số liệu danh mục"
+          message="Danh mục theo bộ lọc hiện tại vẫn khả dụng."
+          onRetry={() => { void catalogQuery.refetch() }}
+        />
       )}
 
       {!loadError && overviewsQuery.isError && projects.length > 0 && (
@@ -386,7 +426,7 @@ export const ProjectList: React.FC = () => {
       )}
 
       {!isLoading && !loadError && !statusFilterLoading && filteredProjects.length === 0 && (
-        projects.length === 0 ? (
+        !searchQuery.trim() && !catalogStatus && filterTab === 'ALL' ? (
           <EmptyState
             title="Không có dự án trong phạm vi được cấp từ CSDL"
             description="Liên hệ Giám sát viên nếu bạn cần được cấp quyền truy cập dự án."
@@ -394,15 +434,12 @@ export const ProjectList: React.FC = () => {
         ) : (
           <NoSearchResultsState
             query={searchQuery}
-            onReset={() => {
-              setFilterTab('ALL')
-              setSearchQuery('')
-            }}
+            onReset={resetFilters}
           />
         )
       )}
 
-      {isLoading || statusFilterLoading ? (
+      {!loadError && (isLoading || statusFilterLoading ? (
         <div className="space-y-3">
           {statusFilterLoading && !isLoading && (
             <div className="flex justify-end">
@@ -418,15 +455,29 @@ export const ProjectList: React.FC = () => {
           <SkeletonLayout variant={viewMode === 'table' ? 'table' : 'grid'} />
         </div>
       ) : viewMode === 'grid' ? (
-        <ProjectGridView
-          filteredProjects={filteredProjects}
-          isSupervisor={isSupervisor}
-          onOpenCreateModal={handleOpenCreateModal}
-          onNavigateAlignment={handleNavigateAlignment}
-          onNavigateDetail={handleNavigateDetail}
-          onOpenCloseModal={(prj) => setClosingProject(prj)}
-          onOpenEditModal={prj=>setEditingProjectId(prj.id)}
-        />
+        mapProject && <div className="office-project-layout">
+          <ProjectGridView
+            key={JSON.stringify([authEpoch, user?.id, user?.role])}
+            filteredProjects={filteredProjects}
+            isSupervisor={isSupervisor}
+            onNavigateAlignment={handleNavigateAlignment}
+            onShowMap={showProjectOnMap}
+            onOpenCloseModal={setClosingProject}
+            onOpenEditModal={project => setEditingProjectId(project.id)}
+          />
+          <div className="office-project-stack scroll-mt-24" id="catalog-project-map" tabIndex={-1}>
+            {filteredProjects.length > 1 && <label className="office-panel office-line px-3 py-2">
+              <span className="text-sm font-semibold">Dự án trên bản đồ</span>
+              <select className="rg-field min-w-0 max-w-full" value={mapProject.id}
+                onChange={event => setMapProjectId(event.target.value)}>
+                {filteredProjects.map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
+              </select>
+            </label>}
+            <Suspense fallback={<p role="status">Đang mở bản đồ tuyến…</p>}>
+              <CatalogMap projectId={mapProject.id} onOpenAlignment={() => handleNavigateAlignment(mapProject.id)} />
+            </Suspense>
+          </div>
+        </div>
       ) : (
         <ProjectTableView
           filteredProjects={filteredProjects}
@@ -436,7 +487,7 @@ export const ProjectList: React.FC = () => {
           onOpenCloseModal={(prj) => setClosingProject(prj)}
           onOpenEditModal={prj=>setEditingProjectId(prj.id)}
         />
-      )}
+      ))}
 
       {/* MODAL SỬA / KHỞI TẠO DỰ ÁN */}
       {isSupervisor && editingProjectId && <EditProjectModal key={`${authEpoch}:${editingProjectId}`} projectId={editingProjectId} onClose={() => setEditingProjectId('')} onSaved={read => {

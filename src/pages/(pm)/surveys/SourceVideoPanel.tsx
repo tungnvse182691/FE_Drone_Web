@@ -145,16 +145,18 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
       {videos.length === 0 ? (
         <Empty icon="videocam_off">Chưa có video nguồn trong bản nộp</Empty>
       ) : (
-        <ul className="space-y-2" data-testid="source-video-list">
-          {videos.map((f) => {
+        <ol className="rg-panel pm-flight-ledger" role="list" data-testid="source-video-list">
+          {videos.map((f, index) => {
             const active = openId === f.fileId
             return (
-              <li key={f.fileId} className={`rounded-lg border px-3 py-2 ${active ? 'border-brand-navy bg-brand-surfaceAlt' : 'border-brand-border bg-white'}`}>
+              <li key={f.fileId} className="pm-flight-card">
+                <span className="pm-flight-meta pt-2">{index + 1}</span>
+                <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <span className="rg-panel-icon !h-7 !w-7"><Icon name="smart_display" size={16} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-brand-dark truncate">{active && loaded?.fileName ? loaded.fileName : "Video nguồn"}</p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="text-sm font-semibold wrap-anywhere">{active && loaded?.fileName ? loaded.fileName : 'Video nguồn'}</p>
+                    <p className="pm-flight-meta flex flex-wrap items-center gap-x-2 gap-y-1">
                       <Pill tone="neutral">Video khảo sát</Pill>
                       <span>{f.mediaType || 'MIME chưa rõ'}</span><span>·</span><span>{mb(f.sizeBytes)}</span>
                     </p>
@@ -176,7 +178,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                     )}
                     {error && <Feedback error={error} />}
                     {preparing && <BackgroundRefreshPill label="Đang chuẩn bị bản xem trước video..." />}
-                    {preview?.status === 'ABSENT' && <p className="text-xs text-slate-500">Chưa có bản xem trước cho video này.</p>}
+                    {preview?.status === 'ABSENT' && <p className="pm-flight-meta">Chưa có bản xem trước cho video này.</p>}
                     {!loading && !error && preview?.status === 'FAILED' && <Feedback error="Không tạo được bản xem trước." />}
                     {!loading && (player || preview?.status === 'ABSENT' || preview?.status === 'FAILED' || error) && (
                       <div className="flex flex-wrap gap-2">
@@ -188,7 +190,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                       </div>
                     )}
                     {player && (
-                      <>
+                      <div className="pm-flight-player">
                         <video
                           key={player.url}
                           ref={attachVideo}
@@ -196,7 +198,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                           controls
                           preload="metadata"
                           playsInline
-                          className="w-full max-h-[420px] rounded-lg bg-black"
+                          className="block w-full max-h-[420px] bg-black"
                           onLoadedMetadata={(e) => { setDuration(e.currentTarget.duration); setMediaError('') }}
                           onError={(e) => {
                             const playerError = e.currentTarget.error
@@ -208,18 +210,19 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                           }}
                         />
                         {mediaError && <Feedback error={mediaError} />}
-                        <p className="text-[11px] text-slate-500" data-testid="source-video-info">
+                        <p className="pm-flight-meta p-2" data-testid="source-video-info">
                           {loaded ? 'Video gốc' : 'Bản xem trước'} · {duration !== null ? `Thời lượng ${clock(duration)} · ` : ''}{mb(player.sizeBytes)}
                           {player.rangeSupported === false && ' · Tua có thể phải chờ tải.'}
                         </p>
-                      </>
+                      </div>
                     )}
                   </div>
                 )}
+                </div>
               </li>
             )
           })}
-        </ul>
+        </ol>
       )}
     </div>
   )

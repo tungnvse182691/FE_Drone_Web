@@ -20,6 +20,8 @@ export const SEGMENT_COLORS = [
 export interface AlignmentModalsProps {
   importDisabled?: boolean
   importStatus?: string
+  importPreview?: [number, number][]
+  onApplyImportPreview: () => void
   // Import Modal
   isImportModalOpen: boolean
   onCloseImportModal: () => void
@@ -65,6 +67,8 @@ export interface AlignmentModalsProps {
 export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
   isImportModalOpen,
   importStatus = '',
+  importPreview,
+  onApplyImportPreview,
   importDisabled = false,
   onCloseImportModal,
   importTab,
@@ -100,6 +104,8 @@ export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
       <AlignmentImportModal
         isOpen={isImportModalOpen}
         importStatus={importStatus}
+        importPreview={importPreview}
+        onApplyImportPreview={onApplyImportPreview}
         importDisabled={importDisabled}
         onClose={onCloseImportModal}
         importTab={importTab}

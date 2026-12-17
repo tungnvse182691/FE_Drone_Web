@@ -15,7 +15,13 @@ const PALETTE = ['#2563eb', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#db2777
 const BASE_SOURCE = 'streets-tiles'
 
 // Bản đồ tuyến của mọi dự án công ty (GET /company/road-map, chỉ Giám sát). Chỉ điều hướng tới GPS của ảnh/evidence đang chọn.
-export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { lat: number; lng: number } | null; company: boolean; selectionKey: string; focus: { serial: number; route?: RoutingRouteInfo } | null }) {
+export function RoutingMapView({ gps, company, selectionKey, focus, candidate }: {
+  gps: { lat: number; lng: number } | null
+  company: boolean
+  selectionKey: string
+  focus: { serial: number; route?: RoutingRouteInfo } | null
+  candidate?: { projectId: string; routeId: string }
+}) {
   const epoch = useAuthStore(s => s.authEpoch)
   const actorId = useAuthStore(s => s.user?.id)
   const role = useAuthStore(s => s.user?.role)
@@ -181,6 +187,13 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
     const map = mapRef.current
     if (map && ready && map.getLayer('routes-hi')) map.setFilter('routes-hi', ['==', ['get', 'routeVersionId'], highlight?.key === selectionKey ? highlight.id : ''])
   }, [highlight, selectionKey, ready])
+  useEffect(() => {
+    if (!candidate || !ready) return
+    const feature = routes.find(route => route.properties.projectId === candidate.projectId &&
+      route.properties.routeVersionId === candidate.routeId)
+    if (feature) fitRoute(feature)
+  }, [candidate, ready, routes])
+
   useEffect(() => {
     if (!focus || !ready || !mapRef.current) return
     const token = `${selectionKey}:${focus.serial}`

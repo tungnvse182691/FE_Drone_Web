@@ -48,12 +48,10 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
   const map = (
     <>
       {/* Header card */}
-      <div className="relative rg-holo-card rounded-[20px] overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#f97316] via-[#fb923c] to-transparent" />
+      <div className="office-reporting-panel overflow-hidden">
         <div className={`flex flex-col justify-between gap-4 md:items-center ${wrapLayerControls ? 'p-3 sm:p-5 xl:flex-row' : 'p-5 md:flex-row'}`}>
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-orange-500 ring-4 ring-orange-500/20" />
               <h2 className="font-sansation text-lg font-bold">
                 Bình đồ tuyến và phân đoạn kỹ thuật
               </h2>
@@ -180,7 +178,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
   )
 
   const segmentTable = (
-      <div className="rg-holo-card rounded-[20px] overflow-hidden flex flex-col">
+      <div className="office-reporting-panel overflow-hidden flex flex-col">
         <div className="p-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[18px] text-orange-400">segment</span>

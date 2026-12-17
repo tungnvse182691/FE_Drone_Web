@@ -1,0 +1,153 @@
+.pm-flight {
+  container-type: inline-size;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pm-flight-head, .pm-flight-tools, .pm-flight-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.pm-flight-filters { align-items: end; }
+
+.pm-flight-filters, .pm-flight-legs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 8px;
+}
+
+.pm-flight-ledger, .pm-flight-priority {
+  box-shadow: none;
+}
+
+.pm-flight-ledger-label, .pm-flight-card, .pm-flight-priority li {
+  padding: 8px 12px;
+}
+
+.pm-flight-card {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 4px 8px;
+}
+
+.pm-flight-card, .pm-flight-priority li, .pm-flight-player-controls {
+  border-top: 1px solid var(--border);
+}
+
+.pm-flight-meta, .pm-flight-ledger-label, .pm-flight-track-axis, .pm-flight-metrics dt {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-flight-card a, .pm-flight-priority a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.pm-flight-priority a { width: 100%; }
+
+.pm-flight-list, .pm-flight-board, .pm-flight-ai-grid {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+
+.pm-flight-board { grid-template-areas: 'legs' 'inspect' 'map'; }
+.pm-flight-planning { grid-area: legs; }
+.pm-flight-inspect { grid-area: inspect; }
+.pm-flight-mapping { grid-area: map; }
+
+.pm-flight-leg.rg-btn {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-height: 44px;
+  padding: 8px;
+  text-align: left;
+  white-space: normal;
+}
+
+.pm-flight-leg[aria-pressed='true'], .pm-flight-choice[aria-pressed='true'] {
+  background: var(--accent-subtle);
+  color: var(--accent-ink);
+}
+
+.pm-flight-track, .pm-flight-player, .pm-flight-locked {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+
+.pm-flight-track, .pm-flight-locked { padding: 12px; }
+
+.pm-flight-track-axis {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 6px;
+}
+
+.pm-flight-track-axis span:nth-child(2) { text-align: center; }
+
+.pm-flight-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--border);
+}
+
+.pm-flight-metrics > div {
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--surface-raised);
+}
+
+.pm-flight-player { min-width: 0; overflow: hidden; }
+
+.pm-flight-player-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 4px;
+}
+
+.pm-flight-player-controls input { accent-color: var(--accent); }
+
+.pm-flight-ai-tools {
+  padding-block: 7px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pm-flight-ai-nav, .pm-flight-ai-sources {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+}
+
+.pm-flight-ai-nav { grid-template-columns: 1fr auto 1fr; }
+.pm-flight-ai-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.pm-flight-ai-nav button, .pm-flight-choice {
+  min-height: 44px;
+  white-space: normal;
+}
+
+@container (min-width: 54rem) {
+  .pm-flight-mission-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pm-flight-list:has(.pm-flight-priority) { grid-template-columns: minmax(0, 1fr) minmax(15rem, 32%); }
+  .pm-flight-board {
+    grid-template-columns: minmax(0, 1.85fr) minmax(15rem, 1fr);
+    grid-template-areas: 'legs inspect' 'map inspect';
+  }
+  .pm-flight-ai-grid { grid-template-columns: minmax(0, 1fr) minmax(15rem, 31%); }
+}

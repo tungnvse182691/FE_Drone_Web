@@ -1,7 +1,7 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
-import React, { useEffect, useLayoutEffect, useRef } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import React, { useEffect, useLayoutEffect, useRef, Suspense, lazy } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Skeleton as ArcSkeleton } from '@/components/arc/skeleton/skeleton'
@@ -20,11 +20,68 @@ import { ReviewModals } from './ai-review/ReviewModals'
 import { useAIReviewState } from './ai-review/useAIReviewState'
 import { CaseReportMediaProvider } from './ai-review/useCaseReportMedia'
 
+import { OperationsCaseInbox } from './ai-review/OperationsCaseInbox'
+import { flightSession } from '../../api/services/pm12FlightService'
+import { useShallow } from 'zustand/react/shallow'
+
+const FlightCandidateWorkspace = lazy(() =>
+  import('./drone-review/FlightCandidateWorkspace').then(module => ({ default: module.FlightCandidateWorkspace })))
+
 export type { TriageCase } from './ai-review/types'
 
 export const AIReviewInbox: React.FC = () => (
-  <CaseNavigationGuard><InboxContent /></CaseNavigationGuard>
+  <CaseNavigationGuard><InboxEntry /></CaseNavigationGuard>
 )
+
+function InboxEntry() {
+  const user = useAuthStore(state => state.user)
+  const session = useAuthStore(useShallow(flightSession))
+  const [params] = useSearchParams()
+  const isPm = user?.role === RoleCode.PROJECT_MANAGER
+  const isSupervisor = user?.role === RoleCode.SUPERVISOR
+  if (!isPm && !isSupervisor) return null
+
+  const tab = params.get('tab')
+  const queueParams = new URLSearchParams(params)
+  for (const key of ['tab', 'caseId', 'reportId', 'pointId', 'record', 'historicalRecord']) queueParams.delete(key)
+
+  if (tab === 'ai-candidates' && !params.has('caseId')) {
+    return <section className="case-workspace space-y-4">
+      <Link className="rg-row-title inline-block" to={{ search: queueParams.toString() }}>
+        ← {isPm ? 'Xác minh phản ánh' : 'Định tuyến phản ánh'}
+      </Link>
+      {session ? <Suspense fallback={<p role="status">Đang mở thẩm định AI…</p>}>
+        <FlightCandidateWorkspace key={JSON.stringify(session)} session={session} />
+      </Suspense> : isSupervisor ? <>
+        <h1 className="case-workspace-title">Thẩm định AI</h1>
+        <div className="case-panel space-y-3">
+          <h2>Ứng viên AI B6</h2>
+          <p>Chưa có nguồn đọc ứng viên AI B6 cho vai trò Giám sát.</p>
+          <Link className="rg-row-title" to="/sup/surveys">Xem khảo sát</Link>
+        </div>
+      </> : <p role="alert">Phiên hiện tại chưa thể đọc ứng viên AI.</p>}
+    </section>
+  }
+
+  const legacyDetail = params.has('caseId') && !params.has('record') &&
+    (isSupervisor ? !params.has('reportId') : !params.has('projectId'))
+  if (legacyDetail || tab === 'legacy-cases' || isPm && tab === 'field-observations') {
+    return <InboxContent />
+  }
+
+  const alternate = new URLSearchParams(queueParams)
+  alternate.set('tab', isPm ? 'field-observations' : 'legacy-cases')
+  const ai = new URLSearchParams(queueParams)
+  ai.set('tab', 'ai-candidates')
+  return <OperationsCaseInbox workspaceLinks={
+    <nav className="flex flex-wrap items-center gap-2" aria-label="Hàng chờ nghiệp vụ">
+      <Link className="rg-btn" to={{ search: ai.toString() }}>Thẩm định AI</Link>
+      <Link className="rg-btn" to={{ search: alternate.toString() }}>
+        {isPm ? 'Lỗi phát sinh hiện trường' : 'Hồ sơ tiếp nhận trước đây'}
+      </Link>
+    </nav>
+  } />
+}
 
 function InboxContent() {
   const user = useAuthStore((s) => s.user)

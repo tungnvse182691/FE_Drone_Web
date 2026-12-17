@@ -35,10 +35,14 @@ export function CaseNavigationGuard({ children, recordParameter = 'caseId' }: { 
     const leavingRecord = leavesRecord(location, next, recordParameter) ||
       (recordParameter === 'repairPackageId' &&
         new URLSearchParams(location.search).get('projectId') !== new URLSearchParams(next.search).get('projectId'))
-    const currentReport = new URLSearchParams(location.search).get('reportId')
-    const nextReport = new URLSearchParams(next.search).get('reportId')
+    const currentParams = new URLSearchParams(location.search)
+    const nextParams = new URLSearchParams(next.search)
+    const currentReport = currentParams.get('reportId')
+    const nextReport = nextParams.get('reportId')
+    const changesOperationsSelection = recordParameter === 'caseId' && currentParams.get('record') === 'operations' &&
+      ['record', 'reportId', 'pointId', 'historicalRecord', 'projectId'].some(key => currentParams.get(key) !== nextParams.get(key))
     return [...guards.values()].filter(guard =>
-      leavingRecord || (guard.reportId && currentReport !== nextReport && guard.reportId !== nextReport),
+      leavingRecord || changesOperationsSelection || (guard.reportId && currentReport !== nextReport && guard.reportId !== nextReport),
     )
   }
 

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giám sát · Hộp thư phản ánh</title>
+  <link rel="stylesheet" href="../pm-task-1/preview.css">
+  <style>
+    .routing-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 120px minmax(100px, auto); gap: 10px; align-items: center; min-height: 70px; padding: 10px 14px; border-top: 1px solid var(--line); }
+    a.routing-row:hover { background: var(--soft); }
+    .routing-label { min-height: 0; background: var(--soft); padding-block: 7px; color: var(--muted); font-size: 12px; }
+    .routing-record { display: grid; gap: 2px; }
+    .routing-record b { color: var(--brand); }
+    #scope { min-height: 41px; max-width: min(245px, 54vw); }
+    #candidates { border: 0; padding: 0; min-width: 0; margin: 0; }
+    #candidates label { display: flex; align-items: baseline; gap: 8px; padding: 9px; border: 1px solid var(--line); border-radius: 9px; }
+    .routing-split { grid-template-columns: minmax(0, 1.85fr) minmax(245px, 1fr); }
+    .routing-map { display: grid; place-items: center; min-height: 170px; border-radius: 9px; background: var(--soft); color: var(--muted); }
+    @container workspace (max-width:720px) { .routing-split { grid-template-columns: minmax(0, 1fr); } }
+    @container workspace (max-width:520px) {
+      .routing-row { grid-template-columns: 24px minmax(0, 1fr) minmax(82px, auto); gap: 7px; }
+      .routing-row .queued { display: none; }
+      .routing-row .pill { text-align: center; }
+      .actions .btn { min-height: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Đến nội dung chính</a>
+  <aside id="sidebar">
+    <a id="brand" href="#inbox"><img src="../../../src/assets/brand-logo.webp" alt=""><span>Hoàng Hải<small>Hệ thống bảo trì bảo hành</small></span></a>
+    <nav id="nav" aria-label="Chức năng">
+      <a class="nav-link" href="#inbox" aria-current="page">Định tuyến phản ánh</a>
+      <a class="nav-link" href="#ai">Thẩm định AI</a>
+    </nav>
+    <div class="identity"><span class="avatar">GS</span><span>Giám sát<small>Bản xem thử</small></span></div>
+  </aside>
+  <button id="scrim" type="button" aria-label="Đóng điều hướng"></button>
+  <div id="workspace">
+    <header id="header">
+      <button class="bare" id="toggle" aria-label="Điều hướng" aria-expanded="false">☰</button>
+      <label class="scope"><select id="scope" aria-label="Phạm vi dự án"><option value="all">Tất cả dự án</option><option value="kd">Kênh Đông</option><option value="cl">Cầu Lớn</option></select></label>
+      <span class="preview-label">Dữ liệu mẫu</span>
+      <button class="bare" id="theme" aria-label="Đổi giao diện" aria-pressed="false">◐</button>
+    </header>
+    <main id="main" tabindex="-1">
+      <section id="inbox" class="stack">
+        <div class="page-head"><div><h1>Định tuyến phản ánh</h1><p class="muted">Hàng chờ chưa định tuyến của công ty</p></div></div>
+        <div class="panel">
+          <header class="section-head"><label class="field">Tìm mã hồ sơ hoặc báo cáo<input id="search" type="search" placeholder="Nhập toàn bộ hoặc một phần mã"></label></header>
+          <div class="routing-row routing-label" aria-hidden="true"><span>STT</span><span>Hồ sơ và báo cáo</span><span class="queued">Vào hàng chờ</span><span>Trạng thái</span></div>
+          <div id="rows"></div>
+          <div id="message" class="empty" role="status" hidden></div>
+        </div>
+        <details><summary>Trạng thái bản xem thử</summary><div class="line" id="states">
+          <button class="btn" data-state="normal">Có phản ánh</button>
+          <button class="btn" data-state="loading">Đang tải</button>
+          <button class="btn" data-state="empty">Danh sách trống</button>
+          <button class="btn" data-state="error">Lỗi tải</button>
+          <button class="btn" data-state="denied">Thiếu quyền</button>
+        </div></details>
+      </section>
+      <section id="detail" class="stack" hidden>
+        <div class="page-head"><div><a class="btn ghost" href="#inbox">← Về hàng chờ định tuyến</a><h1 tabindex="-1">Định tuyến hồ sơ</h1><p class="mono" id="case-code"></p></div></div>
+        <div class="split routing-split">
+          <section class="panel stack pad">
+            <h2>Báo cáo nguồn</h2><p class="mono" id="report-code"></p><p id="gps"></p>
+            <p class="muted" id="photo"></p>
+            <div class="routing-map" id="map"></div>
+          </section>
+          <section class="panel stack pad">
+            <h2>Tuyến ứng viên</h2>
+            <fieldset id="candidates" class="stack"><legend>Chọn tuyến đủ điều kiện</legend>
+              <label><input type="radio" name="candidate"> Kênh Đông · Trong phạm vi tuyến · 18 m</label>
+              <label><input type="radio" name="candidate" disabled> Cầu Lớn · Ngoài phạm vi tuyến · 72 m</label>
+            </fieldset>
+            <button class="btn primary" id="route" disabled>Kiểm tra trước khi định tuyến</button>
+            <label class="field">Nội dung cần bổ sung<textarea id="supplement" rows="3" maxlength="1000"></textarea></label>
+            <button class="btn" id="review" disabled>Xem trước yêu cầu bổ sung</button>
+          </section>
+        </div>
+      </section>
+      <section id="ai" class="stack" hidden>
+        <div class="page-head"><div><h1>Thẩm định AI</h1><p class="muted" id="ai-scope"></p></div></div>
+        <section class="panel pad"><h2>Ứng viên AI B6</h2><p>Chưa có nguồn đọc ứng viên AI B6 cho vai trò Giám sát.</p></section>
+      </section>
+    </main>
+  </div>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <header class="dialog-header between"><h2 id="preview-title"></h2><form method="dialog"><button class="btn">Đóng</button></form></header>
+    <div class="pad"><p id="preview-copy"></p><p class="muted">Dữ liệu mẫu</p></div>
+  </dialog>
+  <script>
+    const get = id => document.getElementById(id);
+    const fixtures = [
+      { report: 'BC-017', gps: '10.77000, 106.70000 · Độ chính xác 8 m', photo: 'Ảnh hiện trạng của báo cáo BC-017' },
+      { report: 'BC-018', gps: 'Thiếu GPS', photo: 'Báo cáo BC-018 chưa có ảnh' }
+    ];
+    let state = 'normal';
+    function refreshList() {
+      const query = get('search').value.trim().toLowerCase();
+      const rows = state === 'normal' ? fixtures.filter(row => ('hs-017 ' + row.report.toLowerCase()).includes(query)) : [];
+      get('rows').replaceChildren(...rows.map((row, index) => {
+        const link = document.createElement('a');
+        link.className = 'routing-row';
+        link.href = '#' + row.report;
+        link.innerHTML = '<span class="pm-stt">' + (index + 1) + '</span><span class="routing-record"><b class="mono">HS-017</b><small>' + row.report + '</small></span><time class="queued">17/12/2026</time><span class="pill warn">Chờ định tuyến</span>';
+        return link;
+      }));
+      get('message').hidden = rows.length > 0;
+      get('message').textContent = { loading: 'Đang tải hàng chờ…', error: 'Không tải được hàng chờ.', denied: 'Bạn chưa có quyền xem hàng chờ.' }[state] || 'Không có mục phù hợp trong hàng chờ.';
+    }
+    function refreshView() {
+      const hash = location.hash.slice(1);
+      const item = fixtures.find(row => row.report === hash);
+      const ai = hash === 'ai';
+      get('inbox').hidden = !!item || ai;
+      get('detail').hidden = !item;
+      get('ai').hidden = !ai;
+      get('ai-scope').textContent = get('scope').selectedOptions[0].text;
+      document.querySelectorAll('#nav a').forEach(link => {
+        if (link.hash === (ai ? '#ai' : '#inbox')) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      });
+      document.body.classList.remove('drawer');
+      get('toggle').setAttribute('aria-expanded', 'false');
+      if (!item) return;
+      get('case-code').textContent = 'HS-017';
+      get('report-code').textContent = item.report;
+      get('gps').textContent = item.gps;
+      get('photo').textContent = item.photo;
+      get('map').textContent = item === fixtures[0] ? 'Vị trí báo cáo · Bản đồ mẫu' : 'Chưa có vị trí để xem bản đồ';
+      get('candidates').disabled = item !== fixtures[0];
+      for (const radio of document.querySelectorAll('[name=candidate]')) radio.checked = false;
+      get('route').disabled = true;
+      get('review').disabled = true;
+      get('supplement').value = '';
+      get('detail').querySelector('h1').focus();
+    }
+    function openPreview(title, text) {
+      get('preview-title').textContent = title;
+      get('preview-copy').textContent = text;
+      get('preview').showModal();
+    }
+    get('theme').onclick = () => {
+      const dark = document.documentElement.dataset.theme !== 'dark';
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      get('theme').setAttribute('aria-pressed', String(dark));
+    };
+    get('toggle').onclick = () => {
+      if (matchMedia('(max-width: 767px)').matches) get('toggle').setAttribute('aria-expanded', String(document.body.classList.toggle('drawer')));
+      else document.body.classList.toggle('rail');
+    };
+    get('scrim').onclick = () => { document.body.classList.remove('drawer'); get('toggle').setAttribute('aria-expanded', 'false'); get('toggle').focus(); };
+    get('scope').onchange = () => { if (!get('detail').hidden) location.hash = 'inbox'; else refreshView(); };
+    get('search').oninput = refreshList;
+    get('states').onclick = event => { if (event.target.dataset.state) { state = event.target.dataset.state; refreshList(); } };
+    get('candidates').onchange = () => { get('route').disabled = false; };
+    get('supplement').oninput = () => { get('review').disabled = !get('supplement').value.trim(); };
+    get('route').onclick = () => openPreview('Xem trước định tuyến', get('report-code').textContent + ' → Kênh Đông');
+    get('review').onclick = () => openPreview('Nội dung người báo sẽ nhận', get('supplement').value.trim());
+    addEventListener('hashchange', refreshView);
+    refreshList();
+    refreshView();
+  </script>
+</body>
+</html>

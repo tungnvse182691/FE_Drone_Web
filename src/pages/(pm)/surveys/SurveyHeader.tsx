@@ -7,12 +7,14 @@ interface SurveyHeaderProps {
   basePath: string
   isSupervisor: boolean
   onNavigate: (path: string) => void
+  flightAction?: React.ReactNode
 }
 
 export const SurveyHeader: React.FC<SurveyHeaderProps> = ({
   basePath,
   isSupervisor,
   onNavigate,
+  flightAction,
 }) => {
   return (
     <PageHeader
@@ -22,20 +24,18 @@ export const SurveyHeader: React.FC<SurveyHeaderProps> = ({
       ]}
       title={
         isSupervisor
-          ? 'Giám sát các đợt bay khảo sát Drone'
-          : 'Kế hoạch & yêu cầu bay khảo sát Drone'
-      }
-      subtitle={
-        isSupervisor
-          ? 'Theo dõi hồ sơ bay và kết quả AI theo phạm vi được phép.'
-          : 'Quản lý hồ sơ bay và thẩm định AI theo phạm vi dự án.'
+          ? 'Giám sát khảo sát Drone'
+          : 'Kế hoạch và nhiệm vụ khảo sát'
       }
       actions={
         !isSupervisor ? (
-          <ArcButton variant="primary" size="sm" onClick={() => onNavigate('/pm/surveys/create')}>
-            <PlusCircle className="w-4 h-4" />
-            <span>Tạo yêu cầu bay</span>
-          </ArcButton>
+          <>
+            {flightAction}
+            <ArcButton variant="primary" size="sm" onClick={() => onNavigate('/pm/surveys/create')}>
+              <PlusCircle className="w-4 h-4" />
+              <span>Tạo yêu cầu bay</span>
+            </ArcButton>
+          </>
         ) : undefined
       }
     />

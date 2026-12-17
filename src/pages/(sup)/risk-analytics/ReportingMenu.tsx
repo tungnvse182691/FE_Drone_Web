@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { lazy, Suspense, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { projectReportingService, type Metric, type ReportingFilters, type ReportingGeometry } from '../../../api/services/projectReportingService'
@@ -341,7 +342,9 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
 export function ReportingMenu() {
   const userId = useAuthStore(s => s.user?.id), role = useAuthStore(s => s.user?.role), epoch = useAuthStore(s => s.authEpoch)
   const isPM = role === RoleCode.PROJECT_MANAGER
-  const [selected, setSelected] = useState('')
+  const [params, setParams] = useSearchParams()
+  const selected = params.get('projectId') ?? ''
+  const setSelected = (projectId: string) => setParams(projectId ? { projectId } : {})
   const projects = useQuery({
     ...projectCatalogQuery(epoch, userId, role),
     enabled: Boolean(userId && (isPM || role === RoleCode.SUPERVISOR)),
@@ -349,7 +352,7 @@ export function ReportingMenu() {
   })
   const projectRows = projects.data?.map((row) => ({ projectId: row.id, name: row.name })) ?? []
   const projectId = projects.isSuccess
-    ? projectRows.find(row => row.projectId === selected)?.projectId ?? projectRows[0]?.projectId : undefined
+    ? projectRows.find(row => row.projectId.toLowerCase() === selected.toLowerCase())?.projectId : undefined
 
   const heading = <>
     <div className="min-w-0 flex-[1_1_12rem]">
@@ -379,7 +382,7 @@ export function ReportingMenu() {
     {!projectId && <header className={headerClass}>{heading}</header>}
     {projects.isLoading && <Loading>Đang tải dự án…</Loading>}
     {projects.error && <Feedback error={aiApiErrorText(projects.error, 'Không đọc được dự án')} />}
-    {projects.isSuccess && !projectId && <Empty>Chưa có dự án trong phạm vi tài khoản.</Empty>}
+    {projects.isSuccess && !projectId && <Empty>{projectRows.length ? 'Chọn dự án để xem báo cáo.' : 'Chưa có dự án trong phạm vi tài khoản.'}</Empty>}
     {projectId && <ProjectReport key={`${epoch}:${role}:${projectId}`} projectId={projectId}
       projectName={projectRows.find(row => row.projectId === projectId)?.name || ''} isPM={isPM} epoch={epoch} pageHeading={heading} />}
   </div>

@@ -252,6 +252,11 @@ test('appPreloader & routePrefetch obey security/visibility/saveData guards and 
     assert.equal(importRegex.test(prefetchSrc), false, `routePrefetch must not import ${heavy}`)
   }
 
+  // Idle Office loading must not fan out to every project or other workspaces.
+  assert.doesNotMatch(preloaderSrc, /projectOverviewsQuery/)
+  const idleImports = [...preloaderSrc.matchAll(/import\('([^']+)'\)/g)].map(match => match[1])
+  assert.deepEqual(idleImports.sort(), ['../components/layout/CommandPaletteDialog', '../pages/(pm)/ProjectList'])
+
   // Transform appPreloader with mocked auth & routePrefetch deps to test guard behavior
   let authState = { isAuthenticated: false, status: 'anonymous', mustChangePassword: false, authEpoch: 1, user: null }
   const { code } = await transform(stripSingleImports(preloaderSrc), { loader: 'ts', format: 'esm' })

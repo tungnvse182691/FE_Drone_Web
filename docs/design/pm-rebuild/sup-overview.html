@@ -1,0 +1,154 @@
+﻿<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tổng quan giám sát · Hoàng Hải</title>
+  <link rel="stylesheet" href="../pm-task-1/preview.css">
+  <style>
+    .sup-overview{display:grid;gap:18px}
+    .sup-context{display:flex;flex-wrap:wrap;gap:8px 12px}
+    .sup-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden}
+    .sup-metrics>div{display:flex;align-items:center;gap:7px;padding:14px 10px;font-size:15px;font-weight:550}
+    .sup-metrics>div+div{border-inline-start:1px solid var(--line)}
+    .sup-metrics strong{font-size:26px;line-height:1.2;font-weight:650}
+    .sup-metrics .ico-box{width:32px;height:32px}
+    .sup-columns{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+    .sup-columns>.stack{gap:16px}
+    .sup-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;padding:12px 16px;align-items:center}
+    .sup-row+.sup-row{border-top:1px solid var(--line)}
+    .sup-row>span:first-child{text-align:center;color:var(--muted)}
+    .sup-row small{display:block}
+    .sup-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+    .sup-calendar>*{min-height:34px;display:grid;place-items:center;background:var(--surface)}
+    .sup-calendar button{min-height:44px}
+    .sup-calendar button[aria-pressed=true]{color:var(--brand);background:var(--tint);font-weight:700}
+    .sup-calendar button[aria-current=date] time{background:var(--brand);color:var(--surface);border-radius:7px;padding:1px 6px}
+    .sup-scope select{min-height:41px;border:1px solid var(--line);border-radius:11px;background:var(--soft);padding:0 10px;max-width:100%}
+    @media(max-width:1220px){.sup-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.sup-metrics>div:nth-child(odd){border-inline-start:0}.sup-metrics>div:nth-child(n+3){border-top:1px solid var(--line)}}
+    @container workspace (max-width:700px){.sup-columns{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:600px){.sup-metrics{grid-template-columns:minmax(0,1fr)}.sup-metrics>div{padding:9px 14px}.sup-metrics>div+div{border-inline-start:0;border-top:1px solid var(--line)}}
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Đến nội dung chính</a>
+  <aside id="sidebar" aria-label="Điều hướng giám sát">
+    <a id="brand" href="#main"><img src="../../../public/logo.png" width="40" height="40" alt=""><span>Hoàng Hải<small>Hệ thống bảo trì bảo hành</small></span></a>
+    <nav id="nav" aria-label="Chức năng">
+      <a class="nav-link" href="#main" aria-current="page">Tổng quan</a>
+      <a class="nav-link" href="#priorities">Việc cần xử lý</a>
+      <a class="nav-link" href="#calendar">Lịch công việc</a>
+      <a class="nav-link" href="#projects" id="project-nav">Dự án trong phạm vi</a>
+    </nav>
+    <div class="identity"><span class="avatar">GS</span><span>Giám sát</span></div>
+  </aside>
+  <div id="scrim" hidden></div>
+  <div id="workspace">
+    <header id="header">
+      <button type="button" id="toggle" class="bare" aria-label="Thanh điều hướng" aria-controls="sidebar" aria-expanded="false">☰</button>
+      <label class="scope sup-scope"><select id="scope" aria-label="Phạm vi dự án"><option value="all">Tất cả dự án</option><option value="east">Kênh Đông</option></select></label>
+      <span class="preview-label">Dữ liệu mẫu</span>
+      <div class="tools"><button type="button" class="bare" id="theme" aria-label="Giao diện tối" aria-pressed="false">◐</button></div>
+    </header>
+    <main id="main" tabindex="-1" class="sup-overview">
+      <div class="page-head">
+        <div><h1>Tổng quan giám sát</h1><p class="muted sup-context"><span id="scope-name">Phạm vi dự án được cấp quyền</span><span>Cập nhật lúc 08:00 16/12/2026</span></p></div>
+        <a class="btn" href="#calendar">Lịch công việc</a>
+      </div>
+      <section class="panel sup-metrics" aria-label="Chỉ số điều hành">
+        <div><span class="ico-box" aria-hidden="true">⌘</span><strong data-count="5,2">5</strong><span>Tuyến</span></div>
+        <div><span class="ico-box" aria-hidden="true">☷</span><strong data-count="8,3">8</strong><span>Nhiệm vụ đang mở</span></div>
+        <div><span class="ico-box" aria-hidden="true">!</span><strong data-count="12,4">12</strong><span>Lỗi đang mở</span></div>
+        <div><span class="ico-box" aria-hidden="true">□</span><strong data-count="3,1">3</strong><span>Gói đang mở</span></div>
+      </section>
+      <div class="sup-columns">
+        <div class="stack">
+          <section class="panel" id="priorities" aria-labelledby="priorities-title">
+            <div class="section-head"><h2 id="priorities-title">Việc cần xử lý</h2></div>
+            <div class="sup-row"><span>STT</span></div>
+            <div class="sup-row"><span>1</span><span><b>Sửa chữa theo kế hoạch</b><small>Kênh Đông · GS-012</small></span><span class="pill">Đã nộp</span></div>
+            <div class="sup-row" data-other-project><span>2</span><span><b>Sửa chữa theo kế hoạch</b><small>Kênh Tây · GS-017</small></span><span class="pill">Đã nộp</span></div>
+          </section>
+          <section class="panel" id="projects" aria-labelledby="projects-title">
+            <div class="section-head"><h2 id="projects-title">Dự án trong phạm vi</h2></div>
+            <div class="sup-row"><span>STT</span><span>Dự án</span><small>Lỗi đang mở</small></div>
+            <div class="sup-row"><span>1</span><button type="button" id="pick-east"><b>Kênh Đông</b><small>KD</small></button><strong>4</strong></div>
+            <div class="sup-row"><span>2</span><span><b>Kênh Tây</b><small>KT</small></span><strong>8</strong></div>
+          </section>
+        </div>
+        <section class="panel" id="calendar" aria-labelledby="calendar-title">
+          <div class="section-head"><h2 id="calendar-title">Lịch công việc</h2><button class="btn" id="today" type="button">Hôm nay</button></div>
+          <div class="section-head"><p>14/12 – 20/12</p></div>
+          <div class="sup-calendar" id="calendar-days" role="group" aria-label="Chọn ngày"></div>
+          <div class="pad"><h3 id="agenda-title">Thứ Tư, 16/12/2026</h3><p class="muted" id="agenda">1 việc đã tải</p></div>
+        </section>
+      </div>
+    </main>
+    <footer class="preview-footer"><div><strong>Hoàng Hải</strong><small>Hệ thống bảo trì bảo hành</small></div><small>Dữ liệu mẫu</small></footer>
+  </div>
+  <script>
+    const scope = document.querySelector('#scope');
+    function selectScope() {
+      const single = scope.value === 'east';
+      document.querySelector('#scope-name').textContent = single ? 'Kênh Đông' : 'Phạm vi dự án được cấp quyền';
+      document.querySelector('#projects').hidden = single;
+      document.querySelector('#project-nav').hidden = single;
+      document.querySelectorAll('[data-other-project]').forEach(row => { row.hidden = single; });
+      document.querySelectorAll('[data-count]').forEach(count => { count.textContent = count.dataset.count.split(',')[Number(single)]; });
+    }
+    scope.addEventListener('change', selectScope);
+    document.querySelector('#pick-east').addEventListener('click', () => { scope.value = 'east'; selectScope(); scope.focus(); });
+    const theme = document.querySelector('#theme');
+    theme.addEventListener('click', () => {
+      const dark = document.documentElement.dataset.theme === 'light';
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      theme.setAttribute('aria-pressed', String(dark));
+    });
+    const toggle = document.querySelector('#toggle');
+    const scrim = document.querySelector('#scrim');
+    const narrow = matchMedia('(max-width: 767px)');
+    function toggleSidebar(open) {
+      const state = narrow.matches ? 'drawer' : 'rail';
+      document.body.classList.toggle(state, open);
+      toggle.setAttribute('aria-expanded', String(narrow.matches ? open : !open));
+      scrim.hidden = !narrow.matches || !open;
+    }
+    toggleSidebar(false);
+    narrow.addEventListener('change', () => {
+      document.body.classList.remove('rail', 'drawer');
+      toggleSidebar(false);
+    });
+    toggle.addEventListener('click', () => toggleSidebar(!document.body.classList.contains(narrow.matches ? 'drawer' : 'rail')));
+    scrim.addEventListener('click', () => { toggleSidebar(false); toggle.focus(); });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !scrim.hidden) { toggleSidebar(false); toggle.focus(); }
+    });
+    const calendar = document.querySelector('#calendar-days');
+    const fullDay = new Intl.DateTimeFormat('vi', { dateStyle: 'full', timeZone: 'UTC' });
+    for (const weekday of ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']) {
+      const label = document.createElement('small');
+      label.textContent = weekday;
+      calendar.append(label);
+    }
+    for (let day = 14; day <= 20; day++) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.day = day;
+      button.innerHTML = '<time datetime="2026-12-' + day + '">' + day + '</time>';
+      button.setAttribute('aria-label', fullDay.format(new Date(Date.UTC(2026, 11, day))));
+      if (day === 16) button.setAttribute('aria-current', 'date');
+      button.addEventListener('click', () => selectDay(day));
+      calendar.append(button);
+    }
+    function selectDay(day) {
+      for (const button of calendar.querySelectorAll('button')) {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.day) === day));
+      }
+      document.querySelector('#agenda-title').textContent = fullDay.format(new Date(Date.UTC(2026, 11, day)));
+      document.querySelector('#agenda').textContent = day === 16 ? '1 việc đã tải' : 'Không có công việc trong ngày này';
+    }
+    document.querySelector('#today').addEventListener('click', () => selectDay(16));
+    selectDay(16);
+  </script>
+</body>
+</html>

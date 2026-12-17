@@ -365,6 +365,14 @@ export function buildSegmentsGeoJSON(
   }
 }
 
+function appendRoadEdges(features: GeoJSON.Feature[], polygon: GeoJSON.Feature<GeoJSON.Polygon>) {
+  const ring = polygon.geometry.coordinates[0]
+  const sideLength = (ring.length - 1) / 2
+  for (const coordinates of [ring.slice(0, sideLength), ring.slice(sideLength, -1)]) {
+    features.push({ type: 'Feature', properties: polygon.properties, geometry: { type: 'LineString', coordinates } })
+  }
+}
+
 export function buildSegmentsSurfaceGeoJSON(
   segList: SegmentItem[],
   coords: [number, number][],
@@ -377,12 +385,12 @@ export function buildSegmentsSurfaceGeoJSON(
   const features: GeoJSON.Feature[] = []
 
   segList.forEach((seg, idx) => {
-    if (seg.serverCoordinates && (!Number.isFinite(seg.roadWidthM) || seg.roadWidthM <= 0)) return
+    if (!Number.isFinite(seg.roadWidthM) || seg.roadWidthM <= 0) return
     const lineCoords = segmentLine(seg, coords, kmPts)
     if (!lineCoords || lineCoords.length < 2) return
 
-    const prevSeg = segList.find((s) => s.id !== seg.id && Math.abs(s.endKm - seg.startKm) < 0.005)
-    const nextSeg = segList.find((s) => s.id !== seg.id && Math.abs(s.startKm - seg.endKm) < 0.005)
+    const prevSeg = segList.find((s) => s.id !== seg.id && Number.isFinite(s.roadWidthM) && s.roadWidthM > 0 && Math.abs(s.endKm - seg.startKm) < 0.005)
+    const nextSeg = segList.find((s) => s.id !== seg.id && Number.isFinite(s.roadWidthM) && s.roadWidthM > 0 && Math.abs(s.startKm - seg.endKm) < 0.005)
 
     const paired = hasVertexStations(coords, kmPts)
     const prevPt = paired && seg.startKm > minKm ? interpolateCoordAtKm(Math.max(minKm, seg.startKm - 0.02), coords, kmPts) : undefined
@@ -397,9 +405,9 @@ export function buildSegmentsSurfaceGeoJSON(
 
     let ribbonPolygon = generateRoadRibbonPolygon(
       lineCoords,
-      seg.roadWidthM || 8.0,
-      prevSeg ? (prevSeg.roadWidthM || 8.0) : undefined,
-      nextSeg ? (nextSeg.roadWidthM || 8.0) : undefined,
+      seg.roadWidthM,
+      prevSeg ? prevSeg.roadWidthM : undefined,
+      nextSeg ? nextSeg.roadWidthM : undefined,
       prevPt,
       nextPt,
       startNorm,
@@ -408,7 +416,7 @@ export function buildSegmentsSurfaceGeoJSON(
 
     // Fallback: nếu thuật toán trả về < 4 điểm, tự tạo dải dải phẳng chuẩn trực tiếp từ lineCoords
     if (!ribbonPolygon || ribbonPolygon.length < 4) {
-      const halfW = (seg.roadWidthM || 8.0) / 2.0
+      const halfW = (seg.roadWidthM) / 2.0
       const left: [number, number][] = []
       const right: [number, number][] = []
       for (let k = 0; k < lineCoords.length; k++) {
@@ -433,7 +441,7 @@ export function buildSegmentsSurfaceGeoJSON(
     }
 
     if (ribbonPolygon && ribbonPolygon.length >= 4) {
-      features.push({
+      const surface: GeoJSON.Feature<GeoJSON.Polygon> = {
         type: 'Feature',
         properties: {
           id: seg.id,
@@ -441,7 +449,7 @@ export function buildSegmentsSurfaceGeoJSON(
           startKm: seg.startKm,
           endKm: seg.endKm,
           lengthKm: seg.lengthKm,
-          roadWidthM: seg.roadWidthM || 8.0,
+          roadWidthM: seg.roadWidthM,
           color: seg.color || SEGMENT_COLORS[idx % SEGMENT_COLORS.length] || '#0284C7',
           isSelected: activeSegId === 'ALL' ? true : seg.id === activeSegId
         },
@@ -449,7 +457,9 @@ export function buildSegmentsSurfaceGeoJSON(
           type: 'Polygon',
           coordinates: [ribbonPolygon]
         }
-      })
+      }
+      features.push(surface)
+      appendRoadEdges(features, surface)
     }
   })
 
@@ -852,7 +862,9 @@ export function buildBranchesSurfaceGeoJSON(branchList: any[], _coords: [number,
         left.push([point[0] - dy / norm * half / mLng, point[1] + dx / norm * half / 111320]); right.push([point[0] + dy / norm * half / mLng, point[1] - dx / norm * half / 111320])
       }
       if (left.length < 2) continue
-      features.push({ type: 'Feature', properties: { ...segment, branchId: branch.id, branchCode: branch.code, color: segment.color || branch.color, isSelected: selectedBranchId === branch.id || selectedBranchId === segment.id, preview: true }, geometry: { type: 'Polygon', coordinates: [[...left, ...right.reverse(), left[0]]] } })
+      const surface: GeoJSON.Feature<GeoJSON.Polygon> = { type: 'Feature', properties: { ...segment, branchId: branch.id, branchCode: branch.code, color: segment.color || branch.color, isSelected: selectedBranchId === branch.id || selectedBranchId === segment.id, preview: true }, geometry: { type: 'Polygon', coordinates: [[...left, ...right.reverse(), left[0]]] } }
+      features.push(surface)
+      appendRoadEdges(features, surface)
     }
   }
   return { type: 'FeatureCollection', features }

@@ -20,8 +20,21 @@ import { useBackgroundFramePrefetch } from './drone-review/DetectionFrame'
 import { DefectDetailVerify } from './DefectDetailVerify'
 import { surveyListSearch } from './surveys/surveyListNavigation'
 import './drone-review/reviewWorkspace.css'
+import './surveys/flightWorkspace.css'
+import { flightSession } from '../../api/services/pm12FlightService'
+import { FlightCandidateWorkspace } from './drone-review/FlightCandidateWorkspace'
 
 export const DroneMissionAIReview: React.FC = () => {
+  const { id } = useParams<{ id: string }>()
+  const [params] = useSearchParams()
+  const session = flightSession(useAuthStore())
+  return params.get('mode') === 'b6'
+    ? session ? <FlightCandidateWorkspace key={JSON.stringify(session)} session={session} missionId={id} />
+      : <p role="alert">Chỉ Quản lý dự án được đọc chuyến bay B6.</p>
+    : <LegacyDroneMissionAIReview />
+}
+
+const LegacyDroneMissionAIReview: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -417,6 +430,34 @@ export const DroneMissionAIReview: React.FC = () => {
         reviewProgressPercent={reviewProgressPercent}
       />
 
+      <details open className="rg-panel p-3">
+        <summary className="cursor-pointer font-semibold">Hàng chờ thẩm định</summary>
+        <MissionTriageList
+          prioritySelectedItem={selectedItem}
+          playbackDetectionId={isPlaying ? playbackDetectionId : null}
+          listComplete={listComplete}
+          isLoadingDetections={isLoadingDetections}
+          loadingNextBatch={loadingNextBatch}
+          statisticsComplete={statisticsComplete}
+          candidateLoadingId={candidateLoadingId}
+          onVisibleDetection={onVisibleDetection}
+          loadedCount={loadedCount}
+          prefetchedFrameCount={prefetchedFrameCount}
+          totalUniqueFrames={totalUniqueFrames}
+          detections={detections}
+          detectionScope={detectionScope}
+          selectedDetectionId={selectedDetectionId}
+          onSelectDetection={handleSelectDetection}
+          onRetryDetection={retryDetection}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          totalCount={totalCount}
+          approvedCount={approvedCount}
+          rejectedCount={rejectedCount}
+          pendingCount={pendingCount}
+        />
+      </details>
+
       <div className="ai-review-workspace grid items-start gap-3">
         {/* Main review canvas */}
         <MissionViewer
@@ -461,31 +502,6 @@ export const DroneMissionAIReview: React.FC = () => {
           showToast={showToast}
         />
 
-        {/* Detection rail */}
-        <MissionTriageList
-          prioritySelectedItem={selectedItem}
-          playbackDetectionId={isPlaying ? playbackDetectionId : null}
-          listComplete={listComplete}
-          isLoadingDetections={isLoadingDetections}
-          loadingNextBatch={loadingNextBatch}
-          statisticsComplete={statisticsComplete}
-          candidateLoadingId={candidateLoadingId}
-          onVisibleDetection={onVisibleDetection}
-          loadedCount={loadedCount}
-          prefetchedFrameCount={prefetchedFrameCount}
-          totalUniqueFrames={totalUniqueFrames}
-          detections={detections}
-          detectionScope={detectionScope}
-          selectedDetectionId={selectedDetectionId}
-          onSelectDetection={handleSelectDetection}
-          onRetryDetection={retryDetection}
-          statusFilter={statusFilter}
-          setStatusFilter={setStatusFilter}
-          totalCount={totalCount}
-          approvedCount={approvedCount}
-          rejectedCount={rejectedCount}
-          pendingCount={pendingCount}
-        />
         <aside className="ai-review-decision min-w-0 space-y-2" aria-label="Quyết định thẩm định">
           {selectedItem?.detailState === 'ready' && selectedItem.projectId ? (
             <DefectDetailVerify key={JSON.stringify([authEpoch, projectId, id, runId, datasetId, workId, jobId, selectedItem.id])}

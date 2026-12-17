@@ -15,14 +15,16 @@ test('MANUAL-QA-02: SurveyCalendar removes hourly 00:00-23:59 grid and stacks ca
   assert.ok(src.includes('{clockLabel(start)}–{clockLabel(end)}'), 'Cards must display start-end clock time')
 })
 
-test('MANUAL-QA-04: SurveyTable project filter displays only project name (no [CODE] prefix) and uses UIArc RgSelect', async () => {
-  const src = await readFile(
-    new URL('../src/pages/(pm)/surveys/SurveyTable.tsx', import.meta.url),
-    'utf8',
-  )
-  assert.equal(src.includes('[${p.code}]'), false, 'SurveyTable project filter must not prefix [CODE] to project name')
-  assert.ok(src.includes('RgSelect'), 'SurveyTable project filter must use UIArc RgSelect')
-  assert.ok(src.includes("value: 'ALL', label: 'Toàn bộ tuyến đường'"), 'SurveyTable must preserve Toàn bộ tuyến đường default option')
+test('MANUAL-QA-04: survey and mission lists share the header project filter', async () => {
+  const read = path => readFile(new URL('../src/' + path, import.meta.url), 'utf8')
+  const picker = await read('components/layout/OfficeProjectPicker.tsx')
+  assert.match(picker, /selected \? selected\.name/)
+  assert.match(picker, /choose\(''\)/)
+  const table = await read('pages/(pm)/surveys/SurveyTable.tsx')
+  const flights = await read('pages/(pm)/surveys/FlightOperationsList.tsx')
+  assert.doesNotMatch(table, /survey-project-filter|setSelectedRouteFilter/)
+  assert.doesNotMatch(flights, /change\('flightProject'/)
+  assert.match(flights, /params\.get\('flightProject'\)/)
 })
 
 test('MANUAL-QA-05 & MANUAL-QA-06: SurveyDatasetPanel is placed right before SurveyRecordActions and related plan card is clarified', async () => {

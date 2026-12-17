@@ -12,7 +12,7 @@ test('getNavGroupsData isolates PM and SUP navigation trees', () => {
   const pmGroups = nav.getNavGroupsData('PROJECT_MANAGER')
   const supGroups = nav.getNavGroupsData('SUPERVISOR')
 
-  assert.ok(pmGroups.length === 5)
+  assert.ok(pmGroups.length === 6)
   assert.ok(supGroups.length === 5)
 
   const pmPaths = pmGroups.flatMap((g) => (g.directPath ? [g.directPath] : g.items.map((i) => i.path)))
@@ -65,7 +65,7 @@ test('resolveRouteMeta builds accurate breadcrumbs for direct, list, and detail 
   const prjDetail = nav.resolveRouteMeta('/pm/projects/123', 'PROJECT_MANAGER')
   assert.deepEqual(prjDetail.breadcrumbs, [
     { label: 'Tổng quan', href: '/pm/dashboard' },
-    { label: 'Dự án bảo hành' },
+    { label: 'Dự án & tuyến' },
     { label: 'Danh mục dự án', href: '/pm/projects' },
     { label: 'Chi tiết dự án' },
   ])
@@ -115,10 +115,23 @@ test('BUG-02 regression: reporting routes keep primary/secondary paths while syn
   const riskHeaderSrc = await readFile(new URL('../src/pages/(sup)/risk-analytics/RiskHeader.tsx', import.meta.url), 'utf8')
   assert.equal(riskHeaderSrc.includes("to: '/sup/dashboard'"), false, 'RiskHeader must not hardcode /sup/dashboard')
   assert.ok(riskHeaderSrc.includes('`${rolePrefix}/dashboard`'), 'RiskHeader must build dashboard link from rolePrefix')
+  assert.match(riskHeaderSrc, /rolePrefix = role === RoleCode.PROJECT_MANAGER \? '\/pm' : '\/sup'/)
+  assert.ok(riskHeaderSrc.includes("rolePrefix + '/audit-trail' + scope"), 'History link must keep the role and project scope')
 
   const reportingMenuSrc = await readFile(new URL('../src/pages/(sup)/risk-analytics/ReportingMenu.tsx', import.meta.url), 'utf8')
   assert.ok(reportingMenuSrc.includes("isPM ? 'Báo cáo KPI' : 'Báo cáo KPI & Rủi ro'"))
 
   const appSrc = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
   assert.ok(appSrc.includes('path="rpt-09"'), 'ResearchValidation /rpt-09 route must remain preserved')
+})
+
+test('PM menu opens operational views and isolates PM-only routes from Supervisor', () => {
+  const links = role => nav.getNavGroupsData(role).flatMap(group => group.items?.map(item => item.path) ?? [])
+  const pm = links('PROJECT_MANAGER')
+  const sup = links('SUPERVISOR')
+  for (const suffix of ['/ai-inbox?tab=ai-candidates', '/surveys?flightMode=b6', '/fast-track?view=results', '/defects', '/field-tasks?view=policy']) {
+    assert.ok(pm.includes('/pm' + suffix))
+    assert.ok(!sup.includes('/sup' + suffix))
+  }
+  assert.ok(pm.includes('/pm/map') && sup.includes('/sup/map'))
 })

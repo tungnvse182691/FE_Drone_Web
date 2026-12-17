@@ -1,5 +1,5 @@
 import React from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { projectExportService, exportError } from '../../api/services/projectExportService'
 import { useAuthStore } from '../../store/authStore'
@@ -11,9 +11,20 @@ import { ApprovalItemsTable } from './proposal-approval/ApprovalItemsTable'
 import { ApprovalModals } from './proposal-approval/ApprovalModals'
 import { useProposalApprovalState } from './proposal-approval/useProposalApprovalState'
 
+import { SupervisorPackageDetail } from './proposal-approval/SupervisorPackageDetail'
+
 export type { ItemApprovalStatus, RepairItemDetail }
 
 export const ProposalApprovalDetail: React.FC = () => {
+  const { id } = useParams<{ id: string }>()
+  const [params] = useSearchParams()
+  if (params.get('source') === 'r4') {
+    return <SupervisorPackageDetail project={params.get('projectId')} id={id ?? ''} screen="approval" />
+  }
+  return <LegacyProposalApprovalDetail />
+}
+
+const LegacyProposalApprovalDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)

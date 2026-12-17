@@ -1,5 +1,6 @@
+import './field-tasks/crewScreens.css'
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 
@@ -10,7 +11,16 @@ import { FastTrackHeader } from './fast-track/FastTrackHeader'
 import { RoadCoverageConfirmModal } from './fast-track/RoadCoverageConfirmModal'
 import { useFastTrackState } from './fast-track/useFastTrackState'
 
+import { CrewResults } from './fast-track/CrewResults'
+
 export const FastTrackDispatch: React.FC = () => {
+  const [params] = useSearchParams()
+  const role = useAuthStore(state => state.user?.role)
+  const legacyLink = params.get('view') === 'policy' || params.has('defectId') || params.has('itemId') || params.has('open')
+  return role === RoleCode.PROJECT_MANAGER && !legacyLink ? <CrewResults /> : <LegacyFastTrackDispatch />
+}
+
+const LegacyFastTrackDispatch: React.FC = () => {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore(state => state.authEpoch)

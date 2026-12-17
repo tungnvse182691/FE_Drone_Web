@@ -1,599 +1,281 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import {
-  ArrowRight,
-  Bug,
-  CheckCircle2,
-  ClipboardCheck,
-  Clock3,
-  ExternalLink,
-  FileText,
-  Inbox,
-  Package,
-  PlaneTakeoff,
-  PlusCircle,
-  Users,
-  Wrench,
-} from 'lucide-react'
-import { Button as ArcButton } from '@/components/arc/button/button'
-import { StatusBadge } from '../../components/ui/StatusBadge'
-import { PageHeader } from '../../components/ui/PageHeader'
-import {
-  BackgroundRefreshPill,
-  CountUpNumber,
-  EmptyState,
-  ErrorState,
-  SkeletonLayout,
-  StaggerReveal,
-} from '../../components/ui/StateBlocks'
-import { useAuthStore } from '../../store/authStore'
-import { dashboardService, type DashboardRepairRow, type H6ClockItem, type PMDashboardAiSummary } from '../../api/services/dashboardService'
-import { projectCatalogQuery } from '../../api/services/projectQueries'
-import type { TriageCase } from '../../types/domain'
-import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
+﻿import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { ArrowRight, ArrowUpRight, CalendarDays, ChevronRight, CircleAlert, Clock3, Layers, ListTodo, MapPin, Package, Plus, Users, Video, Waypoints } from 'lucide-react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { projectNavigationPath } from '../../components/layout/officeProjectScope'
+import { EmptyState, ErrorState } from '../../components/ui/StateBlocks'
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from '../../components/arc/dialog/dialog'
+import { WorkRows } from './dashboard/OperationsWorkRows'
+import { matchesPriority, officePath, officeTimeZone, sourceNames } from './dashboard/operationsDashboardModel'
+import { operationError, useOperationsDashboardState } from './dashboard/useOperationsDashboardState'
+import './dashboard/operationsDashboard.css'
+import './dashboard/pmDashboard.css'
 
-export const PMDashboard: React.FC = () => {
-  const navigate = useNavigate()
-  const user = useAuthStore((s) => s.user)
-  const authEpoch = useAuthStore((s) => s.authEpoch)
-  const [expandedInbox, setExpandedInbox] = useState(false)
-  const [expandedRepairs, setExpandedRepairs] = useState(false)
+const Calendar = lazy(() => import('./dashboard/OperationsCalendar').then(module => ({ default: module.OperationsCalendar })))
+const DeadlineTools = lazy(() => import('./dashboard/DashboardDeadlineTools').then(module => ({ default: module.DashboardDeadlineTools })))
+const ProjectMap = lazy(() => import('./dashboard/PmDashboardMap'))
+const Progress = lazy(() => import('./dashboard/PmDashboardProgress'))
 
-  const enabled = !!user
-  const scopeKey = ['pm-dashboard', authEpoch, user?.id, user?.role] as const
+const number = new Intl.NumberFormat('vi-VN')
+const snapshot = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: officeTimeZone, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit',
+})
+const count = (value?: number) => typeof value === 'number' && Number.isFinite(value) ? number.format(value) : '—'
 
-  const catalogQuery = useQuery({
-    ...projectCatalogQuery(authEpoch, user?.id, user?.role),
-    enabled,
-  })
-  const sourceProjects = catalogQuery.data
-  const hasCatalog = !!sourceProjects
+const metrics = [
+  { label: 'Tuyến', field: 'routes', icon: Waypoints, section: 'alignment' },
+  { label: 'Nhiệm vụ đang mở', field: 'openCrewTasks', icon: ListTodo, section: 'field-tasks' },
+  { label: 'Lỗi đang mở', field: 'openDefects', icon: CircleAlert, section: 'defects' },
+  { label: 'Gói đang mở', field: 'openPackages', icon: Package, section: 'proposals' },
+] as const
+const prioritySources = ['CREW_TASK', 'CREW_RESULT', 'DEADLINE_CLOCK', 'REPAIR_PACKAGE']
+const previewLength = 6
 
-  const surveysQuery = useQuery<number>({
-    queryKey: [...scopeKey, 'surveys'],
-    enabled: enabled && hasCatalog,
-    queryFn: ({ signal }) => dashboardService.getPMSurveysCount(sourceProjects!, authEpoch, signal),
-  })
-
-  const aiDefectsQuery = useQuery<PMDashboardAiSummary>({
-    queryKey: [...scopeKey, 'defects'],
-    enabled: enabled && hasCatalog,
-    queryFn: ({ signal }) => dashboardService.getPMPendingAIDefectsSummary(sourceProjects!, authEpoch, signal),
-  })
-
-  const citizenCasesQuery = useQuery<TriageCase[]>({
-    queryKey: [...scopeKey, 'citizen-cases'],
-    enabled: enabled && (hasCatalog || catalogQuery.isError),
-    queryFn: ({ signal }) => dashboardService.getPMCitizenCases(authEpoch, sourceProjects, signal),
-  })
-
-  const repairBatchesQuery = useQuery<DashboardRepairRow[]>({
-    queryKey: [...scopeKey, 'repair-batches'],
-    enabled: enabled && hasCatalog,
-    queryFn: ({ signal }) => dashboardService.getPMRepairBatches(sourceProjects!, authEpoch, signal),
-  })
-
-  const clocksQuery = useQuery<{ clocks: H6ClockItem[]; clocksTruncated: boolean }>({
-    queryKey: [...scopeKey, 'clocks'],
-    enabled: enabled && hasCatalog,
-    queryFn: ({ signal }) => dashboardService.getPMClocks(sourceProjects!, authEpoch, signal),
-  })
-
-  const isFetchingAny =
-    catalogQuery.isFetching ||
-    surveysQuery.isFetching ||
-    aiDefectsQuery.isFetching ||
-    citizenCasesQuery.isFetching ||
-    repairBatchesQuery.isFetching ||
-    clocksQuery.isFetching
-
-  const isInitialLoading =
-    catalogQuery.isLoading &&
-    citizenCasesQuery.isLoading
-
-  const refetchAll = () => {
-    void catalogQuery.refetch()
-    void citizenCasesQuery.refetch()
-    if (hasCatalog) {
-      void surveysQuery.refetch()
-      void aiDefectsQuery.refetch()
-      void repairBatchesQuery.refetch()
-      void clocksQuery.refetch()
+export function PMDashboard() {
+  const [params] = useSearchParams()
+  const { hash, search } = useLocation()
+  const [calendarOpened, setCalendarOpened] = useState(false)
+  const calendarRequested = hash === '#work-calendar'
+  const showCalendar = calendarOpened || calendarRequested || params.has('day') || params.has('period')
+  const state = useOperationsDashboardState('pm', showCalendar)
+  const { session, projectId, scopeDenied, summary, priorities, priorityItems, priorityFilter, retryPage, updateFilters } = state
+  const data = scopeDenied ? undefined : summary.data
+  const projects = data?.projects?.filter(project => !!project?.projectId) ?? []
+  const activeProject = projects.find(project => project.projectId?.toLowerCase() === projectId?.toLowerCase())
+  const projectNames = new Map(projects.map(project => [
+    project.projectId!.toLowerCase(), project.name || project.projectCode || project.projectId!,
+  ]))
+  const filter = ['all', 'overdue', ...prioritySources].includes(priorityFilter) ? priorityFilter : 'all'
+  const [expandedQueue, setExpandedQueue] = useState<string>()
+  const queueKey = JSON.stringify([session, projectId, params.getAll('projectId'), filter])
+  const queueExpanded = expandedQueue === queueKey
+  const queue = priorityItems.filter(item => matchesPriority(item, filter))
+    .sort((first, second) => Number(second.overdue === true) - Number(first.overdue === true))
+  const visibleQueue = queueExpanded ? queue : queue.slice(0, previewLength)
+  const showClocks = !!projectId && !!session && params.has('clocks')
+  const closeClocks = useRef<HTMLButtonElement>(null)
+  const calendarRef = useRef<HTMLDivElement>(null)
+  const [portfolioMapId, setPortfolioMapId] = useState('')
+  const [quickProjectId, setQuickProjectId] = useState('')
+  const mapProjectId = projectId ?? projects.find(project => project.projectId === portfolioMapId)?.projectId ?? projects[0]?.projectId
+  const quickProject = projectId ?? projects.find(project => project.projectId === quickProjectId)?.projectId
+  useEffect(() => {
+    if (showClocks) closeClocks.current?.focus()
+  }, [showClocks])
+  useEffect(() => {
+    if (calendarRequested && session && !scopeDenied) {
+      setCalendarOpened(true)
+      calendarRef.current?.focus({ preventScroll: true })
+      calendarRef.current?.scrollIntoView({ block: 'start' })
     }
+  }, [calendarRequested, session, scopeDenied])
+
+  const scopedLink = (section: string, id = projectId) => projectNavigationPath('/pm/' + section, id ?? '')
+  const scopeLink = (id?: string) => {
+    const next = new URLSearchParams(params)
+    next.delete('projectId')
+    next.delete('clocks')
+    if (id) next.set('projectId', id)
+    return officePath('pm', 'dashboard', next)
+  }
+  const openClock = (project: string, clockId: string) => updateFilters({ projectId: project, clocks: clockId })
+  const readOperations = () => {
+    void summary.refetch()
+    if (showCalendar) retryPage('schedule')
+    retryPage('priorities')
   }
 
-  const renderSeverityBadge = (severity: string) => {
-    if (severity === 'CRITICAL') {
-      return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35">
-          Đặc biệt khẩn cấp
-        </span>
-      )
-    }
-    if (severity === 'HIGH') {
-      return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/35">
-          Nghiêm trọng
-        </span>
-      )
-    }
-    return <StatusBadge status={severity} />
-  }
-
-  const renderBatchStatusBadge = (status: string) => {
-    if (status === 'APPROVED' || status === 'DECIDED') {
-      return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/35">
-          Đã phê duyệt
-        </span>
-      )
-    }
-    if (status === 'IN_PROGRESS' || status === 'ASSIGNED') {
-      return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#f97316]/15 text-[#f97316] border border-[#f97316]/35">
-          Đang thi công
-        </span>
-      )
-    }
-    return <StatusBadge status={status} />
-  }
-
-  if (isInitialLoading) {
-    return <SkeletonLayout variant="dashboard" />
-  }
-
-  if (catalogQuery.isError && citizenCasesQuery.isError && !sourceProjects && !citizenCasesQuery.data) {
-    return (
-      <ErrorState
-        title="Không thể tải dữ liệu Dashboard"
-        message="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
-        onRetry={refetchAll}
-        retryLabel="Tải lại dữ liệu"
-      />
-    )
-  }
-
-  const catalogErrorMsg = catalogQuery.isError ? 'Vui lòng thử lại.' : undefined
-  const surveysCount = surveysQuery.data ?? 0
-  const aiSummary = aiDefectsQuery.data
-  const citizenCases = citizenCasesQuery.data ?? []
-  const repairBatches = repairBatchesQuery.data ?? []
-  const clocks = clocksQuery.data?.clocks ?? []
-  const clocksTruncated = clocksQuery.data?.clocksTruncated ?? false
-
-  const errors = {
-    surveys: catalogErrorMsg ?? (surveysQuery.isError ? 'Vui lòng thử lại.' : undefined),
-    defects: catalogErrorMsg ?? (aiDefectsQuery.isError ? 'Vui lòng thử lại.' : undefined),
-    citizenCases: citizenCasesQuery.isError ? 'Vui lòng thử lại.' : undefined,
-    repairBatches: catalogErrorMsg ?? (repairBatchesQuery.isError ? 'Vui lòng thử lại.' : undefined),
-    clocks: catalogErrorMsg ?? (clocksQuery.isError ? 'Vui lòng thử lại.' : undefined),
-  }
-
-  const retrySection = (section: keyof typeof errors) => {
-    if (catalogQuery.isError) {
-      void catalogQuery.refetch()
-      return
-    }
-    if (section === 'surveys') void surveysQuery.refetch()
-    else if (section === 'defects') void aiDefectsQuery.refetch()
-    else if (section === 'citizenCases') void citizenCasesQuery.refetch()
-    else if (section === 'repairBatches') void repairBatchesQuery.refetch()
-    else if (section === 'clocks') void clocksQuery.refetch()
-  }
-
-  const kpis = [
-    {
-      label: 'Đợt bay khảo sát',
-      value: errors.surveys || (hasCatalog && surveysQuery.isLoading) || catalogQuery.isLoading ? null : surveysCount,
-      loading: catalogQuery.isLoading || (hasCatalog && surveysQuery.isLoading),
-      sub: errors.surveys ? (
-        <button
-          type="button"
-          className="underline text-rose-500 cursor-pointer"
-          onClick={(e) => {
-            e.stopPropagation()
-            retrySection('surveys')
-          }}
-        >
-          Không tải được · Thử lại
-        </button>
-      ) : (
-        <span className="flex items-center gap-1 text-emerald-500">
-          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Đã số hóa bản đồ trực ảnh</span>
-        </span>
-      ),
-      icon: <PlaneTakeoff className="w-5 h-5" />,
-      tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
-      onClick: () => navigate('/pm/surveys'),
-    },
-    {
-      label: 'Lỗi AI cần thẩm định',
-      value:
-        errors.defects || (hasCatalog && aiDefectsQuery.isLoading) || catalogQuery.isLoading || !aiSummary || aiSummary.status === 'MISSING'
-          ? null
-          : aiSummary.mockPendingCount,
-      loading: catalogQuery.isLoading || (hasCatalog && aiDefectsQuery.isLoading),
-      sub: errors.defects ? (
-        <button
-          type="button"
-          className="underline text-rose-500 cursor-pointer"
-          onClick={(e) => {
-            e.stopPropagation()
-            retrySection('defects')
-          }}
-        >
-          Không tải được · Thử lại
-        </button>
-      ) : aiSummary?.status === 'PARTIAL' ? (
-        <span className="flex items-center gap-1 text-[var(--accent-ink)]">
-          <Clock3 className="w-3.5 h-3.5 shrink-0" />
-          <span>AI mô phỏng · AI thực xem tại Đợt bay Drone</span>
-        </span>
-      ) : (
-        <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
-          <Clock3 className="w-3.5 h-3.5 shrink-0" />
-          <span>AI thực chưa có API tổng hợp · Mở Đợt bay Drone</span>
-        </span>
-      ),
-      icon: <Bug className="w-5 h-5" />,
-      tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
-      onClick: () => navigate('/pm/surveys'),
-    },
-    {
-      label: 'Phản ánh cần kết luận',
-      value: errors.citizenCases || citizenCasesQuery.isLoading ? null : citizenCases.length,
-      loading: citizenCasesQuery.isLoading,
-      sub: errors.citizenCases ? (
-        <button
-          type="button"
-          className="underline text-rose-500 cursor-pointer"
-          onClick={(e) => {
-            e.stopPropagation()
-            retrySection('citizenCases')
-          }}
-        >
-          Không tải được · Thử lại
-        </button>
-      ) : (
-        <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
-          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Đã gán dự án · Chờ kết luận (PM-11)</span>
-        </span>
-      ),
-      icon: <Users className="w-5 h-5" />,
-      tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
-      onClick: () => navigate('/pm/ai-inbox'),
-    },
-    {
-      label: 'Đợt sửa chữa đang chạy',
-      value: errors.repairBatches || (hasCatalog && repairBatchesQuery.isLoading) || catalogQuery.isLoading ? null : repairBatches.length,
-      loading: catalogQuery.isLoading || (hasCatalog && repairBatchesQuery.isLoading),
-      sub: errors.repairBatches ? (
-        <button
-          type="button"
-          className="underline text-rose-500 cursor-pointer"
-          onClick={(e) => {
-            e.stopPropagation()
-            retrySection('repairBatches')
-          }}
-        >
-          Không tải được · Thử lại
-        </button>
-      ) : (
-        <span className="flex items-center gap-1 text-[var(--accent-ink)]">
-          <Wrench className="w-3.5 h-3.5 shrink-0" />
-          <span>Theo dõi tiến độ hồ sơ</span>
-        </span>
-      ),
-      icon: <Package className="w-5 h-5" />,
-      tone: 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-ink)]',
-      onClick: () => navigate('/pm/proposals'),
-    },
-  ]
-
-  return (
-    <div className="pm-dashboard min-w-0 space-y-5 break-words pb-10">
-      <PageHeader
-        breadcrumbs={[{ label: 'Tổng quan', to: '/pm' }, { label: 'Chỉ huy trưởng' }]}
-        title="Tổng quan Chỉ huy trưởng (PM)"
-        subtitle="Điều hành bay khảo sát, thẩm định AI và điều phối đợt sửa chữa."
-        actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isFetchingAny && !isInitialLoading && (
-              <BackgroundRefreshPill label="Đang cập nhật dữ liệu..." />
-            )}
-            <ArcButton variant="secondary" size="sm" onClick={() => navigate('/pm/surveys/create')}>
-              <PlaneTakeoff className="w-4 h-4" />
-              <span>Lập kế hoạch bay</span>
-            </ArcButton>
-            <ArcButton variant="primary" size="sm" onClick={() => navigate('/pm/proposals')}>
-              <PlusCircle className="w-4 h-4" />
-              <span>Gom đợt sửa chữa mới</span>
-            </ArcButton>
-          </div>
-        }
-      />
-
-      {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((kpi, idx) => (
-          <StaggerReveal key={kpi.label} index={idx}>
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={kpi.onClick}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  kpi.onClick()
-                }
-              }}
-              className="rg-holo-card p-5 h-full flex items-center justify-between gap-3 cursor-pointer hover:border-[#f97316]/60 transition-all text-left"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <span className="text-[11px] font-bold text-[var(--rg-text-muted)] uppercase tracking-wider block">
-                  {kpi.label}
-                </span>
-                <div className="font-display text-3xl leading-tight font-extrabold text-[var(--rg-text)]">
-                  {kpi.value != null ? (
-                    <CountUpNumber value={kpi.value} />
-                  ) : kpi.loading ? (
-                    <span className="inline-block h-8 w-14 rounded-lg bg-[var(--surface-sunken)] animate-pulse align-middle" aria-label="Đang tải số liệu" />
-                  ) : (
-                    '—'
-                  )}
-                </div>
-                <div className="text-[11px] font-medium pt-0.5">{kpi.sub}</div>
-              </div>
-              <div
-                className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${kpi.tone}`}
-              >
-                {kpi.icon}
-              </div>
-            </div>
-          </StaggerReveal>
-        ))}
+  const priorityPanel = <section className="operations-panel pm-priorities" aria-labelledby="pm-priorities-title" aria-busy={priorities.isPending}>
+    <header className="operations-panel-head">
+      <div className="pm-dashboard-line">
+        <h2 id="pm-priorities-title">Việc cần xử lý</h2>
+        {priorities.isSuccess && <span className="pm-priority-count">{count(queue.length)}{filter === 'all' && priorities.hasNextPage && '+'}
+          <span className="sr-only"> việc trong phần đã tải</span></span>}
       </div>
-
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch min-w-0">
-        {/* Hộp thư tiếp nhận */}
-        <StaggerReveal index={4} className="min-w-0">
-          <div className="rg-holo-card overflow-hidden h-full flex flex-col">
-            <div className="px-5 py-4 border-b border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-[#f97316]/12 border border-[#f97316]/30 text-[#f97316] flex items-center justify-center shrink-0">
-                  <Inbox className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-display font-bold text-sm text-[var(--rg-text)]">
-                    Hộp thư tiếp nhận &amp; Thẩm định
-                  </h3>
-                  <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
-                    Phản ánh từ công dân để phân loại và xử lý trùng lặp
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {!errors.citizenCases && (
-                  <span className="px-2.5 py-1 text-xs font-mono font-bold rounded-lg bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text)]">
-                    {citizenCases.length} ca
-                  </span>
-                )}
-                <ArcButton variant="ghost" size="sm" onClick={() => navigate('/pm/ai-inbox')}>
-                  <span>Xem tất cả</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </ArcButton>
-              </div>
-            </div>
-
-            <div className="p-4 sm:p-5 flex-1">
-              {citizenCasesQuery.isLoading ? (
-                <div className="space-y-3" aria-label="Đang tải phản ánh">
-                  <div className="h-14 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
-                  <div className="h-14 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
-                </div>
-              ) : errors.citizenCases ? (
-                <ErrorState
-                  title="Không tải được phản ánh"
-                  message={errors.citizenCases}
-                  onRetry={() => retrySection('citizenCases')}
-                />
-              ) : citizenCases.length === 0 ? (
-                <EmptyState
-                  embedded
-                  title="Không có ca phản ánh nào"
-                  description="Hiện chưa có phản ánh mới cần chỉ huy trưởng kết luận."
-                />
-              ) : (
-                <div className="divide-y divide-[var(--rg-border)]">
-                  {citizenCases.slice(0, expandedInbox ? undefined : 3).map((item) => (
-                    <div
-                      key={item.id}
-                      className="py-3.5 flex flex-wrap items-center justify-between gap-3 px-1.5 rounded-xl transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        {item.image_url && (
-                          <img
-                            src={item.image_url}
-                            alt=""
-                            loading="lazy"
-                            className="w-12 h-12 rounded-xl object-cover border border-[var(--rg-border)] shrink-0"
-                          />
-                        )}
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-[#f97316]">
-                              {item.code}
-                            </span>
-                            {renderSeverityBadge(item.severity)}
-                          </div>
-                          <div className="text-xs text-[var(--rg-text-secondary)] mt-1 truncate">
-                            {item.reporter_name} · {item.stationing} · {item.defect_title}
-                          </div>
-                        </div>
-                      </div>
-
-                      <ArcButton variant="secondary" size="sm" onClick={() => navigate('/pm/ai-inbox')}>
-                        <ClipboardCheck className="w-3.5 h-3.5" />
-                        <span>Xử lý</span>
-                      </ArcButton>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {citizenCases.length > 3 && (
-                <div className="pt-3">
-                  <ArcButton
-                    variant="ghost"
-                    size="sm"
-                    aria-expanded={expandedInbox}
-                    onClick={() => setExpandedInbox((prev) => !prev)}
-                  >
-                    {expandedInbox ? 'Thu gọn' : `Xem thêm (${citizenCases.length - 3})`}
-                  </ArcButton>
-                </div>
-              )}
-            </div>
-          </div>
-        </StaggerReveal>
-
-        <StaggerReveal index={5} className="min-w-0">
-          {catalogQuery.isLoading || (hasCatalog && clocksQuery.isLoading) ? (
-            <div className="rg-holo-card p-5 h-full space-y-3" aria-label="Đang tải đồng hồ điều hành">
-              <div className="h-5 w-48 rounded bg-[var(--surface-sunken)] animate-pulse" />
-              <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
-              <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
-            </div>
-          ) : (
-            <OperationalClocksWidget
-              clocks={clocks}
-              loading={clocksQuery.isLoading}
-              error={errors.clocks}
-              truncated={clocksTruncated}
-              onRetry={() => retrySection('clocks')}
-              onChanged={() => retrySection('clocks')}
-            />
-          )}
-        </StaggerReveal>
-
-        {/* Đợt sửa chữa đang xử lý */}
-        <StaggerReveal index={6} className="min-w-0 lg:col-span-2">
-          <div className="rg-holo-card overflow-hidden">
-            <div className="px-5 py-4 border-b border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-secondary)] flex items-center justify-center shrink-0">
-                  <Package className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-display font-bold text-sm text-[var(--rg-text)]">
-                    Hồ sơ đợt sửa chữa đang xử lý
-                  </h3>
-                  <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
-                    Theo dõi trạng thái trình duyệt và khối lượng kỹ thuật thi công
-                  </p>
-                </div>
-              </div>
-              <ArcButton variant="ghost" size="sm" onClick={() => navigate('/pm/proposals')}>
-                <span>Xem tất cả</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </ArcButton>
-            </div>
-
-            <div className="p-4 sm:p-5">
-              {catalogQuery.isLoading || (hasCatalog && repairBatchesQuery.isLoading) ? (
-                <div className="space-y-3" aria-label="Đang tải đợt sửa chữa">
-                  <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
-                  <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
-                </div>
-              ) : errors.repairBatches ? (
-                <ErrorState
-                  title="Không tải được đợt sửa chữa"
-                  message={errors.repairBatches}
-                  onRetry={() => retrySection('repairBatches')}
-                />
-              ) : repairBatches.length === 0 ? (
-                <EmptyState
-                  embedded
-                  title="Chưa có đợt sửa chữa đang xử lý"
-                  description="Tạo hoặc trình duyệt gói đề xuất để theo dõi tiến độ tại đây."
-                />
-              ) : (
-                <div className="space-y-3">
-                  {repairBatches.slice(0, expandedRepairs ? undefined : 3).map((batch) => (
-                    <div
-                      key={batch.id}
-                      className="p-4 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-center hover:border-[#f97316]/45 transition-colors"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 xl:col-span-2">
-                        <div className="flex items-center gap-2">
-                          <FileText className="w-4 h-4 text-[#f97316] shrink-0" />
-                          <span className="font-semibold text-sm text-[var(--rg-text)] font-mono break-all">
-                            {batch.code}
-                          </span>
-                        </div>
-                        {renderBatchStatusBadge(batch.status)}
-                      </div>
-                      <div className="text-sm text-[var(--rg-text)] font-medium min-w-0 break-words">
-                        {batch.name}
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--rg-text-secondary)]">
-                        <span>Quy mô kỹ thuật:</span>
-                        <span className="font-semibold text-[#f97316] font-mono">
-                          {batch.item_count != null
-                            ? `${batch.defect_count} điểm · ${batch.item_count} hạng mục TCVN`
-                            : batch.defect_count > 0
-                            ? `${batch.defect_count} khiếm khuyết · Xem chi tiết`
-                            : 'Xem chi tiết hạng mục'}
-                        </span>
-                      </div>
-                      <div className="xl:col-start-3 xl:row-start-1 xl:row-span-2">
-                        <ArcButton
-                          variant="secondary"
-                          size="sm"
-                          onClick={() =>
-                            navigate(`/pm/proposals?repairPackageId=${encodeURIComponent(batch.id)}`)
-                          }
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>
-                            {batch.status === 'APPROVED' || batch.status === 'DECIDED'
-                              ? 'Xem hồ sơ đã duyệt'
-                              : batch.status === 'IN_PROGRESS' || batch.status === 'DISPATCHED'
-                              ? 'Xem tiến độ thi công'
-                              : batch.status === 'PENDING_APPROVAL' || batch.status === 'SUBMITTED'
-                              ? 'Xem hồ sơ chờ duyệt'
-                              : 'Xem chi tiết'}
-                          </span>
-                        </ArcButton>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {repairBatches.length > 3 && (
-                <div className="pt-3">
-                  <ArcButton
-                    variant="ghost"
-                    size="sm"
-                    aria-expanded={expandedRepairs}
-                    onClick={() => setExpandedRepairs((prev) => !prev)}
-                  >
-                    {expandedRepairs ? 'Thu gọn' : `Xem thêm (${repairBatches.length - 3})`}
-                  </ArcButton>
-                </div>
-              )}
-            </div>
-          </div>
-        </StaggerReveal>
-      </div>
+      <Link className="pm-dashboard-link" to={scopedLink('notifications')}>Xem tất cả <ArrowRight size={16} aria-hidden="true" /></Link>
+    </header>
+    {priorities.isPending && <p className="operations-message" role="status">Đang đọc việc ưu tiên…</p>}
+    {priorities.isError && <ErrorState className="operations-message" title="Không tải được việc ưu tiên"
+      message={operationError(priorities.error)} onRetry={() => retryPage('priorities')} />}
+    {visibleQueue.length > 0 && <WorkRows items={visibleQueue} role="pm" projectNames={projectNames} onClock={openClock} />}
+    {priorities.isSuccess && !visibleQueue.length && <EmptyState embedded
+      title={priorityItems.length || priorities.hasNextPage ? 'Không có việc khớp trong phần đã tải' : 'Chưa có việc cần xử lý'} />}
+    <div className="pm-priority-tools">
+      <select className="operations-filter" aria-label="Lọc việc ưu tiên đã tải" value={filter}
+        onChange={event => updateFilters({ priority: event.target.value === 'all' ? undefined : event.target.value })}>
+        <option value="all">Tất cả việc đã tải</option>
+        <option value="overdue">Quá hạn</option>
+        {prioritySources.map(source => <option key={source} value={source}>{sourceNames[source]}</option>)}
+      </select>
+      {!queueExpanded && queue.length > previewLength
+        ? <button type="button" className="rg-btn" onClick={() => setExpandedQueue(queueKey)}>Hiện các việc đã tải</button>
+        : priorities.hasNextPage && !priorities.isError && <button type="button" className="rg-btn" disabled={priorities.isFetching}
+          onClick={() => { setExpandedQueue(queueKey); void priorities.fetchNextPage() }}>
+          {priorities.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm việc ưu tiên'}
+        </button>}
     </div>
-  )
+  </section>
+
+  const projectPanel = <section className="operations-panel pm-projects" aria-labelledby="pm-projects-title" aria-busy={summary.isPending}>
+    <header className="operations-panel-head">
+      <h2 id="pm-projects-title">Dự án trong phạm vi</h2>
+      <Link className="pm-dashboard-link" to="/pm/projects">Danh mục dự án <ArrowUpRight size={16} aria-hidden="true" /></Link>
+    </header>
+    {summary.isPending && <p className="operations-message" role="status">Đang tải dự án…</p>}
+    {summary.isError && <ErrorState className="operations-message" title="Không tải được dự án"
+      message={operationError(summary.error)} onRetry={() => void summary.refetch()} />}
+    {projects.length > 0 && <>
+      <div className="pm-project-columns operations-column-label" aria-hidden="true">
+        <span>STT</span><span>Dự án</span><span>Lỗi đang mở</span>
+      </div>
+      <ol className="operations-rows">
+        {projects.map((project, index) => <li key={project.projectId}>
+          <Link className="pm-project-columns pm-project-row" to={scopeLink(project.projectId)}>
+            <span className="operations-row-number">{index + 1}</span>
+            <span className="pm-dashboard-line">
+              <b>{project.name || project.projectCode || project.projectId}</b>
+              {project.name && project.projectCode && <small className="font-mono">{project.projectCode}</small>}
+            </span>
+            <strong>{count(project.openDefects)}<span className="sr-only"> lỗi đang mở</span></strong>
+            <ChevronRight size={15} aria-hidden="true" />
+          </Link>
+        </li>)}
+      </ol>
+    </>}
+    {summary.isSuccess && !projects.length && <EmptyState embedded
+      title={data?.totals?.projects === 0 ? 'Chưa có dự án trong phạm vi' : 'Chưa có chi tiết dự án'} />}
+  </section>
+
+  return <div className="pm-dashboard-workspace">
+    <div className="operations-dashboard pm-dashboard" data-portfolio={!projectId}>
+      <header className="operations-heading">
+        <div>
+          <h1>Tổng quan điều hành</h1>
+          <div className="operations-context">
+            {projectId
+              ? <span><MapPin size={14} aria-hidden="true" />{activeProject?.name || activeProject?.projectCode || 'Dự án đang chọn'}</span>
+              : <span><Layers size={14} aria-hidden="true" />Chọn dự án để xem tiến độ và việc cần xử lý.</span>}
+            {projectId && data?.asOf && Number.isFinite(Date.parse(data.asOf)) &&
+              <span><Clock3 size={14} aria-hidden="true" /> Cập nhật lúc {snapshot.format(new Date(data.asOf))}</span>}
+          </div>
+        </div>
+        {session && !scopeDenied && <div className="operations-actions pm-dashboard-header-actions">
+          <Link to={{ search, hash: '#work-calendar' }} className="rg-btn" onClick={() => {
+            setCalendarOpened(true)
+            calendarRef.current?.focus({ preventScroll: true })
+            calendarRef.current?.scrollIntoView({ block: 'start' })
+          }}><CalendarDays size={16} aria-hidden="true" /> Lịch công việc</Link>
+          <Dialog onOpenChange={open => { if (!open) setQuickProjectId('') }}>
+            <DialogTrigger asChild>
+              <button type="button" className="rg-btn rg-btn-primary"><Plus size={16} aria-hidden="true" /> Tạo công việc</button>
+            </DialogTrigger>
+            <DialogContent title="Tạo công việc" description="Chọn công việc cho dự án.">
+              <div className="pm-quick-actions">
+                {!projectId && <label>Dự án
+                  <select className="operations-filter" value={quickProject ?? ''} onChange={event => setQuickProjectId(event.target.value)}>
+                    <option value="">Chọn dự án</option>
+                    {projects.map(project => <option key={project.projectId} value={project.projectId}>
+                      {project.name || project.projectCode || project.projectId}
+                    </option>)}
+                  </select>
+                </label>}
+                {!projectId && !projects.length && <p role="status">
+                  {summary.isPending ? 'Đang tải dự án…' : summary.isError ? 'Không tải được dự án.' : 'Chưa có dự án trong phạm vi.'}
+                </p>}
+                {quickProject && <>
+                  <DialogClose asChild>
+                    <Link className="rg-btn" to={scopedLink('field-tasks?view=create', quickProject)}>
+                      <Users size={16} aria-hidden="true" /> Giao việc hiện trường <ChevronRight size={16} aria-hidden="true" />
+                    </Link>
+                  </DialogClose>
+                  <DialogClose asChild>
+                    <Link className="rg-btn" to={'/pm/surveys/create?' + new URLSearchParams({ mode: 'b6', projectId: quickProject })}>
+                      <Video size={16} aria-hidden="true" /> Lập kế hoạch bay <ChevronRight size={16} aria-hidden="true" />
+                    </Link>
+                  </DialogClose>
+                  <DialogClose asChild>
+                    <Link className="rg-btn" to={scopedLink('proposals', quickProject)}>
+                      <Package size={16} aria-hidden="true" /> Gói sửa chữa <ChevronRight size={16} aria-hidden="true" />
+                    </Link>
+                  </DialogClose>
+                </>}
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>}
+      </header>
+
+      {!session || scopeDenied ? <ErrorState message="Phiên hiện tại không có quyền đọc dữ liệu này."
+        onRetry={session ? readOperations : undefined} /> : <>
+        {projectId && <section className="operations-panel" aria-label="Chỉ số dự án" aria-busy={summary.isPending}>
+          <nav className="operations-metrics" aria-label="Chỉ số điều hành">
+            {metrics.map(({ label, field, icon: Icon, section }) => <Link key={field}
+              to={scopedLink(section)}>
+              <span className="operations-metric-icon"><Icon size={16} aria-hidden="true" /></span>
+              <strong>{count(data?.totals?.[field])}</strong>
+              <span>{label}</span>
+              <ArrowUpRight size={15} aria-hidden="true" className="operations-external" />
+            </Link>)}
+          </nav>
+          {summary.isPending && <p className="operations-message" role="status">Đang tải chỉ số…</p>}
+          {summary.isError && <ErrorState className="operations-message" title="Không tải được chỉ số"
+            message={operationError(summary.error)} onRetry={() => void summary.refetch()} />}
+        </section>}
+
+        {showClocks && projectId && <section aria-label="Quản lý thời hạn">
+          <button ref={closeClocks} type="button" className="rg-btn mb-2"
+            onClick={() => updateFilters({ clocks: undefined })}>Đóng quản lý thời hạn</button>
+          <Suspense fallback={<p role="status">Đang mở quản lý thời hạn…</p>}>
+            <DeadlineTools projectId={projectId} clockId={params.get('clocks')} session={session} onChanged={readOperations} />
+          </Suspense>
+        </section>}
+
+        <div className="operations-layout pm-dashboard-layout">
+          {projectId ? priorityPanel : projectPanel}
+          <div className="operations-stack">
+            <section className="operations-panel pm-dashboard-map" aria-labelledby="pm-map-title">
+              <header className="operations-panel-head">
+                <h2 id="pm-map-title">Bản đồ dự án</h2>
+                {mapProjectId && <Link className="pm-dashboard-link" to={scopedLink('map', mapProjectId)}>
+                  Bản đồ tuyến <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>}
+              </header>
+              {!projectId && projects.length > 1 &&
+                <label className="pm-map-picker">Dự án trên bản đồ
+                  <select className="operations-filter" value={mapProjectId} onChange={event => setPortfolioMapId(event.target.value)}>
+                    {projects.map(project => <option key={project.projectId} value={project.projectId}>
+                      {project.name || project.projectCode || project.projectId}
+                    </option>)}
+                  </select>
+                </label>}
+              {mapProjectId ? <Suspense fallback={<p className="pm-map-placeholder" role="status">Đang mở bản đồ…</p>}>
+                <ProjectMap key={JSON.stringify([...session, mapProjectId])} projectId={mapProjectId} session={session} />
+              </Suspense> : <p className="pm-map-placeholder" role="status">
+                {summary.isPending ? 'Đang tải phạm vi bản đồ…' : summary.isError ? 'Không đọc được phạm vi bản đồ.' : 'Chưa có dự án để hiển thị trên bản đồ.'}
+              </p>}
+            </section>
+            {projectId && <Suspense fallback={<p className="operations-message" role="status">Đang mở tiến độ…</p>}>
+              <Progress projectId={projectId} session={session} />
+            </Suspense>}
+          </div>
+        </div>
+
+        {!projectId && priorityPanel}
+        <nav className="operations-actions" aria-label="Đi tới công việc">
+          {projectId && <Link className="rg-btn" to={scopeLink()}>Tất cả dự án</Link>}
+          {projectId && !showClocks && <button type="button" className="rg-btn"
+            onClick={() => updateFilters({ clocks: 'all' })}>Quản lý thời hạn</button>}
+          <Link className="rg-btn" to={scopedLink('ai-inbox')}>Hộp thư tiếp nhận</Link>
+          <Link className="rg-btn" to={scopedLink('fast-track?view=results')}>Kết quả hiện trường</Link>
+          <Link className="rg-btn" to={scopedLink('proposals')}>Gói sửa chữa</Link>
+        </nav>
+        {showCalendar && <div ref={calendarRef} className="pm-calendar-target" tabIndex={-1} aria-label="Lịch công việc">
+          <Suspense fallback={<p role="status">Đang mở lịch công việc…</p>}>
+            <Calendar state={state} role="pm" projectNames={projectNames} onClock={openClock} />
+          </Suspense>
+        </div>}
+      </>}
+    </div>
+  </div>
 }
 
 export default PMDashboard

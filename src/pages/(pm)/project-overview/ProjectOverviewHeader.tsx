@@ -8,11 +8,9 @@ import {
   PauseCircle,
 } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageHeader } from '../../../components/ui/PageHeader'
 import { displayKm } from '../../../utils/projectDistanceDisplay'
-import { ProjectLegalHoldBadge } from '../projects/ProjectLegalHoldBadge'
 import { HubProject } from '../projects/types'
-import { projectClosureAction, projectClosureLabel } from '../projects/projectClosureQuery'
+import { projectClosureAction } from '../projects/projectClosureQuery'
 import type { GeometrySubmission } from '../../../api/services/geometrySubmissionService'
 
 interface ProjectOverviewHeaderProps {
@@ -44,7 +42,6 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
   onCloseProject,
 }) => {
   const hasPendingProposals = project.repair_packages > 0
-  const closureLabel = project.operationalClosure !== 'UNKNOWN' ? projectClosureLabel(project.operationalClosure) : undefined
   const closeAction = isSupervisor && onCloseProject && projectClosureAction(project)
   const submissionManaged =
     submissionReady || submissionLoading || !!submissionError || !!submission
@@ -60,61 +57,11 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        breadcrumbs={[
-          { label: 'Tổng quan', to: `${basePath}/dashboard` },
-          { label: 'Dự án', to: `${basePath}/projects` },
-          { label: project.code },
-        ]}
-        title={
-          <span className="inline-flex flex-wrap items-center gap-2.5">
-            <span>{project.name}</span>
-            <span className="text-xs px-2.5 py-0.5 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] font-mono font-bold">
-              {project.code}
-            </span>
-          </span>
-        }
-        subtitle={`${project.stationing_text} · ${
-          project.region || project.location_detail || 'Chưa thiết lập địa bàn'
-        }`}
-        badge={
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-                project.operationalClosure === 'CONFIRMED' || project.status === 'CLOSED'
-                  ? 'rg-badge-neutral'
-                  : project.status === 'RESTRICTED' || project.status === 'PENDING_ALIGNMENT'
-                  ? 'rg-badge-warning'
-                  : project.status === 'NEAR_EXPIRY'
-                  ? 'rg-badge-danger'
-                  : 'rg-badge-success'
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  project.operationalClosure === 'CONFIRMED' || project.status === 'CLOSED'
-                    ? 'bg-slate-400'
-                    : project.status === 'RESTRICTED' || project.status === 'PENDING_ALIGNMENT'
-                    ? 'bg-amber-500'
-                    : project.status === 'NEAR_EXPIRY'
-                    ? 'bg-rose-500'
-                    : 'bg-emerald-500'
-                }`}
-              />
-              {closureLabel ?? (project.status === 'RESTRICTED' ? 'Tạm dừng vận hành' : project.status_label)}
-            </span>
-            <ProjectLegalHoldBadge projectId={project.id} />
-          </div>
-        }
-        actions={
-          closeAction ? (
-            <ArcButton variant="danger" size="sm" onClick={onCloseProject}>
-              <Lock className="w-3.5 h-3.5" />
-              <span>{closeAction}</span>
-            </ArcButton>
-          ) : undefined
-        }
-      />
+      {closeAction && <div className="office-line">
+        <ArcButton type="button" variant="danger" size="sm" onClick={onCloseProject}>
+          <Lock size={16} aria-hidden="true" /> {closeAction}
+        </ArcButton>
+      </div>}
 
       {/* Workflow Context Banner */}
       {project.status === 'CLOSED' ? (

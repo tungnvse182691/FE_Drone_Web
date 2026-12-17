@@ -1,3 +1,5 @@
+import { catalogDay } from './projectCatalog'
+import { readPm12, type Pm12Input } from '../pm12'
 import type { QueryClient } from '@tanstack/react-query'
 import type { ProjectOverviewDto } from './projectQueries'
 import { readProjectServerFacts, readProjectWorkPackage, type ProjectServerFacts } from './projectServerFacts'
@@ -60,18 +62,32 @@ async function readProjectCatalog(signal?: AbortSignal): Promise<any[]> {
   const rows: any[] = []
   const cursors = new Set<string>()
   let cursor: string | undefined
-  do {
+  let day: string | undefined
+  let restarted = false
+  while (true) {
     signal?.throwIfAborted()
     const { data } = await apiClient.get('/projects', { params: { cursor }, signal })
     signal?.throwIfAborted()
     const now = useAuthStore.getState()
     if (now.authEpoch !== state.authEpoch || now.user?.id !== state.user?.id) throw new Error('Phiên đọc dự án đã thay đổi.')
     if (!Array.isArray(data?.items)) throw new Error('Danh sách dự án trả sai contract.')
+    const currentDay = catalogDay(data.asOf)
+    if (day && currentDay && day !== currentDay) {
+      if (restarted) throw new Error('Ngày hiệu lực thay đổi khi tải danh mục. Vui lòng thử lại.')
+      restarted = true
+      cursor = undefined
+      day = undefined
+      rows.length = 0
+      cursors.clear()
+      continue
+    }
+    day ??= currentDay
     rows.push(...data.items)
     cursor = data.nextCursor || undefined
     if (cursor && cursors.has(cursor)) throw new Error('Cursor dự án bị lặp.')
     if (cursor) cursors.add(cursor)
-  } while (cursor)
+    if (!cursor) break
+  }
   return rows
 }
 
@@ -120,6 +136,8 @@ export function mapBackendProjectToHub(
     status = 'CLOSED'
     statusLabel = 'Đã đóng hồ sơ'
     statusColor = '#475569'
+  } else if (statusStr === 'PLANNING') {
+    statusLabel = 'Đang lập kế hoạch'
   } else if (statusStr === 'ACTIVE') {
     status = 'ACTIVE'; statusLabel = 'Đang hoạt động'; statusColor = '#1B5E20'
   } else if (statusStr === 'RESTRICTED' || statusStr === 'SUSPENDED') {
@@ -488,6 +506,50 @@ export const projectService = {
     const request = this.fetchProjectsUncached(id).then(rows => rows[0]).finally(() => projectDetailReads.delete(scope))
     projectDetailReads.set(scope, request)
     return request
+  },
+
+  async searchProjectCatalog(
+    filters: Pick<Pm12Input<'ReadProjects'>, 'search' | 'status'>,
+    signal?: AbortSignal,
+  ): Promise<HubProject[]> {
+    const rows: HubProject[] = []
+    const ids = new Set<string>()
+    const cursors = new Set<string>()
+    let cursor: string | undefined
+    let day: string | undefined
+    let restarted = false
+    while (true) {
+      const page = await readPm12('ReadProjects', { ...filters, sort: 'name', limit: 100, cursor }, signal)
+      const currentDay = catalogDay(page.asOf)
+      if (day && currentDay && day !== currentDay) {
+        if (restarted) throw new Error('Ngày hiệu lực thay đổi khi tải danh mục. Vui lòng thử lại.')
+        restarted = true
+        cursor = undefined
+        day = undefined
+        rows.length = 0
+        cursors.clear()
+        ids.clear()
+        continue
+      }
+      day ??= currentDay
+      for (const item of page.items ?? []) {
+        const id = item.projectId?.toLowerCase()
+        if (!id || ids.has(id)) throw new Error('Danh mục dự án thiếu hoặc trùng định danh.')
+        ids.add(id)
+        rows.push(mapBackendProjectToHub(item))
+      }
+      cursor = page.nextCursor ?? undefined
+      if (cursor && cursors.has(cursor)) throw new Error('Cursor dự án bị lặp.')
+      if (cursor) cursors.add(cursor)
+      if (!cursor) break
+    }
+    return rows
+  },
+
+  async readAddedProjectMember(projectId: string, userId: string, role?: 'CREW' | 'OPERATOR') {
+    const page = await readPm12('ListOperationsProjectMembers', { projectId, role, search: userId })
+    return page.items?.find(item => item.userId === userId && !!item.membershipId && item.status === 'ACTIVE' &&
+      (role ? item.role === role : item.role === 'CREW' || item.role === 'OPERATOR'))
   },
 
   /**

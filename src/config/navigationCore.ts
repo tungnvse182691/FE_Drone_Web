@@ -81,7 +81,7 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
   },
   {
     id: 'projects',
-    title: 'Dự án bảo hành',
+    title: 'Dự án & tuyến',
     iconId: 'projects',
     items: [
       {
@@ -93,52 +93,117 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
         description: 'Quản lý tuyến đường & hồ sơ bảo hành',
       },
       {
+        id: 'pm-map',
+        label: 'Bản đồ tuyến',
+        path: '/pm/map',
+        iconId: 'alignment',
+      },
+      {
         id: 'pm-alignment',
-        label: 'Tim tuyến & Phân đoạn',
+        label: 'Tim tuyến & phân đoạn',
         path: '/pm/alignment',
         matchPrefixes: ['/pm/alignment'],
         iconId: 'alignment',
         keywords: ['gis', 'ban do', 'ly trinh', 'km', 'tuyen'],
         description: 'Bản đồ tim tuyến GIS & phân đoạn lý trình',
       },
+      {
+        id: 'pm-personnel',
+        label: 'Nhân sự dự án',
+        path: '/pm/personnel',
+        matchPrefixes: ['/pm/personnel', '/pm/team'],
+        iconId: 'personnel',
+        keywords: ['nhan su', 'to doi', 'thanh vien'],
+        description: 'Quản lý nhân sự điều hành & tổ đội sửa chữa',
+      },
+      {
+        id: 'pm-policy',
+        label: 'Chính sách sửa nhanh',
+        path: '/pm/field-tasks?view=policy',
+        iconId: 'dispatch',
+        keywords: ['chinh sach', 'fast track'],
+      },
     ],
   },
   {
     id: 'surveys',
-    title: 'Khảo sát & Tiếp nhận',
+    title: 'Điều phối hiện trường',
     iconId: 'surveys',
     items: [
       {
+        id: 'pm-calendar',
+        label: 'Lịch công việc',
+        path: '/pm/dashboard#work-calendar',
+        iconId: 'fieldTasks',
+        keywords: ['lich', 'calendar'],
+      },
+      {
+        id: 'pm-field-tasks',
+        label: 'Phân công đội',
+        path: '/pm/field-tasks',
+        iconId: 'fieldTasks',
+        keywords: ['do dac', 'hien truong', 'dien tich', 'm2'],
+        description: 'Nhiệm vụ đo đạc khối lượng sửa chữa thực địa',
+      },
+      {
         id: 'pm-surveys',
-        label: 'Đợt bay Drone',
-        path: '/pm/surveys',
-        matchPrefixes: ['/pm/surveys', '/pm/drone-mission', '/pm/defects'],
+        label: 'Chuyến bay',
+        path: '/pm/surveys?flightMode=b6',
+        matchPrefixes: ['/pm/surveys', '/pm/drone-mission'],
         iconId: 'surveys',
         keywords: ['khao sat', 'drone', 'bay', 'nhiem vu', 'ai'],
         description: 'Lịch bay Drone & thẩm định kết quả AI',
       },
       {
+        id: 'pm-offline',
+        label: 'Đồng bộ ngoại tuyến',
+        path: '/pm/offline',
+        matchPrefixes: ['/pm/offline', '/pm/conflicts', '/pm/conflict-center'],
+        iconId: 'offline',
+        keywords: ['offline', 'dong bo', 'xung dot'],
+        description: 'Xử lý xung đột đồng bộ dữ liệu hiện trường',
+      },
+    ],
+  },
+  {
+    id: 'damage',
+    title: 'Xử lý hư hỏng',
+    iconId: 'inbox',
+    items: [
+      {
         id: 'pm-ai-inbox',
-        label: 'Hộp thư tiếp nhận lỗi',
+        label: 'Xác minh phản ánh',
         path: '/pm/ai-inbox',
         iconId: 'inbox',
         keywords: ['ai', 'inbox', 'hu hong', 'canh bao'],
-        description: 'Hàng đợi hư hỏng AI phát hiện chờ xác minh',
+        description: 'Tiếp nhận phản ánh và xác minh hồ sơ',
+      },
+      {
+        id: 'pm-candidates',
+        label: 'Thẩm định AI',
+        path: '/pm/ai-inbox?tab=ai-candidates',
+        iconId: 'research',
       },
       {
         id: 'pm-fast-track',
-        label: 'Điều phối nhanh',
-        path: '/pm/fast-track',
+        label: 'Kết quả hiện trường',
+        path: '/pm/fast-track?view=results',
         matchPrefixes: ['/pm/fast-track', '/pm/dispatch'],
         iconId: 'dispatch',
         keywords: ['khan cap', 'fast track', 'dieu phoi'],
-        description: 'Xử lý điểm hư hỏng nghiêm trọng khẩn cấp',
+        description: 'Hậu kiểm kết quả hiện trường và duyệt sửa nhanh',
+      },
+      {
+        id: 'pm-defects',
+        label: 'Kho lỗi',
+        path: '/pm/defects',
+        iconId: 'inbox',
       },
     ],
   },
   {
     id: 'construction',
-    title: 'Sửa chữa & Hiện trường',
+    title: 'Sửa chữa',
     iconId: 'proposals',
     items: [
       {
@@ -159,28 +224,11 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
         keywords: ['nghiem thu', 'dong dot', 'hoan thanh', 'minh chung'],
         description: 'Hồ sơ minh chứng trước/sau & đóng đợt sửa chữa',
       },
-      {
-        id: 'pm-field-tasks',
-        label: 'Đo đạc hiện trường',
-        path: '/pm/field-tasks',
-        iconId: 'fieldTasks',
-        keywords: ['do dac', 'hien truong', 'dien tich', 'm2'],
-        description: 'Nhiệm vụ đo đạc khối lượng sửa chữa thực địa',
-      },
-      {
-        id: 'pm-offline',
-        label: 'Điều phối ngoại tuyến',
-        path: '/pm/offline',
-        matchPrefixes: ['/pm/offline', '/pm/conflicts', '/pm/conflict-center'],
-        iconId: 'offline',
-        keywords: ['offline', 'dong bo', 'xung dot'],
-        description: 'Xử lý xung đột đồng bộ dữ liệu hiện trường',
-      },
     ],
   },
   {
     id: 'reports',
-    title: 'Báo cáo & Hồ sơ',
+    title: 'Báo cáo & hồ sơ',
     iconId: 'reports',
     items: [
       {
@@ -220,15 +268,6 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
         description: 'Chính sách lưu trữ dài hạn & tạm giữ hồ sơ',
       },
       {
-        id: 'pm-personnel',
-        label: 'Nhân sự dự án',
-        path: '/pm/personnel',
-        matchPrefixes: ['/pm/personnel', '/pm/team'],
-        iconId: 'personnel',
-        keywords: ['nhan su', 'to doi', 'thanh vien'],
-        description: 'Quản lý nhân sự điều hành & tổ đội sửa chữa',
-      },
-      {
         id: 'pm-notifications',
         label: 'Thông báo bàn giao',
         path: '/pm/notifications',
@@ -257,7 +296,7 @@ export const SUP_NAV_GROUPS: NavGroupCore[] = [
   },
   {
     id: 'projects',
-    title: 'Dự án & Tim tuyến',
+    title: 'Dự án & tuyến',
     iconId: 'projects',
     items: [
       {
@@ -267,6 +306,12 @@ export const SUP_NAV_GROUPS: NavGroupCore[] = [
         iconId: 'projects',
         keywords: ['du an', 'bao hanh', 'giam sat'],
         description: 'Danh sách dự án bảo hành thuộc quyền giám sát',
+      },
+      {
+        id: 'sup-map',
+        label: 'Bản đồ tuyến',
+        path: '/sup/map',
+        iconId: 'alignment',
       },
       {
         id: 'sup-alignment',
@@ -315,7 +360,7 @@ export const SUP_NAV_GROUPS: NavGroupCore[] = [
   },
   {
     id: 'approval',
-    title: 'Thẩm duyệt & Nghiệm thu',
+    title: 'Duyệt & nghiệm thu',
     iconId: 'proposals',
     items: [
       {

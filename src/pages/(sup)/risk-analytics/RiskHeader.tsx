@@ -1,5 +1,7 @@
 import React from 'react'
-import { PageHeader } from '../../../components/ui/PageHeader'
+import { Link } from 'react-router-dom'
+import { History } from 'lucide-react'
+import './officeReporting.css'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgSearchField, RgSelect } from '../../../components/ui/FormControls'
 import { ProjectConfig } from './types'
@@ -56,72 +58,65 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
 }) => {
   const role = useAuthStore((s) => s.user?.role)
   const rolePrefix = role === RoleCode.PROJECT_MANAGER ? '/pm' : '/sup'
+  const hasProject = selectedProject !== 'ALL'
+  const scope = hasProject ? '?' + new URLSearchParams({ projectId: selectedProject }) : ''
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${rolePrefix}/dashboard` },
-          { label: 'Báo cáo KPI & Hồ sơ' }
-        ]}
-        title="Báo cáo KPI & Hồ sơ"
-        subtitle="Danh mục export đọc lại định kỳ từ máy chủ"
-        badge={
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-700 dark:text-orange-400 font-mono text-xs font-semibold border border-orange-500/30">
-              {currentProject.code}
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] font-mono text-xs font-semibold border border-[var(--border)]">
-              {currentProject.chainage}
-            </span>
-          </div>
-        }
-        actions={
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <ArcButton
-              onClick={() => setIsTimeRangeModalOpen(true)}
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="gap-1.5"
-            >
-              <span className="material-symbols-outlined text-[16px]">calendar_month</span>
-              <span>Giới hạn nguồn KPI</span>
-            </ArcButton>
+      <header className="office-reporting-page-head">
+        <div>
+          <Link className="text-xs text-[var(--text-secondary)] hover:underline" to={`${rolePrefix}/dashboard` + scope}>Trang chủ</Link>
+          <h1>Báo cáo KPI &amp; Hồ sơ</h1>
+          <p>{hasProject ? currentProject.name : 'Chọn dự án để xem báo cáo'}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link className="rg-btn" to={rolePrefix + '/audit-trail' + scope}>
+            <History size={16} aria-hidden="true" /> Nhật ký
+          </Link>
+          <ArcButton
+            onClick={() => setIsTimeRangeModalOpen(true)}
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="gap-1.5"
+          >
+            <span className="material-symbols-outlined text-[16px]">calendar_month</span>
+            <span>Giới hạn nguồn KPI</span>
+          </ArcButton>
 
-            <ArcButton
-              onClick={() => setIsExportModalOpen(true)}
-              type="button"
-              size="sm"
-              className="gap-1.5"
-            >
-              <span className="material-symbols-outlined text-[16px]">folder_zip</span>
-              <span>Xuất báo cáo tổng hợp</span>
-            </ArcButton>
+          <ArcButton
+            onClick={() => setIsExportModalOpen(true)}
+            type="button"
+            size="sm"
+            className="gap-1.5"
+          >
+            <span className="material-symbols-outlined text-[16px]">folder_zip</span>
+            <span>Xuất báo cáo tổng hợp</span>
+          </ArcButton>
 
-            <ArcButton
-              onClick={handleRefresh}
-              type="button"
-              variant="secondary"
-              size="sm"
-              title="Làm mới số liệu"
-              className="px-2.5"
-            >
-              <span className={`material-symbols-outlined text-[17px] ${isRefreshing ? 'animate-spin text-orange-400' : ''}`}>
-                refresh
-              </span>
-            </ArcButton>
-          </div>
-        }
-      />
+          <ArcButton
+            onClick={handleRefresh}
+            type="button"
+            variant="secondary"
+            size="sm"
+            title="Làm mới số liệu"
+            aria-label="Làm mới số liệu"
+            className="px-2.5"
+          >
+            <span className={`material-symbols-outlined text-[17px] ${isRefreshing ? 'animate-spin text-orange-400' : ''}`}>
+              refresh
+            </span>
+          </ArcButton>
+        </div>
+      </header>
 
       {/* 3. MULTI-DIMENSIONAL FILTER CONTROLS */}
-      <div className="rg-holo-card rounded-xl p-4 space-y-3">
+      <div className="office-reporting-panel p-4 space-y-3">
         {/* Row 1: Primary Filters */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             {/* Project Selector */}
-            <div className="min-w-[260px]">
+            <div className="min-w-0 w-full sm:w-64">
               <RgSelect
                 hideLabel
                 label="Chọn dự án báo cáo"
@@ -142,7 +137,7 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
             </div>
 
             {/* Time Period Selector */}
-            <div className="min-w-[200px]">
+            <div className="min-w-0 w-full sm:w-56">
               <RgSelect
                 hideLabel
                 label="Chọn khoảng thời gian"

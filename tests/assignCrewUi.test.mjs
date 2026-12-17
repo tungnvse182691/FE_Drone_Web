@@ -60,7 +60,7 @@ function render(items, selection, results = []) {
   initialSelection = selection
   initialResults = results
   stateIndex = 0
-  return renderToStaticMarkup(React.createElement(module.exports.AssignCrew))
+  return renderToStaticMarkup(React.createElement(module.exports.LegacyAssignCrew))
 }
 
 test('the assignment action is absent when a previously selected item is no longer assignable', () => {
@@ -109,7 +109,7 @@ for (const action of ['submit', 'reconcile']) {
         initialSelection = 'project:item'
         initialResults = action === 'reconcile' ? [pending] : []
         stateIndex = 0
-        const tree = module.exports.AssignCrew()
+        const tree = module.exports.LegacyAssignCrew()
         const run = action === 'submit'
           ? findElement(tree, element => element.type === 'form').props.onSubmit({ preventDefault() {} })
           : findElement(tree, element => element.props.children === 'Đối chiếu lại').props.onClick()

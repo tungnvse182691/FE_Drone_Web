@@ -8,7 +8,7 @@ const source = await readFile(new URL('../src/pages/(pm)/surveys/surveyListNavig
   return ''
 })
 const { code } = await transform(source, { loader: 'ts', format: 'esm' })
-const { surveyListView, surveyListSearch } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const { surveyListView, surveyListSearch, flightListReturnSearch, surveyFilterSearch, parseSurveyStation } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 test('AI return preserves only list view parameters from the survey route', () => {
   assert.equal(typeof surveyListView, 'function')
@@ -25,4 +25,28 @@ test('invalid view, filter or calendar date keeps existing defaults', () => {
   assert.deepEqual(surveyListView(new URLSearchParams('flightView=unknown&flightFilter=unknown&flightDate=2026-02-30')), {
     view: 'WEEK', tab: 'ALL', project: 'ALL', search: '', anchor: undefined,
   })
+})
+
+test('survey readback keeps route and station zero, and changing scope clears dependent filters', () => {
+  const params = new URLSearchParams('flightProject=p1&flightSearch=operator&surveyRouteVersion=v1&surveyStationM=0&surveyRecordId=task')
+  assert.equal(surveyListSearch(params).toString(), 'flightProject=p1&flightSearch=operator&surveyRouteVersion=v1&surveyStationM=0')
+  assert.equal(surveyFilterSearch(params, 'surveyRouteVersion', 'v2').toString(),
+    'flightProject=p1&flightSearch=operator&surveyRouteVersion=v2&surveyRecordId=task')
+  assert.equal(surveyFilterSearch(params, 'flightProject', 'p2').toString(),
+    'flightProject=p2&flightSearch=operator&surveyRecordId=task')
+})
+
+test('flight readback preserves the list project, operator and search from before AI navigation', () => {
+  const returnSearch = 'flightMode=b6&flightProject=p1&missionOperator=o1&missionSearch=An&surveyStationM=0'
+  assert.equal(flightListReturnSearch(returnSearch, 'p2').toString(), returnSearch)
+  assert.equal(flightListReturnSearch(undefined, 'p2').toString(), 'flightMode=b6&flightProject=p2')
+})
+
+test('station parsing matches the finite calibrated values accepted by PM12', () => {
+  for (const [input, expected] of [['0', 0], ['-1.00001', -1.00001], ['1e-7', 1e-7], ['.125', 0.125]]) {
+    assert.equal(parseSurveyStation(input), expected)
+  }
+  for (const input of ['', 'NaN', 'Infinity', '1e999', '0x20', '1,25']) {
+    assert.equal(parseSurveyStation(input), undefined)
+  }
 })

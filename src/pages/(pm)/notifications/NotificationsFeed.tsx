@@ -7,10 +7,8 @@ import type { NotificationItem } from './types'
 interface NotificationsFeedProps {
   loading?: boolean
   error?: string
-  detailLoading?: string
-  detailError?: string
   busy?: boolean
-  basePath: string
+  hasMore?: boolean
   expanded: string | null
   filteredNotifications: NotificationItem[]
   onMarkAsRead: (id: string, e?: React.MouseEvent) => void
@@ -18,41 +16,43 @@ interface NotificationsFeedProps {
 }
 
 export const NotificationsFeed: React.FC<NotificationsFeedProps> = ({
-  loading, error, busy, expanded, filteredNotifications, onMarkAsRead, onNavigateAction,
+  loading, error, busy, hasMore, expanded, filteredNotifications, onMarkAsRead, onNavigateAction,
 }) => (
-  <div className="min-w-0 space-y-3">
+  <div>
     {loading && <SkeletonLayout variant="grid" />}
-    {!loading && error && (
-      <div className="rg-holo-card p-4 text-sm text-rose-400 border border-rose-500/30" role="alert">
-        {error}
+    {!loading && error && <p className="px-4 py-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
+    {!loading && !error && !filteredNotifications.length && (
+      <EmptyState title={hasMore ? "Chưa có thông báo phù hợp trong các dòng đã tải" : "Chưa có thông báo phù hợp"} icon="notifications_off" />
+    )}
+    {filteredNotifications.length > 0 && (
+      <div className="office-support-row office-support-columns" aria-hidden="true">
+        <span>STT</span><span>Thông báo</span><span>Thao tác</span>
       </div>
     )}
-    {!loading && !error && !filteredNotifications.length && (
-      <EmptyState title="Chưa có thông báo phù hợp" icon="notifications_off" />
-    )}
-    {filteredNotifications.map(item => (
-      <article key={item.id} className={`rg-holo-card min-w-0 space-y-2.5 rounded-[20px] p-5 transition-all ${!item.read ? 'border-[#f97316]/35 bg-[var(--accent-subtle)]/35' : ''}`}>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <h2 className="min-w-0 break-words text-sm font-bold">{item.title}</h2>
-          <span className="text-xs opacity-65 font-mono">{item.timeAgo}</span>
+    {filteredNotifications.map((item, index) => (
+      <article key={item.id} className="office-support-row">
+        <span className={item.read ? 'office-support-number' : 'office-support-number office-support-unread'} aria-label={`STT ${index + 1}`}>{index + 1}</span>
+        <div>
+          <h3 className="office-support-title">{item.title}</h3>
+          <div className="office-support-meta">
+            {item.code && <span className="office-support-code">{item.code}</span>}
+            {item.projectName && <span>{item.projectName}</span>}
+            {item.sender && <span>{item.sender}</span>}
+            <span>{item.timeAgo}</span>
+          </div>
+          {item.message !== item.title && <p className="mt-1 whitespace-pre-wrap text-xs text-[var(--text-secondary)]">{item.message}</p>}
         </div>
-        <div className="flex flex-wrap gap-2 text-xs opacity-80">
-          <span className={item.priority === 'HIGH' ? 'font-semibold text-orange-400' : undefined}>
+        <div className="office-support-actions">
+          <span className={item.priority === 'HIGH' ? 'text-xs font-semibold text-[var(--warning)]' : 'text-xs text-[var(--text-secondary)]'}>
             {item.priority === 'HIGH' ? 'Ưu tiên cao' : item.priority === 'NORMAL' ? 'Ưu tiên thường' : 'Chưa xác định ưu tiên'}
           </span>
-          {!item.read && <span className="font-semibold text-orange-400">· Chưa đọc</span>}
-          {item.projectName && <span className="break-words">· {item.projectName}</span>}
-          {item.code && <span className="break-all font-mono font-semibold text-orange-400">{item.code}</span>}
-          {item.sender && <span>· {item.sender}</span>}
-        </div>
-        {item.message !== item.title && <p className="whitespace-pre-wrap break-words text-xs opacity-80">{item.message}</p>}
-        <div className="flex flex-wrap justify-end gap-2 pt-1">
+          {!item.read && <span className="text-xs font-semibold text-[var(--accent-ink)]">Chưa đọc</span>}
           {(!item.read || notificationService.hasPendingRead(item.id)) && (
             <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={() => onMarkAsRead(item.id)}>
               {notificationService.hasPendingRead(item.id) ? 'Đối soát trạng thái đọc' : 'Đánh dấu đã đọc'}
             </ArcButton>
           )}
-          <ArcButton type="button" size="sm" variant={expanded === item.id ? 'secondary' : 'primary'} onClick={() => onNavigateAction(item)}>
+          <ArcButton type="button" size="sm" variant="secondary" onClick={() => onNavigateAction(item)}>
             {expanded === item.id ? 'Đang mở' : 'Xem chi tiết'}
           </ArcButton>
         </div>

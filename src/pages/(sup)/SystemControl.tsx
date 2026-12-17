@@ -1,3 +1,5 @@
+import '../(pm)/officeSupport.css'
+import { useSearchParams } from 'react-router-dom'
 import React from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
@@ -22,24 +24,36 @@ const SystemControlWorkspace: React.FC = () => {
   const isPM = user?.role === RoleCode.PROJECT_MANAGER
   const canSeeTabs = isSupervisor || isPM
 
-  const s = useSystemControlState(user, isSupervisor)
+  const [params, setParams] = useSearchParams()
+  const selectedProject = params.get('projectId')?.toLowerCase()
+  const activeTab = canSeeTabs && params.get('tab') === 'defect-catalog' ? 'defect-catalog' : 'retention-legal-hold'
+  const s = useSystemControlState(user, isSupervisor, activeTab)
+  const setActiveTab = (tab: typeof activeTab) => {
+    const next = new URLSearchParams(params)
+    next.set('tab', tab)
+    setParams(next, { replace: true })
+  }
+  const scopedProjects = s.legalHoldProjects.filter(project =>
+    !selectedProject || selectedProject === 'all' || project.project_id.toLowerCase() === selectedProject,
+  )
 
   return (
-    <div className="flex flex-col gap-5 max-w-[1720px] mx-auto w-full pb-16">
-      {/* 1. Header chuyên biệt cho Lưu trữ hồ sơ & Phong tỏa pháp lý */}
+    <div className="office-support">
+
       <SystemControlHeader
         isSupervisor={isSupervisor}
       />
 
-      {/* 2. Tabs Navigation */}
+
       {canSeeTabs && (
-        <div className="rg-holo-card px-4 py-3 rounded-xl flex items-center gap-2 overflow-x-auto select-none">
+        <nav className="flex flex-wrap items-center gap-3" aria-label="Kiểm soát hệ thống">
           <div className="inline-flex items-center gap-1.5 flex-wrap">
             <ArcButton
               type="button"
               size="sm"
-              variant={s.activeTab === 'retention-legal-hold' ? 'primary' : 'secondary'}
-              onClick={() => s.setActiveTab('retention-legal-hold')}
+              variant={activeTab === 'retention-legal-hold' ? 'primary' : 'secondary'}
+              aria-pressed={activeTab === 'retention-legal-hold'}
+              onClick={() => setActiveTab('retention-legal-hold')}
               className="gap-1.5 whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-[16px]">inventory_2</span>
@@ -49,35 +63,49 @@ const SystemControlWorkspace: React.FC = () => {
             <ArcButton
               type="button"
               size="sm"
-              variant={s.activeTab === 'defect-catalog' ? 'primary' : 'secondary'}
-              onClick={() => s.setActiveTab('defect-catalog')}
+              variant={activeTab === 'defect-catalog' ? 'primary' : 'secondary'}
+              aria-pressed={activeTab === 'defect-catalog'}
+              onClick={() => setActiveTab('defect-catalog')}
               className="gap-1.5 whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-[16px]">fact_check</span>
               <span>Danh mục khiếm khuyết TCVN</span>
-              {isPM && s.activeTab === 'defect-catalog' && !s.defectCatalogLoading && !s.defectCatalogError && (
-                <span className="ml-1 px-2 py-0.2 rounded-full text-[10px] font-bold bg-black/20">
-                  {s.defectCatalog.length} quy tắc
-                </span>
-              )}
             </ArcButton>
           </div>
-        </div>
+          {activeTab === 'retention-legal-hold' && !s.isLoading && !s.readError && (
+            <select
+              className="rg-input max-w-full sm:!w-auto"
+              aria-label="Dự án lưu trữ"
+              value={scopedProjects.length === 1 && selectedProject && selectedProject !== 'all' ? scopedProjects[0].project_id : ''}
+              onChange={event => {
+                const next = new URLSearchParams(params)
+                if (event.target.value) next.set('projectId', event.target.value)
+                else next.delete('projectId')
+                setParams(next)
+              }}
+            >
+              <option value="">Tất cả dự án</option>
+              {s.legalHoldProjects.map(project => (
+                <option key={project.project_id} value={project.project_id}>{project.project_name}</option>
+              ))}
+            </select>
+          )}
+        </nav>
       )}
 
       {/* 3. Nội dung trang */}
       <div className="w-full">
-        {s.activeTab === 'retention-legal-hold' && s.isLoading && <SkeletonLayout variant="table" />}
-        {s.activeTab === 'retention-legal-hold' && s.readError && (
+        {activeTab === 'retention-legal-hold' && s.isLoading && <SkeletonLayout variant="table" />}
+        {activeTab === 'retention-legal-hold' && s.readError && (
           <ErrorState
             title="Không tải được dữ liệu kiểm soát hệ thống"
             message={s.readError}
             onRetry={() => { void s.reloadData() }}
           />
         )}
-        {s.activeTab === 'retention-legal-hold' && !s.readError && !s.isLoading && (
+        {activeTab === 'retention-legal-hold' && !s.readError && !s.isLoading && (
           <RetentionLegalHoldTab
-            legalHoldProjects={s.legalHoldProjects}
+            legalHoldProjects={scopedProjects}
             isSupervisor={isSupervisor}
             handleToggleLegalHold={s.handleToggleLegalHold}
             onOpenLegalHoldModal={s.handleOpenLegalHoldModal}
@@ -85,11 +113,12 @@ const SystemControlWorkspace: React.FC = () => {
           />
         )}
 
-        {canSeeTabs && s.activeTab === 'defect-catalog' && (
+        {canSeeTabs && activeTab === 'defect-catalog' && (
           <DefectCatalogTab
             defectCatalog={s.defectCatalog}
             loading={s.defectCatalogLoading}
             error={s.defectCatalogError}
+            onRetry={s.retryDefectCatalog}
             isPM={isPM}
           />
         )}

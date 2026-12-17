@@ -1,3 +1,4 @@
+import './field-tasks/crewScreens.css'
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
@@ -12,9 +13,23 @@ import { FieldTasksHeader } from './field-tasks/FieldTasksHeader'
 import { MeasurementsTab } from './field-tasks/MeasurementsTab'
 import { reportKeepNewCommands } from '../../api/services/reportKeepNewCommands'
 
+import { CrewFieldTasks } from './field-tasks/CrewFieldTasks'
+import { CrewFastTrackPolicy } from './field-tasks/CrewFastTrackPolicy'
+
 const resourceId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 export const FieldTasks: React.FC = () => {
+  const [params] = useSearchParams()
+  const { user } = useAuthStore()
+  const legacyLink = ['taskId', 'highlightCode', 'defectId', 'tab'].some(key => params.has(key))
+  if (user?.role === RoleCode.PROJECT_MANAGER && params.get('view') === 'policy') return <CrewFastTrackPolicy />
+  if (user?.role === RoleCode.PROJECT_MANAGER && (params.has('crewTaskId') || (!legacyLink && params.get('view') !== 'legacy'))) {
+    return <CrewFieldTasks />
+  }
+  return <LegacyFieldTasks />
+}
+
+export const LegacyFieldTasks: React.FC = () => {
   const [searchParams,setSearchParams] = useSearchParams()
   const requestedProject=searchParams.get('projectId') || 'ALL',linkedDefect=searchParams.get('defectId') || ''
   const tabParam = searchParams.get('tab')

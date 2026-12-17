@@ -1,0 +1,91 @@
+﻿.operations-dashboard[data-operations-role="sup"] {
+  container-type: inline-size;
+}
+
+[data-operations-role="sup"] .operations-heading h1 {
+  font-size: clamp(23px, 2.05vw, 32px);
+  line-height: 1.25;
+  letter-spacing: -.04em;
+  font-weight: 730;
+}
+
+[data-operations-role="sup"] .operations-panel {
+  border-radius: 16px;
+}
+
+[data-operations-role="sup"] .operations-metrics > * {
+  gap: 7px;
+  padding: 14px 10px;
+  font-size: .9375rem;
+}
+
+[data-operations-role="sup"] .operations-metric-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+[data-operations-role="sup"] .operations-metrics strong {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+[data-operations-role="sup"] .operations-project-columns,
+[data-operations-role="sup"] .operations-project-columns + ol .operations-row {
+  display: grid;
+  grid-template-columns: var(--operations-stt) minmax(0, 1fr) minmax(3.5rem, auto) 16px;
+  gap: 8px;
+  align-items: center;
+}
+
+[data-operations-role="sup"] .operations-project-columns :first-child {
+  text-align: center;
+}
+
+[data-operations-role="sup"] .operations-project-columns :last-child {
+  text-align: end;
+}
+
+[data-operations-role="sup"] .operations-project-columns + ol .operations-row-state {
+  display: block;
+  grid-area: auto;
+  text-align: end;
+  color: var(--rg-text);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-operations-role="sup"] .operations-project-columns + ol .operations-row > svg {
+  grid-area: auto;
+  align-self: center;
+}
+
+@media (min-width: 601px) and (max-width: 1220px) {
+  [data-operations-role="sup"] .operations-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-operations-role="sup"] .operations-metrics > :nth-child(odd) {
+    border-inline-start: 0;
+  }
+
+  [data-operations-role="sup"] .operations-metrics > :nth-child(n+3) {
+    border-top: 1px solid var(--rg-border);
+  }
+}
+
+@media (min-width: 901px) {
+  [data-operations-role="sup"] .operations-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  [data-operations-role="sup"] .operations-metrics > * {
+    padding: 9px 14px;
+  }
+
+  [data-operations-role="sup"] .operations-metrics strong {
+    font-size: 22px;
+  }
+}

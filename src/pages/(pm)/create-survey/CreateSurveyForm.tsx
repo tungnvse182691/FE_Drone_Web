@@ -119,9 +119,8 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
   const dueWarrantyErr = usesSelectedWarranty ? '' : warrantyDueError(warranty, dueAt, 'Hạn hoàn thành nhiệm vụ')
   return (
     <form onSubmit={onSubmit} className="space-y-5 font-body">
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <div className="min-w-0 space-y-4">
-      <fieldset disabled={commandBusy || !!recoveryLabel} className="relative z-30 min-w-0 border-0 p-0 m-0">
+      <div className="pm-flight-board min-w-0">
+      <fieldset disabled={commandBusy || !!recoveryLabel} className="pm-flight-planning relative z-30 min-w-0 border-0 p-0 m-0">
         <FormSection
           title="Phạm vi khảo sát"
           subtitle="Chọn tuyến, dải khảo sát và mốc lý trình đoạn đã công bố."
@@ -226,7 +225,9 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           )}
         </div>
 
-        {scopeError && <p role="alert" className="text-xs text-[var(--danger)]">{scopeError}</p>}
+        {scopeError && (targetBand && startKm && endKm
+          ? <p role="alert" className="text-xs text-[var(--danger)]">{scopeError}</p>
+          : <p className="text-xs text-[var(--muted-foreground)]">{scopeError}</p>)}
         {/* 1.2 LÝ TRÌNH BẮT ĐẦU & KẾT THÚC */}
         <div className="grid gap-4 sm:grid-cols-2">
           <RgSelect
@@ -235,9 +236,9 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             disabled={!currentProject.serverSet}
             value={startKm}
             onValueChange={setStartKm}
-            placeholder="Chọn mốc segment"
+            placeholder="Chọn mốc phân đoạn"
             options={[
-              { value: '', label: 'Chọn mốc segment' },
+              { value: '', label: 'Chọn mốc phân đoạn' },
               ...(currentProject.serverSet?.segments.map((s) => ({
                 value: String(s.startStationMeters / 1000),
                 label: `Km ${(s.startStationMeters / 1000).toFixed(3)}`,
@@ -250,9 +251,9 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             disabled={!currentProject.serverSet}
             value={endKm}
             onValueChange={setEndKm}
-            placeholder="Chọn mốc segment"
+            placeholder="Chọn mốc phân đoạn"
             options={[
-              { value: '', label: 'Chọn mốc segment' },
+              { value: '', label: 'Chọn mốc phân đoạn' },
               ...(currentProject.serverSet?.segments.map((s) => ({
                 value: String(s.endStationMeters / 1000),
                 label: `Km ${(s.endStationMeters / 1000).toFixed(3)}`,
@@ -262,7 +263,8 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
         </div>
         </FormSection>
       </fieldset>
-      <FormSection title="Lịch bay và phân công" subtitle="Đặt loại hình, khung giờ UTC+07:00 và chọn Operator hợp lệ.">
+      <div className="pm-flight-inspect min-w-0">
+      <FormSection title="Lịch bay và phân công">
         <fieldset disabled={commandBusy || !!recoveryLabel} className="m-0 grid min-w-0 items-start gap-4 border-0 p-0 sm:grid-cols-2">
           <RgSelect
             label="Loại hình khảo sát"
@@ -369,7 +371,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
         </fieldset>
       </FormSection>
       </div>
-      <aside aria-label="Bản đồ phạm vi khảo sát" className="min-w-0 lg:sticky lg:top-4">{corridorMap}</aside>
+      <aside aria-label="Bản đồ phạm vi khảo sát" className="pm-flight-mapping min-w-0">{corridorMap}</aside>
       </div>
 
       <div className="space-y-3">

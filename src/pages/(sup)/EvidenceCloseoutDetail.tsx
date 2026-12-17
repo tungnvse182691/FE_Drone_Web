@@ -19,6 +19,8 @@ import { beErrorText } from './evidence-closeout/acceptanceLabels'
 import { ConflictRecoveryBanner, EmptyState, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 
+import { SupervisorPackageDetail } from './proposal-approval/SupervisorPackageDetail'
+
 export type { RepairTrackType, ItemReviewStatus, CaseItem }
 
 export const EvidenceCloseoutDetail: React.FC = () => {
@@ -30,6 +32,9 @@ export const EvidenceCloseoutDetail: React.FC = () => {
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const packageId = batchId || id || ''
   const scope = JSON.stringify([authEpoch, user?.id, user?.role, packageId, requestedProject, requestedItem])
+  if (params.get('source') === 'r4') {
+    return <SupervisorPackageDetail project={requestedProject} id={packageId} screen="closeout" />
+  }
   return <CloseoutDetail key={scope} packageId={packageId} requestedProject={requestedProject} requestedItem={requestedItem} />
 }
 
@@ -401,7 +406,9 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
         onNavigateHome={() => navigate(`${basePath}/dashboard`)}
         onNavigateProposals={() => navigate({
           pathname: `${basePath}/acceptance`,
-          search: typeof locationState?.acceptanceListSearch === 'string' ? locationState.acceptanceListSearch : '',
+          search: typeof locationState?.acceptanceListSearch === 'string'
+            ? locationState.acceptanceListSearch
+            : isSupervisorView ? 'source=legacy' : '',
         })}
       />
 

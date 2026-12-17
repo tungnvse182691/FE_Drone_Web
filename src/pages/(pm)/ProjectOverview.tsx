@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams, useNavigate } from 'react-router-dom'
+import { ChevronLeft } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
@@ -9,6 +10,7 @@ import { ErrorState, PartialFailureBanner, SkeletonLayout } from '../../componen
 import { Segment, ProjectMember } from './project-overview/types'
 import { projectListKey } from '../../api/services/projectQueries'
 import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
+import { ProjectMapPreviewCard } from './project-overview/ProjectMapPreviewCard'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
 import { ProjectTimelineStepper } from './project-overview/ProjectTimelineStepper'
 import { ProjectPersonnelCard } from './project-overview/ProjectPersonnelCard'
@@ -18,6 +20,9 @@ import { ProjectRenewScopeCard } from './project-overview/ProjectRenewScopeCard'
 import { ProjectConstructionCard } from './project-overview/ProjectConstructionCard'
 import { ProjectLocalityCard } from './project-overview/ProjectLocalityCard'
 import { ProjectWarrantyCard } from './project-overview/ProjectWarrantyCard'
+
+import { ProjectFacts } from './projects/ProjectFacts'
+import './projects/officeProjects.css'
 
 export type { Segment, ProjectMember }
 
@@ -116,7 +121,7 @@ export const ProjectOverview: React.FC = () => {
   const projectWithClosure = { ...project, operationalClosure: closure.data?.data.operationalClosure }
 
   return (
-    <div className="space-y-4 font-body">
+    <div className="office-projects-ui font-body">
       {projectError && (
         <ErrorState
           message={projectError}
@@ -144,24 +149,49 @@ export const ProjectOverview: React.FC = () => {
         />
       )}
 
-      {/* 1. TOP BAR & BREADCRUMB CONTEXT */}
-      <ProjectOverviewHeader
-        submission={submission.data}
-        submissionLoading={submission.loading}
-        submissionError={submission.error}
-        submissionReady={!submission.loading && !submission.error}
-        onRetrySubmission={() => { void loadProjectData() }}
-        project={projectWithClosure}
-        basePath={basePath}
-        isSupervisor={isSupervisor}
-        onNavigate={navigate}
-        onCloseProject={() => setClosureModalScope(submissionScope)}
-        mainlineLengthKm={alignmentDetail.mainlineLengthKm}
-        branchesLengthKm={alignmentDetail.branchesLengthKm}
-        branchesCount={alignmentDetail.branchesCount}
-      />
+      <header className="page-head">
+        <h1>{project.name}</h1>
+        <Link className="rg-btn" to={basePath + '/projects'}>
+          <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
+        </Link>
+      </header>
+      <div className="office-project-layout">
+        <div className="office-project-stack">
+          <section className="office-panel" aria-labelledby="project-facts-heading">
+            <div className="section-head"><h2 id="project-facts-heading">Thông tin dự án</h2></div>
+            <div className="office-project-entry office-filter">
+              <ProjectFacts project={projectWithClosure} showName={false} />
+              <p className="mb-3 text-sm text-[var(--text-secondary)]">
+                Địa bàn · {project.region || project.location_detail || 'Chưa thiết lập địa bàn'}
+              </p>
+              <nav className="office-line" aria-label="Truy cập nhanh">
+                <Link className="rg-btn" to={basePath + '/projects/' + encodeURIComponent(project.id) + '/alignment'}>Tim tuyến</Link>
+                {!isSupervisor && <Link className="rg-btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id, view: 'policy' })}>Chính sách</Link>}
+                <a className="rg-btn" href="#project-team">Nhân sự</a>
+                <a className="rg-btn" href="#project-records">Hồ sơ</a>
+              </nav>
+            </div>
+          </section>
+          <ProjectOverviewHeader
+            submission={submission.data}
+            submissionLoading={submission.loading}
+            submissionError={submission.error}
+            submissionReady={!submission.loading && !submission.error}
+            onRetrySubmission={() => { void loadProjectData() }}
+            project={projectWithClosure}
+            basePath={basePath}
+            isSupervisor={isSupervisor}
+            onNavigate={navigate}
+            onCloseProject={() => setClosureModalScope(submissionScope)}
+            mainlineLengthKm={alignmentDetail.mainlineLengthKm}
+            branchesLengthKm={alignmentDetail.branchesLengthKm}
+            branchesCount={alignmentDetail.branchesCount}
+          />
+        </div>
+        {!detail.isError && <ProjectMapPreviewCard projectId={project.id} onOpenAlignment={() => navigate(`${basePath}/projects/${project.id}/alignment`)} />}
+      </div>
 
-      {/* 2. PROJECT HIGHLIGHTS GRID (3 CARDS) */}
+      {/* Project metrics and operational records */}
       <ProjectHighlightsGrid
         project={project}
         mainlineLengthKm={alignmentDetail.mainlineLengthKm}
@@ -171,20 +201,22 @@ export const ProjectOverview: React.FC = () => {
 
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="min-w-0 space-y-4">
-          <ProjectPersonnelCard
-            key={submissionScope}
-            members={members}
-            loading={membersLoading}
-            project={project}
-            memberError={memberError}
-            primaryError={primaryError}
-            primaryPm={primaryPm}
-            includeHistory={includeHistory}
-            onChangeHistory={setIncludeHistory}
-            onReloadMembers={refreshMembers}
-            showToast={showToast}
-          />
-          <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
+          <div id="project-team" className="scroll-mt-24" tabIndex={-1}>
+            <ProjectPersonnelCard
+              key={submissionScope}
+              members={members}
+              loading={membersLoading}
+              project={projectWithClosure}
+              memberError={memberError}
+              primaryError={primaryError}
+              primaryPm={primaryPm}
+              includeHistory={includeHistory}
+              onChangeHistory={setIncludeHistory}
+              onReloadMembers={refreshMembers}
+              showToast={showToast}
+            />
+          </div>
+          <aside aria-label="Tài liệu, bàn giao và bảo hành" id="project-records" className="min-w-0 scroll-mt-24" tabIndex={-1}>
             <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
           </aside>
           {isSupervisor && <ProjectRenewScopeCard key={submissionScope} projectId={project.id}

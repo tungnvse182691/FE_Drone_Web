@@ -1,0 +1,30 @@
+﻿<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đối chiếu Tổng quan PM · Hoàng Hải</title>
+<style>
+body{margin:0;color:#27231f;background:#efece6;font:15px system-ui}
+header{position:sticky;top:0;z-index:1;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 3%;background:#181411;color:#f5f1eb}
+strong{margin-right:auto}select,a{font:inherit;color:inherit;background:#302923;border:1px solid #70635c;padding:7px;border-radius:6px;text-decoration:none}
+main{margin:20px auto;max-width:96%;width:fit-content}
+img{display:block;max-width:100%;height:auto}#stack{position:relative}#new{position:absolute;inset:0}
+label{display:flex;align-items:center;gap:12px;margin-bottom:12px}input{flex:1;accent-color:#743b23;min-width:60px}
+</style>
+<header><strong>Hoàng Hải · Tổng quan PM</strong>
+<select aria-label="Kích thước"><option>1280x800</option><option>768x1024</option><option>390x844</option></select>
+<select aria-label="Giao diện"><option value="light">Sáng</option><option value="dark">Tối</option></select>
+<select aria-label="Dự án"><option value="kenh-dong">Kênh Đông</option><option value="all">Tất cả dự án</option></select>
+<a id="diff">Ảnh chênh lệch</a><a href="PM.html">Mở bản mới</a></header>
+<main><label>HTML B <input type="range" aria-label="Tỷ lệ hiển thị HTML B" value="50"> Bản mới</label>
+<div id="stack"><img id="base" alt="Ảnh mẫu B"><img id="new" alt="Ảnh dựng lại"></div></main>
+<script>
+const menus=[...document.querySelectorAll('select')],slider=document.querySelector('input')
+function change(){
+  const prefix='compare/'+menus.map(s=>s.value).join('-')+'-'
+  document.querySelector('#base').src=prefix+'baseline.png'
+  document.querySelector('#new').src=prefix+'candidate.png'
+  document.querySelector('#diff').href=prefix+'diff.png'
+}
+menus.forEach(s=>s.onchange=change)
+slider.oninput=()=>document.querySelector('#new').style.clipPath='inset(0 0 0 '+slider.value+'%)'
+change();slider.oninput()
+</script></html>

@@ -427,12 +427,13 @@ export const personnelService = {
       cursor?: string
     }, signal?: AbortSignal
   ): Promise<{ items: (ProjectMemberSelection & { displayName: string })[]; nextCursor?: string }> {
-    const epoch = useAuthStore.getState().authEpoch
+    const { authEpoch: epoch, user } = useAuthStore.getState()
+    if (user?.role !== RoleCode.PROJECT_MANAGER) throw new Error('Chỉ PM được đọc danh sách đủ điều kiện thêm.')
     const items: (ProjectMemberSelection & { displayName: string })[] = []
     const seen = new Set<string>()
     let cursor = params.cursor
     do {
-      const res = await apiClient.get(`/projects/${projectId}/members/eligible`, { params: { ...params, limit: 100, cursor }, signal })
+      const res = await apiClient.get(`/projects/${projectId}/members/eligible`, { params: { ...params, search: params.search?.trim() || undefined, limit: params.limit ?? 100, cursor }, signal })
       if (signal?.aborted || epoch !== useAuthStore.getState().authEpoch) throw new Error('Phiên đã thay đổi; bỏ danh sách eligible cũ.')
       if (!Array.isArray(res.data?.items)) throw new Error('Danh sách eligible trả sai contract.')
       if(res.data.items.some((r:any)=>!r.userId || r.displayName!=null&&typeof r.displayName!=='string' || r.role!==params.role || items.some(v=>v.userId===r.userId)) || new Set(res.data.items.map((r:any)=>r.userId)).size!==res.data.items.length)throw new Error('Danh sách nhân sự sai vai trò hoặc bị trùng; chưa chọn thành viên.')
@@ -473,9 +474,6 @@ export const personnelService = {
     command.role ??= role
     if (memberWrites.has(journalKey)) throw new Error('Đang gửi lệnh thêm thành viên.')
     const current = () => { if (useAuthStore.getState().authEpoch !== epoch || useAuthStore.getState().user?.id !== actor.id) throw new Error('Phiên thành viên đã thay đổi.') }
-    const matches = (item: Awaited<ReturnType<typeof projectService.fetchProjectMembers>>[number]) =>
-      item.userId === userId && item.status === 'ACTIVE' &&
-      (command.role ? item.role === command.role : item.role === 'CREW' || item.role === 'OPERATOR')
     memberWrites.add(journalKey)
     try {
       current(); sessionStorage.setItem(journalKey, JSON.stringify(command))
@@ -485,9 +483,8 @@ export const personnelService = {
         })
         current(); command.receipt = res.data; sessionStorage.setItem(journalKey, JSON.stringify(command))
       }
-      const members = await projectService.fetchProjectMembers(projectId)
+      const member = await projectService.readAddedProjectMember(projectId, userId, command.role)
       current()
-      const member = members.find(matches)
       if (!member) throw new Error('Đã nhận biên nhận nhưng chưa đọc lại được membership ACTIVE; không POST thêm.')
       if(command.receipt?.userId && command.receipt.userId!==member.userId || command.receipt?.membershipId && command.receipt.membershipId!==member.membershipId || command.receipt?.role && command.receipt.role!==member.role)throw new Error('GET thành viên không khớp biên nhận; giữ journal và chỉ đọc lại.')
       sessionStorage.removeItem(journalKey)
@@ -500,9 +497,8 @@ export const personnelService = {
         (status === 409 && ['duplicate_request', 'idempotency_key_reused'].includes(code))
       if (!command.receipt && command.uncertain && status === 409 && code === 'duplicate_request') {
         // The API also uses this code when the project closes. Confirm the current membership before releasing the journal.
-        const members = await projectService.fetchProjectMembers(projectId)
+        const member = command.role && await projectService.readAddedProjectMember(projectId, userId, command.role)
         current()
-        const member = command.role && members.find(matches)
         if (member) {
           sessionStorage.removeItem(journalKey)
           return member

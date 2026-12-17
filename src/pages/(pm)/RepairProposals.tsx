@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PanelButton, PanelShell } from '../../components/ui/PanelKit'
 import { ArrowLeft } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -15,6 +15,8 @@ import { ObligationTransferPanel } from './repair-proposals/ObligationTransferPa
 import { ResponsibilityItemPanel } from './repair-proposals/ResponsibilityItemPanel'
 import type { ProjectChoice } from './repair-proposals/ProjectSelect'
 import { useRepairProposalsState } from './repair-proposals/useRepairProposalsState'
+import { selectPm12Session } from '../../api/pm12'
+import { PmRepairWorkspace } from './repair-proposals/PmRepairWorkspace'
 import type {
   ProposalWorkPackage,
   UnassignedDefectItem,
@@ -73,9 +75,20 @@ function RepairTransferSection({ projects, initialProjectId }: { projects: Proje
   </PanelShell>
 }
 
-export const RepairProposals: React.FC = () => (
-  <CaseNavigationGuard recordParameter="repairPackageId"><RepairProposalsContent /></CaseNavigationGuard>
-)
+export const RepairProposals: React.FC = () => {
+  const authEpoch = useAuthStore(state => state.authEpoch)
+  const user = useAuthStore(state => state.user)
+  const isAuthenticated = useAuthStore(state => state.isAuthenticated)
+  const status = useAuthStore(state => state.status)
+  const mustChangePassword = useAuthStore(state => state.mustChangePassword)
+  const [params] = useSearchParams()
+  const session = selectPm12Session({ authEpoch, user, isAuthenticated, status, mustChangePassword })
+  const pmWorkspace = session?.[2] === 'PROJECT_MANAGER' && params.get('legacy') !== '1'
+
+  return <CaseNavigationGuard recordParameter="repairPackageId">
+    {pmWorkspace ? <PmRepairWorkspace key={session.join(':')} session={session} /> : <RepairProposalsContent />}
+  </CaseNavigationGuard>
+}
 
 function RepairProposalsContent() {
   const authEpoch = useAuthStore(state => state.authEpoch)
@@ -170,6 +183,8 @@ function RepairProposalsContent() {
   return (
     <>
     <div ref={list} tabIndex={-1} hidden={detailOpen} className="min-w-0 space-y-5">
+      {isPM && params.get('legacy') === '1' && <Link className="text-sm underline"
+        to={'?' + new URLSearchParams(advRoute === 'ALL' ? {} : { projectId: advRoute })}>Về gói sửa chữa</Link>}
       {/* 1. WORKSPACE HEADER & BREADCRUMB */}
       <ProposalHeader
         basePath={basePath}

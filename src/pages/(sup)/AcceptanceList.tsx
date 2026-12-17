@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -9,6 +9,8 @@ import { repairPackageRowsQuery, type PackageRow } from '../../api/services/prop
 import { PackageThumbs } from './evidence-closeout/PackageThumbs'
 import { NO_DATA } from './evidence-closeout/acceptanceLabels'
 import { Icon } from '../../components/ui/Icon'
+
+import { SupervisorAcceptanceList } from './evidence-closeout/SupervisorAcceptanceList'
 
 const EMPTY_PACKAGES: AcceptancePackage[] = []
 
@@ -37,6 +39,13 @@ const acceptancePackagesQuery = (authEpoch: number, userId: string | undefined, 
 })
 
 export const AcceptanceList: React.FC = () => {
+  const role = useAuthStore(state => state.user?.role)
+  const [params] = useSearchParams()
+  if (role === RoleCode.SUPERVISOR && params.get('source') !== 'legacy') return <SupervisorAcceptanceList />
+  return <LegacyAcceptanceList />
+}
+
+const LegacyAcceptanceList: React.FC = () => {
   const navigate = useNavigate()
   const user = useAuthStore(state => state.user)
   const authEpoch = useAuthStore(state => state.authEpoch)
@@ -112,6 +121,7 @@ export const AcceptanceList: React.FC = () => {
 
   return (
     <div className="min-w-0 space-y-6 pb-10 text-[var(--rg-text)]">
+      {isSupervisorView && <Link to="/sup/acceptance" className="inline-block text-sm underline">Bản trình và nghiệm thu</Link>}
       {/* HEADER SECTION & BREADCRUMB */}
       <section className="rg-holo-card rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

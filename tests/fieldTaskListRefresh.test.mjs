@@ -37,7 +37,7 @@ function renderList(probe, client, options = {}) {
     Icon: () => null,
   }
   new Function('module', ...Object.keys(dependencies), code)(module, ...Object.values(dependencies))
-  return module.exports.FieldTasks()
+  return module.exports.LegacyFieldTasks()
 }
 
 function findFirstPageButton(node) {

@@ -1,6 +1,6 @@
 import type { SurveyCalendarView } from './surveyCalendarDates'
 
-const listKeys = ['flightView', 'flightFilter', 'flightProject', 'flightSearch', 'flightDate'] as const
+const listKeys = ['flightView', 'flightFilter', 'flightProject', 'flightSearch', 'flightDate', 'surveyRouteVersion', 'surveyStationM'] as const
 
 export function surveyListSearch(params: URLSearchParams) {
   const result = new URLSearchParams()
@@ -9,6 +9,28 @@ export function surveyListSearch(params: URLSearchParams) {
     if (value) result.set(key, value)
   }
   return result
+}
+
+export function surveyFilterSearch(params: URLSearchParams, key: string, value: string) {
+  const next = new URLSearchParams(params)
+  if (value) next.set(key, value)
+  else next.delete(key)
+  if (key === 'flightProject') next.delete('surveyRouteVersion')
+  if (key === 'flightProject' || key === 'surveyRouteVersion') next.delete('surveyStationM')
+  return next
+}
+
+export function parseSurveyStation(value: string) {
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) return undefined
+  const meters = Number(value)
+  return Number.isFinite(meters) ? meters : undefined
+}
+
+export function flightListReturnSearch(savedSearch: string | undefined, projectId: string) {
+  const next = new URLSearchParams(savedSearch)
+  next.set('flightMode', 'b6')
+  if (savedSearch === undefined && projectId) next.set('flightProject', projectId)
+  return next
 }
 
 export function surveyListView(params: URLSearchParams) {

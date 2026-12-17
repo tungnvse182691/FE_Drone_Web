@@ -20,6 +20,9 @@ import { Icon } from '../../components/ui/Icon'
 import { useToastStore } from '../../store/toastStore'
 import { FormField, RgSelect } from '../../components/ui/FormControls'
 import { surveyMissionQuery, surveyWarrantyKey } from './surveys/surveyMissionQuery'
+import { flightSession } from '../../api/services/pm12FlightService'
+import { CreateFlightMission } from './create-survey/CreateFlightMission'
+import './surveys/flightWorkspace.css'
 
 const bandLabels: Record<SurveyScope['targetBand'], string> = {
   SURFACE: 'Mặt đường', LEFT_EDGE: 'Mép trái', RIGHT_EDGE: 'Mép phải',
@@ -43,6 +46,18 @@ function reportSurveyCreateError(step: string, error: unknown) {
 }
 
 export const CreateSurvey: React.FC = () => {
+  const [params] = useSearchParams()
+  const session = flightSession(useAuthStore())
+  if (params.get('mode') === 'b6') {
+    if (!session) return <p role="alert">Chỉ Quản lý dự án được giao chuyến bay.</p>
+    return <CreateFlightMission key={JSON.stringify([session, params.toString()])} session={session}
+      requestedProject={params.get('projectId') ?? params.get('project') ?? ''}
+      requestedRoute={params.get('routeId') ?? ''} verificationParams={params} />
+  }
+  return <LegacyCreateSurvey />
+}
+
+const LegacyCreateSurvey: React.FC = () => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
@@ -356,7 +371,7 @@ export const CreateSurvey: React.FC = () => {
   const projectSelect = (
     <div className="max-w-md">
       <RgSelect
-        label="Dự án server"
+        label="Dự án"
         aria-label="Dự án khảo sát server"
         placeholder="Chọn dự án được phép đọc"
         value={selectedCatalogueProjectId}
@@ -406,7 +421,7 @@ export const CreateSurvey: React.FC = () => {
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto overflow-x-hidden space-y-6">
+    <div className="pm-flight w-full">
       {/* 1. Header */}
       <CreateSurveyHeader onBack={() => navigate('/pm/surveys')} />
       {projectSelect}

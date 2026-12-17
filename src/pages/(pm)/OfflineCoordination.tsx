@@ -1,5 +1,10 @@
+import './officeSupport.css'
+import { useSearchParams } from 'react-router-dom'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryFunctionContext, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { pm12InfiniteQueryOptions, selectPm12Session } from '../../api/pm12'
+import { RgSearchField } from '../../components/ui/FormControls'
+import { OfflineRetentionEvaluations } from './OfflineRetentionEvaluations'
 import { type HubProject } from '../../api/services/projectService'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { GRANT_EFFECT_LABEL, deviceState, grantEffect, intentJournal, isUnknownOutcome, offlineCoordinationService, offlineError, type GrantEffect, type OfflineDetail, type OfflineKind, type OfflineRow } from '../../api/services/offlineCoordinationService'
@@ -17,7 +22,7 @@ import { OfflinePackagePrepare } from './OfflinePackagePrepare'
 import { OfflineSyncResults } from './OfflineSyncResults'
 
 const KIND_LABEL: Record<OfflineKind, string> = { devices: 'Thiết bị', packages: 'Gói ngoại tuyến', grants: 'Cấp quyền bàn giao' }
-const TABS = { ...KIND_LABEL, sync: 'Trạng thái đồng bộ' }
+const TABS = { ...KIND_LABEL, sync: 'Trạng thái đồng bộ', retention: 'Đánh giá lưu trữ' }
 const when = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleString('vi-VN') : '')
 const short = (v: unknown) => (typeof v === 'string' ? v.slice(0, 8) : '—')
 const NO_DATA = 'Chưa có dữ liệu'
@@ -45,9 +50,15 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   const epoch = useAuthStore((s) => s.authEpoch)
   const queryClient = useQueryClient()
   const isPM = role === RoleCode.PROJECT_MANAGER, isSup = role === RoleCode.SUPERVISOR
-  const [selectedProjectId, setProjectId] = useState('')
-  const [kind, setKind] = useState<OfflineKind>('devices')
-  const [showSync, setShowSync] = useState(initialSync)
+  const [params, setParams] = useSearchParams()
+  const selectedProjectId = params.get('projectId')?.toLowerCase()
+  const tab = params.get('tab')
+  const kind: OfflineKind = tab === 'packages' || tab === 'grants' ? tab : 'devices'
+  const showSync = tab === 'sync' || (tab === null && initialSync)
+  const showRetention = tab === 'retention'
+  const activeTab = showSync ? 'sync' : showRetention ? 'retention' : kind
+  const [packageSearch, setPackageSearch] = useState('')
+  const [packageRevision, setPackageRevision] = useState(0)
   const [actionError, setError] = useState('')
   const [message, setMessage] = useState('')
   const [selected, setSelected] = useState<{ id: string; detail?: OfflineDetail; loading: boolean; error?: string } | null>(null)
@@ -60,15 +71,17 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
     ...projectCatalogQuery(epoch, user?.id, role),
     enabled: !!user?.id,
   })
-  const projects: HubProject[] | null = catalogQuery.data ?? (catalogQuery.isError ? [] : null)
+  const projects: HubProject[] | null = catalogQuery.isError ? [] : catalogQuery.data ?? null
   const projectId = useMemo(() => {
     if (!projects?.length) return ''
-    if (selectedProjectId && projects.some((p) => p.id === selectedProjectId)) return selectedProjectId
+    if (selectedProjectId && selectedProjectId !== 'all') {
+      return projects.find((p) => p.id.toLowerCase() === selectedProjectId)?.id ?? ''
+    }
     return projects[0].id
   }, [projects, selectedProjectId])
 
   // Ngữ cảnh của mọi lệnh bất đồng bộ: đổi phiên/tài khoản/dự án/tab → kết quả cũ bị bỏ.
-  const ctx = `${epoch}|${actorId}|${projectId}|${showSync ? 'sync' : kind}`
+  const ctx = `${epoch}|${actorId}|${role}|${projectId}|${activeTab}`
   const ctxRef = useRef(ctx); ctxRef.current = ctx
   const openSeq = useRef(0)
   const detailAbort = useRef<AbortController | null>(null)
@@ -76,27 +89,52 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   const listQueryKey = ['offline-coordination', epoch, actorId, role, projectId, kind] as const
   const listQuery = useQuery({
     queryKey: listQueryKey,
-    enabled: !!user?.id && !!projectId && !showSync,
+    enabled: (isPM || isSup) && !!projectId && !showSync && !showRetention && kind !== 'packages',
     staleTime: 30_000,
     queryFn: ({ signal }) => offlineCoordinationService.list(projectId, kind, signal),
   })
-  const rows: OfflineRow[] | null = showSync
-    ? null
-    : listQuery.data ?? (listQuery.isError ? [] : null)
+  const session = selectPm12Session(useAuthStore.getState())
+  const packageOptions = pm12InfiniteQueryOptions(
+    (isPM || isSup) && !showSync && !showRetention && kind === 'packages' ? session : null,
+    'ReadProjectsOfflinePackages', { projectId, search: packageSearch },
+  )
+  const packages = useInfiniteQuery({
+    queryKey: [...packageOptions.queryKey, packageRevision] as const,
+    enabled: packageOptions.enabled === true,
+    retry: packageOptions.retry,
+    initialPageParam: packageOptions.initialPageParam,
+    getNextPageParam: packageOptions.getNextPageParam,
+    queryFn: (context: QueryFunctionContext<readonly unknown[], string | undefined>) =>
+      packageOptions.queryFn!({ ...context, queryKey: packageOptions.queryKey }),
+    gcTime: 0,
+    select: data => {
+      const rows = new Map<string, OfflineRow>()
+      for (const page of data.pages) {
+        if (!Array.isArray(page.items)) throw new Error('Danh sách gói ngoại tuyến sai cấu trúc.')
+        for (const row of page.items) {
+          if (!row.id || row.projectId !== projectId) throw new Error('Gói ngoại tuyến sai ID hoặc dự án.')
+          if (!rows.has(row.id)) rows.set(row.id, { ...row, id: row.id })
+        }
+      }
+      const next = data.pages.at(-1)?.nextCursor
+      return { rows: [...rows.values()], repeatedCursor: !!next && data.pageParams.includes(next) }
+    },
+  })
+  const source = kind === 'packages' ? packages : listQuery
+  const rows = source.isError ? [] : kind === 'packages' ? packages.data?.rows ?? null : listQuery.data ?? null
+  const scopeError = !!selectedProjectId && selectedProjectId !== 'all' && projects !== null && !catalogQuery.isError && !projectId
   const error =
     actionError ||
+    (scopeError ? 'Dự án không còn trong phạm vi tài khoản.' : '') ||
     (catalogQuery.isError ? `Không đọc được danh sách dự án: ${offlineError(catalogQuery.error)}` : '') ||
-    (!showSync && listQuery.isError ? `Không đọc được ${KIND_LABEL[kind].toLowerCase()}: ${offlineError(listQuery.error)}` : '')
+    (!showSync && !showRetention && source.isError ? `Không đọc được ${KIND_LABEL[kind].toLowerCase()}: ${offlineError(source.error)}` : '')
 
   const load = async () => {
     setError('')
+    if (kind === 'packages') { setPackageRevision(n => n + 1); return }
     await queryClient.invalidateQueries({ queryKey: listQueryKey, exact: true })
     return listQuery.refetch()
   }
-
-  useEffect(() => {
-    setProjectId('')
-  }, [epoch, actorId])
 
   useEffect(() => {
     setSelected(null); setPending(null); setReason(''); setMessage(''); setError('')
@@ -177,47 +215,57 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   if (detail && kind === 'packages') { const n = countIn(detail.signedManifestJson, 'items'), r = countIn(detail.cipherPackageJson, 'recipients'); extra.push({ k: 'Số mục trong manifest đã ký', v: n === null ? NO_DATA : n }, { k: 'Số người nhận được mã hóa', v: r === null ? NO_DATA : r }) }
 
   return (
-    <div className="space-y-4" data-testid="offline-coordination">
+    <div className="office-support" data-testid="offline-coordination">
       <PageHeader
         breadcrumbs={[
           { label: 'Trang chủ', to: isSup ? '/sup/dashboard' : '/pm/dashboard' },
           { label: 'Điều phối ngoại tuyến' }
         ]}
         title="Điều phối ngoại tuyến"
-        subtitle="Đọc nguồn ngoại tuyến theo dự án và quyền hiện tại"
+        subtitle={projects?.find(project => project.id === projectId)?.name}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label="Dự án"
-              className="rg-input !w-auto min-w-[200px]"
+              className="rg-input max-w-full sm:!w-auto"
               value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
+              onChange={(event) => {
+                const next = new URLSearchParams(params)
+                next.set('projectId', event.target.value)
+                next.set('tab', activeTab)
+                setPackageSearch('')
+                setPackageRevision(n => n + 1)
+                setParams(next)
+              }}
               disabled={!projects?.length}
             >
+              {!projectId && <option value="">Chọn dự án</option>}
               {(projects || []).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.code} · {p.name}
                 </option>
               ))}
             </select>
-            <div className="inline-flex items-center gap-1.5 flex-wrap">
-              {(Object.keys(TABS) as (OfflineKind | 'sync')[]).map((k) => (
+            <nav className="inline-flex items-center gap-1.5 flex-wrap" aria-label="Dữ liệu ngoại tuyến">
+              {(Object.keys(TABS) as (OfflineKind | 'sync' | 'retention')[]).map((k) => (
                 <ArcButton
                   key={k}
                   type="button"
                   size="sm"
-                  variant={k === (showSync ? 'sync' : kind) ? 'primary' : 'secondary'}
+                  variant={k === activeTab ? 'primary' : 'secondary'}
+                  aria-pressed={k === activeTab}
                   onClick={() => {
-                    setShowSync(k === 'sync')
-                    if (k !== 'sync') setKind(k)
+                    const next = new URLSearchParams(params)
+                    next.set('tab', k)
+                    setParams(next, { replace: true })
                   }}
                 >
                   {TABS[k]}
                 </ArcButton>
               ))}
-            </div>
-            {!showSync && (
-              <ArcButton type="button" variant="secondary" size="sm" onClick={() => { void load() }}>
+            </nav>
+            {!showSync && !showRetention && (
+              <ArcButton type="button" variant="secondary" size="sm" disabled={!projectId || source.isFetching} onClick={() => { void load() }}>
                 Tải lại
               </ArcButton>
             )}
@@ -225,7 +273,10 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
         }
       />
 
-      {selected && !showSync ? (
+      {showRetention ? (projectId && (isPM || isSup) ?
+        <OfflineRetentionEvaluations key={ctx} projectId={projectId} session={session} /> :
+        <PanelShell icon="folder" title="Đánh giá lưu trữ"><Feedback error={error} />{projects === null ? <Loading /> : !error && <Empty>Chưa có dự án trong phạm vi tài khoản.</Empty>}</PanelShell>
+      ) : selected && !showSync ? (
         <PageSubView
           breadcrumbs={[
             { label: 'Điều phối ngoại tuyến', onClick: () => setSelected(null) },
@@ -329,64 +380,79 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
           {projects === null && <SkeletonLayout variant="table" />}
           {projects && projects.length === 0 && !error && <Empty icon="folder_off">Chưa có dự án trong phạm vi của bạn.</Empty>}
           {showSync && projectId && <OfflineSyncResults key={ctx} projectId={projectId} isPM={isPM} />}
+          {!showSync && kind === 'packages' && projectId && <RgSearchField
+            label="Tìm gói ngoại tuyến" placeholder="Mã gói, lô hoặc người tạo"
+            value={packageSearch} maxLength={255}
+            onValueChange={value => { setPackageSearch(value); setPackageRevision(n => n + 1) }}
+          />}
           {!showSync && rows === null && projectId && <SkeletonLayout variant="table" />}
           {!showSync && rows && rows.length === 0 && !error && (
             <Empty icon="sync_disabled">
-              {kind === 'grants' ? 'Chưa có quyền bàn giao ở dự án này.' : `Chưa có ${KIND_LABEL[kind].toLowerCase()} ở dự án này.`}
+              {kind === 'packages' && packageSearch.trim() ? 'Không có gói ngoại tuyến phù hợp.' : kind === 'grants' ? 'Chưa có quyền bàn giao ở dự án này.' : `Chưa có ${KIND_LABEL[kind].toLowerCase()} ở dự án này.`}
             </Empty>
           )}
           {!showSync && rows && rows.length > 0 && (
-            <ul className="space-y-2.5">
-              {rows.map((r, idx) => {
-                const eff = grantEffect(r)
-                const dev = deviceState(r)
-                return (
-                  <li
-                    key={r.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3.5"
-                  >
-                    <span className="font-mono text-xs opacity-60 w-7">{idx + 1}.</span>
-                    <span className="font-mono text-xs font-semibold text-orange-400">{short(r.id)}</span>
-                    {kind === 'devices' && (
-                      <span className="text-xs opacity-80">
-                        Thiết bị {short(r.deviceId)} · vai trò {String(r.role || '—')} · rev {String(r.revision ?? '—')}
-                        {r.actorId === actorId ? ' · của bạn' : ''}
-                      </span>
-                    )}
-                    {kind === 'packages' && (
-                      <span className="text-xs opacity-80">
-                        Nguồn: thiết bị {short(r.sourceDeviceRegistrationId)} · lô {short(r.sourceBatchId)}
-                      </span>
-                    )}
-                    {kind === 'grants' && (
-                      <span className="text-xs opacity-80">
-                        Gói {short(r.packageId)} · cấp {when(r.issuedAt) || '—'} · hết hạn {when(r.expiresAt) || '—'}
-                      </span>
-                    )}
-                    {kind === 'grants' && (
-                      <Pill tone={effectTone(eff)}>
-                        {eff === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : GRANT_EFFECT_LABEL[eff]}
-                      </Pill>
-                    )}
-                    {kind === 'devices' && (
-                      <Pill tone={dev === 'REVOKED' ? 'bad' : dev === 'NOT_REVOKED' ? 'ok' : 'neutral'}>
-                        {dev === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : dev === 'NOT_REVOKED' ? 'Chưa thu hồi' : 'Thiếu thông tin'}
-                      </Pill>
-                    )}
-                    <ArcButton type="button" variant="secondary" size="sm" className="ml-auto" onClick={() => { void open(r.id) }}>
-                      Chi tiết
-                    </ArcButton>
-                  </li>
-                )
-              })}
-            </ul>
+            <div className="office-support-panel">
+              <div className="office-support-row office-support-columns" aria-hidden="true">
+                <span>STT</span><span>{KIND_LABEL[kind]}</span><span>Thao tác</span>
+              </div>
+              <ul>
+                {rows.map((r, idx) => {
+                  const eff = grantEffect(r)
+                  const dev = deviceState(r)
+                  return (
+                    <li key={r.id} className="office-support-row">
+                      <span className="office-support-number" aria-label={`STT ${idx + 1}`}>{idx + 1}</span>
+                      <div>
+                        <strong className="office-support-code">{short(r.id)}</strong>
+                        {kind === 'devices' && (
+                          <span className="office-support-meta">
+                            Thiết bị {short(r.deviceId)} · vai trò {String(r.role || '—')} · rev {String(r.revision ?? '—')}
+                            {r.actorId === actorId ? ' · của bạn' : ''}
+                          </span>
+                        )}
+                        {kind === 'packages' && (
+                          <span className="office-support-meta">
+                            Nguồn: thiết bị {short(r.sourceDeviceRegistrationId)} · lô {short(r.sourceBatchId)}
+                          </span>
+                        )}
+                        {kind === 'grants' && (
+                          <span className="office-support-meta">
+                            Gói {short(r.packageId)} · cấp {when(r.issuedAt) || '—'} · hết hạn {when(r.expiresAt) || '—'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="office-support-actions">
+                        {kind === 'grants' && (
+                          <Pill tone={effectTone(eff)}>
+                            {eff === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : GRANT_EFFECT_LABEL[eff]}
+                          </Pill>
+                        )}
+                        {kind === 'devices' && (
+                          <Pill tone={dev === 'REVOKED' ? 'bad' : dev === 'NOT_REVOKED' ? 'ok' : 'neutral'}>
+                            {dev === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : dev === 'NOT_REVOKED' ? 'Chưa thu hồi' : 'Thiếu thông tin'}
+                          </Pill>
+                        )}
+                        <ArcButton type="button" variant="secondary" size="sm" onClick={() => { void open(r.id) }}>
+                          Chi tiết
+                        </ArcButton>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
+          {!showSync && kind === 'packages' && packages.data?.repeatedCursor && <Feedback error="Máy chủ trả lại trang gói ngoại tuyến đã đọc. Hãy tải lại." />}
+          {!showSync && kind === 'packages' && packages.hasNextPage && !packages.data?.repeatedCursor && !packages.isError && (
+            <PanelButton disabled={packages.isFetching} onClick={() => { void packages.fetchNextPage({ cancelRefetch: false }) }}>Tải thêm gói</PanelButton>
           )}
         </PanelShell>
       )}
-      {isSup && projectId && !showSync && kind === 'packages' && (
+      {isSup && projectId && !showSync && !showRetention && kind === 'packages' && (
         <OfflinePackagePrepare key={ctx} projectId={projectId} onPrepared={() => { if (ctxRef.current === ctx) void load() }} />
       )}
-      {isSup && projectId && !showSync && kind === 'grants' && (
+      {isSup && projectId && !showSync && !showRetention && kind === 'grants' && (
         <OfflineSupervisorActions key={ctx} projectId={projectId} onChanged={() => { if (ctxRef.current === ctx) void load() }} />
       )}
     </div>

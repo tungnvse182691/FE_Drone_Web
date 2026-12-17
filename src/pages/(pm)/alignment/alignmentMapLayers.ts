@@ -1,4 +1,5 @@
 import * as maplibregl from 'maplibre-gl'
+import type { LineLayerSpecification } from 'maplibre-gl'
 import { hasMapBaseStyle } from '../../../utils/maplibre'
 import { SegmentItem } from './types'
 import {
@@ -13,6 +14,12 @@ import {
 } from './data'
 import { setupSlabsAndJointsLayers } from './alignmentSlabLayers'
 import type { PavementPreview } from './alignmentPavementDisplay'
+
+const roadEdgePaint: LineLayerSpecification['paint'] = {
+  'line-color': ['case', ['boolean', ['get', 'isSelected'], false], '#0284c7', '#075985'],
+  'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.65, 19, 1.25],
+  'line-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 0.8, 18, 1],
+}
 
 export function setupAlignmentSourcesAndLayers(
   map: maplibregl.Map,
@@ -129,15 +136,18 @@ export function setupAlignmentSourcesAndLayers(
       id: 'segments-surface-layer',
       type: 'fill',
       source: 'segments-surface-source',
-      paint: {
-        'fill-color': ['coalesce', ['get', 'color'], '#0284C7'],
-        'fill-opacity': [
-          'case',
-          ['boolean', ['get', 'isSelected'], false],
-          0.32,
-          0.18
-        ]
-      }
+      paint: { 'fill-opacity': 0 }
+    })
+  }
+
+  if (!map.getLayer('segments-road-edges')) {
+    map.addLayer({
+      id: 'segments-road-edges',
+      type: 'line',
+      source: 'segments-surface-source',
+      filter: ['==', ['geometry-type'], 'LineString'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: roadEdgePaint
     })
   }
 
@@ -165,7 +175,7 @@ export function setupAlignmentSourcesAndLayers(
       type: 'line',
       source: 'alignment-centerline-source',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#F97316', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 16, 3, 20, 4] }
+      paint: { 'line-color': '#d8520e', 'line-width': 1.35, 'line-dasharray': [4, 3] }
     })
   }
   if (!map.getLayer('segments-glow-layer')) {
@@ -177,8 +187,9 @@ export function setupAlignmentSourcesAndLayers(
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': '#0F172A',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 16, 5, 20, 6.5],
-        'line-opacity': 0.95
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 16, 2.8, 20, 3],
+        'line-dasharray': [4, 3],
+        'line-opacity': 0.35
       }
     })
   }
@@ -191,9 +202,9 @@ export function setupAlignmentSourcesAndLayers(
       filter: ['==', ['get', 'isLine'], true],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': '#F97316',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 16, 2.2, 20, 3],
-        'line-dasharray': [3, 2]
+        'line-color': ['case', ['boolean', ['get', 'isSelected'], false], '#0284c7', '#d8520e'],
+        'line-width': 1.35,
+        'line-dasharray': [4, 3]
       }
     })
   }
@@ -239,10 +250,7 @@ export function setupAlignmentSourcesAndLayers(
       id: 'branches-surface-layer',
       type: 'fill',
       source: 'branches-surface-source',
-      paint: {
-        'fill-color': ['get', 'color'],
-        'fill-opacity': 0.65
-      }
+      paint: { 'fill-opacity': 0 }
     })
   }
 
@@ -251,11 +259,9 @@ export function setupAlignmentSourcesAndLayers(
       id: 'branches-surface-outline',
       type: 'line',
       source: 'branches-surface-source',
-      paint: {
-        'line-color': '#FFFFFF',
-        'line-width': 1.8,
-        'line-opacity': 0.9
-      }
+      filter: ['==', ['geometry-type'], 'LineString'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: roadEdgePaint
     })
   }
 
@@ -278,8 +284,9 @@ export function setupAlignmentSourcesAndLayers(
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': '#451A03',
-        'line-width': 4.5,
-        'line-opacity': 0.8
+        'line-width': 2.2,
+        'line-dasharray': [4, 3],
+        'line-opacity': 0.35
       }
     })
   }
@@ -291,9 +298,9 @@ export function setupAlignmentSourcesAndLayers(
       source: 'branches-source',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': '#FFFFFF',
-        'line-width': 2.0,
-        'line-dasharray': [3, 2]
+        'line-color': '#d8520e',
+        'line-width': 1.35,
+        'line-dasharray': [4, 3]
       }
     })
   }

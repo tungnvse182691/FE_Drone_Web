@@ -1,31 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../store/authStore'
 import { RoleCode } from '../types/enums'
-import { projectCatalogQuery, projectOverviewsQuery } from '../api/services/projectQueries'
+import { projectCatalogQuery } from '../api/services/projectQueries'
 import { isDataSaverEnabled, isQueryFreshOrFetching } from './routePrefetch'
 
-const BATCH_SIZE = 2
-const BATCH_DELAY_MS = 250
 const DEFAULT_FRESH_MS = 60_000
 
-const PM_IDLE_CHUNKS: ReadonlyArray<() => Promise<unknown>> = [
+// Other destinations (and bulk project summaries) are warmed on navigation intent.
+const IDLE_CHUNKS: ReadonlyArray<() => Promise<unknown>> = [
   () => import('../components/layout/CommandPaletteDialog'),
   () => import('../pages/(pm)/ProjectList'),
-  () => import('../pages/(pm)/PMDashboard'),
-  () => import('../pages/(pm)/RepairProposals'),
-  () => import('../pages/(pm)/AIReviewInbox'),
-  () => import('../pages/(pm)/SurveyRequests'),
-  () => import('../pages/(sup)/AcceptanceList'),
-]
-
-const SUP_IDLE_CHUNKS: ReadonlyArray<() => Promise<unknown>> = [
-  () => import('../components/layout/CommandPaletteDialog'),
-  () => import('../pages/(pm)/ProjectList'),
-  () => import('../pages/(sup)/SupDashboard'),
-  () => import('../pages/(pm)/RepairProposals'),
-  () => import('../pages/(pm)/AIReviewInbox'),
-  () => import('../pages/(sup)/AcceptanceList'),
-  () => import('../pages/(sup)/risk-analytics/ReportingMenu'),
 ]
 
 /**
@@ -49,7 +33,7 @@ export function scheduleAuthenticatedPreload(queryClient: QueryClient): () => vo
   const startEpoch = initial.authEpoch
   const actorId = initial.user.id
   const actorRole = initial.user.role
-  const chunks = actorRole === RoleCode.SUPERVISOR ? SUP_IDLE_CHUNKS : PM_IDLE_CHUNKS
+  if (actorRole !== RoleCode.SUPERVISOR && actorRole !== RoleCode.PROJECT_MANAGER) return () => {}
 
   let cancelled = false
   const timers = new Set<ReturnType<typeof globalThis.setTimeout>>()
@@ -77,40 +61,12 @@ export function scheduleAuthenticatedPreload(queryClient: QueryClient): () => vo
     if (!isQueryFreshOrFetching(queryClient, catalogOpts.queryKey)) {
       await queryClient.prefetchQuery({ ...catalogOpts, staleTime: DEFAULT_FRESH_MS }).catch(() => {})
     }
-    if (!canContinue()) return
-    const rows = queryClient.getQueryData<Array<{ id: string }>>(catalogOpts.queryKey)
-    if (!rows?.length) return
-    const overviewsOpts = projectOverviewsQuery(
-      startEpoch,
-      actorId,
-      actorRole,
-      rows.map(row => row.id),
-    )
-    if (!isQueryFreshOrFetching(queryClient, overviewsOpts.queryKey)) {
-      await queryClient.prefetchQuery({ ...overviewsOpts, staleTime: DEFAULT_FRESH_MS }).catch(() => {})
-    }
-  }
-
-  const runBatch = (offset: number) => {
-    if (!canContinue()) return
-    const slice = chunks.slice(offset, offset + BATCH_SIZE)
-    for (const loader of slice) {
-      void loader().catch(() => {})
-    }
-    const nextOffset = offset + BATCH_SIZE
-    if (nextOffset < chunks.length) {
-      const timer = globalThis.setTimeout(() => {
-        timers.delete(timer)
-        runBatch(nextOffset)
-      }, BATCH_DELAY_MS)
-      timers.add(timer)
-    }
   }
 
   const startPreload = () => {
     idleHandle = null
     if (!canContinue()) return
-    runBatch(0)
+    for (const load of IDLE_CHUNKS) void load().catch(() => {})
     void warmData()
   }
 
