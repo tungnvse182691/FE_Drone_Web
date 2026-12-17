@@ -500,6 +500,20 @@ export const ProjectList: React.FC = () => {
         />
       ))}
 
+      {detailProject && <ProjectDetailsDialog key={detailProject.id} detail={detailProject}
+        isSupervisor={isSupervisor}
+        onClose={() => {
+          setDetailsId('')
+          const trigger = detailsTrigger.current
+          requestAnimationFrame(() => trigger?.isConnected && trigger.focus())
+        }}
+        onShowMap={id => {
+          setDetailsId('')
+          setViewMode('grid')
+          showProjectOnMap(id)
+        }}
+      />}
+
       {/* MODAL SỬA / KHỞI TẠO DỰ ÁN */}
       {isSupervisor && editingProjectId && <EditProjectModal key={`${authEpoch}:${editingProjectId}`} projectId={editingProjectId} onClose={() => setEditingProjectId('')} onSaved={read => {
         void queryClient.cancelQueries({ queryKey: catalogKey, exact: true })

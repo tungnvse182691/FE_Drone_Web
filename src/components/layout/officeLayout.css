@@ -83,6 +83,11 @@
   letter-spacing: 0;
 }
 
+.rg-office-brand .rg-office-rail-label small {
+  white-space: normal;
+  line-height: 1.3;
+}
+
 .rg-office-avatar {
   display: grid;
   flex: none;
