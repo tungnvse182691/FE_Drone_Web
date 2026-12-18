@@ -1,9 +1,9 @@
-import '../records.css'
+import '../(sup)/risk-analytics/officeReporting.css'
+import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { selectPm12Session, type Pm12Session } from '../../api/pm12'
 import { isCaseId } from '../../api/services/verificationCaseService'
-import { DataTable } from '../../components/v2/DataTable'
 import { createPmCursor, PmCursorPagination, PmListToolbar, resetPmCursor } from '../../components/ui/PmListControls'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -35,9 +35,10 @@ function PublicationWorkspace({ session }: { session: Pm12Session }) {
       ? <CaseProgressDetail key={caseId} session={session} caseId={caseId.toLowerCase()} expectedProjectId={expectedProjectId}
         reportId={reportId?.toLowerCase()} />
       : <p role="alert">Kiểm tra lại mã hồ sơ, phản ánh và dự án.</p>)}
-    <div hidden={caseId !== null}>
+    <div className="publication-grid" hidden={caseId !== null}>
       {validScope ? <div className="case-panel case-list">
-        <div className="case-list-tools">
+        <header className="office-reporting-section-head"><h2>Hồ sơ công bố</h2></header>
+        <div className="case-list-tools ux-toolbar">
           <PmListToolbar search={{ label: 'Tìm mã hồ sơ', placeholder: 'Mã 5 ký tự hoặc UUID', value: input, onValueChange: value => updateListParam('q', value) }}
             sort={{ value: sort, options: caseSortOptions, onValueChange: value => updateListParam('sort', value) }} />
         </div>
@@ -46,21 +47,27 @@ function PublicationWorkspace({ session }: { session: Pm12Session }) {
               <ReadError error={page.error} retryLabel={invalidCursor ? 'Về trang đầu' : undefined}
                 onRetry={() => invalidCursor ? setCursor(createPmCursor(cursorKey)) : void page.refetch()} />
             </div> : <>
-              {rows.length ? <div className="rg-history-scroll" role="region" aria-label="Danh sách hồ sơ" tabIndex={0}>
-                <DataTable label="Danh sách hồ sơ" data={rows} getRowId={item => item.id}
-                  sorting={sort.startsWith('caseCode') ? [{ id: 'caseCode', desc: sort.endsWith('Desc') }] : []}
-                  columns={[
-                    { id: 'index', header: 'STT', cell: ({ row }) => cursor.offset + row.index + 1 },
-                    { accessorKey: 'caseCode', header: 'Hồ sơ', cell: ({ row: { original: item } }) =>
-                      <Link id={'publication-case-' + item.id} className="rg-row-title break-all"
-                        to={{ search: detailSearch(item.id, item.projectId) }} state={{ fromCaseList: true }}
-                        onClick={openCase}>{item.caseCode || 'Hồ sơ'}</Link> },
-                    { id: 'status', header: 'Trạng thái hồ sơ', cell: ({ row: { original: item } }) => <>
-                      <span className="case-state" data-state={item.status}>{caseStatus[item.status ?? '']}</span>
-                      {item.projectId == null && item.status !== 'UNASSIGNED' && <small className="block">Chưa phân dự án</small>}
-                    </> },
-                  ]} />
-              </div> : <p className="case-list-message">Không có hồ sơ phù hợp trên trang này.</p>}
+              {rows.length ? <>
+                <div aria-hidden="true" className="rg-list-row publication-columns office-column-label">
+                  <span>STT</span><span>Hồ sơ</span><span>Trạng thái hồ sơ</span><span />
+                </div>
+                <ol start={cursor.offset + 1} aria-label="Danh sách hồ sơ">
+                  {rows.map((item, index) => <li key={item.id}>
+                    <Link id={'publication-case-' + item.id} className="rg-list-row publication-columns publication-row"
+                      to={{ search: detailSearch(item.id, item.projectId) }} state={{ fromCaseList: true }} onClick={openCase}>
+                      <span className="pm-stt" aria-hidden="true">{cursor.offset + index + 1}</span>
+                      <strong>{item.caseCode || 'Hồ sơ'}</strong>
+                      <span>
+                        <span className="case-state" data-state={item.status}>{caseStatus[item.status ?? '']}</span>
+                        {item.projectId == null && item.status !== 'UNASSIGNED' && <small className="block">Chưa phân dự án</small>}
+                      </span>
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </Link>
+                  </li>)}
+                </ol>
+              </> : <p className="case-list-message" role="status">{input.trim()
+                ? 'Không có hồ sơ khớp với mã tìm kiếm.'
+                : cursor.cursor || page.data?.nextCursor ? 'Trang này chưa có hồ sơ.' : 'Chưa có hồ sơ công bố trong phạm vi này.'}</p>}
               <div className="case-list-pagination">
                 <PmCursorPagination state={cursor} rowCount={rows.length} nextCursor={page.data?.nextCursor}
                   pending={page.isFetching} label="Phân trang hồ sơ" onChange={(source, target) =>
