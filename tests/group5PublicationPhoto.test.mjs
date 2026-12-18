@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 test('publication can select individual Reports without discarding the case list return state', async () => {
-  const source = await readFile(new URL('../src/pages/(pm)/PublicationProgress.tsx', import.meta.url), 'utf8')
+  const source = await readFile(new URL('../src/pages/caseProgress.tsx', import.meta.url), 'utf8')
   assert.match(source, /<CaseReportProgressPanel[^>]*selectedReportId=\{reportId\}[^>]*reportSearch=/)
 })
 

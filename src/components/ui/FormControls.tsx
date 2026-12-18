@@ -465,6 +465,7 @@ export interface RgDatePickerProps
   required?: boolean
   hideLabel?: boolean
   error?: string
+  compactCalendar?: boolean
   /** ISO YYYY-MM-DD string (recommended) */
   value?: string
   onValueChange?: (iso: string) => void
@@ -476,6 +477,7 @@ export interface RgDatePickerProps
 }
 
 export const RgDatePicker: React.FC<RgDatePickerProps> = ({
+  compactCalendar = false,
   id,
   label,
   required,
@@ -584,7 +586,7 @@ export const RgDatePicker: React.FC<RgDatePickerProps> = ({
           {effectiveLabel}
         </label>
       )}
-      <div className="flex items-stretch gap-2 min-w-0">
+      <div className="flex items-stretch gap-2 min-w-0" data-compact-calendar={compactCalendar || undefined}>
         <input
           id={inputId}
           type="text"
@@ -606,6 +608,7 @@ export const RgDatePicker: React.FC<RgDatePickerProps> = ({
           <DatePicker
             {...props}
             disabled={disabled}
+            aria-label={`Mở lịch ${effectiveLabel}`}
             label={`Mở lịch ${effectiveLabel}`}
             placeholder="Lịch"
             locale={locale}

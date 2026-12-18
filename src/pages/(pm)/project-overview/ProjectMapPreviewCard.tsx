@@ -478,7 +478,7 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
   </form>
   return (
     <>
-      <MapInspector tools={tools} widths={widths} total={denied ? 0 : records.length} count={pins.length} active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
+      <MapInspector routeSelected={!!route} tools={tools} widths={widths} total={denied ? 0 : records.length} count={pins.length} active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
         routes={<>{routeList}{!office && widths}</>}
         points={<section className="map-results" aria-label="Danh sách lỗi">
 
@@ -488,7 +488,7 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
               Không tải được danh sách khiếm khuyết.
               <MapToolButton onClick={() => void read.refetch()}>Thử lại</MapToolButton>
             </p>}
-            {(filteredMode ? filteredDensity.isSuccess : read.isSuccess) && !records.length && <p role="status" className="text-sm">Không có khiếm khuyết phù hợp.</p>}
+            {(filteredMode ? filteredDensity.isSuccess : read.isSuccess) && !records.length && <p role="status" className="text-sm">{filtered ? 'Không tìm thấy lỗi phù hợp.' : route ? 'Tuyến chưa có điểm lỗi đã xác nhận.' : 'Dự án chưa có điểm lỗi đã xác nhận.'}</p>}
             {selected && <div key={selected.defectId} className="rounded-lg border border-[var(--line)] p-2 text-xs break-words" aria-live="polite">
               <p className="font-bold">{selected.typeName || selected.typeCode || 'Khiếm khuyết'}</p>
               {selected.defectCode && <p>{selected.defectCode}</p>}

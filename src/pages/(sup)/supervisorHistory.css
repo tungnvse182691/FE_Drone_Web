@@ -1,0 +1,22 @@
+.sup-history { display:grid; gap:16px; min-width:0; font-size:14px }
+.sup-history nav { display:flex; gap:20px; border-bottom:1px solid var(--line); margin-bottom:16px; color:var(--muted) }
+.sup-history nav > * { padding:8px 2px 10px; font-weight:600 }
+.sup-history nav [aria-current], .sup-history nav a:hover { color:var(--brand); box-shadow:inset 0 -2px var(--brand) }
+.sup-history .case-list { overflow:hidden }
+.sup-history .case-list header { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); padding:16px 20px }
+.sup-history small,.sup-history time,.sup-history .scope-hint { color:var(--muted); font-size:13px }
+.sup-history .scope-hint { padding:0 20px 14px }
+.sup-history .cases-filters { display:flex; gap:12px; align-items:end; padding:16px 20px }
+.sup-history .cases-filters label { display:grid; gap:6px; flex:1 1 9rem; font-size:13px; font-weight:600 }
+.sup-history .cases-filters label:first-child { flex:1 1 15rem }
+.sup-history .cases-filters :is(input,select) { border:1px solid #85796b; border-radius:10px; padding-inline:12px; background-color:var(--surface); font-weight:400; width:100%; font-size:14px }
+.sup-history .cases-filters :is(input,select,button) { height:40px }
+.sup-history .cases-table { overflow:auto }
+.sup-history .cases-table table { width:100%; text-align:left; border-collapse:collapse }
+.sup-history .cases-table :is(th,td) { padding:11px; border-top:1px solid var(--line) }
+.sup-history .cases-table thead { background:var(--soft); color:var(--muted); font-size:13px }
+.sup-history .cases-table tr > :first-child { width:1%; white-space:nowrap; text-align:end; color:var(--muted); padding-left:20px }
+.sup-history .cases-table tbody tr:is(:hover,:focus-within) { background:var(--soft) }
+.sup-history .cases-events { border-left:2px solid var(--line); margin-left:24px; padding-left:20px; list-style:none }
+.sup-history .cases-events li { position:relative; padding-bottom:16px }
+.sup-history .cases-events li::before { content:''; width:10px; height:10px; border-radius:50%; position:absolute; left:-26px; top:6px; background:var(--brand); box-shadow:0 0 0 4px var(--surface) }

@@ -215,8 +215,6 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   // Mức độ: không mặc định; chỉ lấy khi máy chủ có giá trị hợp lệ, còn lại PM phải tự chọn.
   const [severity, setSeverity] = useState<Severity | ''>('')
   const [notes, setNotes] = useState('')
-  const [isRecurrent, setIsRecurrent] = useState(false)
-  const [linkedPriorCode, setLinkedPriorCode] = useState<string | null>(null)
 
   const showToast = (msg: string) => {
     useToastStore.getState().success(msg)
@@ -577,13 +575,6 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       setSeverity(activeRecord?.rawSeverity ?? '')
 
       setCustomDefectType(null)
-
-      setIsRecurrent(defect.decision_kind === 'LINK_EXISTING')
-      setLinkedPriorCode(
-        defect.decision_kind === 'LINK_EXISTING' && defect.linked_defect_id
-          ? `#DEF-${defect.linked_defect_id.slice(0, 8).toUpperCase()}`
-          : null
-      )
     }
   }, [defect?.id, defect?.decision_kind, defect?.disposition_id, defect?.linked_defect_id, activeRecord?.rawSeverity])
 
@@ -617,12 +608,8 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   )
 
   useEffect(() => {
-    if (location.pathname.includes('/verify-b')) {
-      setViewMode('TEMPORAL')
-    } else if (location.pathname.includes('/verify-a')) {
-      setViewMode('SINGLE')
-    }
-  }, [location.pathname])
+    setViewMode(isTemporalRoute ? 'TEMPORAL' : 'SINGLE')
+  }, [detailScope, isTemporalRoute])
 
   const handleVerify = async (newStatus: DefectStatus, recurrence?: RecurrenceInput) => {
     if (!defect || user?.role !== RoleCode.PROJECT_MANAGER || (defect.source_kind === 'AI_DETECTION' && defect.decision_kind)) return
@@ -885,13 +872,11 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
           viewMode={viewMode}
           setViewMode={setViewMode}
           onBack={() => navigate(returnUrl)}
-          availableItems={availableItems}
+          availableItems={availableItems.length > 1 ? availableItems : undefined}
           basePath={basePath}
-          isRecurrent={isRecurrent}
-          linkedPriorCode={linkedPriorCode}
         />
 
-        <div className="case-defect-split">
+        <div className="case-defect-split" key={detailScope}>
           <section className="case-panel case-list" aria-labelledby="defect-evidence-title">
             <header className="case-section-head">
               <h2 id="defect-evidence-title">

@@ -112,7 +112,7 @@ export function ViewportOperationsMap({ inspector, session, projectId, status, i
       const read = kind === 'routes' ? routesRead : pinsRead
       return <section className="map-results">
         {kind === 'routes' && tools(kind)}
-        {read.isSuccess && !matches.length && <p role="status">Không có kết quả phù hợp.</p>}
+        {read.isSuccess && !matches.length && <p role="status">{query.trim() ? 'Không tìm thấy kết quả phù hợp.' : kind === 'points' ? 'Chưa có điểm lỗi đã xác nhận trong vùng nhìn.' : 'Chưa có tuyến trong vùng nhìn.'}</p>}
         <ol className="rg-geo-points">{matches.map(item => <li key={item.id}>
           <button type="button" className="rg-geo-point" aria-pressed={item.selected} onClick={item.choose}>
             <span className="rg-geo-point-number">{item.number}</span>
@@ -129,7 +129,7 @@ export function ViewportOperationsMap({ inspector, session, projectId, status, i
         setSelectedPin('')
         setWidth({ index, section: crossSection, version: selected.geometryVersion })
       }} />
-    return <MapInspector widths={widths} tools={tools('points')} count={pins.length} active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
+    return <MapInspector routeSelected={!!selected} widths={widths} tools={tools('points')} count={pins.length} active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
       routes={list('routes', routes.map((route, index) => ({
         id: routeKey(route), number: index + 1, name: projectName(route.projectId), selected: selected === route,
         label: `Tuyến ${index + 1}` + (route.sourceCurrent === false ? ' · Nguồn đã thay đổi' : ''),

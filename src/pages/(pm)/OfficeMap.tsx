@@ -1,4 +1,4 @@
-import { MapPinned, Route, Images } from 'lucide-react'
+import { Route, Images } from 'lucide-react'
 import './alignment/routePages.css'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -14,7 +14,7 @@ import './projects/officeProjects.css'
 
 import { RouteMapRole } from './RouteMapLayout'
 
-export default function OfficeMap({ defects = false }: { defects?: boolean }) {
+export default function OfficeMap() {
   const [params, setParams] = useSearchParams()
   const project = params.get('projectId')
   const { pathname, search } = useLocation()
@@ -83,20 +83,10 @@ export default function OfficeMap({ defects = false }: { defects?: boolean }) {
       : scoped ? 'Dự án nằm ngoài phạm vi được cấp.' : 'Chọn dự án trên thanh đầu trang.'}
   </div>
   const alignment = allowedProject && <Link className="btn" to={base + '/projects/' + encodeURIComponent(project) + '/alignment'}
-    state={{ mapProjectId: project, mapSearch: search, mapDefects: defects }}><Route size={15} aria-hidden="true" />Tim tuyến</Link>
-  const card = allowedProject && <ProjectMapPreviewCard key={pathname} title={defects ? 'Hồ sơ lỗi' : 'Tuyến và điểm đã xác nhận'}
-    layout={defects ? 'gallery' : 'map'} projectId={project.toLowerCase()} selection={selection} filters={filters}
+    state={{ mapProjectId: project, mapSearch: search }}><Route size={15} aria-hidden="true" />Tim tuyến</Link>
+  const card = allowedProject && <ProjectMapPreviewCard key={pathname} title="Tuyến và điểm đã xác nhận"
+    layout="map" projectId={project.toLowerCase()} selection={selection} filters={filters}
     onSelectionChange={updateSelection} onFiltersChange={(next, selected) => updateSelection(selected, next)} />
-
-  if (defects) return <div className="office-projects-ui rg-route-page" data-map-page="false">
-    <header className="page-head">
-      <div><h1>Kho lỗi</h1><p className="text-sm text-[var(--text-secondary)]">Ảnh và hồ sơ hư hỏng đã xác nhận</p></div>
-      {allowedProject && <nav className="office-line" aria-label="Truy cập nhanh">{alignment}
-        <Link className="btn" to={base + '/map' + projectScope}><MapPinned size={15} aria-hidden="true" />Bản đồ và mật độ</Link>
-      </nav>}
-    </header>
-    {card || scopeNotice}
-  </div>
 
   return <RouteMapRole.Provider value={base === '/sup' ? 'sup' : 'pm'}>
     <div className="pm-geo office-route-map" data-map-page="true" data-map-role={base.slice(1)}>

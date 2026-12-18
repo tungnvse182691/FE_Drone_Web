@@ -2,7 +2,7 @@ import { businessLabel } from '../../../lib/businessLabel'
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronDown, ImageIcon } from 'lucide-react'
+import { ChevronDown, ImageIcon, Map as MapIcon, MapPin } from 'lucide-react'
 import type { Pm12Session, ReporterRoutingPoint } from '../../../api/pm12'
 import {
   caseProblem, isCaseId, verificationCaseService, verificationDispatchRoutes, verificationRouteProblem, type ReporterVerificationTarget, type RoutingCandidate, type VerificationPoint,
@@ -12,9 +12,9 @@ import { refreshCaseReportProgress } from '../../../api/services/caseReportQueri
 import { defectTypeCatalog } from '../../../api/services/defectTypeCatalog'
 import { Button } from '../../../components/ui/Button'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
-import { PmEvidenceGallery } from '../../../components/ui/PmDetailControls'
 import { AppDialog } from '../../../components/ui/OverlayKit'
-import { useBlobUrl } from '../../../hooks/useBlobUrl'
+import { activeVerificationPoint } from './verificationSelection'
+import { PointEvidence } from './PointEvidence'
 import { useCaseNavigationState } from './CaseNavigationGuard'
 import { CaseReportProgressPanel } from './CaseReportProgressPanel'
 import { isMapPosition, operationsRouteGeometry } from '../alignment/operationsMapGeometry'
@@ -27,7 +27,7 @@ const panel = 'case-panel space-y-3'
 const outcomeLabels: Record<string, string> = {
   CONFIRMED: 'Có lỗi', NO_DEFECT: 'Không có lỗi', NEEDS_EVIDENCE: 'Cần bổ sung bằng chứng',
 }
-const reasonLabels: Record<string, string> = {
+export const reasonLabels: Record<string, string> = {
   needs_link: 'Chưa gắn lỗi', missing_result: 'Chưa có kết quả xác minh', pending_review: 'Chờ hậu kiểm',
   missing_evidence: 'Thiếu bằng chứng hợp lệ', verification_required: 'Cần xác minh lại',
   source_changed: 'Nguồn đã thay đổi', source_conflict: 'Nguồn đang xung đột',
@@ -72,28 +72,6 @@ function ReadError({ error, retry }: { error: unknown; retry: () => void }) {
   return <div role="alert" className="space-y-2">
     <p>{caseProblem(error)}</p>
     <Button size="sm" variant="outline" onClick={retry}>Đọc lại</Button>
-  </div>
-}
-
-function CasePhoto({ session, scope, fileId, label }: {
-  session: Pm12Session
-  scope: Parameters<typeof verificationCaseService.preview>[1]
-  fileId: string
-  label: string
-}) {
-  const [open, setOpen] = useState(false)
-  const photo = useQuery({
-    queryKey: ['case-operations', session, 'photo', scope, fileId],
-    enabled: open, gcTime: 0, staleTime: 0, retry: false,
-    queryFn: ({ signal }) => verificationCaseService.preview(session, scope, fileId, signal),
-  })
-  const url = useBlobUrl(open && !photo.isError ? photo.data : undefined)
-  if (!open) return <Button size="sm" variant="outline" onClick={() => setOpen(true)}>{label}</Button>
-  return <div className="min-w-0 space-y-2">
-    {photo.isError ? <ReadError error={photo.error} retry={() => void photo.refetch()} />
-      : url ? <PmEvidenceGallery label={label} photos={[{ id: fileId, src: url, label }]} />
-      : <p role="status">Đang tải ảnh…</p>}
-    <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Ẩn {label.toLowerCase()}</Button>
   </div>
 }
 
@@ -444,8 +422,8 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
     queryFn: ({ signal }) => verificationCaseService.caseStatus(session, projectId, caseId, signal),
   })
   const activePoints = useQuery({
-    queryKey: ['case-operations', session, 'active-points', projectId, caseId], retry: false,
-    enabled: !historical && !!verification.data && !verification.data.data.routeId,
+    queryKey: ['case-operations', session, 'active-points', projectId, caseId, verification.data?.data.version], retry: false, staleTime: 0,
+    enabled: !historical && !verification.isError && !!verification.data,
     queryFn: ({ signal }) => verificationCaseService.activePoints(session, projectId, caseId, signal),
   })
   const readback = async () => {
@@ -530,7 +508,8 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
           {sourceNotice && <p role="status">{sourceNotice}</p>}
           {historical && <p role="status">Hồ sơ lịch sử chỉ đọc.</p>}
           {!selectionMatches && <p role="alert">Không tìm thấy phản ánh hoặc điểm đã chọn trong hồ sơ.</p>}
-          {!!data.reports.length && <p className="case-report-columns">STT</p>}
+          {data.reports.length ? <p className="case-report-columns">STT</p>
+            : <p className="case-list-message">Hồ sơ chưa có báo cáo.</p>}
           {data.reports.map((report, index) => <details key={report.reportId}
             open={report.reportId === (reportId ?? firstPendingReport ?? data.reports[0]?.reportId) || undefined}
             className="case-report">
@@ -539,16 +518,16 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
               <span className="case-report-icon" aria-hidden="true"><ImageIcon size={18} /></span>
               <span className="case-report-label">
                 <strong>{report.reportCode?.trim() ? 'Phản ánh ' + report.reportCode : 'Phản ánh'}</strong>
-                <small>{report.points.length} điểm · {report.points.reduce((total, point) => total + point.evidenceRefs.length, 0)} ảnh</small>
+                <small>{report.points.length} điểm · {report.points.reduce((total, point) => total + point.evidenceRefs.length, 0)} ảnh xác minh</small>
               </span>
               <span className="case-state" data-state={!report.points.length ? undefined : report.points.every(point => point.ready) ? 'CONCLUDED' : 'AWAITING_EVIDENCE'}>
                 {report.points.some(point => !point.ready) ? 'Chờ xác minh' : report.points.length ? 'Sẵn sàng' : 'Chưa có điểm'}
               </span>
               <ChevronDown size={16} aria-hidden="true" />
             </summary>
-            {report.points.map(point => {
-                const queuePoint = activePoints.isError ? undefined : activePoints.data?.find(item =>
-                  item.pointId === point.pointId && item.reportId === report.reportId)
+            {report.points.map((point, pointIndex) => {
+                const queuePoint = historical || activePoints.isError ? undefined :
+                  activeVerificationPoint(activePoints.data, projectId, caseId, report.reportId, point.pointId)
                 const sourceRouteId = data.routeId ?? queuePoint?.routeId
                 const selectedPoint = report.reportId === reportId && point.pointId === pointId
                 const canDispatch = writable && (!reportId || report.reportId === reportId) &&
@@ -557,15 +536,24 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
                 const dispatchOpen = dispatchPoint?.reportId === report.reportId && dispatchPoint.pointId === point.pointId
                 return <article key={point.pointId} aria-current={selectedPoint ? 'true' : undefined}
                   className={`mt-3 space-y-2 border-t border-[var(--border)] pt-3${selectedPoint ? ' case-selected-point' : ''}`}>
-                <h3 className="break-all text-xs">Điểm {businessLabel(point.pointId, point, 'pointId')}</h3>
-                <CaseLocation point={point.point} />
+                <h3 className="break-all text-xs">Điểm {pointIndex + 1}</h3>
+                <div className="pm-case-location"><MapPin size={16} aria-hidden="true" /><CaseLocation point={point.point} /></div>
                 <p>{point.ready ? 'Sẵn sàng kết luận' : reasonLabels[point.missingReason ?? ''] ?? point.missingReason ?? 'Chờ xác minh'}</p>
                 {point.outcome && <p>{outcomeLabels[point.outcome] ?? point.outcome}</p>}
                 {point.reason && <p className="break-words">{point.reason}</p>}
-                {point.evidenceRefs.length > 0 ? <div className="flex flex-wrap gap-2">
-                  {point.evidenceRefs.map((ref, i) => <CasePhoto key={ref.evidenceId} session={session}
-                    scope={{ projectId, sourceId: ref.sourceId }} fileId={ref.fileId} label={`Ảnh xác minh ${i + 1}`} />)}
-                </div> : <p className="case-workspace-meta">Chưa có ảnh xác minh cho điểm này.</p>}
+                <div className="proof-pair pm-case-proof">
+                  <section>
+                    <h4>Ảnh phản ánh</h4>
+                    {activePoints.isFetching ? <p role="status">Đang kiểm tra ảnh…</p> :
+                      isCaseId(queuePoint?.photoEvidenceId) ?
+                        <ReporterPhoto key={JSON.stringify([session, data.version, queuePoint.photoEvidenceId])}
+                          session={session} label={`Ảnh phản ánh ${report.reportCode ?? ''}`}
+                          scope={{ kind: 'verification', projectId, caseId, reportId: report.reportId, evidenceId: queuePoint.photoEvidenceId }} />
+                      : <p className="case-workspace-meta">Không có ảnh phản ánh để xem.</p>}
+                  </section>
+                  <PointEvidence key={JSON.stringify([session, projectId, caseId, data.version, report.reportId, point.pointId])}
+                    session={session} projectId={projectId} reportId={report.reportId} point={point} />
+                </div>
                 {canDispatch && <Button type="button" variant="outline" aria-expanded={dispatchOpen} disabled={pending}
                   onClick={() => setDispatchPoint(dispatchOpen ? undefined : { caseId, reportId: report.reportId, pointId: point.pointId })}>
                   Chọn tuyến và giao xác minh
@@ -587,6 +575,10 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
           <header className="case-section-head"><h2 id="case-conclusion">Kết luận hồ sơ</h2></header>
           <div className="case-panel-body space-y-3">
           <p className="case-score"><strong>{data.readyPoints} / {data.totalPoints}</strong> điểm sẵn sàng</p>
+          <div className="case-point-meter pm-case-meter" aria-hidden="true">
+            {data.reports.flatMap(report => report.points.map(point =>
+              <i key={point.pointId} data-ready={point.ready || undefined} />))}
+          </div>
           {status.isError && <ReadError error={status.error} retry={() => void status.refetch()} />}
           {status.data?.conclusion && <>
             <p>{outcomeLabels[status.data.conclusion.outcome]}</p>
@@ -627,6 +619,11 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
             const receipt = conclusion.data
             void (receipt ? completeConclusion(receipt) : readback().then(() => setReadbackError(undefined))).catch(setReadbackError)
           }} />}
+          {isCaseId(data.routeId) && <div className="pm-case-path">
+            <Link className="case-action" to={'/pm/map?' + new URLSearchParams({ projectId, routeId: data.routeId })}>
+              <MapIcon size={16} aria-hidden="true" /> Mở bản đồ tuyến
+            </Link>
+          </div>}
           </div>
         </aside>
       </div>}

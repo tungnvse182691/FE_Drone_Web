@@ -130,13 +130,14 @@ function DispatchInbox({ caseId, reportId, filters }: {
   return (
     <>
       <div className="rg-v2-dispatch" data-detail={hasDetail || undefined} data-queue-collapsed={hasDetail && queueCollapsed || undefined}>
+        {!hasDetail && <header className="rg-v2-dispatch-page-heading"><h1>Điều phối phản ánh</h1><p>Hàng chờ toàn công ty</p></header>}
         {hasDetail && queueCollapsed && <button type="button" className="rg-v2-fold rg-v2-unfold"
           aria-label="Mở hàng chờ" title="Mở hàng chờ" aria-expanded="false" aria-controls="dispatch-inbox"
           onClick={toggleQueue}><PanelLeftOpen size={18} /></button>}
         <section className="rg-v2-queue" id="dispatch-inbox" aria-labelledby="dispatch-inbox-title" data-testid="dispatch-inbox">
           <header className="rg-v2-queue-header">
             <div className="rg-v2-inbox-heading">
-              <h2 id="dispatch-inbox-title" tabIndex={-1} ref={heading}><Inbox size={18} aria-hidden="true" />Hàng chờ</h2>
+              <h2 id="dispatch-inbox-title" tabIndex={-1} ref={heading}>{hasDetail ? <><Inbox size={18} aria-hidden="true" />Hàng chờ</> : 'Phản ánh chờ điều phối'}</h2>
               {hasDetail && <button type="button" className="rg-v2-fold" aria-label="Thu gọn hàng chờ" title="Thu gọn hàng chờ"
                 aria-expanded="true" aria-controls="dispatch-inbox" onClick={toggleQueue}><PanelLeftClose size={17} /></button>}
             </div>
@@ -154,7 +155,7 @@ function DispatchInbox({ caseId, reportId, filters }: {
                 </div>
               </div>
               <div className="rg-v2-sort">
-                <label className="sr-only" htmlFor="dispatch-sort">Sắp xếp</label>
+                <label className={hasDetail ? 'sr-only' : undefined} htmlFor="dispatch-sort">Sắp xếp</label>
                 <div className="rg-v2-sort-field" title={`Sắp xếp · ${inboxSortOptions.find(item => item.value === input.sort)?.label ?? "Mặc định"}`}>
                   <ArrowDownWideNarrow size={16} aria-hidden="true" />
                   <select id="dispatch-sort" value={input.sort ?? ''} onChange={event => changeFilter('sort', event.target.value)}>

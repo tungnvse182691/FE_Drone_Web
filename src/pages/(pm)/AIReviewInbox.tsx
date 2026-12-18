@@ -1,6 +1,7 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
 import React, { useEffect, useLayoutEffect, useRef, Suspense, lazy } from 'react'
+import { Map as MapIcon } from 'lucide-react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -81,6 +82,9 @@ function InboxEntry() {
   return <OperationsCaseInbox workspaceLinks={
     <nav className="flex flex-wrap items-center gap-2" aria-label="Hàng chờ nghiệp vụ">
       {isPm ? <>
+        {history.getAll('projectId').length === 1 && <Link className="btn" to={{ pathname: '/pm/map', search: history.toString() }}>
+          <MapIcon size={16} aria-hidden="true" /> Xem bản đồ
+        </Link>}
         <Link className="btn" to={{ search: ai.toString() }}>Thẩm định AI</Link>
         <Link className="btn" to={{ search: field.toString() }}>Lỗi phát sinh hiện trường</Link>
       </> : <Link className="btn" to={{ pathname: '/sup/history', search: history.toString() }}>Lịch sử phản ánh</Link>}

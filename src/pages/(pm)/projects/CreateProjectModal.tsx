@@ -158,7 +158,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 placeholder="VD: Nghệ An - Hà Tĩnh"
               />
             </div>
-            <RgDatePicker
+            <RgDatePicker compactCalendar
               id="project-handover"
               label="Ngày bàn giao đưa vào sử dụng"
               required
@@ -166,7 +166,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
               value={startDate}
               onValueChange={onChangeStartDate}
             />
-            <RgDatePicker
+            <RgDatePicker compactCalendar
               id="project-warranty-end"
               label="Ngày hết hạn bảo hành"
               required

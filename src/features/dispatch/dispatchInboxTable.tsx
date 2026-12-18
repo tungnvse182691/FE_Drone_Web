@@ -26,7 +26,29 @@ export function DispatchInboxTable({ rows, sort, activeKey, getLinkProps }: {
     id: sort.replace(/(?:Asc|Desc)$/, ''),
     desc: sort.endsWith('Desc'),
   }] : []
-  const columns: ColumnDef<InboxRow>[] = [
+  const columns: ColumnDef<InboxRow>[] = activeKey === undefined ? [
+    {
+      id: 'stt', header: 'STT', cell: ({ row }) => <span className="rg-v2-full-stt">{row.index + 1}</span>,
+    },
+    {
+      id: 'code', header: 'Mã hồ sơ', cell: ({ row: { original: report } }) => <span className="rg-v2-full-code">{report.caseCode || '—'}</span>,
+    },
+    {
+      accessorKey: 'reportCode', header: 'Mã phản ánh', cell: ({ row: { original: report } }) => <span title={report.reportCode ?? undefined}>{report.reportCode || '—'}</span>,
+    },
+    {
+      accessorKey: 'queuedAt', header: 'Vào hàng chờ', cell: ({ row: { original: report } }) => {
+        const queuedAt = report.queuedAt ? Date.parse(report.queuedAt) : NaN
+        return Number.isFinite(queuedAt) ? <time dateTime={report.queuedAt}>{dateFormat.format(queuedAt)} · {timeFormat.format(queuedAt)}</time> : <span>—</span>
+      },
+    },
+    {
+      id: 'state', header: 'Trạng thái', cell: () => <span className="rg-v2-status-pill">Chưa điều phối</span>,
+    },
+    {
+      id: 'open', header: 'Chi tiết', cell: ({ row: { original: report } }) => <Link {...getLinkProps(report)} className="rg-v2-open-button" data-testid="dispatch-row">Mở {report.reportCode || 'phản ánh'}</Link>,
+    },
+  ] : [
     {
       accessorKey: 'reportCode',
       header: 'Phản ánh',

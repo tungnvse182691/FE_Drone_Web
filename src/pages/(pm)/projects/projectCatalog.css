@@ -221,3 +221,26 @@
 #catalog-project-map .map-inspector:not([data-collapsed="true"]) { grid-template-rows: 488px 320px; }
 #catalog-project-map .map-inspector { margin-top: 12px; }
 #catalog-project-map .map-inspector-stage { border-radius: 10px; }
+
+/* The editable date and calendar trigger share one field. */
+[data-compact-calendar] {
+  position: relative;
+}
+[data-compact-calendar] > input {
+  padding-right: 44px;
+}
+[data-compact-calendar] > div {
+  position: absolute;
+  right: 2px;
+  top: 0;
+}
+[data-compact-calendar] > div button {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  min-width: 0;
+  color: var(--brand);
+}
+[data-compact-calendar] > div button > :is(span[aria-hidden], svg:last-child) {
+  display: none;
+}

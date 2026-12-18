@@ -17,8 +17,6 @@ interface DefectVerifyHeaderProps {
   locationLink?: string
   availableItems?: Array<{ id: string; label: string }>
   basePath?: string
-  isRecurrent?: boolean
-  linkedPriorCode?: string | null
 }
 
 export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
@@ -33,15 +31,13 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
   locationLink,
   availableItems = [],
   basePath = '/pm',
-  isRecurrent = false,
-  linkedPriorCode = null
 }) => {
   const navigate = useNavigate()
   const location = useLocation()
 
   return (
     <header className="case-stack">
-      <div className="case-page-head">
+      <div className="pm-defect-heading">
         <button type="button" onClick={onBack} className="case-back">
           <Icon name="arrow_back" size={16} />
           {backLabel}
@@ -53,33 +49,25 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
             <StatusBadge status={defect.status} />
             {severity && <StatusBadge status={severity} />}
             {defect.decision_kind === 'LINK_EXISTING' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] shadow-2xs">
-                <Icon name="link" size={14} className="text-[var(--accent-ink)]" />
-                <span>
-                  Đã gom vào hồ sơ cũ ({linkedPriorCode || (defect.linked_defect_id ? `#DEF-${defect.linked_defect_id.slice(0, 8).toUpperCase()}` : 'Khiếm khuyết')})
-                </span>
+              <span className="case-state">
+                <Icon name="link" size={14} />
+                Đã gom vào hồ sơ {defect.linked_defect_id ? `#DEF-${defect.linked_defect_id.slice(0, 8).toUpperCase()}` : 'hiện có'}
               </span>
             )}
             {defect.decision_kind === 'KEEP_NEW' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">
-                <Icon name="check_circle" size={14} className="text-emerald-600" />
-                <span>
-                  Đã duyệt tạo mới {defect.linked_defect_id ? `(#DEF-${defect.linked_defect_id.slice(0, 8).toUpperCase()})` : ''}
-                </span>
+              <span className="case-state" data-state="CONCLUDED">
+                <Icon name="check_circle" size={14} /> Đã duyệt tạo mới {defect.linked_defect_id && `#DEF-${defect.linked_defect_id.slice(0, 8).toUpperCase()}`}
               </span>
             )}
             {defect.decision_kind === 'REJECT' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 shadow-2xs">
-                <Icon name="cancel" size={14} className="text-rose-600" />
-                <span>Đã từ chối (Báo sai)</span>
+              <span className="case-state" data-state="AWAITING_EVIDENCE">
+                <Icon name="cancel" size={14} /> Đã từ chối do báo sai
               </span>
             )}
-
-            {/* Selector nhanh giữa các AI Candidate / Defect thực tế trong CSDL */}
             {availableItems.length > 0 && (
               <div className="flex min-w-0 max-w-full items-center gap-1.5 text-xs bg-[var(--surface-subtle)] px-3 py-1 rounded-full border border-[var(--border)]">
                 <Icon name="swap_horiz" size={16} className="text-[var(--text-muted)]" />
-                <span className="text-[var(--text-muted)] font-semibold">Hồ sơ CSDL:</span>
+                <span className="text-[var(--text-muted)] font-semibold">Chuyển hồ sơ</span>
                 <select
                   value={defect.id}
                   onChange={(e) =>

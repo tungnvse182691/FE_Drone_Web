@@ -46,9 +46,13 @@ function Photo({ projectId, session, item }: Scope & { item: DefectRecord }) {
 }
 
 export default function PmDefects() {
+  return <DefectGalleryPage supervisor={false} />
+}
+
+export function DefectGalleryPage({ supervisor }: { supervisor: boolean }) {
   const [params] = useSearchParams()
   const session = useAuthStore(useShallow(selectPm12Session))
-  const allowed = session?.[2] === RoleCode.PROJECT_MANAGER
+  const allowed = session?.[2] === (supervisor ? RoleCode.SUPERVISOR : RoleCode.PROJECT_MANAGER)
   const catalog = useQuery({
     ...projectCatalogQuery(session?.[0] ?? -1, session?.[1], session?.[2]), enabled: allowed,
   })
@@ -69,6 +73,7 @@ export default function PmDefects() {
 
 function Gallery({ projectId, session }: Scope) {
   const [params, setParams] = useSearchParams()
+  const base = session[2] === RoleCode.SUPERVISOR ? '/sup' : '/pm'
   const input = defectRequest(projectId, params)
   const defects = useInfiniteQuery(pm12InfiniteQueryOptions(session, 'SearchOperationsDefects', input))
   const routes = useInfiniteQuery(pm12InfiniteQueryOptions(session, 'SearchOperationsRoutes', { projectId, limit: 25 }))
@@ -88,7 +93,7 @@ function Gallery({ projectId, session }: Scope) {
   const list = new URLSearchParams(params)
   list.delete('defectId')
   const back = <Link className="btn ghost" to={'?' + list}><ArrowLeft size={15} /> Về kho lỗi</Link>
-  const map = <Link className="btn" to={'/pm/map?' + params}><MapPin size={15} />{id ? 'Xem vị trí trên bản đồ' : 'Bản đồ và mật độ'}</Link>
+  const map = <Link className="btn" to={base + '/map?' + params}><MapPin size={15} />{id ? 'Xem vị trí trên bản đồ' : 'Bản đồ và mật độ'}</Link>
   const more = defects.hasNextPage && <button className="btn" disabled={defects.isFetching}
     onClick={() => void defects.fetchNextPage()}>Tải thêm lỗi</button>
   const routeNotice = routes.isError ? <p role="alert">Chưa tải được tên tuyến. <button className="btn"
@@ -120,10 +125,10 @@ function Gallery({ projectId, session }: Scope) {
             {located && <div><dt>Tọa độ (vĩ độ, kinh độ)</dt><dd className="mono">{coordinates[1]}, {coordinates[0]}</dd></div>}
           </dl>
           {routeNotice}
-          <Link className="btn" to={'/pm/projects/' + encodeURIComponent(projectId) + '/alignment'}
+          <Link className="btn" to={base + '/projects/' + encodeURIComponent(projectId) + '/alignment'}
             state={{ mapProjectId: projectId, mapSearch: '?' + params, mapDefects: true }}><Route size={15} /> Xem tim tuyến</Link>
-          <Link className="btn" to={'/pm/defects/' + encodeURIComponent(selected.defectId) + '/verify?' + new URLSearchParams({ projectId })}
-            state={{ from: '/pm/defects?' + params }}>Hồ sơ xác minh <ArrowUpRight size={15} /></Link>
+          {base === '/pm' && <Link className="btn" to={'/pm/defects/' + encodeURIComponent(selected.defectId) + '/verify?' + new URLSearchParams({ projectId })}
+            state={{ from: '/pm/defects?' + params }}>Hồ sơ xác minh <ArrowUpRight size={15} /></Link>}
         </section>
       </div>
     </>

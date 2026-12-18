@@ -33,6 +33,8 @@ const PMLayout = lazy(() => import('./pages/(pm)/PMLayout').then(module => ({ de
 const SupLayout = lazy(() => import('./pages/(sup)/SupLayout').then(module => ({ default: module.SupLayout })))
 // PM Pages
 const PmDefects = lazy(() => import('./pages/(pm)/PmDefects'))
+const SupervisorHistory = lazy(() => import('./pages/(sup)/SupervisorHistory'))
+const SupervisorDefects = lazy(() => import('./pages/(sup)/SupervisorDefects'))
 const OfficeMap = lazy(() => import('./pages/(pm)/OfficeMap'))
 const PMDashboard = lazy(() => import('./pages/(pm)/PMDashboard').then(module => ({ default: module.PMDashboard })))
 const OfficeDashboardRoute = lazy(() => import('./pages/(pm)/dashboard/OfficeCalendarPage').then(module => ({ default: module.OfficeDashboardRoute })))
@@ -197,14 +199,14 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="projects/:id" element={<ProjectOverview />} />
         <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
         <Route path="map" element={<OfficeMap />} />
-        <Route path="defects" element={<OfficeMap defects />} />
+        <Route path="defects" element={<SupervisorDefects />} />
         <Route path="alignment" element={<AlignmentSegments />} />
         <Route path="surveys" element={<SurveyRequests />} />
         <Route path="surveys/:id" element={<DroneMissionAIReview />} />
         <Route path="surveys/:id/review" element={<DroneMissionAIReview />} />
         <Route path="drone-mission" element={<DroneMissionAIReview />} />
         <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
-        <Route path="history" element={<PublicationProgress />} />
+        <Route path="history" element={<SupervisorHistory />} />
         <Route path="fast-track" element={<FastTrackDispatch />} />
         <Route path="dispatch" element={<FastTrackDispatch />} />
         <Route path="field-tasks" element={<FieldTasks />} />

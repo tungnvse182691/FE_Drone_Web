@@ -1,6 +1,18 @@
 # Bản đồ chuyển giao diện PM và SUP
 
-## Wave 2 · Chờ chủ sản phẩm duyệt
+## Wave 3 · Chờ chủ sản phẩm duyệt
+
+|Màn|Đường dẫn|Phạm vi kiểm tra|
+|---|---|---|
+|SUP Điều phối|/sup/cases|Danh sách, chi tiết ba cột, sắp xếp, lý do và nháp bổ sung|
+|SUP Lịch sử|/sup/history|SupervisorHistory, độc lập với trang công bố PM|
+|PM Xác minh|/pm/ai-inbox?projectId=…|Danh sách và điểm cần xử lý theo dự án|
+|PM Hồ sơ|/pm/ai-inbox?projectId=…&record=operations&caseId=…|Đối chiếu ảnh theo quyền, bản đồ và điều kiện kết luận|
+|SUP Kho lỗi|/sup/defects?projectId=…|SupervisorDefects dùng chung thư viện ảnh với PM, tách khỏi OfficeMap|
+
+Dữ liệu kiểm tra ngày 18/12/2026. Tám dự án ngoài TEST-TAY trong danh sách PM đều trả danh sách lỗi trống. KJSWU và 49Z3N của RG-QA-AUTO-01 thiếu kết quả tại điểm. Chưa kiểm chứng ảnh của lỗi đã xác nhận hay thao tác ghi kết luận. Tài khoản SUP và PM không cung cấp kết quả thay Crew. Danh bạ dự án của SUP trả displayName, không có fullName hoặc username riêng.
+
+## Wave 2 · Đã duyệt `21d5936`
 
 |Màn|Route|Thành phần mới hoặc đã viết lại|
 |---|---|---|

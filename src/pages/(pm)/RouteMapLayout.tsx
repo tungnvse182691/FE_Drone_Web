@@ -4,8 +4,9 @@ import './routeMap.css'
 
 export const RouteMapRole = createContext<'pm' | 'sup' | null>(null)
 
-export function RouteMapLayout({ tools, widths, total, supervisor, count, children, points, routes }: {
+export function RouteMapLayout({ routeSelected, tools, widths, total, supervisor, count, children, points, routes }: {
   supervisor: boolean
+  routeSelected?: boolean
   tools?: ReactNode
   widths?: ReactNode
   total: number
@@ -21,8 +22,8 @@ export function RouteMapLayout({ tools, widths, total, supervisor, count, childr
         <header><h2>Vị trí theo tuyến</h2><span>{count} điểm trong vùng nhìn</span></header>
         <div className="map-reading">{children}</div>
         {widths}
-        <p>{supervisor ? 'Chọn điểm trên bản đồ hoặc trong danh sách để định vị lỗi.' :
-          'Chọn tuyến để xem bề rộng mặt đường và mật độ lỗi.'}</p>
+        {(supervisor || !routeSelected) && <p>{supervisor ? 'Chọn điểm trên bản đồ hoặc trong danh sách để định vị lỗi.' :
+          'Chọn tuyến để xem bề rộng mặt đường và mật độ lỗi.'}</p>}
       </section>
       <aside className="geo-side">
         <section className="panel geo-points">

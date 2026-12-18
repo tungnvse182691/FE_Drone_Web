@@ -342,7 +342,7 @@ async function caseD2Command(caseId: string, action: string, intent: unknown, pr
 }
 
 export const triageService = {
-  async readCasePage(criteria: { projectId?: string; search?: string; sort: CaseListSort; cursor?: string }, signal?: AbortSignal) {
+  async readCasePage(criteria: { projectId?: string; status?: string; search?: string; sort: CaseListSort; cursor?: string }, signal?: AbortSignal) {
     const session = getCaseSessionKey()
     const actor = useAuthStore.getState().user
     if (actor?.role !== RoleCode.SUPERVISOR && !(actor?.role === RoleCode.PROJECT_MANAGER && criteria.projectId)) {

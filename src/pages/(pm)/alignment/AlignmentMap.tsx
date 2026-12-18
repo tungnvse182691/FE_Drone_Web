@@ -117,7 +117,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
             <button aria-label="Phóng to" onClick={() => mapRef.current?.zoomIn()}><Plus size={17}/></button>
             <button aria-label="Thu nhỏ" onClick={() => mapRef.current?.zoomOut()}><Minus size={17}/></button>
           </div>
-          {!isPickingOnMap && pickedWidth && <output className="alignment-range">Đoạn {formatQuantity(pickedWidth.startKm * 1000)} – {formatQuantity(pickedWidth.endKm * 1000)} m</output>}
+          {!isPickingOnMap && pickedWidth && <output className="alignment-range" title={`${formatQuantity(pickedWidth.startKm * 1000)} – ${formatQuantity(pickedWidth.endKm * 1000)} m`}>Đoạn {widthRows.indexOf(pickedWidth) + 1} · {formatQuantity(pickedWidth.roadWidthM)} m</output>}
           {isPickingOnMap && <div className="alignment-picking">
             <span>{pickedCoords.length} điểm · {formatQuantity(pickedLenKm * 1000)} m {detectedDivergeStation?.stationText}</span>
             <button className="btn" disabled={!pickedCoords.length} onClick={onRemoveLastPickedCoord}>Bỏ điểm cuối</button>

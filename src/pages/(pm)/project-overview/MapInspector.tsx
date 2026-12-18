@@ -5,7 +5,8 @@ import * as Popover from '@radix-ui/react-popover'
 import { PanelRightClose, PanelRightOpen, Search, SlidersHorizontal } from 'lucide-react'
 import './mapInspector.css'
 
-export function MapInspector({ tools, widths, total, count, routes, points, children, active, onChange, collapsed, onCollapse }: {
+export function MapInspector({ routeSelected, tools, widths, total, count, routes, points, children, active, onChange, collapsed, onCollapse }: {
+  routeSelected?: boolean
   tools?: ReactNode
   widths?: ReactNode
   total?: number
@@ -19,7 +20,7 @@ export function MapInspector({ tools, widths, total, count, routes, points, chil
   onCollapse: (collapsed: boolean) => void
 }) {
   const role = useContext(RouteMapRole)
-  if (role) return <RouteMapLayout tools={tools} widths={widths} total={total ?? count} supervisor={role === 'sup'} count={count} points={points} routes={routes}>
+  if (role) return <RouteMapLayout routeSelected={routeSelected} tools={tools} widths={widths} total={total ?? count} supervisor={role === 'sup'} count={count} points={points} routes={routes}>
     {children}
   </RouteMapLayout>
   return <div className="map-inspector" data-collapsed={collapsed}>

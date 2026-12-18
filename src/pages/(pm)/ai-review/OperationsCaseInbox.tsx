@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChevronRight, MapPin } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '../../../components/arc/dialog/dialog'
@@ -11,7 +12,7 @@ import { RgInput, RgSelect } from '../../../components/ui/FormControls'
 import { createPmCursor, PmCursorPagination, PmListToolbar, resetPmCursor } from '../../../components/ui/PmListControls'
 import { RoleCode } from '../../../types/enums'
 import { useAuthStore } from '../../../store/authStore'
-import { RoutingCaseDetail, VerificationCaseDetail } from './OperationsCaseDetail'
+import { CaseLocation, reasonLabels, RoutingCaseDetail, VerificationCaseDetail } from './OperationsCaseDetail'
 import { CaseReportProgressPanel } from './CaseReportProgressPanel'
 import { ReporterPhoto } from './ReporterPhoto'
 import { inboxSortOptions } from './caseSortOptions'
@@ -178,7 +179,8 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
   const listUrl = new URLSearchParams(params)
   for (const name of ['caseId', 'reportId', 'pointId', 'record', 'historicalRecord']) listUrl.delete(name)
   const updating = waitingSearch || queue.isFetching && !queue.data
-  const showPriority = pendingPoints.length > 0 && !queue.isError && !invalidRow && !invalidCriteria && !updating
+  const showPriority = pm && rows.length > 0 && !queue.isError && !invalidRow && !invalidCriteria && !updating
+  const preview = rows.find(row => !row.isHistorical && isCaseId(row.photoEvidenceId))
   const invalidCursor = caseProblemCode(queue.error) === 'invalid_cursor'
   const listTitle = supervisor ? 'Định tuyến phản ánh' : 'Xác minh phản ánh'
   const changeFilters = (filters: Record<string, string>, clearAdvanced = false) => {
@@ -254,7 +256,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
   }
 
   return (
-    <section className="case-workspace case-stack" ref={listSection} aria-labelledby="operations-inbox-title">
+    <section className={pm ? "case-workspace case-stack pm-verification" : "case-workspace case-stack"} ref={listSection} aria-labelledby="operations-inbox-title">
       <header className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h1 id="operations-inbox-title" ref={listHeading} tabIndex={-1} className="case-workspace-title">{listTitle}</h1>
@@ -268,7 +270,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
         <div className="case-panel case-list">
           <div className="case-list-tools ux-toolbar">
             <PmListToolbar search={{ value: search, onValueChange: value => changeFilter('q', value),
-              label: 'Tìm mã hồ sơ hoặc phản ánh', placeholder: 'Mã đầy đủ hoặc UUID' }}
+              label: 'Tìm mã hồ sơ hoặc phản ánh', placeholder: 'Tìm mã hồ sơ, phản ánh…' }}
               sort={{ value: sort, options: inboxSortOptions, onValueChange: value => changeFilter('sort', value) }} />
             {pm && <div className="case-segment" role="group" aria-label="Mức sẵn sàng của điểm">
               {readinessOptions.map(option => <button key={option.value} type="button" aria-pressed={readyFilter === option.value}
@@ -291,9 +293,9 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
                 <caption className="sr-only">{listTitle}</caption>
                 <thead>
                   <tr>
-                    <th scope="col" className="w-10 py-2">STT</th>
+                    <th scope="col" className="case-list-stt w-12 py-2">STT</th>
                     <th scope="col">Hồ sơ và phản ánh</th>
-                    {supervisor && <th scope="col" className="case-queued case-date-column">Vào hàng chờ</th>}
+                    {supervisor ? <th scope="col" className="case-queued case-date-column">Vào hàng chờ</th> : <th scope="col" className="case-list-progress">Tiến độ điểm</th>}
                     <th scope="col" className="case-state-column">Trạng thái</th>
                   </tr>
                 </thead>
@@ -306,26 +308,25 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
                         <Code value={row.caseCode} title="Hồ sơ" />
                         {supervisor && <Code value={row.reportCode} title="Phản ánh" />}
                       </Link>
-                      {pm && <Link to={rowUrl(row)} state={{ fromOperationsInbox: true }} onClick={rememberListScroll}
-                        className="rg-row-title block">
+                      {pm ? <Link to={rowUrl(row)} state={{ fromOperationsInbox: true }} onClick={rememberListScroll}
+                        className="pm-point-link">
                         <Code value={row.reportCode} title="Phản ánh" />
-                        <span className="text-xs">Mở điểm xác minh</span>
-                      </Link>}
-                      {!queue.isFetching && isCaseId(row.caseId) && isCaseId(row.reportId) && (supervisor && isCaseId(row.photoFileId)
+                        <ChevronRight size={15} aria-hidden="true" />
+                      </Link> : !queue.isFetching && isCaseId(row.caseId) && isCaseId(row.reportId) && (isCaseId(row.photoFileId)
                         ? <ReporterPhoto key={`${row.version}:${row.photoFileId}`} session={session}
                           scope={{ kind: 'routing', caseId: row.caseId, reportId: row.reportId, fileId: row.photoFileId }} />
-                        : pm && !row.isHistorical && isCaseId(row.photoEvidenceId)
-                          ? <ReporterPhoto key={`${row.version}:${row.photoEvidenceId}`} session={session}
-                            scope={{ kind: 'verification', projectId, caseId: row.caseId, reportId: row.reportId, evidenceId: row.photoEvidenceId }} />
-                          : <small className="case-workspace-meta">Chưa có ảnh phản ánh</small>)}
+                        : <small className="case-workspace-meta">Chưa có ảnh phản ánh</small>)}
                     </td>
-                    {supervisor && <td className="case-queued">{queueDate(row.queuedAt)}</td>}
+                    {supervisor ? <td className="case-queued">{queueDate(row.queuedAt)}</td> :
+                      <td>{!row.isHistorical && typeof row.ready === 'boolean'
+                        ? <div className="case-point-progress">
+                          <strong>{row.ready ? 'Sẵn sàng' : 'Chờ xác minh'}</strong>
+                          <span className="case-point-meter" aria-hidden="true"><i data-ready={row.ready || undefined} /></span>
+                        </div> : '—'}</td>}
                     <td>
                       <span className="case-state" data-state={row.isHistorical ? undefined : row.state ?? row.status}>
                         {row.isHistorical ? 'Lịch sử' : caseStatus[row.state ?? row.status ?? ''] ?? row.status ?? '—'}
                       </span>
-                      {pm && !row.isHistorical && typeof row.ready === 'boolean' &&
-                        <small className="block">{row.ready ? 'Sẵn sàng' : 'Chờ xác minh'}</small>}
                     </td>
                   </tr>)}
                 </tbody>
@@ -337,19 +338,39 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
             </>}
         </div>
         {showPriority &&
-          <aside className="case-panel space-y-2" aria-labelledby="case-priority-heading">
-            <h2 id="case-priority-heading">Điểm cần xử lý</h2>
-            <p className="case-workspace-meta">{pendingPoints.length} điểm trên trang</p>
-            <ol className="case-priority-list">
-              {pendingPoints.map((point, index) => <li className="work-row" key={`${point.caseId}:${point.reportId}:${point.pointId}`}>
-                <span className="case-list-stt pm-stt">{index + 1}</span>
-                <Link to={rowUrl(point)} state={{ fromOperationsInbox: true }} onClick={rememberListScroll} className="rg-row-title block py-2">
-                  <Code value={point.reportCode} title="Phản ánh" />
-                  <Code value={point.pointId} title="Điểm" />
-                  <Code value={point.caseCode} title="Hồ sơ" />
+          <aside className="case-stack" aria-labelledby="case-priority-heading">
+            <section className="case-panel">
+              <header className="pm-peek-heading">
+                <h2 id="case-priority-heading">Điểm cần xử lý</h2>
+                <span className="case-state" data-state={pendingPoints.length ? 'AWAITING_EVIDENCE' : 'CONCLUDED'}>
+                  {pendingPoints.length} trên trang
+                </span>
+              </header>
+              {!pendingPoints.length ? <p className="case-workspace-meta">Trang này không có điểm chờ xác minh.</p> :
+                <ol className="pm-point-list">
+                  {pendingPoints.map((point, index) => <li key={point.pointId}>
+                    <Link to={rowUrl(point)} state={{ fromOperationsInbox: true }} onClick={rememberListScroll}>
+                      <span className="case-list-stt pm-stt">{index + 1}</span>
+                      <MapPin size={15} aria-hidden="true" />
+                      <span><strong>{point.reportCode || 'Phản ánh'} · {point.caseCode || 'Hồ sơ'}</strong>
+                        <small>{reasonLabels[point.missingReason ?? ''] ?? point.missingReason ?? 'Chờ xác minh'}</small>
+                      </span>
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </Link>
+                  </li>)}
+                </ol>}
+            </section>
+            {preview && !queue.isFetching && isCaseId(preview.photoEvidenceId) && isCaseId(preview.reportId) && isCaseId(preview.caseId) &&
+              <section className="case-panel pm-queue-photo">
+                <header className="pm-peek-heading"><h2>Ảnh phản ánh</h2><small>{preview.reportCode}</small></header>
+                <ReporterPhoto key={JSON.stringify([session, projectId, preview.caseId, preview.reportId, preview.version, preview.photoEvidenceId])}
+                  session={session} label={`Ảnh phản ánh ${preview.reportCode ?? ''}`}
+                  scope={{ kind: 'verification', projectId, caseId: preview.caseId, reportId: preview.reportId, evidenceId: preview.photoEvidenceId }} />
+                <CaseLocation point={preview.point} />
+                <Link className="case-action" to={rowUrl(preview)} state={{ fromOperationsInbox: true }} onClick={rememberListScroll}>
+                  Mở hồ sơ {preview.caseCode}
                 </Link>
-              </li>)}
-            </ol>
+              </section>}
           </aside>}
         </div>}
     </section>
