@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import test from 'node:test'
 import { build } from 'esbuild'
 
@@ -9,7 +9,7 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 })
-const { dispatchRoute, inboxInput, inboxRows, reportHref } =
+const { validRoutingSearch, dispatchRoute, inboxInput, inboxRows, reportHref } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 
 const caseId = '10000000-0000-4000-8000-000000000001'
@@ -45,4 +45,9 @@ test('cursor pages retain distinct reports from the same case and drop overlappi
   assert.deepEqual(inboxRows([{ items: [rows[0]] }, { items: rows }]), rows)
   assert.equal(inboxRows([{ items: [{ caseId, state: 'AWAITING_ROUTING' }] }]), null)
   assert.equal(inboxRows([{ items: [{ ...rows[0], state: 'WAITING_REPORTER' }] }]), null)
+})
+
+test('routing search accepts display codes and hexadecimal fragments only', () => {
+  for (const text of ['', ' ABCDE ', 'zzzzz', 'SB3VK', reportA, 'de-ad', '0']) assert.ok(validRoutingSearch(text))
+  for (const text of ['N0ZZZ', 'RG-QA-NO-MATCH-11234', '---', 'a'.repeat(81)]) assert.equal(validRoutingSearch(text), false)
 })

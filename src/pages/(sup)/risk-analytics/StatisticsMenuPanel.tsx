@@ -11,8 +11,8 @@ import { dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, uni
 
 type Read = Awaited<ReturnType<typeof reportingMenuService.statistics>>
 type Scope = Read['scopes'][number]
-const sourceLabel = (source: StatisticsSource) => `Phần #${source.sharedPartId.slice(0, 8)} · ${source.provenance === 'TEST_ONLY' ? 'Nguồn thử nghiệm' : 'Nguồn thực'}`
-const scopeLabel = (scope: Scope) => `Khiếm khuyết #${scope.defectId.slice(0, 8)} · ${numberLabel(scope.from)}–${numberLabel(scope.to)} m · Nghĩa vụ #${scope.obligationId.slice(0, 8)}`
+const sourceLabel = (source: StatisticsSource) => `${source.provenance === 'TEST_ONLY' ? 'Nguồn thử nghiệm' : 'Nguồn thực'}`
+const scopeLabel = (scope: Scope) => `Khiếm khuyết tại ${numberLabel(scope.from)}–${numberLabel(scope.to)} m`
 
 function sameScope(source: StatisticsSource, scope: Scope) {
   return source.roadSectionId === scope.roadSectionId && source.locationVersion === scope.locationVersion &&
@@ -101,7 +101,7 @@ function ConfirmRelation({ projectId, view, active, segmentName, onConfirmed }: 
           }}
           options={[
             { value: '', label: 'Chọn phạm vi' },
-            ...view.scopes.map(row => ({ value: row.obligationId, label: scopeLabel(row) })),
+            ...view.scopes.map((row, index) => ({ value: row.obligationId, label: `${index + 1}. ${scopeLabel(row)}` })),
           ]}
         />
         {scope && !eligible.length && <Empty>Chưa có nguồn phần đường dùng chung khớp phạm vi để xác nhận.</Empty>}
@@ -119,7 +119,7 @@ function ConfirmRelation({ projectId, view, active, segmentName, onConfirmed }: 
             }}
             options={[
               { value: '', label: 'Chọn nguồn đã xác nhận' },
-              ...eligible.map(row => ({ value: row.id, label: `${sourceLabel(row)} · Nguồn #${row.id.slice(0, 8)}` })),
+              ...eligible.map((row, index) => ({ value: row.id, label: `${index + 1}. ${sourceLabel(row)}` })),
             ]}
           />
         )}

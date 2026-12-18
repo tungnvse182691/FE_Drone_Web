@@ -1,8 +1,16 @@
-﻿import type { RoutingOperationsItem, RoutingOperationsPage } from '@/api/pm12'
+import type { RoutingOperationsItem, RoutingOperationsPage } from '@/api/pm12'
 import { isCaseId } from '@/api/services/verificationCaseService'
 import { inboxSortOptions } from '@/pages/(pm)/ai-review/caseSortOptions'
 
 export const inboxPath = '/sup/cases'
+
+// Mirrors RoutingMapRepository.NormalizeIdSearch at 54bf8afa.
+export function validRoutingSearch(input: string) {
+  const text = input.trim()
+  return !text || (text.length <= 80 && (
+    /^[A-HJ-NP-Z2-9]{5}$/i.test(text) || /^[a-f0-9]+$/i.test(text.replace(/-/g, ''))
+  ))
+}
 
 export function inboxInput(text: string, sortValue: string | null) {
   const search = text.trim()

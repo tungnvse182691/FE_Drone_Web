@@ -184,7 +184,11 @@ function ProjectReport({ projectId, isPM, epoch, geometry }: {
               return <li key={code} className="sup-reports-metric space-y-2">
                 <h3 className="font-semibold">{metricTitle(code)}</h3>
                 <ul className="space-y-2">{rows.map((row, index) => <li key={index} className="space-y-1">
-                  {row.dimensions.status && <p className="text-sm">{label(row.dimensions.status)}</p>}
+                  {row.dimensions.status && <p className="text-sm">{
+                    code === 'segmentRelatedDefects' || /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(row.dimensions.status)
+                      ? geometry?.segments.find(segment => segment.id === row.dimensions.status)?.name || 'Chưa có tên phân đoạn'
+                      : label(row.dimensions.status)
+                  }</p>}
                   {row.availability !== 'UNAVAILABLE' && row.value != null && <p className="font-semibold tabular-nums">{row.value.toLocaleString('vi-VN')}</p>}
                   <MetricAvailability value={row} />
                 </li>)}</ul>

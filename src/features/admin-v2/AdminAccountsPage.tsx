@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useRef, useState, type FormEvent } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, useSearchParams } from 'react-router-dom'
@@ -28,7 +29,7 @@ export function AdminAccountsPage() {
 }
 
 function AccountsWorkspace({ actorId, epoch }: { actorId: string; epoch: number }) {
-  const session = useAuthStore(selectPm12Session)
+  const session = useAuthStore(useShallow(selectPm12Session))
   const client = useQueryClient()
   const [params] = useSearchParams()
   const scope = params.get('projectId')

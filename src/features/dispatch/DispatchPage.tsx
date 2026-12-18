@@ -10,7 +10,7 @@ import { inboxSortOptions } from '@/pages/(pm)/ai-review/caseSortOptions'
 import { useAuthStore } from '@/store/authStore'
 import { DispatchDetail } from './DispatchDetail'
 import { DispatchInboxTable } from './dispatchInboxTable'
-import { dispatchRoute, hrefWithSearch, inboxInput, inboxPath, inboxRows, reportHref, reportKey } from './dispatchInbox'
+import { validRoutingSearch, dispatchRoute, hrefWithSearch, inboxInput, inboxPath, inboxRows, reportHref, reportKey } from './dispatchInbox'
 import './dispatch.css'
 
 export function DispatchPage() {
@@ -45,9 +45,10 @@ function DispatchInbox({ caseId, reportId, filters }: {
   }, [normalizedSearch])
 
   const waitingSearch = normalizedSearch !== debouncedSearch
+  const invalidSearch = !validRoutingSearch(debouncedSearch)
   const input = inboxInput(debouncedSearch, sort)
   const options = pm12InfiniteQueryOptions(session, 'searchRoutingInbox', input)
-  const queue = useInfiniteQuery({ ...options, enabled: options.enabled && !waitingSearch })
+  const queue = useInfiniteQuery({ ...options, enabled: options.enabled && !waitingSearch && !invalidSearch })
   const status = isAxiosError(queue.error) ? queue.error.response?.status : undefined
   const forbidden = !waitingSearch && (status === 401 || status === 403)
   const pages = queue.data?.pages
@@ -123,9 +124,9 @@ function DispatchInbox({ caseId, reportId, filters }: {
     }
   }
 
-  const loading = waitingSearch || queue.isPending && !queue.isError
-  const showRows = !loading && !forbidden && rows !== null
-  const queueError = !waitingSearch && (queue.isError || rows === null)
+  const loading = waitingSearch || !invalidSearch && queue.isPending && !queue.isError
+  const showRows = !invalidSearch && !loading && !forbidden && rows !== null
+  const queueError = !invalidSearch && !waitingSearch && (queue.isError || rows === null)
 
   return (
     <>
@@ -171,6 +172,9 @@ function DispatchInbox({ caseId, reportId, filters }: {
           <div className="rg-v2-queue-scroll" ref={list} aria-busy={loading || queue.isFetching}>
             {loading && <div className="rg-v2-loading" role="status" aria-label="Đang tải hàng chờ">
               {[0, 1, 2, 3].map(row => <div key={row} aria-hidden="true"><span /><span /></div>)}
+            </div>}
+            {!waitingSearch && invalidSearch && <div className="rg-v2-queue-error" role="alert">
+              Nhập mã 5 ký tự, không dùng I, O, 0 hoặc 1, hoặc nhập một phần ID hệ thập lục phân.
             </div>}
             {queueError && <div className="rg-v2-queue-error" role="alert">
               {forbidden ? 'Bạn không có quyền xem hàng chờ điều phối.'
