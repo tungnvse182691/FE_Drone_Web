@@ -351,3 +351,234 @@
   flex-wrap: wrap;
   padding-block: 4px;
 }
+
+.rg-v2-office .publication-grid .publication-columns {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1.1fr) minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.publication-grid .office-column-label,
+.publication-grid .pm-stt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.publication-grid .publication-row {
+  min-height: 54px;
+  outline-offset: -3px;
+}
+
+.publication-grid .publication-row:hover,
+.publication-grid .publication-row:focus-visible {
+  background: var(--soft);
+}
+
+.office-report-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 18px;
+}
+
+.office-ring-body {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 20px;
+}
+
+.office-ring {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  place-content: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--line);
+  text-align: center;
+}
+
+.office-ring::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 10px;
+  background: var(--surface);
+  border-radius: inherit;
+}
+
+.office-ring strong { font-size: 30px; line-height: 1.15; }
+.office-ring small, .office-report-note { color: var(--muted); font-size: 12px; }
+.office-ring-legend { display: grid; gap: 10px; }
+.office-ring-legend dt { display: flex; align-items: center; gap: 7px; }
+.office-ring-legend dt::before,
+.office-result-legend dt::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.office-ring-legend div + div dt::before { background: var(--line); border: 1px solid var(--muted); }
+.office-ring-legend dd { margin-left: 15px; font-size: 19px; font-weight: 650; }
+
+.office-report-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  padding: 13px 20px;
+}
+
+.office-report-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--brand);
+  background: var(--tint);
+}
+
+.office-report-row-title { display: flex; align-items: center; gap: 8px; }
+.office-report-row-title strong { margin-left: auto; }
+.office-report-row small { display: block; margin-top: 5px; color: var(--muted); }
+.office-progress-track, .office-result-track {
+  height: 7px;
+  margin-top: 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+}
+.office-progress-track span, .office-result-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.sup-reports-tabs .office-report-navigation > a[aria-current="page"] { box-shadow: inset 0 0 0 1px var(--brand); }
+
+.sup-reports-table table {
+  width: 100%;
+  min-width: 580px;
+}
+
+.sup-reports-table :is(td, th):first-child { width: 3rem; }
+.sup-reports-table th[scope="row"] { padding: 8px 12px; text-align: left; }
+.sup-reports-table th[scope="row"] small { display: block; color: var(--muted); font-weight: 400; }
+.sup-reports-table .office-remaining-columns time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.sup-reports-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.sup-reports-detail dt { color: var(--muted); font-size: 12px; }
+.sup-reports-detail dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.sup-reports [role="alert"],
+.sup-reports-export-form [role="alert"],
+[role="dialog"] form:has(.office-report-filter-fields) [role="alert"] { color: var(--bad); }
+
+[role="dialog"] form:has(.office-report-inline-checkbox) {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.office-research-evidence.office-research-layout[data-has-evidence="true"],
+.office-model-inspection .office-report-analysis {
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  align-items: stretch;
+}
+
+.office-experiment { padding: 15px 20px; }
+.office-sample-size {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.office-sample-size dd { font-size: 18px; font-weight: 650; }
+.office-research-chart .office-result-track { height: 18px; margin: 2px 0 12px; }
+.office-result-legend div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.office-result-legend dt { display: flex; align-items: center; gap: 7px; }
+.office-result-legend dd { font-size: 23px; font-weight: 650; }
+
+.office-model-inspection .office-report-analysis section:last-child .office-research-run > div:first-child {
+  padding: 7px 10px;
+  background: var(--soft);
+  border-radius: 8px;
+}
+
+.audit-view .rg-records > .office-reporting-panel { overflow: visible; }
+
+.audit-view .office-report-inline-filters {
+  padding-inline: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.audit-view .office-audit-day h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.audit-view .office-audit-day li {
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: start;
+}
+
+.audit-view .office-audit-day li + li { border-top: 0; }
+.audit-view .office-audit-number { padding: 12px 0 0 20px; }
+.audit-view .office-audit-sequence-heading { padding: 6px 20px; }
+
+.audit-view .office-audit-entry {
+  position: relative;
+  grid-template-columns: 43px 25px minmax(0, 1fr) 16px;
+  min-height: 62px;
+  align-items: start;
+  padding: 8px 16px 8px 5px;
+  border-radius: 9px;
+  outline-offset: -2px;
+}
+
+.audit-view .office-audit-entry > time { padding-top: 3px; }
+.audit-view .office-audit-entry > svg { align-self: center; }
+.audit-view .office-audit-icon { position: relative; border-radius: 8px; }
+.audit-view .office-audit-day li:not(:last-child) .office-audit-entry::after {
+  content: "";
+  position: absolute;
+  top: 33px;
+  bottom: -8px;
+  left: 70px;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}

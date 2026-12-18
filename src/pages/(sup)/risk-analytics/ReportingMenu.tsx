@@ -1,3 +1,6 @@
+import { ChevronRight } from 'lucide-react'
+import { officeDateTime } from '../../../features/reporting-v2/presentation'
+import { ProjectReportProgress } from '../../../features/reporting-v2/ProjectReportProgress'
 import { useState, lazy, Suspense, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
@@ -13,7 +16,7 @@ import { collectReportItems } from '../audit-trail/reportingPages'
 import { DossierMenuPanel } from './DossierMenuPanel'
 import { ReportOverview } from './ReportOverview'
 import { ReportItemSort, type ReportItemOrder } from './ReportingMetricsPanel'
-import { readReportScope, ReportNavigation, reportScopeError, ReportScopeFilter, reportScopeSearch, reportTime, writeReportScope } from './ReportScope'
+import { readReportScope, ReportNavigation, reportScopeError, ReportScopeFilter, reportScopeSearch, writeReportScope } from './ReportScope'
 import { StatisticsMenuPanel } from './StatisticsMenuPanel'
 import { availabilityLabel, availabilityTone, explainReasons, label, matchedDefectsLabel, sourceTypeLabel } from './reportMenuLabels'
 import './officeReporting.css'
@@ -35,8 +38,10 @@ function MetricItems({ projectId, epoch, metric, title, scope, geometry, search,
 }) {
   const [params] = useSearchParams()
   const [draft, setDraft] = useState(search)
-  const [cursors, setCursors] = useState<string[]>([])
-  const cursor = cursors.at(-1)
+  const [cursors, setCursors] = useState<{ cursor: string; offset: number }[]>([])
+  const activePage = cursors.at(-1)
+  const cursor = activePage?.cursor
+  const offset = activePage?.offset ?? 0
   const query = useQuery({
     queryKey: ['office-report-items', epoch, projectId, metric, scope, search, sort, cursor],
     queryFn: async ({ signal }) => {
@@ -51,13 +56,13 @@ function MetricItems({ projectId, epoch, metric, title, scope, geometry, search,
   })
   const data = query.isSuccess ? query.data : undefined
   const next = data?.next
-  const repeated = !!next && cursors.includes(next)
+  const repeated = !!next && cursors.some(page => page.cursor === next)
   const aggregateTypes = ['SurveyRequest', 'SurveyDataVersion', 'DatasetAssessment', 'BaselineSelection']
   const segmentName = (id?: string | null) => geometry?.segments.find(row => row.id === id)?.name
 
   return <section className="office-reporting-panel">
     <header className="office-reporting-section-head"><h2>{title}</h2>{data && <MetricAvailability value={data.availability} />}</header>
-    <form className="office-report-inline-filters" onSubmit={(event: FormEvent) => { event.preventDefault(); onSearch(draft.trim()) }}>
+    <form className="office-report-inline-filters sup-reports-form" onSubmit={(event: FormEvent) => { event.preventDefault(); onSearch(draft.trim()) }}>
       <label>Tìm trong danh sách<input type="search" className="ux-field" value={draft} maxLength={255} onChange={event => setDraft(event.target.value)} /></label>
       <PanelButton type="submit">Lọc kết quả</PanelButton>
       <ReportItemSort value={sort} onChange={value => { onSort(value); setCursors([]) }} />
@@ -65,40 +70,52 @@ function MetricItems({ projectId, epoch, metric, title, scope, geometry, search,
     {query.isLoading && <div className="p-4"><Loading>Đang tải dòng chi tiết…</Loading></div>}
     {query.error && <div className="p-4"><Feedback error={aiApiErrorText(query.error, 'Không đọc được dòng chi tiết')} /></div>}
     {data && <div className="space-y-3 px-4 pb-4">
-      <p className="text-xs text-[var(--muted)]">Mốc đọc {reportTime(data.readAt)} (UTC+7)</p>
-      {!data.items.length && <Empty>Chưa có hồ sơ trong phạm vi đã chọn.</Empty>}
-      {!!data.items.length && <ul className="divide-y divide-[var(--line)]">
-        {data.items.map((row, index) => {
-          const source = reportScopeSearch(params, projectId)
-          source.set('aggregateType', row.type)
-          source.set('aggregateId', row.id)
-          const details = [
-            ['Mã hồ sơ', row.displayCode], ['ID nguồn', row.id], ['Loại nguồn', sourceTypeLabel(row.type)],
-            ['Thời điểm nguồn (UTC+7)', row.sourceTime && reportTime(row.sourceTime)], ['Trạng thái', row.status && label(row.status)],
-            ['Đoạn tuyến', segmentName(row.segmentId) ?? row.segmentId], ['Phiên bản', row.version],
-          ].filter(([, value]) => value)
-          return <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-            <div className="min-w-0">
-              <p className="font-semibold">{cursors.length * 25 + index + 1}. {sourceTypeLabel(row.type)}</p>
-              <p className="break-words text-xs text-[var(--muted)]">{[row.displayCode, row.sourceTime && reportTime(row.sourceTime), row.status && label(row.status), segmentName(row.segmentId), row.band && label(row.band)].filter(Boolean).join(' · ')}</p>
-            </div>
-            <Dialog>
-              <DialogTrigger asChild><button className="btn" type="button"
-                aria-label={'Mở hồ sơ ' + (row.displayCode || sourceTypeLabel(row.type))}>Mở</button></DialogTrigger>
-              <DialogContent title={sourceTypeLabel(row.type)}>
-                <dl className="office-research-run">{details.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
-                {aggregateTypes.includes(row.type) && <Link className="btn mt-4" to={{ pathname: auditPath, search: source.toString() }}>Xem nhật ký nguồn</Link>}
-              </DialogContent>
-            </Dialog>
-          </li>
-        })}
-      </ul>}
+      <p className="text-xs text-[var(--muted)]">Mốc đọc {officeDateTime(data.readAt)} (UTC+7)</p>
+      {!data.items.length && <Empty>{search
+        ? 'Không có hồ sơ khớp với nội dung tìm kiếm.'
+        : cursor || next ? 'Trang này chưa có hồ sơ.' : 'Chưa có hồ sơ trong phạm vi đã chọn.'}</Empty>}
+      {!!data.items.length && <div className="rg-table-wrap sup-reports-table">
+        <table className="rg-table" aria-label={title}>
+          <thead><tr>
+            <th scope="col">STT</th><th scope="col">Hồ sơ</th><th scope="col">Thời điểm nguồn</th>
+            <th scope="col">Trạng thái</th><th scope="col"><span className="sr-only">Chi tiết</span></th>
+          </tr></thead>
+          <tbody>{data.items.map((row, index) => {
+            const source = reportScopeSearch(params, projectId)
+            source.set('aggregateType', row.type)
+            source.set('aggregateId', row.id)
+            const details = [
+              ['Mã hồ sơ', row.displayCode], ['Loại nguồn', sourceTypeLabel(row.type)],
+              ['Thời điểm nguồn (UTC+7)', row.sourceTime && officeDateTime(row.sourceTime)],
+              ['Trạng thái', row.status && label(row.status)],
+              ['Đoạn tuyến', segmentName(row.segmentId)], ['Phiên bản', row.version],
+              ['Dải', row.band && label(row.band)],
+            ].filter(([, value]) => value)
+            return <tr key={row.id} className="office-remaining-columns">
+              <td>{offset + index + 1}</td>
+              <th scope="row"><strong>{row.displayCode || sourceTypeLabel(row.type)}</strong>
+                {row.displayCode && <small>{sourceTypeLabel(row.type)}</small>}
+              </th>
+              <td>{row.sourceTime ? <time dateTime={row.sourceTime}>{officeDateTime(row.sourceTime)}</time> : '—'}</td>
+              <td>{row.status ? <Pill>{label(row.status)}</Pill> : '—'}</td>
+              <td><Dialog>
+                <DialogTrigger asChild><button className="btn" type="button"
+                  aria-label={'Mở hồ sơ ' + (row.displayCode || sourceTypeLabel(row.type))}><ChevronRight size={16} aria-hidden="true" /></button></DialogTrigger>
+                <DialogContent title={sourceTypeLabel(row.type)}>
+                  <dl className="sup-reports-detail">{details.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+                  {aggregateTypes.includes(row.type) && <Link className="btn mt-4" to={{ pathname: auditPath, search: source.toString() }}>Xem nhật ký nguồn</Link>}
+                </DialogContent>
+              </Dialog></td>
+            </tr>
+          })}</tbody>
+        </table>
+      </div>}
       {repeated && <Feedback error="Máy chủ trả lặp trang dữ liệu." />}
     </div>}
     {(cursor || next) && <div className="office-report-inline-filters">
       <PanelButton disabled={!cursor || query.isFetching} onClick={() => setCursors(values => values.slice(0, -1))}>Trang trước</PanelButton>
       <span>Trang {cursors.length + 1}</span>
-      <PanelButton disabled={!next || repeated || query.isFetching} onClick={() => { if (next) setCursors(values => [...values, next]) }}>Trang sau</PanelButton>
+      <PanelButton disabled={!next || repeated || query.isFetching} onClick={() => { if (next) setCursors(values => [...values, { cursor: next, offset: offset + (data?.items.length ?? 0) }]) }}>Trang sau</PanelButton>
     </div>}
   </section>
 }
@@ -138,7 +155,7 @@ function ProjectReport({ projectId, isPM, epoch, geometry }: {
 
   return <>
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--muted)]">
-      <p>Mốc đọc {reportTime(summary.data.readAt)} (UTC+7)</p>
+      <p>Mốc đọc {officeDateTime(summary.data.readAt)} (UTC+7)</p>
       <PanelButton disabled={summary.isFetching} onClick={() => { void summary.refetch() }}>Tải lại chỉ số</PanelButton>
     </div>
     {!!summary.data.warnings.length && <p role="status" className="text-sm text-[var(--muted)]">{explainReasons(summary.data.warnings)}</p>}
@@ -156,13 +173,15 @@ function ProjectReport({ projectId, isPM, epoch, geometry }: {
     </> : <>
       {requested && <Feedback error="Chỉ số được chọn chưa có dòng chi tiết trong phạm vi này." />}
       {metrics.length ? <>
-        <ReportOverview metrics={metrics} hasPeriod={!!scope.from} />
+        {isPM
+          ? <ProjectReportProgress metrics={metrics} openItems={codes.includes('repairItemsByStatus') ? () => selectMetric('repairItemsByStatus') : undefined} />
+          : <ReportOverview metrics={metrics} hasPeriod={!!scope.from} />}
         <section className="office-reporting-panel" aria-label="Chi tiết chỉ số">
           <header className="office-reporting-section-head"><h2>Chi tiết chỉ số</h2></header>
-          <ul className="office-report-metric-list">
+          <ul className="office-report-metric-list sup-reports-cards">
             {[...new Set(metrics.map(row => row.code))].map(code => {
               const rows = metrics.filter(row => row.code === code)
-              return <li key={code} className="space-y-2">
+              return <li key={code} className="sup-reports-metric space-y-2">
                 <h3 className="font-semibold">{metricTitle(code)}</h3>
                 <ul className="space-y-2">{rows.map((row, index) => <li key={index} className="space-y-1">
                   {row.dimensions.status && <p className="text-sm">{label(row.dimensions.status)}</p>}
@@ -223,7 +242,7 @@ export function ReportingMenu() {
   if (!allowed) return <Feedback error="Bạn chưa có quyền đọc báo cáo dự án." />
   if (legacySupExport) return <Navigate replace to={{ pathname: '/sup/exports', search: reportScopeSearch(params, selection).toString() }} />
 
-  return <div className="rg-records text-[var(--ink)]">
+  return <div className={isPM ? "rg-records pm-reporting" : "rg-records sup-reports"}>
     <header className="office-reporting-page-head">
       <div><h1>{title}</h1>{project && <p>{project.name}</p>}</div>
       <label className="grid min-w-0 max-w-full gap-1 text-sm">Dự án
@@ -240,14 +259,14 @@ export function ReportingMenu() {
       <Empty>{rows.length ? 'Chọn dự án để mở ' + title.toLowerCase() + '.' : 'Chưa có dự án trong phạm vi tài khoản.'}</Empty>
     </section>}
     {project && <>
-      <ReportNavigation projectId={projectId} isPM={isPM} />
+      <div className="sup-reports-tabs"><ReportNavigation projectId={projectId} isPM={isPM} /></div>
       <ReportScopeFilter scope={scope} geometry={geometry.isSuccess ? geometry.data : undefined}
         geometryError={geometry.error ? aiApiErrorText(geometry.error, 'Không tải được phạm vi tuyến') : undefined}
         title={exportsPage ? 'Kỳ và phạm vi xuất' : 'Kỳ và phạm vi tuyến'}
         onApply={next => setParams(current => writeReportScope(current, next))} />
       {exportsPage
-        ? <DossierMenuPanel key={JSON.stringify([epoch, projectId])} projectId={projectId} epoch={epoch}
-          scope={scope} geometry={geometry.isSuccess ? geometry.data : undefined} />
+        ? <section className="sup-reports-export-form" aria-label="Tác vụ xuất hồ sơ"><DossierMenuPanel key={JSON.stringify([epoch, projectId])} projectId={projectId} epoch={epoch}
+          scope={scope} geometry={geometry.isSuccess ? geometry.data : undefined} /></section>
         : <ProjectReport key={JSON.stringify([epoch, projectId])} projectId={projectId} isPM={isPM} epoch={epoch}
           geometry={geometry.isSuccess ? geometry.data : undefined} />}
     </>}

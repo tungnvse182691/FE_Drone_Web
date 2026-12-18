@@ -21,6 +21,10 @@ import { ReportingMenu } from './risk-analytics/ReportingMenu'
 export function RiskAnalytics() {
   const [params] = useSearchParams()
   const role = useAuthStore(state => state.user?.role)
+  const authenticated = useAuthStore(state => state.isAuthenticated)
+  if (!authenticated || (role !== RoleCode.PROJECT_MANAGER && role !== RoleCode.SUPERVISOR)) {
+    return <ErrorState title="Không có quyền truy cập" message="Chọn tài khoản có quyền đọc báo cáo dự án." />
+  }
   if (role === RoleCode.SUPERVISOR) return <ReportingMenu />
   const project = params.get('projectId') || 'ALL'
   return <RiskAnalyticsPage key={project} requestedProject={project} />
@@ -93,7 +97,7 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
   const pagedExports = processedRecords.slice((safeExportPage - 1) * exportPageSize, safeExportPage * exportPageSize)
 
   return (
-    <div className="rg-records">
+    <div className="rg-records pm-risk-reporting">
       {isRefreshing && (
         <div className="flex justify-end">
           <BackgroundRefreshPill label="Đang đồng bộ hồ sơ xuất & phân tích rủi ro..." />
@@ -200,7 +204,7 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
           </header>
 
           {/* Data Table */}
-          <div className="rg-table-wrap overflow-x-auto w-full">
+          <div className="rg-table-wrap sup-reports-table overflow-x-auto w-full">
             <table className="rg-table w-full text-left text-xs">
               <thead>
                 <tr>
@@ -240,12 +244,19 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
                 </tr>
               </thead>
               <tbody>
-                {processedRecords.length === 0 ? (
+                {isRefreshing && !exportRecords.length && !apiError ? (
+                  <tr><td colSpan={8}><p className="p-4" role="status">Đang tải danh sách hồ sơ…</p></td></tr>
+                ) : processedRecords.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="py-6">
                       <EmptyState
-                        title={apiError ? 'Không tải được danh mục export' : selectedProject === 'ALL' ? 'Chọn dự án để đọc hồ sơ' : 'Không tìm thấy hồ sơ phù hợp với bộ lọc hiện tại'}
-                        description='Hãy thử đổi dự án, điều chỉnh kỳ báo cáo hoặc nhấn "Đặt lại".'
+                        title={apiError ? 'Không tải được danh sách hồ sơ xuất'
+                          : selectedProject === 'ALL' ? 'Chọn dự án để đọc hồ sơ'
+                          : searchQuery.trim() || statusFilter !== 'ALL' || selectedTimeRange !== 'ALL'
+                            ? 'Không có hồ sơ khớp bộ lọc'
+                            : 'Chưa có hồ sơ xuất trong dự án'}
+                        description={searchQuery.trim() || statusFilter !== 'ALL' || selectedTimeRange !== 'ALL'
+                          ? 'Điều chỉnh bộ lọc để xem các hồ sơ khác.' : undefined}
                         icon="folder_open"
                       />
                     </td>

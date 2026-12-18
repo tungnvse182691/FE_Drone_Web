@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, ScanLine } from 'lucide-react'
+import { officeDateTime } from '../../../features/reporting-v2/presentation'
 import { ResearchValidation } from '../ResearchValidation'
 import { ReportNavigation, reportScopeSearch } from '../risk-analytics/ReportScope'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/arc/dialog/dialog'
@@ -68,10 +69,13 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
     enabled: !!picked && !!work && !!version && !!attempt, retry: false })
   const facts = candidate.isSuccess ? candidate.data : undefined
 
-  return <div className="office-research-evidence" data-has-evidence={!!facts}>
+  const confidence = facts && Number.isFinite(facts.confidence) && facts.confidence >= 0 && facts.confidence <= 1
+    ? facts.confidence * 100 : undefined
+
+  return <div className="office-research-evidence office-research-layout" data-has-evidence={!!facts}>
     <section className="office-reporting-panel min-w-0">
-      <header className="office-reporting-section-head"><h2>Mẫu thực nghiệm</h2></header>
-      <div className="space-y-4 p-4">
+      <header className="office-reporting-section-head"><h2 className="office-report-row-title"><ScanLine size={17} aria-hidden="true" /> Mẫu thực nghiệm</h2></header>
+      <div className="office-experiment space-y-4">
         <div className="grid min-w-0 gap-3 grid-cols-2">
           <Field label="Bộ dữ liệu khảo sát" span="min-w-0">
             <RgSelect
@@ -84,7 +88,7 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
                 { value: '', label: 'Chọn bộ dữ liệu' },
                 ...(datasets.data?.map(row => ({
                   value: row.id,
-                  label: `Bản ${row.versionNo} · ${fmtDate(row.submittedAt)}${row.operator ? ` · ${row.operator}` : ''}`,
+                  label: `Bản ${row.versionNo} · ${officeDateTime(row.submittedAt)}${row.operator ? ` · ${row.operator}` : ''}`,
                 })) ?? []),
               ]}
             />
@@ -109,11 +113,11 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
             <RgSelect
               hideLabel
               label="Phát hiện AI"
-              placeholder={`Chọn phát hiện (${detections.data.rows.length})`}
+              placeholder="Chọn phát hiện"
               value={detectionId}
               onValueChange={setDetectionId}
               options={[
-                { value: '', label: `Chọn phát hiện (${detections.data.rows.length})` },
+                { value: '', label: 'Chọn phát hiện' },
                 ...detections.data.rows.map((row, index) => ({
                   value: row.detectionId,
                   label: `${index + 1}. ${defectTypeLabel(row.typeCode, names)}`,
@@ -124,6 +128,9 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
             </DialogContent>
           </Dialog>}
         </div>
+        {detections.isSuccess && <dl className="office-sample-size">
+          <dt>Số phát hiện trong lượt xử lý</dt><dd>{detections.data.rows.length.toLocaleString('vi-VN')}</dd>
+        </dl>}
         {job.isSuccess && <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
           <Pill>{jobState(job.data.status)}</Pill>
           {job.data.attemptNumber != null && <span className="text-xs text-[var(--text-secondary)]">Lần xử lý {job.data.attemptNumber}</span>}
@@ -135,18 +142,24 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
         {job.error && <Feedback error={aiApiErrorText(job.error, 'Không tải được lượt xử lý')} />}
         {detections.error && <Feedback error={aiApiErrorText(detections.error, 'Không tải được danh sách phát hiện')} />}
         {candidate.error && <Feedback error={aiApiErrorText(candidate.error, 'Không tải được chi tiết phát hiện')} />}
-        {datasets.isSuccess && !datasets.data.length && <Empty>Dự án chưa có bộ dữ liệu khảo sát trong CSDL.</Empty>}
+        {datasets.isSuccess && !datasets.data.length && <Empty>Dự án chưa có bộ dữ liệu khảo sát.</Empty>}
         {works.isSuccess && !works.data.rows.length && <Empty>Bộ dữ liệu chưa có lượt xử lý AI thực.</Empty>}
-        {detections.isSuccess && !detections.data.rows.length && <Empty>Lượt xử lý chưa có phát hiện trong CSDL.</Empty>}
+        {detections.isSuccess && !detections.data.rows.length && <Empty>Lượt xử lý chưa có phát hiện.</Empty>}
       </div>
     </section>
-    {facts && <section className="office-reporting-panel min-w-0">
+    {facts && <section className="office-reporting-panel office-research-chart">
       <header className="office-reporting-section-head"><h2>Khung hình và kết quả phát hiện</h2></header>
-      <div className="grid min-w-0 gap-4 p-4">
+      <div className="office-experiment grid min-w-0 gap-4">
         {facts.frameFileId ? <CandidateFrame key={facts.frameFileId} fileId={facts.frameFileId} /> : <Empty>Phát hiện chưa có khung hình.</Empty>}
+        {confidence != null && <div>
+          <div className="office-result-track" aria-hidden="true"><span style={{ width: confidence + '%' }} /></div>
+          <dl className="office-result-legend">
+            <div><dt>Độ tin cậy của phát hiện</dt><dd>{confidence.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%</dd></div>
+          </dl>
+        </div>}
         <KV items={[
           { k: 'Loại phát hiện', v: defectTypeLabel(facts.typeCode, names) },
-          { k: 'Độ tin cậy của phát hiện', v: Number.isFinite(facts.confidence) ? `${(facts.confidence * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%` : 'Chưa có dữ liệu' },
+          ...(confidence == null ? [{ k: 'Độ tin cậy của phát hiện', v: 'Chưa có dữ liệu' }] : []),
           { k: 'Thời điểm trên video', v: Number.isFinite(facts.timestampMs) ? `${facts.timestampMs.toLocaleString('vi-VN')} ms` : 'Chưa có dữ liệu' },
         ]} />
       </div>
@@ -160,17 +173,18 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
 
 export function ResearchWorkspace() {
   const supervisor = useAuthStore(state => state.user?.role === RoleCode.SUPERVISOR)
-  return supervisor ? <ResearchValidation /> : <ResearchSourceWorkspace />
+  return supervisor ? <div className="office-model-inspection"><ResearchValidation /></div> : <ResearchSourceWorkspace />
 }
 
 function ResearchSourceWorkspace() {
   const role = useAuthStore(s => s.user?.role)
+  const authenticated = useAuthStore(s => s.isAuthenticated)
   const userId = useAuthStore(s => s.user?.id)
   const epoch = useAuthStore(s => s.authEpoch)
   const isPM = role === RoleCode.PROJECT_MANAGER
   const [params, setParams] = useSearchParams()
   const selection = params.get('projectId') ?? ''
-  const allowed = isPM || role === RoleCode.SUPERVISOR
+  const allowed = authenticated && !!userId && isPM
   function setSelection(value: string) {
     setParams(current => {
       const next = new URLSearchParams(current)
@@ -195,7 +209,7 @@ function ResearchSourceWorkspace() {
     <header className="office-reporting-page-head">
       <div>
         <h1>
-          {isPM ? 'Thực nghiệm AI' : 'Kiểm định mô hình'}
+          Thực nghiệm AI
         </h1>
         {project && <p>{project.name}</p>}
       </div>
@@ -226,7 +240,7 @@ function ResearchSourceWorkspace() {
     {projects.error && <Feedback error={aiApiErrorText(projects.error, 'Không tải được dự án')} />}
     {allowed && projects.isSuccess && !projectId && (selection
       ? <Feedback error="Dự án được chọn nằm ngoài phạm vi tài khoản." />
-      : <Empty>Chưa có dự án trong phạm vi tài khoản.</Empty>)}
+      : <Empty>{projectList.length ? 'Chọn dự án để xem nguồn thực nghiệm.' : 'Chưa có dự án trong phạm vi tài khoản.'}</Empty>)}
     {allowed && projectId && <>
       <ProjectResearch key={`${epoch}:${userId}:${role}:${projectId}`} projectId={projectId} isPM={isPM} epoch={epoch} />
       <AiRunDetailPanel key={`${epoch}:${userId}:${role}:${projectId}`} projectId={projectId} />
