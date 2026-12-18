@@ -1,8 +1,8 @@
 # Bản đồ chuyển giao diện PM và SUP
 
-## Wave 6–10 · Đã tích hợp, chờ kiểm định Preview
+## Wave 6–10 · CÒN ĐIỂM TREO · đã mở 24/24 màn trên Preview
 
-Đã duyệt Wave 1–5. Bảng audit gốc bên dưới là mốc trước chuyển đổi. 24 trang sau đã được tích hợp, không suy ra 50/50 đạt nghiệm thu.
+Đã duyệt Wave 1–5. Đã tích hợp phạm vi 50/50 màn. Bảng audit gốc bên dưới là mốc trước chuyển đổi. 24 trang sau đã được tích hợp, không suy ra 50/50 đạt nghiệm thu.
 
 |Lane|Màn hình|Route|HTML 1-1|Playwright|Phạm vi kiểm chứng và hợp đồng|
 |---|---|---|---|---|---|
@@ -14,7 +14,7 @@
 |B|PM Công bố tiến độ|/pm/publication|Tìm kiếm và phân trang|Rỗng|Chưa tạo phản ánh người dân trên dự án QA|
 |B|PM Báo cáo chỉ số|/pm/reports|Khác nhóm chỉ số|Đạt, không còn UUID|Dùng summary, giữ PARTIAL/UNAVAILABLE|
 |B|SUP Báo cáo chỉ số|/sup/reports|Khác số thẻ|Đạt, không còn UUID|Dùng summary và items theo dự án|
-|B|SUP Xuất hồ sơ|/sup/exports|Chờ đối chiếu|Chờ QA|Tài khoản SUP toàn cục không có tư cách thành viên dự án|
+|B|SUP Xuất hồ sơ|/sup/exports|Giới hạn theo quyền|SUP không gọi exports, PM 200|Tài khoản SUP toàn cục không có tư cách thành viên dự án|
 |B|PM Thực nghiệm AI|/pm/research-validation|Có khối mẫu và nhãn|Thiếu bộ khảo sát|Ứng viên W12 không thay thế tập thực nghiệm|
 |B|SUP Kiểm định|/sup/research-validation|Có phiên và đối chiếu|Thiếu phiên|Cần phiên kiểm định để xem chi tiết|
 |B|PM Nhật ký hoạt động|/pm/audit-trail|Timeline chia ngày|Đã mở và lọc|Đọc timeline của dự án|
@@ -40,6 +40,10 @@
 
 - Kiểm lại trên 5a772d7 đạt Tài khoản (cả hai phạm vi), báo cáo PM/SUP và S1. Mã sai bị chặn trước khi gọi API, ZZZZZ trả 200. Màn thứ 24 là /sup/exports. Khoảng thời gian đảo ngược được chặn nhưng GET lịch sử trả 403 access_forbidden.
 - BE 54bf8afa, ExportService.AuthorizeAsync và ExportRepository.SourceAuthority yêu cầu tư cách thành viên hiện hành cho hồ sơ chung. StaffReadRepository.MembersAsync với includeHistory=false kiểm tra ngày Việt Nam, trạng thái và vai trò. FE đọc đủ các trang thành viên trước khi mở chức năng. Xuất theo hạng mục ở chi tiết nghiệm thu có phạm vi quyền riêng (ExportRepository.ResourceAuthority).
+
+- Bản Preview cuối 87ecd27 trả HTTP 200, không bị SSO chặn. SUP không có nút tạo, kiểm tra lại quyền chỉ gọi members (200). PM đọc lịch sử trống (200), mở và đóng form bằng X và Esc. Không gửi tạo, chưa kiểm tệp tải xuống. Không có lỗi console, mạng hoặc tràn ngang trong lượt này. Hai P1 và hai P2 đã qua kiểm lại. Không chạy lại toàn bộ 24 màn trên cùng bản cuối.
+- Đối chiếu sau QA vẫn thấy 8 dự án [TEST-TAY] ở mỗi vai trò, SHA-256 danh sách trùng mốc trước nạp ở Lane DATA. Không xác nhận toàn bộ dữ liệu con. Phiên mới trước đăng nhập có 401 session/renew và console tương ứng, sau đó login và session đều 200.
+- Trong ZIP, ảnh và báo cáo gốc mô tả lần đầu. Ưu tiên recheck/recheck.md và recheck/export-final.md cùng ảnh tương ứng khi đọc kết luận. Chưa chứng nhận khớp 1-1 tất cả nội dung.
 
 ### Tích hợp và kiểm tra
 
