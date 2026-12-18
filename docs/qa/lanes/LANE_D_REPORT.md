@@ -3,7 +3,7 @@
 ## Commit và phạm vi
 
 - Base: `8d7aad5`
-- Commit: `797544f`
+- Commit: `ee9e999`
 - Nhánh: `feat/ui-v2-lane-d`
 - File đã sửa: `src/pages/(pm)/PMDashboard.tsx`, `src/pages/(sup)/SupDashboard.tsx`, `src/pages/(pm)/NotificationsHandoffHub.tsx`, `src/pages/(pm)/dashboard/operationsDashboard.css`.
 - File thêm: `src/features/overview-v2/presentation.ts`, `src/features/overview-v2/NoticeFeed.tsx`.
