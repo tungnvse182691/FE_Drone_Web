@@ -11,7 +11,7 @@
 
 Bỏ LegacyCreateSurvey, LegacyDroneMissionAIReview và CSS không còn dùng. Giữ luồng tạo W32, khóa bản nháp và khóa gửi lại. Không tạo số liệu tổng hợp từ trang hiện tại, không suy ra nhiệm vụ chưa đồng bộ. Không có nút thu hồi hoặc giải quyết xung đột từ danh sách gói. SWG-104 mô tả thu hồi quyền nhưng luồng màn hình chưa chốt thao tác này. Không cấp quyền từ danh sách thiết bị chưa có hợp đồng. Liên kết bộ dữ liệu khảo sát cũ không được dùng như mã nhiệm vụ B6.
 
-Dữ liệu QA đọc ngày 18/12/2026. Tám dự án PM ngoài TEST-TAY có bảy chuyến, gồm chuyến 8JUGG cần bổ sung ở QA12-02. Hàng chờ AI và danh sách gói ngoại tuyến trống ở cả tám dự án. Chưa kiểm chứng nội dung video, khung nhận diện và thao tác W13 trên ứng viên thật, chi tiết gói có dữ liệu hay ghi thay đổi chuyến bay.
+Dữ liệu QA đọc ngày 18/12/2026. Tám dự án PM ngoài TEST-TAY có bảy chuyến, gồm chuyến 8JUGG cần bổ sung ở QA12-02. Hàng chờ AI và danh sách gói ngoại tuyến trống ở cả tám dự án. Đã mở video thật 1.920 px của chuyến 8JUGG và hộp thoại W34, không gửi lệnh. W32 có năm thẻ và bản đồ tuyến RG-QA-AUTO-01. Chưa kiểm chứng khung nhận diện và thao tác W13 trên ứng viên thật, chi tiết gói có dữ liệu hay ghi thay đổi chuyến bay.
 
 Điều chỉnh Wave 4. Thời hạn đội hiển thị đến phút theo giờ Việt Nam. PM xem chính sách hiện hành bên cạnh kết quả sửa nhanh. Phân biệt dự án trống với lọc không có kết quả. Lịch sử phản ánh có gợi ý tìm mã hồ sơ.
 

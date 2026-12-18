@@ -63,3 +63,12 @@
 .candidate-review .ai-verdict .pm-flight-segment button { padding-inline: 9px; }
 .candidate-review .pm-flight-ai-sources { grid-template-columns: minmax(0, 1fr) auto; max-width: 60%; }
 .candidate-review .pm-flight-ai-nav button, .candidate-review .pm-flight-choice { min-height: 36px; }
+
+.candidate-review > .panel.empty {
+  display: grid;
+  place-items: center;
+  min-height: 136px;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 14px;
+}
