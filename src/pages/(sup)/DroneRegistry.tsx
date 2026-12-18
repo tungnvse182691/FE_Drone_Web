@@ -39,11 +39,17 @@ function DroneForm({ drone, busy, onCancel, onSave }: {
   }
   return (
     <form onSubmit={submit} className="space-y-4">
+      <p className="drone-form-intro">
+        {drone
+          ? 'Cập nhật thông tin thiết bị theo phiên bản vừa đọc từ máy chủ.'
+          : 'Đăng ký thiết bị vào danh mục dùng chung của công ty.'}
+      </p>
       <fieldset disabled={busy} className="grid gap-4 grid-cols-2">
         <RgInput
           label="Serial"
           required
           readOnly={!!drone}
+          maxLength={120}
           value={values.serialNo}
           onValueChange={serialNo => setValues({ ...values, serialNo })}
         />
@@ -61,6 +67,7 @@ function DroneForm({ drone, busy, onCancel, onSave }: {
         />
         <RgInput
           label="Phiên bản checklist"
+          maxLength={50}
           value={values.checklistVersion}
           onValueChange={checklistVersion => setValues({ ...values, checklistVersion })}
         />
@@ -259,8 +266,12 @@ export function DroneRegistry() {
 
   return (
     <div className="office-projects-ui drone-registry">
-      <header className="page-head">
-        <h1>Quản lý thiết bị Drone</h1>
+      <header className="page-head drone-registry-page-head">
+        <div>
+          <p className="drone-registry-kicker">Quản trị và tra cứu</p>
+          <h1>Quản lý thiết bị Drone</h1>
+          <p className="drone-registry-subtitle">Danh mục thiết bị toàn công ty</p>
+        </div>
         <PanelButton variant="primary" aria-haspopup="dialog" onClick={event => open({ mode: 'create' }, event.currentTarget)} disabled={busy || !!pending}>Đăng ký Drone</PanelButton>
       </header>
       <section className="office-panel" aria-labelledby="drone-registry-heading">
@@ -284,8 +295,11 @@ export function DroneRegistry() {
             />
           )}
           <div className="ux-toolbar drone-registry-tools">
-            <h2 id="drone-registry-heading" tabIndex={-1}>Danh sách thiết bị</h2>
-            <div className="flex flex-wrap items-end gap-2">
+            <div className="drone-registry-section-title">
+              <h2 id="drone-registry-heading" tabIndex={-1}>Danh sách thiết bị</h2>
+              <span>{rows.length ? `${rows.length} thiết bị đã tải` : 'Thiết bị đã đăng ký'}</span>
+            </div>
+            <div className="drone-registry-toolbar-actions flex flex-wrap items-end gap-2">
               <ControlFilterDialog<{ search: string; status: DroneStatus | ''; sort: DroneRegistrySort | '' }> id="drones" title="Bộ lọc thiết bị Drone"
                 value={{ search, status: filter, sort }} defaults={{ search: '', status: '', sort: '' }}
                 onApply={({ search, status, sort }) => {
@@ -332,7 +346,7 @@ export function DroneRegistry() {
           {list.isPending && <Loading>Đang tải danh sách Drone…</Loading>}
           {list.isError && <Feedback error={listDenied ? 'Bạn không có quyền đọc danh sách thiết bị.' : listFailed
             ? 'Không thể tải danh sách thiết bị. Vui lòng thử lại.' : 'Không thể tải thêm thiết bị. Vui lòng thử lại.'} />}
-          {list.isSuccess && !rows.length && <Empty>{filter || search.trim() ? 'Không có thiết bị phù hợp.' : 'Chưa có thiết bị Drone.'}</Empty>}
+          {list.isSuccess && !rows.length && <div className="drone-registry-empty"><Empty>{filter || search.trim() ? 'Không có thiết bị phù hợp.' : 'Chưa có thiết bị Drone.'}</Empty></div>}
         </div>
         {!!rows.length && (
           <div className="office-scroll-table" role="region" aria-labelledby="drone-registry-heading" tabIndex={0}>

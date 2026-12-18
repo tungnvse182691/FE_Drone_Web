@@ -3,77 +3,63 @@
 ## Phạm vi và trạng thái
 
 - Nhánh: `feat/ui-v2-lane-c`
-- Base trước thay đổi: `8d7aad5c80b0b125bd56486a78f28886b0157231`
-- Commit Lane C: `a277a68ae471570e2233258dc126ae338e9b4e6d`
-- BE tham chiếu: `54bf8afa`
-- Phạm vi: System Control, hồ sơ PM, tài khoản Supervisor, danh mục loại lỗi, lưu trữ hồ sơ và các màn hình Drone Registry đã có trong lane.
-- Không sửa `PersonnelManagement`, BE, deploy, browser data hoặc cấu hình package.
-- Dữ liệu màn hình đi qua API và query hiện có. Không tạo UUID để hiển thị cho người dùng.
+- Base trước thay đổi: `4839d33` (`Document Lane C QA report`)
+- HEAD trước thay đổi: `4839d33`
+- Phạm vi thực hiện: đồng bộ màn SUP Thiết bị Drone với mẫu SUP.html và DESIGN.md trong Espresso light 1280×720.
+- Tệp thay đổi: `src/pages/(sup)/DroneRegistry.tsx`, `src/pages/(sup)/droneRegistry.css`, báo cáo này.
+- Không sửa `App.tsx`/router, `PersonnelManagement`, CSS chung, API, package, BE, dữ liệu, deploy hoặc browser.
 
-## Bảy màn hình và API
+## Bảy màn chính PM/SUP
 
-| Màn hình | Thành phần | API / hành vi |
+| Màn hình | Thành phần | Dữ liệu và thao tác |
 | --- | --- | --- |
-| Lưu trữ hồ sơ | `ArchiveList` trong `SystemControl` | Đọc danh sách project và legal hold qua retention state. Có chi tiết, summary, tìm kiếm, trạng thái, hạn bảo hành và thao tác hold cho Supervisor. |
-| Chi tiết lưu trữ | `ProjectRetentionDetailModal` hiện có | Đọc retention detail/evaluation theo project, giữ ETag và trạng thái lỗi của luồng hiện có. |
-| Danh mục loại lỗi | `DefectCatalog` | Supervisor đọc `GET /catalog/defect-types/admin`. PM đọc `GET /catalog/defect-types`. Bảng, lọc và modal chi tiết. |
-| Tài khoản Supervisor | `AdminAccountsPage` | `ReadUsers`, snapshot nhân sự, mời qua `POST /users/invitations`, cập nhật `PATCH /users/{userId}`, điện thoại `PATCH /users/{userId}/phone-number`, reset `POST /users/{userId}/password-reset`. Gửi Idempotency-Key và If-Match khi contract yêu cầu. |
-| Drone Registry | `DroneRegistry` hiện có | Đọc/tạo/cập nhật qua `droneRegistryService`, strong ETag, CSRF, idempotency và If-Match. |
-| Hồ sơ cá nhân PM | `ProfilePage` | `profileService.getProfile`, `PUT` profile, đổi mật khẩu qua `/auth/change-password`, danh sách project và logout. |
-| Danh mục trong System Control | `SystemControl` | Điều hướng tab retention/catalog, giữ `projectId`, trạng thái tải lỗi và empty state theo dữ liệu lọc. |
+| PM lưu trữ hồ sơ | `ArchiveList` trong `SystemControl` | Đọc danh sách project và legal hold theo retention state, mở chi tiết và thao tác hold theo API hiện có. |
+| SUP lưu trữ hồ sơ | `ArchiveList` trong `SystemControl` | Đọc danh sách và đánh giá retention trong phạm vi Supervisor, giữ project scope và trạng thái lỗi. |
+| PM hồ sơ cá nhân | `ProfilePage` | Đọc/cập nhật hồ sơ và đổi mật khẩu qua profile service và API hiện có. |
+| SUP hồ sơ cá nhân | `ProfilePage` | Dùng cùng luồng hồ sơ theo role, không thêm quyền hay thao tác ngoài contract. |
+| SUP tài khoản | `AdminAccountsPage` | Đọc tài khoản, mời, cập nhật, số điện thoại và reset mật khẩu theo service có ETag và idempotency. |
+| SUP danh mục lỗi | `DefectCatalog` | Đọc `GET /catalog/defect-types/admin`, lọc và xem chi tiết. Không mở control ghi vì BE baseline trả `403` cho POST/PUT. |
+| SUP Thiết bị Drone | `DroneRegistry` | Đọc, đăng ký và cập nhật qua `droneRegistryService`, strong ETag, CSRF, idempotency và If-Match. |
+
+## Đồng bộ màn Drone
+
+- Header dùng nhãn quản trị, tiêu đề và mô tả `Danh mục thiết bị toàn công ty` theo mẫu SUP.
+- Toolbar giữ lọc trong dialog gồm serial, trạng thái và sắp xếp. Chip lọc chỉ xuất hiện khi có giá trị đã áp dụng. Nút reset và tải lại dùng query hiện có.
+- Bảng có cột STT, serial, model, trạng thái, phiên bản checklist và thao tác xem/sửa. STT tăng theo các trang đã tải, không hiển thị UUID thô.
+- Empty state phân biệt danh sách chưa có thiết bị với kết quả không khớp bộ lọc. Loading, lỗi đọc, lỗi tải thêm và trạng thái đồng bộ vẫn giữ nguyên.
+- Modal đăng ký/cập nhật có phần mô tả ngắn, serial chỉ đọc khi cập nhật, trường giới hạn theo contract, lý do bắt buộc và footer hành động cố định.
+- Mọi chỉ số hiển thị lấy từ số dòng API đã tải. Không thêm dữ liệu mẫu hoặc KPI suy diễn.
+
+## Route SUP
+
+Luồng chính sẽ tự đấu nối route `/sup/personnel`. Patch route SUP `/sup/personnel` được ghi nhận ở lịch sử Lane C, không chỉnh lại trong package này và không sửa `App.tsx`/router.
 
 ## Quyết định contract
 
-BE `DefectTypeAdministrationController` cho phép Supervisor đọc danh mục. POST và PUT trả `403` trong baseline BE `54bf8afa`. Vì vậy Lane C chỉ hiển thị đọc và không mở nút tạo/sửa, tránh tạo thao tác UI không được contract chấp nhận. Đây là quyết định có chủ đích, không phải thiếu nút.
+BE `DefectTypeAdministrationController` cho phép Supervisor đọc danh mục lỗi. POST và PUT trả `403` trong baseline BE `54bf8afa`, vì vậy giao diện chỉ mở đọc. Profile edit, đổi mật khẩu, account admin và Drone dùng các service hiện có, giữ session check, CSRF, idempotency và ETag.
 
-Profile edit và đổi mật khẩu được giữ vì `ProfileController` và API tương ứng tồn tại trong baseline. Account admin dùng snapshot, ETag, idempotency và journal trong memory để tránh lặp mutation khi response bị mất.
+## Tự rà soát
 
-## Router patch tích hợp
-
-Trong `src/App.tsx`, lazy import mới là `AdminAccountsPage`. Route Supervisor được thay đúng một dòng:
-
-```tsx
-<Route path="personnel" element={<AdminAccountsPage />} />
-```
-
-Route PM `/pm/personnel` vẫn trỏ `PersonnelManagement`. Route `/sup/team` cũng giữ nguyên màn hình cũ.
-
-## Checklist QA
-
-- [x] Espresso light, bố cục mục tiêu 1280×720 trong CSS lane.
-- [x] Hiển thị giờ theo `HH:mm dd/MM/yyyy` ở các dữ liệu có timestamp.
-- [x] Phân biệt empty thật và empty do bộ lọc.
-- [x] Tìm kiếm, trạng thái, ngày bảo hành, project scope và reset filter.
-- [x] Có loading, retry và thông báo lỗi thân thiện cho lỗi API.
-- [x] Không hiển thị UUID nội bộ trong bảng hoặc tiêu đề.
-- [x] Luồng ghi giữ CSRF/Idempotency-Key/ETag theo service hiện có.
-- [x] Không hiển thị control ghi danh mục loại lỗi vì BE trả `403` cho POST/PUT.
-- [x] Account admin có review trước mutation và kiểm tra phiên đăng nhập.
-- [x] Xóa import `records.css` và `officeSupport.css` khỏi các màn hình Lane C.
+- Pass 1 — rà phạm vi: chỉ thay hai tệp Drone và báo cáo, không chạm router, API, package hoặc dữ liệu.
+- Pass 2 — rà giao diện/contract: đối chiếu header, toolbar, trạng thái rỗng, STT, modal và thao tác Drone với SUP.html, DESIGN.md và `droneRegistryService`.
 
 ## Verification log
 
 ### BE verified
 
-- Đã đối chiếu controller và service ở commit `54bf8afa` cho defect catalog, profile, password change và Supervisor account APIs.
+- Đối chiếu service FE và baseline controller cho các thao tác Drone, account, profile và defect catalog. Chưa chạy server/deployment.
 
 ### Local/mock verified
 
 - `npx tsc --noEmit` — PASS.
-- `npm run build` — PASS. Chỉ còn cảnh báo chunk lớn vốn có của build.
-- `node --test tests/droneRegistry.test.mjs tests/droneRegistryCache.test.mjs tests/retentionHold.test.mjs tests/personnelDetailRead.test.mjs` — PASS, 21/21.
+- `npm run build` — PASS. Vite chỉ còn cảnh báo chunk lớn vốn có.
+- `node --test tests/droneRegistry.test.mjs tests/droneRegistryCache.test.mjs` — PASS, 13/13.
 - `git diff --check` — PASS.
 
 ### Chưa xác minh ngoài môi trường local
 
 - Chưa chạy browser QA, deploy, server integration hoặc dữ liệu production.
 
-## Tệp Lane C
+## Dirty paths trước package
 
-- `src/App.tsx`
-- `src/pages/(sup)/SystemControl.tsx`
-- `src/pages/(pm)/ProfilePage.tsx`
-- `src/features/admin-v2/*`
-- `docs/qa/lanes/LANE_C_REPORT.md`
-
-Commit local được ghi sau khi hoàn thành self-review và focused verification.
+Không có dirty path ngoài package tại thời điểm bắt đầu. Sau chỉnh sửa, dirty paths chỉ gồm ba tệp Lane C nêu ở trên.
