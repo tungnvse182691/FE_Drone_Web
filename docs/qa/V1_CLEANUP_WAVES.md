@@ -4,34 +4,36 @@
 
 Đã duyệt Wave 1–5. Bảng audit gốc bên dưới là mốc trước chuyển đổi. 24 trang sau đã được tích hợp, không suy ra 50/50 đạt nghiệm thu.
 
-|Lane|Màn hình|Route|Trạng thái|
-|---|---|---|---|
-|A|PM Gói sửa chữa|/pm/proposals|Chờ QA|
-|A|SUP Duyệt kế hoạch|/sup/proposals|Chờ QA|
-|A|PM Nghiệm thu sửa chữa|/pm/acceptance|Chờ QA|
-|A|SUP Nghiệm thu|/sup/acceptance|Chờ QA|
-|A|SUP Lịch sử sửa chữa|/sup/closed|Chờ QA|
-|B|PM Công bố tiến độ|/pm/publication|Chờ QA|
-|B|PM Báo cáo chỉ số|/pm/reports|Chờ QA|
-|B|SUP Báo cáo chỉ số|/sup/reports|Chờ QA|
-|B|SUP Xuất hồ sơ|/sup/exports|Chờ QA|
-|B|PM Thực nghiệm AI|/pm/research-validation|Chờ QA|
-|B|SUP Kiểm định|/sup/research-validation|Chờ QA|
-|B|PM Nhật ký hoạt động|/pm/audit-trail|Chờ QA|
-|B|SUP Nhật ký hoạt động|/sup/audit-trail|Chờ QA|
-|C|PM Lưu trữ hồ sơ|/pm/retention|Chờ QA|
-|C|SUP Lưu trữ hồ sơ|/sup/system-control?tab=retention-legal-hold|Chờ QA|
-|C|SUP Tài khoản|/sup/personnel|Chờ QA|
-|C|SUP Thiết bị Drone|/sup/drones|Chờ QA|
-|C|SUP Danh mục lỗi|/sup/system-control?tab=defect-catalog|Chờ QA|
-|C|PM Hồ sơ cá nhân|/pm/profile|Chờ QA|
-|C|SUP Hồ sơ cá nhân|/sup/profile|Chờ QA|
-|D|PM Tổng quan|/pm/dashboard|Chờ QA|
-|D|SUP Tổng quan|/sup/dashboard|Chờ QA|
-|D|PM Thông báo|/pm/notifications|Chờ QA|
-|D|SUP Thông báo|/sup/notifications|Chờ QA|
+|Lane|Màn hình|Route|HTML 1-1|Playwright|Phạm vi kiểm chứng và hợp đồng|
+|---|---|---|---|---|---|
+|A|PM Gói sửa chữa|/pm/proposals|Chờ đối chiếu|Chờ QA|W25 trả 422 plan_invalid trên CKVG4|
+|A|SUP Duyệt kế hoạch|/sup/proposals|Chờ đối chiếu|Chờ QA|Chưa có kế hoạch để thử W27|
+|A|PM Nghiệm thu sửa chữa|/pm/acceptance|Chờ đối chiếu|Chờ QA|Chưa có lần nộp Crew để thử W30|
+|A|SUP Nghiệm thu|/sup/acceptance|Chờ đối chiếu|Chờ QA|Chưa có bằng chứng W35 và hồ sơ đủ điều kiện W31|
+|A|SUP Lịch sử sửa chữa|/sup/closed|Chờ đối chiếu|Chờ QA|Chưa có gói CLOSED|
+|B|PM Công bố tiến độ|/pm/publication|Chờ đối chiếu|Chờ QA|Chưa tạo phản ánh người dân trên dự án QA|
+|B|PM Báo cáo chỉ số|/pm/reports|Chờ đối chiếu|Chờ QA|Dùng summary, giữ PARTIAL/UNAVAILABLE|
+|B|SUP Báo cáo chỉ số|/sup/reports|Chờ đối chiếu|Chờ QA|Dùng summary và items theo dự án|
+|B|SUP Xuất hồ sơ|/sup/exports|Chờ đối chiếu|Chờ QA|Không phát hành hồ sơ trong lượt kiểm tra chỉ đọc|
+|B|PM Thực nghiệm AI|/pm/research-validation|Chờ đối chiếu|Chờ QA|Ứng viên W12 không thay thế tập thực nghiệm|
+|B|SUP Kiểm định|/sup/research-validation|Chờ đối chiếu|Chờ QA|Cần phiên kiểm định để xem chi tiết|
+|B|PM Nhật ký hoạt động|/pm/audit-trail|Chờ đối chiếu|Chờ QA|Đọc timeline của dự án|
+|B|SUP Nhật ký hoạt động|/sup/audit-trail|Chờ đối chiếu|Chờ QA|Đọc timeline của dự án|
+|C|PM Lưu trữ hồ sơ|/pm/retention|Chờ đối chiếu|Chờ QA|Không thay đổi chính sách lưu trữ|
+|C|SUP Lưu trữ hồ sơ|/sup/system-control?tab=retention-legal-hold|Chờ đối chiếu|Chờ QA|Không thay đổi trạng thái giữ hồ sơ|
+|C|SUP Tài khoản|/sup/personnel|Chờ đối chiếu|Chờ QA|Không thay đổi tài khoản|
+|C|SUP Thiết bị Drone|/sup/drones|Chờ đối chiếu|Chờ QA|Không thay đổi thiết bị|
+|C|SUP Danh mục lỗi|/sup/system-control?tab=defect-catalog|Chờ đối chiếu|Chờ QA|Chỉ GET, POST và PUT bị chặn 403 theo mã BE|
+|C|PM Hồ sơ cá nhân|/pm/profile|Chờ đối chiếu|Chờ QA|Không đổi mật khẩu hoặc cập nhật tài khoản|
+|C|SUP Hồ sơ cá nhân|/sup/profile|Chờ đối chiếu|Chờ QA|Không đổi mật khẩu hoặc cập nhật tài khoản|
+|D|PM Tổng quan|/pm/dashboard|Chờ đối chiếu|Chờ QA|Chỉ dùng chỉ số từ API|
+|D|SUP Tổng quan|/sup/dashboard|Chờ đối chiếu|Chờ QA|Chỉ dùng chỉ số từ API|
+|D|PM Thông báo|/pm/notifications|Chờ đối chiếu|Chờ QA|Không đánh dấu đã đọc trong QA|
+|D|SUP Thông báo|/sup/notifications|Chờ đối chiếu|Chờ QA|Không đánh dấu đã đọc trong QA|
 
 ### Tích hợp và kiểm tra
+
+- Preview [bản tích hợp 056fd94](https://roadguard-fe11-review-hoang-anh21.vercel.app) trả HTTP 200 tại / và /pm/dashboard khi chưa đăng nhập. Hai phiên SUP và PM đăng nhập thành công. Chưa xác nhận độc lập mã commit của BE đang chạy.
 
 - Merge A a62fd81, B 9a10f22, C 47b54e9, D daa2370. Lane C từng sửa App.tsx trong a277a68, đã hoàn nguyên ở bcf9adb trước merge. Diff cuối giữa các lane không trùng và không vượt phạm vi. Luồng chính nối /sup/personnel, giữ /sup/team và nhân sự PM.
 - TypeScript và build đạt, 598/598 node:test đạt, Vitest chạy qua một bộ chuyển tiếp tạm vì repo không có Vitest. S1 đạt 7 ánh xạ và 4 ca âm.
