@@ -4,7 +4,7 @@
 
 - Nhánh: `feat/ui-v2-lane-c`
 - Base trước thay đổi: `8d7aad5c80b0b125bd56486a78f28886b0157231`
-- Commit Lane C: `bfccea04e590b49c43bb87982c78a4bd6ac1fbcc`
+- Commit Lane C: `a277a68ae471570e2233258dc126ae338e9b4e6d`
 - BE tham chiếu: `54bf8afa`
 - Phạm vi: System Control, hồ sơ PM, tài khoản Supervisor, danh mục loại lỗi, lưu trữ hồ sơ và các màn hình Drone Registry đã có trong lane.
 - Không sửa `PersonnelManagement`, BE, deploy, browser data hoặc cấu hình package.
