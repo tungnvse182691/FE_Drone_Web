@@ -1,5 +1,5 @@
-import './officeSupport.css'
-import { ArrowUpRight } from 'lucide-react'
+import '../../features/admin-v2/admin.css'
+import { ArrowUpRight, KeyRound, LogOut, Pencil } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ProfilePasswordRecovery, useProfilePasswordState } from '../../components/common/ProfilePasswordRecovery'
 import { SelfPhoneNumberForm } from '../../components/common/SelfPhoneNumberForm'
@@ -12,9 +12,9 @@ import { apiClient } from '../../api/client'
 import { projectService } from '../../api/services/projectService'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
-import { FormSection, RgInput, RgPasswordField, RgSearchField, StickyFormFooter } from '../../components/ui/FormControls'
+import { RgInput, RgPasswordField, RgSearchField, StickyFormFooter } from '../../components/ui/FormControls'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { adminError, adminSearch } from '../../features/admin-v2/adminPresentation'
 import { ControlDialog } from '../(sup)/system-control/ControlDialog'
 
 export const ProfilePage: React.FC = () => {
@@ -36,13 +36,16 @@ const ProfileWorkspace: React.FC = () => {
   const confirmingLogout = location.state?.profileLogoutEpoch === authEpoch
   const [projectSearch, setProjectSearch] = useState('')
   const passwordState = useProfilePasswordState()
-  const activeTab = params.get('profileTab') === 'security' ? 'security' : 'profile'
-  const setActiveTab = (tab: string) => {
-    if (tab === activeTab) return
+  const dialog = params.get('profileTab')
+  const setDialog = (value?: 'security' | 'edit') => {
+    setNotice(null)
+    setCurrentPassword('')
+    setNewPassword('')
+    setConfirmPassword('')
     const next = new URLSearchParams(params)
-    if (tab === 'security') next.set('profileTab', tab)
+    if (value) next.set('profileTab', value)
     else next.delete('profileTab')
-    setParams(next)
+    setParams(next, { replace: true })
   }
   const [saving, setSaving] = useState<boolean>(false)
   const profileQuery = useQuery({
@@ -139,9 +142,7 @@ const ProfileWorkspace: React.FC = () => {
           : 'Hồ sơ đã thay đổi. Hãy tải lại phiên bản mới trước khi lưu.')
         return
       }
-      const data = err?.response?.data
-      const msg = data?.detail || data?.title || err?.message || 'Lỗi khi cập nhật thông tin hồ sơ.'
-      triggerNotice('error', msg)
+      triggerNotice('error', adminError(err, 'Không xác nhận được cập nhật hồ sơ. Kiểm tra lại trước khi lưu tiếp.'))
     } finally {
       setSaving(false)
     }
@@ -181,249 +182,118 @@ const ProfileWorkspace: React.FC = () => {
     }
   }
 
-  const initials =
-    (profile?.displayName || user?.full_name || 'HH')
-      .split(' ')
-      .filter(Boolean)
-      .slice(-2)
-      .map((w) => w[0]?.toUpperCase())
-      .join('') || 'HH'
-
+  const displayName = (profile?.username ? profile.displayName : '') || user?.full_name || 'Hồ sơ tài khoản'
+  const initials = displayName.trim().split(/\s+/).slice(-2).map(word => word[0]?.toUpperCase()).join('')
   const basePath = isSupervisor ? '/sup' : '/pm'
-
   const selectedProjectId = params.get('projectId')?.toLowerCase()
-  const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim()
-  const projectQueryText = normalize(projectSearch)
+  const scoped = !!selectedProjectId && selectedProjectId !== 'all'
+  const query = adminSearch(projectSearch)
   const projects = profile?.assignedProjects.filter(project =>
-    (!selectedProjectId || selectedProjectId === 'all' || project.id.toLowerCase() === selectedProjectId) &&
-    normalize(`${project.name} ${project.code ?? ''}`).includes(projectQueryText),
+    (!scoped || project.id.toLowerCase() === selectedProjectId) &&
+    adminSearch(project.name + ' ' + (project.code ?? '')).includes(query),
   ) ?? []
-  const status = !profile ? 'Chưa đọc trạng thái' : profile.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã bị khóa / đình chỉ'
+  const status = profile?.status === 'ACTIVE' ? 'Đang hoạt động' : profile?.status === 'SUSPENDED' ? 'Đã đình chỉ' : 'Chưa xác định'
+  const feedback = notice && <p className="lane-feedback" role={notice.type === 'error' ? 'alert' : 'status'}>{notice.message}</p>
+  const errorState = <ErrorState title="Không tải được hồ sơ"
+    message={adminError(profileQuery.error, 'Hãy thử tải lại hồ sơ từ máy chủ.')}
+    onRetry={() => void profileQuery.refetch()} />
 
   return (
-    <div className="office-support">
-      <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${basePath}/dashboard` },
-          { label: 'Hồ sơ cá nhân' }
-        ]}
-        title="Hồ sơ cá nhân"
-        actions={<ArcButton type="button" size="sm" variant="secondary" aria-haspopup="dialog"
-          disabled={saving} onClick={() => {
-            navigate({ pathname: location.pathname, search: location.search }, { state: { profileLogoutEpoch: authEpoch } })
-          }}>Đăng xuất</ArcButton>}
-      />
+    <div className="lane-admin">
+      <PageHeader breadcrumbs={[{ label: 'Trang chủ', to: basePath + '/dashboard' }, { label: 'Hồ sơ cá nhân' }]}
+        title="Hồ sơ cá nhân" />
+      <div className="office-profile-layout">
+        <section className="lane-panel office-person-card" aria-labelledby="profile-identity-title">
+          <header>
+            <span className="lane-avatar" aria-hidden="true">{initials}</span>
+            <div>
+              <h2 id="profile-identity-title">{displayName}</h2>
+              <p>{profile?.email || user?.email}</p>
+            </div>
+          </header>
+          <dl>
+            <div><dt>Đơn vị</dt><dd>{organizationText}</dd></div>
+            <div><dt>Vai trò</dt><dd>{profile?.roleTitle || (isSupervisor ? 'Giám sát' : 'Chỉ huy trưởng')}</dd></div>
+            <div><dt>Trạng thái</dt><dd>{status}</dd></div>
+          </dl>
+          <Link className="lane-project-link" to={basePath + '/projects'}>
+            Danh mục dự án <ArrowUpRight aria-hidden="true" size={16} />
+          </Link>
+          <div className="lane-actions">
+            {profileQuery.isSuccess && profile && <>
+              <ArcButton type="button" size="sm" variant="secondary" aria-haspopup="dialog" onClick={() => {
+                setNameDraft(null)
+                setDialog('edit')
+              }}><Pencil size={15} aria-hidden="true" /> Chỉnh sửa hồ sơ</ArcButton>
+              <ArcButton type="button" size="sm" variant="secondary" aria-haspopup="dialog" onClick={() => setDialog('security')}>
+                <KeyRound size={15} aria-hidden="true" /> Đổi mật khẩu
+              </ArcButton>
+            </>}
+            <ArcButton type="button" size="sm" variant="secondary" aria-haspopup="dialog" disabled={saving} onClick={() => {
+              navigate({ pathname: location.pathname, search: location.search }, { state: { profileLogoutEpoch: authEpoch } })
+            }}><LogOut size={15} aria-hidden="true" /> Đăng xuất</ArcButton>
+          </div>
+        </section>
+        <section className="lane-panel office-profile-projects" aria-labelledby="profile-projects-title">
+          <header className="lane-section-head"><h2 id="profile-projects-title">Quyền truy cập dự án</h2></header>
+          {loading ? <SkeletonLayout variant="table" /> : profileQuery.isError ? errorState : <>
+            <div className="sup-admin-filter">
+              <RgSearchField label="Tìm dự án" placeholder="Tìm theo tên hoặc mã dự án" value={projectSearch} onValueChange={setProjectSearch} />
+            </div>
+            {projects.length ? <>
+              <div className="office-project-columns lane-column-label" aria-hidden="true"><span>STT</span><span>Dự án</span><span /></div>
+              {projects.map((project, index) => <Link className="office-project-columns office-project-row" key={project.id}
+                to={basePath + '/projects/' + encodeURIComponent(project.id)}>
+                <span className="pm-stt" aria-label={`STT ${index + 1}`}>{index + 1}</span>
+                <span><strong>{project.name}</strong>{project.code && <span className="lane-code"> {project.code}</span>}</span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </Link>)}
+            </> : <p className="lane-pad">{query || scoped ? 'Không có dự án phù hợp.' : 'Chưa có dự án trong phạm vi truy cập.'}</p>}
+          </>}
+        </section>
+      </div>
+
+      <ControlDialog open={dialog === 'edit' && !confirmingLogout} title="Chỉnh sửa hồ sơ" busy={saving} onClose={() => setDialog()}>
+        {loading ? <SkeletonLayout variant="detail" /> : profileQuery.isError ? errorState : profile && <>
+          <form onSubmit={handleSaveProfile} className="space-y-4">
+            <RgInput label="Họ và tên hiển thị" required value={fullName} maxLength={200} disabled={saving}
+              onValueChange={value => setNameDraft({ userId: profile.userId, value })} />
+            <RgInput label="Email tài khoản" type="email" value={profile.email || user?.email || ''} readOnly />
+            <StickyFormFooter>
+              <ArcButton type="submit" size="sm" loading={saving} disabled={saving}>Lưu họ và tên</ArcButton>
+            </StickyFormFooter>
+          </form>
+          <div className="mt-4"><SelfPhoneNumberForm /></div>
+          {feedback}
+        </>}
+      </ControlDialog>
+
+      <ControlDialog open={dialog === 'security' && !confirmingLogout} title="Đổi mật khẩu" busy={saving} onClose={() => setDialog()}>
+        {loading ? <SkeletonLayout variant="detail" /> : profileQuery.isError ? errorState : profile && (
+          <form onSubmit={handleChangePassword} className="space-y-4">
+            <p>Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
+            <RgPasswordField label="Mật khẩu hiện tại" required value={currentPassword} onValueChange={setCurrentPassword} />
+            <RgPasswordField label="Mật khẩu mới" required value={newPassword} onValueChange={setNewPassword} />
+            <RgPasswordField label="Xác nhận mật khẩu mới" required value={confirmPassword} onValueChange={setConfirmPassword}
+              error={confirmPassword && newPassword !== confirmPassword ? 'Mật khẩu xác nhận không khớp.' : undefined} />
+            <ProfilePasswordRecovery onResult={(success, message) => {
+              triggerNotice(success ? 'success' : 'error', message)
+              if (success) { setCurrentPassword(''); setNewPassword(''); setConfirmPassword('') }
+            }} />
+            {feedback}
+            <StickyFormFooter>
+              <ArcButton type="submit" size="sm" loading={saving} disabled={saving || passwordState.locked}>Cập nhật mật khẩu</ArcButton>
+            </StickyFormFooter>
+          </form>
+        )}
+      </ControlDialog>
+
       <ControlDialog open={confirmingLogout} title="Đăng xuất"
         description="Kết thúc phiên đăng nhập trên trình duyệt này?" closeLabel="Quay lại" onClose={() => navigate(-1)}>
         <ArcButton type="button" variant="primary" size="sm" onClick={() => {
           void logout().finally(() => navigate('/login', { replace: true }))
         }}>Xác nhận đăng xuất</ArcButton>
       </ControlDialog>
-
-      <div className="office-profile-layout">
-        <section className="office-support-panel office-profile-identity" aria-labelledby="profile-identity-title">
-          <div className="flex items-center gap-3">
-            <span className="office-profile-avatar" aria-hidden="true">{initials}</span>
-            <div className="min-w-0">
-              <h2 id="profile-identity-title">{profile?.displayName || user?.full_name || 'Hồ sơ tài khoản'}</h2>
-              <p className="office-support-meta">{profile?.email || user?.email}</p>
-            </div>
-          </div>
-          <dl className="office-profile-facts">
-            <div><dt>Đơn vị</dt><dd>{organizationText}</dd></div>
-            <div><dt>Vai trò</dt><dd>{profile?.roleTitle || (isSupervisor ? 'Giám sát' : 'Chỉ huy trưởng')}</dd></div>
-            <div><dt>Trạng thái</dt><dd>{status}</dd></div>
-          </dl>
-          <Link className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-[var(--accent-ink)]" to={`${basePath}/projects`}>
-            Danh mục dự án <ArrowUpRight aria-hidden="true" size={16} />
-          </Link>
-        </section>
-        <section className="office-support-panel" aria-labelledby="profile-projects-title">
-          <div className="office-support-head"><h2 id="profile-projects-title">Quyền truy cập dự án</h2></div>
-          {loading ? <SkeletonLayout variant="table" /> : profileQuery.isError ? (
-            <div className="office-support-empty">
-              <p role="alert">Không tải được danh sách dự án.</p>
-              <ArcButton type="button" size="sm" variant="secondary" className="mt-3" onClick={() => void profileQuery.refetch()}>Tải lại</ArcButton>
-            </div>
-          ) : (
-            <>
-              <div className="office-support-tools">
-                <RgSearchField aria-label="Tìm dự án" placeholder="Tìm theo tên hoặc mã dự án" value={projectSearch} onValueChange={setProjectSearch} />
-              </div>
-              {projects.length ? (
-                <>
-                  <div className="office-support-row office-support-columns" aria-hidden="true"><span>STT</span><span>Dự án</span><span /></div>
-                  {projects.map((project, index) => (
-                    <Link className="office-support-row" key={project.id} to={`${basePath}/projects/${encodeURIComponent(project.id)}`}>
-                      <span className="office-support-number" aria-label={`STT ${index + 1}`}>{index + 1}</span>
-                      <span className="flex flex-wrap items-baseline gap-x-2">
-                        <strong className="office-support-title">{project.name}</strong>
-                        {project.code && <span className="office-support-code">{project.code}</span>}
-                      </span>
-                      <ArrowUpRight className="office-support-arrow text-[var(--text-secondary)]" size={16} aria-hidden="true" />
-                    </Link>
-                  ))}
-                </>
-              ) : <p className="office-support-empty">{projectSearch ? 'Không có dự án phù hợp.' : 'Chưa có dự án trong phạm vi này.'}</p>}
-            </>
-          )}
-        </section>
-      </div>
-
-      {/* Thông báo Alert */}
-      {notice && (
-        <div
-          role={notice.type === 'error' ? 'alert' : 'status'}
-          className={`p-4 rounded-xl text-xs flex items-center gap-2.5 border ${
-            notice.type === 'success'
-              ? 'bg-emerald-500/12 text-[var(--success)] border-emerald-500/30'
-              : 'bg-rose-500/12 text-[var(--danger)] border-rose-500/30'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[18px] shrink-0">
-            {notice.type === 'success' ? 'check_circle' : 'error'}
-          </span>
-          <span className="font-medium text-sm">{notice.message}</span>
-        </div>
-      )}
-
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList aria-label="Hồ sơ cá nhân và bảo mật">
-          <TabsTrigger value="profile">Thông tin cá nhân</TabsTrigger>
-          <TabsTrigger value="security">Đổi mật khẩu tài khoản</TabsTrigger>
-        </TabsList>
-        <TabsContent value="profile" className="office-support-panel p-5">
-        {loading ? (
-          <SkeletonLayout variant="detail" />
-        ) : profileQuery.isError ? (
-          <ErrorState title="Không tải được hồ sơ" message="Hãy thử tải lại hồ sơ từ máy chủ." onRetry={() => { void profileQuery.refetch() }} />
-        ) : (
-          <form onSubmit={handleSaveProfile} className="space-y-6">
-            <FormSection
-              title="Thông tin nhân sự & Phân quyền"
-              subtitle="Đồng bộ trực tiếp với hồ sơ tài khoản trên máy chủ."
-            >
-              <div className="grid gap-4 grid-cols-2">
-                <div className="col-span-2">
-                  <RgInput
-                    label="Họ và tên hiển thị trong hệ thống"
-                    required
-                    value={profile ? fullName : ''}
-                    onValueChange={value => { if (profile) setNameDraft({ userId: profile.userId, value }) }}
-                    placeholder="Nhập họ và tên thật..."
-                    description="Họ và tên sẽ được đồng bộ lên Header, tài liệu dự án và biên bản nghiệm thu."
-                  />
-                </div>
-
-                <RgInput
-                  label="Email tài khoản (Chỉ đọc)"
-                  type="email"
-                  readOnly
-                  value={profile?.email || user?.email || ''}
-                  className="font-mono"
-                />
-
-                <RgInput
-                  label="Vai trò hệ thống"
-                  disabled
-                  value={profile?.roleTitle || ''}
-                />
-
-                <div className="col-span-2">
-                  <SelfPhoneNumberForm />
-                </div>
-
-                <RgInput
-                  label="Đơn vị công tác"
-                  disabled
-                  value={organizationText}
-                />
-
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-medium text-[var(--foreground)]">
-                    Trạng thái tài khoản
-                  </span>
-                  <div className="flex items-center gap-2 h-10 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-xs text-[var(--foreground)] font-semibold">
-                    <span className={`w-2 h-2 rounded-full ${profile?.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-                    <span>{!profile ? 'Chưa đọc trạng thái tài khoản' : profile.status === 'ACTIVE' ? 'Đang hoạt động (Bình thường)' : 'Đã bị khóa / Đình chỉ'}</span>
-                  </div>
-                </div>
-              </div>
-            </FormSection>
-
-            <StickyFormFooter>
-              <ArcButton
-                type="submit"
-                size="sm"
-                loading={saving}
-                disabled={saving || !profile}
-                className="gap-2"
-              >
-                <span className="material-symbols-outlined text-[18px]">save</span>
-                <span>{saving ? 'Đang lưu...' : 'Lưu Họ và Tên'}</span>
-              </ArcButton>
-            </StickyFormFooter>
-          </form>
-        )}
-        </TabsContent>
-        <TabsContent value="security" className="office-support-panel p-5">
-        {loading ? <SkeletonLayout variant="detail" /> : profileQuery.isError ? (
-          <ErrorState title="Không tải được hồ sơ" message="Hãy tải lại hồ sơ để tiếp tục đổi mật khẩu."
-            onRetry={() => { void profileQuery.refetch() }} />
-        ) : (
-          <form onSubmit={handleChangePassword} className="space-y-5 max-w-xl">
-            <div className="p-3.5 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-xs text-[var(--foreground)] flex items-start gap-2.5">
-              <span className="material-symbols-outlined text-[20px] text-[var(--accent-ink)] shrink-0 mt-0.5">
-                info
-              </span>
-              <div className="leading-relaxed">
-                <strong>Quy định đổi mật khẩu:</strong> Mật khẩu mới phải có tối thiểu 8 ký tự, bao gồm cả chữ hoa, chữ thường, số và ký tự đặc biệt.
-              </div>
-            </div>
-
-            <RgPasswordField
-              label="Mật khẩu hiện tại"
-              required
-              value={currentPassword}
-              onValueChange={setCurrentPassword}
-              placeholder="Nhập mật khẩu hiện tại..."
-            />
-
-            <div className="grid gap-4 grid-cols-2">
-              <RgPasswordField
-                label="Mật khẩu mới"
-                required
-                value={newPassword}
-                onValueChange={setNewPassword}
-                placeholder="Tối thiểu 8 ký tự..."
-              />
-              <RgPasswordField
-                label="Xác nhận mật khẩu mới"
-                required
-                value={confirmPassword}
-                onValueChange={setConfirmPassword}
-                placeholder="Nhập lại mật khẩu mới..."
-                error={confirmPassword && newPassword !== confirmPassword ? 'Mật khẩu xác nhận không khớp.' : undefined}
-              />
-            </div>
-
-            <ProfilePasswordRecovery onResult={(success,message)=>{triggerNotice(success?'success':'error',message);if(success){setCurrentPassword('');setNewPassword('');setConfirmPassword('')}}} />
-            <StickyFormFooter>
-              <ArcButton
-                type="submit"
-                size="sm"
-                loading={saving}
-                disabled={saving || !profile || passwordState.locked}
-                className="gap-2"
-              >
-                <span className="material-symbols-outlined text-[18px]">key</span>
-                <span>{saving ? 'Đang cập nhật...' : 'Cập nhật mật khẩu mới'}</span>
-              </ArcButton>
-            </StickyFormFooter>
-          </form>
-        )}
-        </TabsContent>
-      </Tabs>
     </div>
   )
 }
