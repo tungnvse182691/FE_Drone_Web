@@ -1,8 +1,7 @@
-import '../records.css'
-import './officeSupport.css'
+import './dashboard/operationsDashboard.css'
 import React, { useCallback, useState, useMemo, useRef, useEffect } from 'react'
 import { useToastStore } from '../../store/toastStore'
-import { notificationTitle, notificationTime, notificationLink } from './notifications/notificationLabels'
+import { notificationTitle, notificationLink } from './notifications/notificationLabels'
 import { RoleCode } from '../../types/enums'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { mapConcurrent } from '../../utils/mapConcurrent'
@@ -10,13 +9,14 @@ import { useAuthStore } from '../../store/authStore'
 import { NotificationItem } from './notifications/types'
 import { notificationService, notificationError, type NotificationDto } from '../../api/services/notificationService'
 import { NotificationFilters, type NotificationFilterValues } from './notifications/NotificationFilters'
-import { NotificationsFeed } from './notifications/NotificationsFeed'
+import { RefreshCw } from 'lucide-react'
+import { NoticeFeed } from '../../features/overview-v2/NoticeFeed'
+import { officeDateTime, officeDisplayText } from '../../features/overview-v2/presentation'
+import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 import { DutyPanel } from './notifications/DutyPanel'
 import { notificationClockLink, notificationSourceLabel } from './notifications/notificationLabels'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { PageHeader } from '../../components/ui/PageHeader'
 import { PageSubView } from '../../components/ui/PageSubView'
-import { RgSearchField } from '../../components/ui/FormControls'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { type QueryFunctionContext, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -84,12 +84,14 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
   const client = useQueryClient()
   const [apiError, setApiError] = useState('')
   const [busy, setBusy] = useState(false)
+  const submitGuard = useSubmitGuard()
   const [details, setDetails] = useState<Record<string, Pick<NotificationItem, 'scope' | 'projectName' | 'code' | 'actionUrl' | 'actionLabel' | 'safetyMeasure' | 'sourceNotes'>>>({})
   const [detailLoading, setDetailLoading] = useState('')
   const [detailError, setDetailError] = useState('')
   const pendingDetail = useRef<AbortController | null>(null)
   const [filters, setFilters] = useState<NotificationFilterValues>(activeVisit?.filters ?? { priority: 'ALL', unreadOnly: false, period: 'ALL' })
   const [searchQuery, setSearchQuery] = useState(activeVisit?.search ?? '')
+  const [searchDraft, setSearchDraft] = useState(searchQuery)
   const [sort, setSort] = useState<'newest' | 'oldest'>(activeVisit?.sort ?? 'newest')
   const { priority: priorityFilter, unreadOnly, period } = filters
   const show = useToastStore(state => state.show)
@@ -158,7 +160,7 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
   const basePath = role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
   const projectQuery = useQuery({
     ...projectCatalogQuery(epoch, user?.id, user?.role),
-    enabled: !!user?.id,
+    enabled: allowed && !!session,
     retry: false,
   })
   const projectCatalog = useMemo(
@@ -173,13 +175,13 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
       ...detail,
       id: n.id,
       title: notificationTitle(identity),
-      message: n.message ?? 'Chưa có nội dung thông báo.',
+      message: officeDisplayText(n.message) ?? 'Chưa có nội dung thông báo.',
       sender: identity?.senderKind === 'SYSTEM' && identity.eventCode ? 'Hệ thống' : '',
-      code: detail?.scope ? detail.code : n.metadata?.taskCode?.trim() ? n.metadata.taskCode : undefined,
-      projectName: projectName?.trim() ? projectName : detail?.projectName,
+      code: officeDisplayText(detail?.scope ? detail.code : n.metadata?.taskCode),
+      projectName: officeDisplayText(projectName) ?? officeDisplayText(detail?.projectName),
       priority: n.priority === 'HIGH' || n.priority === 'NORMAL' ? n.priority : 'UNKNOWN',
       read: n.read,
-      timeAgo: notificationTime(n.occurredAt),
+      timeAgo: officeDateTime(n.occurredAt),
       version: n.version || undefined,
     }
   }
@@ -192,7 +194,7 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
     const target = expanded === id && detailNotification?.id === id
       ? mapNotification(detailNotification, details[id])
       : notifications.find(item => item.id === id)
-    if (!target || busy) return
+    if (!target || !allowed || !currentSession() || !submitGuard.acquire()) return
     const detailRequest = pendingDetail.current
     setBusy(true); setApiError('')
     try {
@@ -215,13 +217,14 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
       }
       throw error
     } finally {
+      submitGuard.release()
       if (currentSession()) setBusy(false)
     }
   }
   const batchProject = projectFilter || undefined
   const pendingBatch = allowed && notificationService.hasPendingBatch(batchProject)
   const handleMarkAllAsRead = async () => {
-    if (busy) return
+    if (!allowed || !currentSession() || !submitGuard.acquire()) return
     setBusy(true); setApiError('')
     try {
       const updated = await notificationService.markAllRead(head.data?.asOf, batchProject)
@@ -230,7 +233,14 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
       if (currentSession()) setApiError(notificationError(error))
       throw error
     }
-    finally { if (currentSession()) { await refresh(); if (currentSession()) setBusy(false) } }
+    finally {
+      try {
+        if (currentSession()) await refresh()
+      } finally {
+        submitGuard.release()
+        if (currentSession()) setBusy(false)
+      }
+    }
   }
   useEffect(() => {
     if (!activeVisit) return
@@ -396,41 +406,45 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
     return () => { pendingDetail.current?.abort() }
   }, [expanded])
 
+  const hasScopedFilters = searchQuery !== '' || periodHours > 0
+  const hasFilters = hasScopedFilters || unreadOnly || priorityFilter !== 'ALL'
+  const applyFilters = (next: NotificationFilterValues) => {
+    if (next.period !== period) setPeriodEnd(Date.now())
+    if (next.period !== period || next.unreadOnly !== unreadOnly) setRevision(n => n + 1)
+    setFilters(next)
+  }
   const filtered = notifications.filter(n => priorityFilter === 'ALL' || n.priority === priorityFilter)
   const unreadCount = head.isSuccess ? head.data.unreadCount : undefined
   const selectedItem = expanded && detailNotification?.id === expanded
     ? mapNotification(detailNotification, details[expanded])
     : notifications.find(item => item.id === expanded)
 
+  if (!allowed || !session) return <p role="alert">Bạn không có quyền xem thông báo.</p>
+
   return (
-    <div className="office-support rg-notices" data-testid="notifications-hub">
-      {!expanded && <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${basePath}/dashboard` },
-          { label: 'Trung tâm thông báo' }
-        ]}
-        title="Trung tâm thông báo"
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <ArcButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={head.isFetching || busy}
-              onClick={() => { setApiError(''); void refresh() }}
-            >
-              Tải lại
-            </ArcButton>
+    <div className="pm-office office-notification-page operations-dashboard" data-testid="notifications-hub">
+      {!expanded && <header className="operations-heading">
+        <div>
+          <h1>Thông báo</h1>
+          <p className="operations-context">
+            {role === RoleCode.SUPERVISOR ? 'Các cập nhật dành cho Giám sát' : 'Các cập nhật dành cho Quản lý dự án'}
+          </p>
+        </div>
+        <div className="operations-actions">
+          <button type="button" className="btn" disabled={head.isFetching || busy}
+            onClick={() => { setApiError(''); void refresh() }}>
+            <RefreshCw size={15} aria-hidden="true" /> Tải lại
+          </button>
+          {(pendingBatch || (head.isSuccess && head.data.asOf && (unreadCount !== 0 || hasScopedFilters))) &&
             <ActionButton
               label={pendingBatch ? 'Đối soát đọc tất cả' : projectFilter ? 'Đánh dấu đã đọc toàn bộ dự án' : 'Đánh dấu tất cả đã đọc'}
               pendingLabel="Đang đánh dấu..."
               successLabel="Đã đọc tất cả"
-              onAction={async () => { await handleMarkAllAsRead() }}
-              disabled={busy || !allowed || (!pendingBatch && (!head.isSuccess || !head.data.asOf))}
-            />
-          </div>
-        }
-      />}
+              onAction={handleMarkAllAsRead}
+              disabled={busy}
+            />}
+        </div>
+      </header>}
 
       {expanded ? (
         <PageSubView
@@ -454,7 +468,7 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
             ) : undefined
           }
         >
-          <div ref={detailPanel} tabIndex={-1} className="office-support-panel space-y-4 text-xs p-6">
+          <div ref={detailPanel} tabIndex={-1} className="operations-panel office-notice-detail space-y-4 text-xs p-6">
             {apiError && <p role="alert" className="text-[var(--danger)]">{apiError}</p>}
             {detailError && <div className="space-y-2">
               <p role="alert" className="text-[var(--danger)]">{detailError}</p>
@@ -480,23 +494,23 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
               {selectedItem.safetyMeasure && (
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-1.5">
                   <p className="font-semibold text-[var(--accent-ink)]">Biện pháp an toàn</p>
-                  {selectedItem.safetyMeasure.installedAt && <p>Lắp đặt · {notificationTime(selectedItem.safetyMeasure.installedAt)}</p>}
-                  {selectedItem.safetyMeasure.firstCheckDueAt && <p>Hạn kiểm tra đầu · {notificationTime(selectedItem.safetyMeasure.firstCheckDueAt)}</p>}
+                  {selectedItem.safetyMeasure.installedAt && <p>Lắp đặt · {officeDateTime(selectedItem.safetyMeasure.installedAt)}</p>}
+                  {selectedItem.safetyMeasure.firstCheckDueAt && <p>Hạn kiểm tra đầu · {officeDateTime(selectedItem.safetyMeasure.firstCheckDueAt)}</p>}
                   {selectedItem.safetyMeasure.checks?.map(check => (
                     <p key={check.id} className="whitespace-pre-wrap break-words">
-                      Kiểm tra · {notificationTime(check.at)}{check.findings ? ` · ${check.findings}` : ''}
+                      Kiểm tra · {officeDateTime(check.at)}{check.findings ? ` · ${check.findings}` : ''}
                     </p>
                   ))}
                   {selectedItem.safetyMeasure.warnings?.map(warning => (
                     <p key={warning.id} className="whitespace-pre-wrap break-words">
-                      Cảnh báo{warning.originalDueAt ? ` · Hạn gốc ${notificationTime(warning.originalDueAt)}` : ''}{warning.reason ? ` · ${warning.reason}` : ''}
+                      Cảnh báo{warning.originalDueAt ? ` · Hạn gốc ${officeDateTime(warning.originalDueAt)}` : ''}{warning.reason ? ` · ${warning.reason}` : ''}
                     </p>
                   ))}
                 </div>
               )}
               {selectedItem.scope?.deadlines?.map((deadline, index) => (
                 <p key={deadline.clockId || index}>
-                  {deadline.completedAt ? 'Hoàn tất' : 'Hạn xử lý'} · {notificationTime(deadline.completedAt || deadline.dueAt)}
+                  {deadline.completedAt ? 'Hoàn tất' : 'Hạn xử lý'} · {officeDateTime(deadline.completedAt || deadline.dueAt)}
                   {selectedItem.scope?.sourceKind === 'TemporarySafetyMeasure' && selectedItem.scope.projectId && projectQuery.isSuccess && projectNames.has(selectedItem.scope.projectId) && deadline.clockId && (
                     <> · <Link className="font-semibold text-[var(--accent-ink)] underline" to={notificationClockLink(basePath, selectedItem.scope.projectId, deadline.clockId)}>Xem thời hạn</Link></>
                   )}
@@ -504,7 +518,7 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
               ))}
               {selectedItem.actionUrl && detailLoading !== selectedItem.id ? (
                 <div className="pt-2">
-                  <Link className="office-support-link" to={selectedItem.actionUrl}>
+                  <Link className="btn office-notice-source" to={selectedItem.actionUrl}>
                     {selectedItem.actionLabel || 'Mở hồ sơ nguồn'}
                   </Link>
                 </div>
@@ -517,47 +531,58 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
         </PageSubView>
       ) : (
         <>
-          <section aria-labelledby="notifications-inbox-title" className="office-support-panel">
-            <div className="office-support-head">
+          <section aria-labelledby="notifications-inbox-title" className="operations-panel office-notifications"
+            aria-busy={head.isFetching}>
+            <div className="operations-panel-head office-notice-summary">
               <h2 id="notifications-inbox-title" tabIndex={-1}>Hộp thông báo</h2>
-              {head.isSuccess && (
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {unreadCount === undefined ? 'Chưa có số mục chưa đọc' : <><strong>{unreadCount}</strong> chưa đọc</>} · {notifications.length} đã tải
-                </p>
-              )}
+              {unreadCount !== undefined && <span className="office-unread-count" data-unread={unreadCount > 0}>
+                <strong>{unreadCount}</strong> {hasScopedFilters ? 'chưa đọc trong kết quả' : 'chưa đọc'}
+              </span>}
             </div>
-            <div className="office-support-tools text-xs">
-              <RgSearchField
-                aria-label="Tìm thông báo"
-                placeholder="Tìm theo thông báo, mã hoặc dự án"
-                maxLength={255}
-                value={searchQuery}
-                onValueChange={value => { setSearchQuery(value); setRevision(n => n + 1) }}
-                className="w-64 max-w-full"
-              />
-              <NotificationFilters value={filters} onApply={next => {
-                if (next.period !== period) setPeriodEnd(Date.now())
-                if (next.period !== period || next.unreadOnly !== unreadOnly) setRevision(n => n + 1)
-                setFilters(next)
-              }} />
-              <select className="ux-input max-w-full !w-auto" aria-label="Sắp xếp thông báo" value={sort}
-                onChange={event => {
-                  setSort(event.target.value === 'oldest' ? 'oldest' : 'newest')
-                  setRevision(n => n + 1)
-                }}>
-                <option value="newest">Mới nhất trước</option>
-                <option value="oldest">Cũ nhất trước</option>
-              </select>
-              {(priorityFilter !== 'ALL' || searchQuery.trim() || periodHours > 0) && (
-                <span className="text-[var(--text-muted)]">Đánh dấu tất cả áp dụng cho {projectFilter ? 'toàn dự án' : 'toàn hộp thư'}.</span>
-              )}
-              {priorityFilter !== 'ALL' && <span className="text-[var(--text-muted)]">Mức ưu tiên trong thông báo đã tải</span>}
-              {projectQuery.isError && <span className="text-rose-600" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
+            <div className="office-notice-tools">
+              <form id="notice-form" onSubmit={event => {
+                event.preventDefault()
+                const search = searchDraft.trim()
+                if (search === searchQuery) return
+                setSearchQuery(search)
+                setRevision(n => n + 1)
+              }}>
+                <input type="search" name="q" aria-label="Tìm thông báo"
+                  placeholder="Tìm theo thông báo, mã hoặc dự án" maxLength={255}
+                  className="operations-filter" value={searchDraft}
+                  onChange={event => setSearchDraft(event.target.value)} />
+                <button type="submit" className="btn">Tìm</button>
+                <label className="office-notice-unread-filter">
+                  <input type="checkbox" id="only-new" checked={unreadOnly}
+                    onChange={event => applyFilters({ ...filters, unreadOnly: event.target.checked })} />
+                  Chưa đọc
+                </label>
+                <select className="operations-filter" aria-label="Sắp xếp thông báo" value={sort}
+                  onChange={event => {
+                    setSort(event.target.value === 'oldest' ? 'oldest' : 'newest')
+                    setRevision(n => n + 1)
+                  }}>
+                  <option value="newest">Mới nhất trước</option>
+                  <option value="oldest">Cũ nhất trước</option>
+                </select>
+              </form>
+              <NotificationFilters value={filters} onApply={applyFilters} />
             </div>
-            <NotificationsFeed loading={head.isLoading} error={apiError || (head.error ? notificationError(head.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} busy={busy} filteredNotifications={filtered} hasMore={hasNextPage} onMarkAsRead={id => { void handleMarkAsRead(id).catch(() => {}) }} onNavigateAction={handleNavigateAction} />
+            {hasFilters && <p className="operations-message">
+              Đánh dấu tất cả áp dụng cho {projectFilter ? 'toàn dự án' : 'toàn hộp thư'}.
+              {priorityFilter !== 'ALL' && ' Lọc mức ưu tiên trong phần đã tải.'}
+            </p>}
+            {projectQuery.isError && <p className="operations-message" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</p>}
+            <NoticeFeed items={filtered} pending={head.isPending}
+              error={apiError || (head.error ? notificationError(head.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')}
+              busy={busy} filtered={hasFilters} hasMore={hasNextPage}
+              hasPendingRead={id => notificationService.hasPendingRead(id)}
+              onRead={id => { void handleMarkAsRead(id).catch(() => {}) }} onOpen={handleNavigateAction} />
             {hasNextPage && !repeatedCursor && (
-              <ArcButton type="button" variant="secondary" size="sm" className="m-3" disabled={head.isFetching || busy || head.isError} onClick={() => void head.fetchNextPage({ cancelRefetch: false })}>
-                Tải thêm thông báo
+              <ArcButton type="button" variant="secondary" size="sm" className="office-notice-more"
+                disabled={head.isFetching || busy || head.isError}
+                onClick={() => void head.fetchNextPage({ cancelRefetch: false })}>
+                {head.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm thông báo'}
               </ArcButton>
             )}
           </section>

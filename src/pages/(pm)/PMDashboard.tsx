@@ -10,8 +10,9 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from '../../compone
 import { officeCalendarPath } from './dashboard/OfficeCalendarPage'
 import { OperationsCounters } from './dashboard/OperationsCounters'
 import { WorkRows } from './dashboard/OperationsWorkRows'
-import { isCount, matchesPriority, officePath, officeTimeZone, sourceNames } from './dashboard/operationsDashboardModel'
+import { isCount, matchesPriority, officePath, sourceNames } from './dashboard/operationsDashboardModel'
 import { operationError, useOperationsDashboardState } from './dashboard/useOperationsDashboardState'
+import { officeDateTime, officeDisplayText } from '../../features/overview-v2/presentation'
 import './dashboard/operationsDashboard.css'
 import './dashboard/pmDashboard.css'
 
@@ -21,9 +22,6 @@ const PortfolioMap = lazy(() => import('./dashboard/OperationsPortfolioMap'))
 const Progress = lazy(() => import('./dashboard/PmDashboardProgress'))
 
 const number = new Intl.NumberFormat('vi-VN')
-const snapshot = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: officeTimeZone, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit',
-})
 const count = (value?: number) => isCount(value) ? number.format(value) : '—'
 
 const prioritySources = ['CREW_TASK', 'CREW_RESULT', 'DEADLINE_CLOCK', 'REPAIR_PACKAGE']
@@ -52,7 +50,7 @@ export function PMDashboard() {
   const activeProject = projects.find(project => project.projectId?.toLowerCase() === projectId?.toLowerCase())
   const pmCounts = data?.totals?.pm ?? (data ? activeProject?.pm : undefined)
   const projectNames = new Map(projects.map(project => [
-    project.projectId!.toLowerCase(), project.name || project.projectCode || project.projectId!,
+    project.projectId!.toLowerCase(), officeDisplayText(project.name) || officeDisplayText(project.projectCode) || 'Dự án',
   ]))
   const filter = ['all', 'overdue', ...prioritySources].includes(priorityFilter) ? priorityFilter : 'all'
   const [expandedQueue, setExpandedQueue] = useState<string>()
@@ -95,10 +93,8 @@ export function PMDashboard() {
     <header className="operations-panel-head">
       <div className="pm-dashboard-line">
         <h2 id="pm-priorities-title">Việc cần xử lý</h2>
-        {priorities.isSuccess && <span className="pm-priority-count">{count(queue.length)}{filter === 'all' && priorities.hasNextPage && '+'}
-          <span className="sr-only"> việc trong phần đã tải</span></span>}
       </div>
-      {!showPriorities && <Link className="pm-dashboard-link" to={scopedLink('notifications')}>
+      {!showPriorities && <Link className="pm-dashboard-link" to={dashboardTab('priorities')}>
         Xem tất cả <ArrowRight size={16} aria-hidden="true" />
       </Link>}
     </header>
@@ -142,12 +138,12 @@ export function PMDashboard() {
       </div>
       <ol className="operations-rows">
         {visibleProjects.map((project, index) => <li key={project.projectId}>
-          <Link className="pm-project-columns pm-project-row" to={scopeLink(project.projectId)}>
-            <span className="operations-row-number">{String(index + 1).padStart(2, '0')}</span>
+          <Link className="pm-project-columns pm-project-row work-row" to={scopeLink(project.projectId)}>
+            <span className="operations-row-number pm-stt">{String(index + 1).padStart(2, '0')}</span>
             <span className="pm-project-copy">
               <span className="pm-dashboard-line">
-                <b>{project.name || project.projectCode || project.projectId}</b>
-                {project.name && project.projectCode && <small className="font-mono">{project.projectCode}</small>}
+                <b>{officeDisplayText(project.name) || officeDisplayText(project.projectCode) || 'Dự án'}</b>
+                {officeDisplayText(project.name) && officeDisplayText(project.projectCode) && <small className="font-mono">{officeDisplayText(project.projectCode)}</small>}
               </span>
               {project.warranties?.filter(w => w.scope === 'PROJECT' && w.warrantyEndDate).map(w =>
                 <small className="pm-warranty" key={w.warrantyId}>Bảo hành đến {w.warrantyEndDate.slice(0, 10).split('-').reverse().join('/')}</small>)}
@@ -179,17 +175,17 @@ export function PMDashboard() {
     </p>}
   </section>)
 
-  return <div className="pm-dashboard-workspace">
-    <div className="operations-dashboard pm-dashboard" data-portfolio={!projectId}>
+  return <div className="pm-dashboard-workspace pm-office">
+    <div className="operations-dashboard pm-dashboard office-overview" data-portfolio={!projectId}>
       <header className="operations-heading">
         <div>
           <h1>{showPriorities ? 'Việc ưu tiên' : 'Tổng quan điều hành'}</h1>
           {!showPriorities && <div className="operations-context">
             {projectId
-              ? <span><MapPin size={14} aria-hidden="true" />{activeProject?.name || activeProject?.projectCode || 'Dự án đang chọn'}</span>
+              ? <span><MapPin size={14} aria-hidden="true" />{officeDisplayText(activeProject?.name) || officeDisplayText(activeProject?.projectCode) || 'Dự án đang chọn'}</span>
               : <span><Layers size={14} aria-hidden="true" />Chọn dự án để xem tiến độ và việc cần xử lý.</span>}
             {projectId && data?.asOf && Number.isFinite(Date.parse(data.asOf)) &&
-              <span><Clock3 size={14} aria-hidden="true" /> Cập nhật lúc {snapshot.format(new Date(data.asOf))}</span>}
+              <span><Clock3 size={14} aria-hidden="true" /> Cập nhật lúc {officeDateTime(data.asOf)}</span>}
           </div>}
         </div>
         {session && !scopeDenied && (showPriorities
@@ -208,7 +204,7 @@ export function PMDashboard() {
                     <select className="operations-filter" value={quickProject ?? ''} onChange={event => setQuickProjectId(event.target.value)}>
                       <option value="">Chọn dự án</option>
                       {projects.map(project => <option key={project.projectId} value={project.projectId}>
-                        {project.name || project.projectCode || project.projectId}
+                        {officeDisplayText(project.name) || officeDisplayText(project.projectCode) || 'Dự án'}
                       </option>)}
                     </select>
                   </label>}
@@ -253,7 +249,7 @@ export function PMDashboard() {
 
         {showPriorities ? priorityPanel : <div className="operations-layout pm-dashboard-layout">
           {projectId ? priorityPanel : projectPanel}
-          {projectId ? <div className="operations-stack">
+          {projectId ? <div className="operations-stack office-overview-stack">
             {mapPanel}
             {pmCounts && <Suspense fallback={<p className="operations-message" role="status">Đang mở tiến độ…</p>}>
               <Progress key={dashboardKey} projectId={projectId} projectIds={state.projectIds}

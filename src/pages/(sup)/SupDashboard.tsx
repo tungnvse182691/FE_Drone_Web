@@ -4,18 +4,16 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { projectNavigationPath } from '../../components/layout/officeProjectScope'
 import { EmptyState, ErrorState } from '../../components/ui/StateBlocks'
 import { officeCalendarPath } from '../(pm)/dashboard/OfficeCalendarPage'
-import { isCount, matchesPriority, officePath, officeTimeZone, sourceNames } from '../(pm)/dashboard/operationsDashboardModel'
+import { isCount, matchesPriority, officePath, sourceNames } from '../(pm)/dashboard/operationsDashboardModel'
 import { operationError, useOperationsDashboardState } from '../(pm)/dashboard/useOperationsDashboardState'
 import { DashboardPriorityRows } from './dashboard/DashboardPriorityRows'
 import { DashboardTopMetrics } from './dashboard/DashboardTopMetrics'
+import { officeDateTime, officeDisplayText } from '../../features/overview-v2/presentation'
 import '../(pm)/dashboard/operationsDashboard.css'
 import '../(pm)/dashboard/pmDashboard.css'
 import './dashboard/supDashboard.css'
 
 const PortfolioMap = lazy(() => import('../(pm)/dashboard/OperationsPortfolioMap'))
-const timestamp = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: officeTimeZone })
-const number = new Intl.NumberFormat('vi-VN')
-const formatCount = (value?: number) => isCount(value) ? number.format(value) : '—'
 const prioritySources = ['CREW_TASK', 'CREW_RESULT', 'DEADLINE_CLOCK', 'REPAIR_PACKAGE']
 
 export function SupDashboard() {
@@ -23,12 +21,12 @@ export function SupDashboard() {
   const showPriorities = params.get('tab') === 'priorities'
   const state = useOperationsDashboardState('sup', false, showPriorities ? true : 'project')
   const { summary, priorities, priorityItems, session, projectId, scopeDenied, updateFilters, retryPage, priorityFilter } = state
-  const data = scopeDenied ? undefined : summary.data
+  const data = scopeDenied || summary.isError ? undefined : summary.data
   const projects = data?.projects?.filter(project => !!project?.projectId) ?? []
   const activeProject = projects.find(project => project.projectId?.toLowerCase() === projectId?.toLowerCase())
   const counts = summary.isError ? undefined : data?.totals?.supervisor ?? activeProject?.supervisor
   const projectNames = new Map(projects.map(project => [
-    project.projectId!.toLowerCase(), project.name || project.projectCode || project.projectId!,
+    project.projectId!.toLowerCase(), officeDisplayText(project.name) || officeDisplayText(project.projectCode) || 'Dự án',
   ]))
   const filter = ['all', 'overdue', ...prioritySources].includes(priorityFilter) ? priorityFilter : 'all'
   const queue = priorityItems.filter(item => matchesPriority(item, filter))
@@ -59,10 +57,6 @@ export function SupDashboard() {
     <header className="operations-panel-head">
       <div className="pm-dashboard-line">
         <h2 id="sup-priorities-title">Việc cần xử lý</h2>
-        {priorities.isSuccess && <span className="pm-priority-count">
-          {formatCount(queue.length)}{filter === 'all' && priorities.hasNextPage && '+'}
-          <span className="sr-only"> việc trong phần đã tải</span>
-        </span>}
       </div>
       {!showPriorities && <Link className="pm-dashboard-link" to={dashboardTab('priorities')}>
         Xem tất cả <ArrowRight size={16} aria-hidden="true" />
@@ -104,11 +98,11 @@ export function SupDashboard() {
           : warranty?.status === 'EXPIRED' ? 'Hết bảo hành'
             : warranty?.status === 'PENDING' ? 'Chưa hiệu lực' : '—'
         return <li key={project.projectId}>
-          <Link className="sup-project-columns sup-project-row" to={dashboardProject(project.projectId!)}>
-            <span className="operations-row-number">{String(index + 1).padStart(2, '0')}</span>
+          <Link className="sup-project-columns sup-project-row work-row" to={dashboardProject(project.projectId!)}>
+            <span className="operations-row-number pm-stt">{String(index + 1).padStart(2, '0')}</span>
             <span className="operations-row-copy">
-              <strong>{project.name || project.projectCode || project.projectId}</strong>
-              {project.name && project.projectCode && <small className="font-mono">{project.projectCode}</small>}
+              <strong>{officeDisplayText(project.name) || officeDisplayText(project.projectCode) || 'Dự án'}</strong>
+              {officeDisplayText(project.name) && officeDisplayText(project.projectCode) && <small className="font-mono">{officeDisplayText(project.projectCode)}</small>}
             </span>
             <small className="sup-warranty" data-status={warranty?.status} data-active={warranty?.status === 'ACTIVE'}>{status}</small>
             <ChevronRight size={16} aria-hidden="true" />
@@ -133,17 +127,17 @@ export function SupDashboard() {
       </p>
     </section>)
 
-  return <div className="pm-dashboard-workspace">
-    <div className="operations-dashboard pm-dashboard sup-overview" data-portfolio={!projectId}>
+  return <div className="pm-dashboard-workspace pm-office">
+    <div className="operations-dashboard pm-dashboard office-overview sup-overview" data-portfolio={!projectId}>
       <header className="operations-heading">
         <div>
           <h1>{showPriorities ? 'Việc ưu tiên' : 'Tổng quan giám sát'}</h1>
           {!showPriorities && <div className="operations-context">
             {projectId
-              ? <span><MapPin size={14} aria-hidden="true" />{activeProject?.name || activeProject?.projectCode || 'Dự án đang chọn'}</span>
+              ? <span><MapPin size={14} aria-hidden="true" />{officeDisplayText(activeProject?.name) || officeDisplayText(activeProject?.projectCode) || 'Dự án đang chọn'}</span>
               : <span><Layers size={14} aria-hidden="true" />Chọn dự án để xem tiến độ và việc cần xử lý.</span>}
             {projectId && data?.asOf && Number.isFinite(Date.parse(data.asOf)) &&
-              <span><Clock3 size={14} aria-hidden="true" />Cập nhật lúc {timestamp.format(new Date(data.asOf))}</span>}
+              <span><Clock3 size={14} aria-hidden="true" />Cập nhật lúc {officeDateTime(data.asOf) /* new Date(data.asOf) */}</span>}
           </div>}
         </div>
         {session && !scopeDenied && (showPriorities

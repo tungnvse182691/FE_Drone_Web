@@ -80,10 +80,6 @@
   border-radius: inherit;
 }
 
-.operations-metrics:has(> button:nth-child(2):last-child) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
 .operations-metrics > * {
   display: flex;
   align-items: center;
@@ -390,4 +386,277 @@ select.operations-filter { padding-right: 32px; }
   padding: 10px var(--operations-padding);
   color: var(--rg-text-muted);
   font-size: .875rem;
+}
+
+/* PM.html overview metrics. SUP's shared metric cards retain their own layout. */
+.office-overview,
+.office-notification-page {
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-office .office-metrics > :is(a, button) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 12px var(--operations-padding);
+  text-align: start;
+}
+
+.pm-office .office-metrics .operations-metric-icon {
+  border-radius: 9px;
+  background: var(--tint);
+  color: var(--brand);
+}
+
+.pm-office .office-metrics strong {
+  grid-column: 1;
+  font-size: 34px;
+  letter-spacing: -.07em;
+  line-height: 1.04;
+}
+
+.pm-office .office-metrics > :is(a, button) > span:nth-child(3) {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 570;
+}
+
+.pm-office .office-metrics .operations-external {
+  display: block;
+  grid-area: 1 / 2;
+  align-self: start;
+}
+
+.office-notification-page {
+  padding-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+
+.office-notice-summary,
+.office-notice-tools {
+  min-height: 56px;
+  padding: 10px 18px;
+}
+
+.office-unread-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.office-unread-count[data-unread="true"]::before {
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 3px;
+  border-radius: 50%;
+  background: var(--accent);
+  content: "";
+}
+
+.office-notice-tools,
+#notice-form,
+.office-notice-unread-filter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.office-notice-tools {
+  border-bottom: 1px solid var(--line);
+}
+
+#notice-form {
+  flex: 1;
+  min-width: 0;
+}
+
+#notice-form input[type="search"] {
+  flex: 1 1 280px;
+  min-width: 0;
+  max-width: 360px;
+}
+
+#notice-form input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand);
+}
+
+.office-notice-unread-filter {
+  padding-inline: 4px;
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.office-notifications .office-notice-columns {
+  padding-inline-start: 18px;
+  background: var(--soft);
+}
+
+.office-notice-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.office-notice-list > li.unread {
+  background: color-mix(in srgb, var(--tint) 28%, var(--surface));
+}
+
+.office-notifications .office-notice-row {
+  display: grid;
+  grid-template-columns: 28px 32px minmax(0, 1fr) minmax(0, auto) 16px;
+  align-items: center;
+  gap: 10px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 11px 18px;
+  text-align: start;
+  font-size: 13px;
+}
+
+.office-notifications .office-notice-row:has(+ .office-notice-read) {
+  grid-column: 1;
+}
+
+.office-notifications .office-notice-row:hover {
+  background: var(--soft);
+}
+
+.office-notifications .office-notice-row.unread:hover {
+  background: var(--tint);
+}
+
+.office-notice-row > svg {
+  grid-column: 5;
+  color: var(--muted);
+}
+
+.office-notice-row .pm-stt {
+  color: var(--muted);
+  text-align: center;
+}
+
+.office-notice-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--soft);
+  color: var(--muted);
+}
+
+.unread .office-notice-icon {
+  background: var(--tint);
+  color: var(--brand);
+}
+
+.office-notice-copy {
+  min-width: 0;
+}
+
+.office-notice-copy strong {
+  font-weight: 650;
+}
+
+.office-notice-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.office-notice-message {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.unread .office-read,
+.office-notice-source {
+  color: var(--brand);
+  font-weight: 650;
+}
+
+.office-notice-priority {
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.office-notice-priority[data-high="true"] {
+  background: var(--tint);
+  color: var(--warn);
+}
+
+.office-notice-read {
+  margin-inline-end: 18px;
+}
+
+.office-notice-more {
+  margin: 10px 18px;
+}
+
+.office-notice-empty {
+  padding: 32px 18px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.office-notifications .office-notice-error {
+  color: var(--bad);
+}
+
+/* The shared filter dialog keeps its existing portal and keyboard handling. */
+.office-control-dialog:has(.office-support-filter-form) {
+  position: fixed;
+  inset: 0;
+  width: 480px;
+  max-height: 90dvh;
+  margin: auto;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.office-control-dialog:has(.office-support-filter-form)::backdrop {
+  background: rgb(20 15 12 / 64%);
+}
+
+.office-control-dialog:has(.office-support-filter-form) .office-control-dialog-body {
+  padding: 16px;
+}
+
+.office-support-filter-form {
+  display: grid;
+  gap: 14px;
+}
+
+.office-support-filter-form > label:has(select) {
+  display: grid;
+  gap: 6px;
+}
+
+.office-support-filter-form .office-support-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.office-notification-page :is(button, a, select, input):focus-visible {
+  outline: 2px solid var(--muted);
+  outline-offset: -2px;
 }
