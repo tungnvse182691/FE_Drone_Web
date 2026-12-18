@@ -1,6 +1,6 @@
 import { businessLabel } from '../../../lib/businessLabel'
 import { ArrowRight, ClipboardCheck, SlidersHorizontal } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { crewTaskService, resultDetailPhoto, resultETag, type CrewMeasurements, type CrewResult, type CrewResultSort, type ReviewCrewResult } from '../../../api/services/crewTaskService'
@@ -46,6 +46,38 @@ function ResultSearch({ search, onSearch }: { search: string; onSearch: (value: 
   </form>
 }
 
+function ResultFilters({ state, canReview, apply }: {
+  state: string; canReview: boolean; apply: (state: string, review: boolean) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  return <>
+    <button type="button" className="btn" aria-haspopup="dialog" onClick={() => { dialog.current?.querySelector('form')?.reset(); dialog.current?.showModal() }}>
+      <SlidersHorizontal aria-hidden="true" /> Bộ lọc
+    </button>
+    <dialog ref={dialog} className="ux-filter" aria-label="Lọc kết quả">
+      <form className="stack" onSubmit={event => {
+        event.preventDefault()
+        const form = new FormData(event.currentTarget)
+        apply(String(form.get('state') ?? ''), form.has('review'))
+        dialog.current?.close()
+      }}>
+        <h2>Lọc kết quả</h2>
+        <label className="line"><input type="checkbox" name="review" defaultChecked={canReview} /> Chờ hậu kiểm</label>
+        <label>Trạng thái trong trang hiện tại
+          <select name="state" className={crewInput} defaultValue={state}>
+            <option value="">Tất cả trạng thái</option>
+            {Object.entries(resultStates).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+          </select>
+        </label>
+        <div className="line">
+          <button type="button" className="btn" onClick={() => dialog.current?.close()}>Hủy</button>
+          <button type="submit" className="btn primary">Áp dụng</button>
+        </div>
+      </form>
+    </dialog>
+  </>
+}
+
 export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?: boolean; basePath?: '/pm' | '/sup' } = {}) {
   const [params, setParams] = useSearchParams()
   const projectId = params.get('projectId') ?? ''
@@ -84,18 +116,13 @@ export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?:
   listParams.delete('resultId')
   listParams.delete('resultTaskId')
   const backToList = () => update({ resultId: '', resultTaskId: '' }, true)
-  const listPanel = <section className="panel">
-    <div className="section-head crew-toolbar">
-      <h2 aria-live="polite">{list.isSuccess ? rows.length + ' kết quả' : 'Kết quả'}</h2>
+  const listPanel = <section className={readOnly ? 'stack' : 'panel'}>
+    <div className={readOnly ? 'panel section-head ux-toolbar' : 'section-head ux-toolbar'}>
+      <h2 aria-live="polite">{list.isSuccess ? rows.length + ' kết quả' + (list.data.nextCursor || cursor ? ' trên trang' : '') : 'Kết quả'}</h2>
       <div className="line">
         <ResultSearch key={scope + ':' + projectId + ':' + search} search={search} onSearch={value => update({ search: value, cursor: '' })} />
-        {!readOnly && <label className="line"><input type="checkbox" checked={canReview} onChange={event => update({
-          canReview: event.target.checked ? 'true' : '', view: fastOnly ? 'fast' : 'results', cursor: '', resultState: '',
-        })} /> Chờ hậu kiểm</label>}
-        {!readOnly && <select className={crewInput} aria-label="Lọc trạng thái trong trang hiện tại" value={state} onChange={event => update({ resultState: event.target.value, cursor: '' })}>
-          <option value="">Tất cả trạng thái</option>
-          {Object.entries(resultStates).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-        </select>}
+        {!readOnly && <ResultFilters key={state + canReview} state={state} canReview={canReview}
+          apply={(resultState, review) => update({ resultState, canReview: review ? 'true' : '', view: fastOnly ? 'fast' : 'results', ...(review !== canReview && { cursor: '' }) })} />}
         <select className={crewInput} aria-label="Sắp xếp kết quả" value={sort ?? ''}
           onChange={event => update({ sort: event.target.value, cursor: '' })}>
           <option value="">Thứ tự mặc định</option>
@@ -103,6 +130,12 @@ export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?:
         </select>
       </div>
     </div>
+    {(search || state || canReview || selectedTask) && <div className="ux-chips line">
+      {search && <button className="btn" onClick={() => update({ search: '', cursor: '' })}>{search} ×</button>}
+      {canReview && <button className="btn" onClick={() => update({ view: fastOnly ? 'fast' : 'results', canReview: '', cursor: '' })}>Chờ hậu kiểm ×</button>}
+      {state && <button className="btn" onClick={() => update({ resultState: '' })}>{resultStates[state] ?? state} ×</button>}
+      {selectedTask && <button className="btn" onClick={() => update({ taskId: '', cursor: '' })}>Nhiệm vụ đã chọn ×</button>}
+    </div>}
     <CrewError error={list.error} retry={() => void list.refetch()} />
     {resultId && !resultTask && <p className="pad" role="alert">Liên kết thiếu mã nhiệm vụ của kết quả.</p>}
     {!resultId && list.isPending && <p className="empty" role="status">Đang đọc kết quả…</p>}
@@ -111,10 +144,7 @@ export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?:
       {(state || search || canReview) && <div><button type="button" className="btn"
         onClick={() => update({ view: fastOnly ? 'fast' : 'results', resultState: '', search: '', canReview: '', cursor: '' })}>Xóa bộ lọc</button></div>}
     </div>}
-    {!!rows.length && <div className="crew-results">
-      <div className="crew-stt-head crew-result-head">
-        <span>STT</span><span>Hồ sơ</span><span className="crew-result-photo-title">Ảnh hiện trường</span>
-      </div>
+    {!!rows.length && <div className={readOnly ? 'stack' : 'result-list'}>
       {rows.map((row, index) => {
         const next = new URLSearchParams(params)
         next.set('resultId', row.resultId)
@@ -127,33 +157,46 @@ export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?:
         ]
         const measurements = measurementValues(row.measurements)
         const title = row.resultCode || 'Kết quả hiện trường'
-        return <article key={[scope, projectId, row.resultId].join(':')} className="item crew-result-card">
-          <span className="pm-stt" aria-label={'STT ' + (index + 1)}>{index + 1}</span>
-          <div className="crew-summary">
-            <div className="crew-result-title"><h3 className="mono">{title}</h3><span className="muted">{resultKinds[row.kind] ?? row.kind}</span></div>
-            <span className={'pill ' + resultTone(row.state)}>{readOnly ? 'PM đã chấp nhận' : resultStates[row.state] ?? row.state}</span>
-            <dl className="crew-result-facts">
-              <div><dt>Nhiệm vụ</dt><dd><Link to={crewTaskUrl(projectId, row.taskId, basePath)}>{row.taskCode || 'Xem công việc'}</Link></dd></div>
-              {row.defectCode && <div><dt>Lỗi</dt><dd>{row.defectCode}</dd></div>}
-              {row.severity && <div><dt>Mức độ</dt><dd>{severities[row.severity] ?? row.severity}</dd></div>}
-              {row.receivedAt && <div><dt>Máy chủ nhận</dt><dd><time dateTime={row.receivedAt}>{crewTime(row.receivedAt)}</time></dd></div>}
-              {row.state === 'ACCEPTED' && <div><dt>PM chấp nhận lúc</dt><dd>{crewTime(row.acceptedAt)}</dd></div>}
-              {measurements.length ? measurements.map(({ field, label, text }) => <div key={field}><dt>{label}</dt><dd>{text}</dd></div>)
-                : <div><dt>Số đo</dt><dd>Chưa có số đo</dd></div>}
-              <div><dt>Chính sách</dt><dd>{row.revisionId ? (readOnly ? <span className="mono">{businessLabel(row.revisionId, row, 'revisionId')}</span> : <Link className="mono" to={crewPolicyUrl(projectId, { revisionId: row.revisionId })}
-                state={{ crewPolicyBack: '/pm/fast-track?' + params }}>{businessLabel(row.revisionId, row, 'revisionId')}</Link>) : 'Chưa ghi nhận'}</dd></div>
-            </dl>
-            <Link id={'crew-result-open-' + row.resultId} data-crew-record className="crew-result-action"
-              to={resultUrl} state={{ crewListSearch: params.toString() }} aria-label={(row.canReview && !readOnly ? 'Hậu kiểm' : 'Mở kết quả') + (row.resultCode ? ' ' + row.resultCode : '')}>
-              {row.canReview && !readOnly ? 'Hậu kiểm' : 'Mở kết quả'} <ArrowRight aria-hidden="true" />
-            </Link>
+        const action = row.canReview && row.state === 'PENDING_PM' && !readOnly ? 'Hậu kiểm' : 'Mở kết quả'
+        const open = <Link id={'crew-result-open-' + row.resultId} data-crew-record className={fastOnly && !readOnly ? 'btn primary' : 'btn'}
+          to={resultUrl} state={{ crewListSearch: params.toString() }} aria-label={action + ' ' + title}>
+          {action} <ArrowRight aria-hidden="true" />
+        </Link>
+        const task = <Link to={crewTaskUrl(projectId, row.taskId, basePath)}>{row.taskCode || 'Xem công việc'}</Link>
+        const evidence = <section className="proof-pair" aria-label={'Ảnh hiện trường · ' + title}>
+          {photoGroups.some(group => group.photos.length > 0)
+            ? <ResultPhotoGallery projectId={projectId} groups={photoGroups} />
+            : <p className="muted">Chưa có ảnh.</p>}
+        </section>
+        const sizes = measurements.map(({ label, text }) => label + ' ' + text).join(' · ') || 'Chưa có số đo'
+        const key = [scope, projectId, row.resultId].join(':')
+        const number = <span className="pm-stt" aria-label={'STT ' + (index + 1)}>{String(index + 1).padStart(2, '0')}</span>
+        const defect = [row.defectCode, row.severity && (severities[row.severity] ?? row.severity)].filter(Boolean).join(' · ')
+        if (readOnly) return <article key={key} className="panel sg-result">
+          <div>
+            <small>{number} · {title} · {task}</small>
+            <h2>{defect || resultKinds[row.kind]}</h2>
+            <p>{sizes}</p>
+            <small>{row.revisionId && <>Chính sách {businessLabel(row.revisionId, row, 'revisionId')} · </>}PM chấp nhận {crewTime(row.acceptedAt)}</small>
           </div>
-          <section className="crew-result-photos" aria-label={'Ảnh hiện trường · ' + title}>
-            <h4 className="crew-label crew-result-photo-heading">Ảnh hiện trường</h4>
-            {photoGroups.some(group => group.photos.length > 0)
-              ? <ResultPhotoGallery projectId={projectId} groups={photoGroups} />
-              : <p className="muted">Chưa có ảnh.</p>}
-          </section>
+          {evidence}{open}
+        </article>
+        return <article key={key} className="item crew-result-card">
+          {number}
+          <div className="crew-summary">
+            <div>
+              <h3><span className="mono">{title}</span> – {resultKinds[row.kind] ?? row.kind}</h3>
+              <p className="muted">{task}{defect && ' · ' + defect}</p>
+            </div>
+            <span className={'pill ' + resultTone(row.state)}>{resultStates[row.state] ?? row.state}</span>
+            <p>{sizes}</p>
+            {row.revisionId && <Link to={crewPolicyUrl(projectId, { revisionId: row.revisionId })}
+              state={{ crewPolicyBack: '/pm/fast-track?' + params }}>Chính sách {businessLabel(row.revisionId, row, 'revisionId')}</Link>}
+            {row.receivedAt && <small>Máy chủ nhận {crewTime(row.receivedAt)}</small>}
+            {row.state === 'ACCEPTED' && <small>PM chấp nhận {crewTime(row.acceptedAt)}</small>}
+            {open}
+          </div>
+          {evidence}
         </article>
       })}
     </div>}
@@ -162,7 +205,7 @@ export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?:
       {nextCursor && nextCursor !== cursor && <button type="button" className="btn" onClick={() => update({ cursor: nextCursor })}>Trang tiếp</button>}
     </nav>}
   </section>
-  return <div className="pm-crew stack">
+  return <div className="pm-crew result-screen stack">
     {!detail && <header className="page-head">
       <h1>{fastOnly ? 'Kết quả sửa nhanh' : 'Kết quả hiện trường'}</h1>
       <nav className="line" aria-label="Hồ sơ liên quan">
@@ -244,7 +287,7 @@ function ResultDetail({ projectId, taskId, resultId, scope, fastOnly, onBack, li
   }
   return <>
     <header className="page-head"><h1>{row.resultCode || 'Kết quả hiện trường'} – {resultKinds[row.kind] ?? row.kind}</h1>{back}</header>
-    <div className="split crew-layout">
+    <div className={readOnly ? 'stack' : 'split crew-layout'}>
       <div className="stack">
         <section className="panel">
           <div className="section-head">
@@ -274,7 +317,7 @@ function ResultDetail({ projectId, taskId, resultId, scope, fastOnly, onBack, li
         </section>
         <section className="panel">
           <div className="section-head"><h2>Ảnh bằng chứng</h2><span className="crew-label">{before.length + after.length} ảnh</span></div>
-          <div className="pad crew-result-photos">
+          <div className="pad result-detail-proof">
             {before.length || after.length ? <ResultPhotoGallery projectId={projectId} showAll groups={[
               { label: beforeLabel, photos: before.map((photo, index) => ({
                 photo, label: beforeLabel + ' ' + (index + 1) + ' · ' + crewTime(photo.capture?.capturedAt),
@@ -339,7 +382,7 @@ function ReviewForm({ row, projectId, scope, fresh, onReceipt }: {
     pending ? pending.decision === decision :
       canReview && (decision === 'ACCEPT' || (decision === 'VERIFY_AGAIN' ? canVerify : canNormal)))
 
-  return <section className="panel crew-dispatch">
+  return <section className="panel pad stack crew-decision">
     <div className="crew-title"><ClipboardCheck aria-hidden="true" size={18} /><h2>Hậu kiểm kết quả</h2></div>
     <CrewError error={submit.error} />
     {row.kind === 'OBSERVATION' && <p>Xác nhận phép đo đã nộp.</p>}

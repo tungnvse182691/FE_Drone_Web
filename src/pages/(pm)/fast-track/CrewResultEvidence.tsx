@@ -8,6 +8,7 @@ import { selectPm12Session } from '../../../api/pm12'
 import { useAuthStore } from '../../../store/authStore'
 import { crewProblem, crewTaskService, resultETag, type CrewIncident, type CrewResultPhoto } from '../../../api/services/crewTaskService'
 import { useBlobUrl } from '../../../hooks/useBlobUrl'
+import { CrewActionDialog, CrewDialogActions } from '../field-tasks/CrewActionDialog'
 import { CrewError, crewInput, crewPanel, crewTime, useCrewCommand } from '../field-tasks/crewWorkflow'
 
 type LoadPhoto = typeof crewTaskService.resultPhoto
@@ -235,50 +236,57 @@ function CrewIncidentCard({ projectId, taskId, scope, incident, refresh }: {
           .map(photo => <CrewEvidence key={photo.fileId} projectId={projectId} taskId={taskId} fileId={photo.fileId} label="Ảnh xác minh" />)}
       </li>)}
     </ol>}
-    <CrewError error={submit.error} projectId={projectId} />
-    {(canRequest || canConclude || pending) && <form className="grid gap-2" onSubmit={async event => {
-      event.preventDefault()
-      const body = pending ?? { reason: reason.trim(), ...(decision && { decision }), ...(needsSeverity && { severity }) }
-      if (!pending && (invalid || (body.decision ? !canConclude : !canRequest))) return
-      try {
-        await submit.run({ body, etag: resultETag(incident.version) },
-          command => crewTaskService.incident(projectId, taskId, incident.incidentId, command.body.decision ? 'conclude' : 'request-verification', command),
-          async () => { await crewTaskService.detail(projectId, taskId); await refresh() })
-        setReason('')
-        setDecision('')
-        setSeverity('')
-      } catch { await refresh() }
-    }}>
-      <label className="grid gap-1">Xử lý sự cố<select className={crewInput} value={pending?.decision ?? decision} disabled={submit.busy || !!pending}
-        onChange={event => setDecision(event.target.value as typeof decision)}>
-        {canRequest && <option value="">Yêu cầu đội chụp 3–5 ảnh hiện trạng</option>}
-        {!canRequest && <option value="">Chọn kết luận</option>}
-        {canConclude && <><option value="NEEDS_NORMAL">Cần sửa theo kế hoạch</option><option value="CONDITION_REPAIRED">Hiện trạng đã sửa</option></>}
-      </select></label>
-      {needsSeverity && <label className="grid gap-1">Mức độ
-        <select className={crewInput} required disabled={submit.busy || !!pending} value={pending?.severity ?? severity}
-          onChange={event => setSeverity(event.target.value)}>
-          <option value="">Chọn mức độ</option>
-          <option value="LOW">Nhẹ</option>
-          <option value="MEDIUM">Trung bình</option>
-          <option value="HIGH">Nặng</option>
-          <option value="CRITICAL">Nghiêm trọng</option>
-        </select>
-      </label>}
-      <label className="grid gap-1">Lý do<textarea className={crewInput} required maxLength={2000}
-        disabled={submit.busy || !!pending} value={pending?.reason ?? reason} onChange={event => setReason(event.target.value)} /></label>
-      <button type="submit" className="btn" disabled={submit.busy || (!pending && invalid)}>
-        {pending ? 'Kiểm tra lại lệnh xử lý' : 'Xác nhận xử lý'}
-      </button>
-    </form>}
+    {(canRequest || canConclude || pending) && <CrewActionDialog title="Xử lý sự cố" busy={submit.busy}
+      label={pending ? 'Kiểm tra lại lệnh xử lý' : 'Xử lý sự cố'} primary>
+      {close => <form className="stack" onSubmit={async event => {
+        event.preventDefault()
+        const body = pending ?? { reason: reason.trim(), ...(decision && { decision }), ...(needsSeverity && { severity }) }
+        if (!pending && (invalid || (body.decision ? !canConclude : !canRequest))) return
+        try {
+          await submit.run({ body, etag: resultETag(incident.version) },
+            command => crewTaskService.incident(projectId, taskId, incident.incidentId, command.body.decision ? 'conclude' : 'request-verification', command),
+            async () => { await crewTaskService.detail(projectId, taskId); await refresh() })
+          setReason('')
+          setDecision('')
+          setSeverity('')
+          close()
+        } catch { await refresh() }
+      }}>
+        <p>{incident.code ?? businessLabel(incident.incidentId, incident, 'incidentId')} · {incident.reason}</p>
+        <CrewError error={submit.error} projectId={projectId} />
+        <label className="grid gap-1">Xử lý sự cố<select className={crewInput} value={pending?.decision ?? decision} disabled={submit.busy || !!pending}
+          onChange={event => setDecision(event.target.value as typeof decision)}>
+          {canRequest && <option value="">Yêu cầu đội chụp 3–5 ảnh hiện trạng</option>}
+          {!canRequest && <option value="">Chọn kết luận</option>}
+          {canConclude && <><option value="NEEDS_NORMAL">Cần sửa theo kế hoạch</option><option value="CONDITION_REPAIRED">Hiện trạng đã sửa</option></>}
+        </select></label>
+        {needsSeverity && <label className="grid gap-1">Mức độ
+          <select className={crewInput} required disabled={submit.busy || !!pending} value={pending?.severity ?? severity}
+            onChange={event => setSeverity(event.target.value)}>
+            <option value="">Chọn mức độ</option>
+            <option value="LOW">Nhẹ</option>
+            <option value="MEDIUM">Trung bình</option>
+            <option value="HIGH">Nặng</option>
+            <option value="CRITICAL">Nghiêm trọng</option>
+          </select>
+        </label>}
+        <label className="grid gap-1">Lý do<textarea className={crewInput} required maxLength={2000}
+          disabled={submit.busy || !!pending} value={pending?.reason ?? reason} onChange={event => setReason(event.target.value)} /></label>
+        <CrewDialogActions busy={submit.busy}>
+          <button type="submit" className="btn btn-primary" disabled={submit.busy || (!pending && invalid)}>
+            {pending ? 'Kiểm tra lại lệnh xử lý' : 'Xác nhận xử lý'}
+          </button>
+        </CrewDialogActions>
+      </form>}
+    </CrewActionDialog>}
   </article>
 }
 
 export function CrewIncidents({ incidents, projectId, taskId, scope, refresh }: {
   incidents: CrewIncident[]; projectId: string; taskId: string; scope: string; refresh: () => Promise<unknown>
 }) {
-  return <section className="space-y-3">
-    <h3 className="text-lg font-semibold">Sự cố sửa nhanh</h3>
+  return <section className="stack crew-incidents">
+    <h2>Sự cố sửa nhanh</h2>
     {incidents.map(incident => <CrewIncidentCard key={incident.incidentId} incident={incident} projectId={projectId}
       taskId={taskId} scope={scope} refresh={refresh} />)}
   </section>

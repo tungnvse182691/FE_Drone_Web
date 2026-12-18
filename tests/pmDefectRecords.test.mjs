@@ -97,3 +97,11 @@ test('SUP gallery keeps project and defect scope without PM verification actions
   assert.match(html, /\/sup\/map\?projectId=p&amp;defectId=d&amp;severity=HIGH/)
   assert.doesNotMatch(html, /\/pm\/|\/verify/)
 })
+
+test('SUP sort follows server options and restricts chainage to a route', () => {
+  const sup = query => render(query, 'SUP', true, true)
+  assert.match(sup('projectId=p&sort=severityDesc'), /value="severityDesc" selected/)
+  assert.doesNotMatch(sup('projectId=p'), /fromMAsc/)
+  assert.match(sup('projectId=p&routeId=r'), /fromMAsc/)
+  assert.doesNotMatch(render('projectId=p'), /name="sort"/)
+})

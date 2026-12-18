@@ -1,0 +1,37 @@
+.pm-crew .crew-task-list { overflow: hidden; font-variant-numeric: tabular-nums; }
+.pm-crew .crew-task-list .ux-toolbar { display: flex; align-items: center; gap: 8px; }
+.pm-crew .crew-task-list .ux-filter {
+  margin: auto; width: 440px; padding: 20px; border: 1px solid var(--line);
+  border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
+}
+.pm-crew .crew-task-list .ux-filter::backdrop { background: rgb(23 19 16 / 45%); }
+.pm-crew .crew-task-list .ux-filter label { font-weight: 600; font-size: 13px; }
+.pm-crew .crew-task-list .ux-chips {
+  display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line);
+}
+.pm-crew .crew-task-list .ux-chips button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+  border-radius: 18px; background: var(--tint); color: var(--brand);
+  font-size: 12px; font-weight: 600; overflow-wrap: anywhere;
+}
+.pm-crew .crew-task-list .ux-chips button:last-child { background: transparent; }
+.pm-crew .crew-task-list .ux-chips button:hover { text-decoration: underline; }
+.pm-crew .crew-task-list small { display: block; margin-top: 4px; }
+.pm-crew .crew-task-list .crew-identity > div { min-width: 0; }
+.pm-crew .crew-task-list .crew-task-table tbody th {
+  position: static; background: inherit; color: inherit; font-size: 14px; font-weight: 500;
+}
+.pm-crew .crew-task-list .crew-task-table tr:last-child th[scope=row] { border-bottom: 0; }
+.pm-crew .crew-task-list .sg-list-row {
+  display: grid; grid-template-columns: 32px minmax(0,1.25fr) minmax(0,1fr) minmax(100px,.55fr) 60px;
+  align-items: center; gap: 12px; padding: 14px 20px; font-size: 14px; line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.pm-crew .crew-task-list .sg-list-row > :first-child { text-align: center; font-size: 12px; }
+.pm-crew .crew-task-list .sg-list-row > :last-child { justify-self: end; }
+.pm-crew .crew-task-list .sg-list-row + article { border-top: 1px solid var(--line); }
+.pm-crew .crew-task-list .sg-list-row:is(:hover,:focus-within) { background: var(--soft); }
+.pm-crew .crew-task-list .office-column-label {
+  position: sticky; top: 0; z-index: 1; padding-block: 7px;
+  background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 650;
+}

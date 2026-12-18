@@ -1,4 +1,4 @@
-﻿.pm-defects .geo-layout{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(260px,1fr);gap:16px;align-items:start}
+.pm-defects .geo-layout{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(260px,1fr);gap:16px;align-items:start}
 .pm-defects .defect-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,220px) auto auto;gap:12px;align-items:end}
 .pm-defects .defect-tools output{padding:0 0 12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .pm-defects .defect-gallery{display:grid;gap:10px}
@@ -46,3 +46,5 @@
 .pm-defects .office-line:empty { display:none }
 .pm-defects .defect-photo p { padding:16px }
 .pm-defects .defect-photo img { display:block;width:100%;aspect-ratio:1.6;object-fit:contain;background:var(--soft) }
+
+.pm-defects .defect-tools:has([name="sort"]) { grid-template-columns: minmax(0,1fr) 160px 184px auto auto; }

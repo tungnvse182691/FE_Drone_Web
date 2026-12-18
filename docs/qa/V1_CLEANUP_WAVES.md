@@ -1,6 +1,22 @@
 # Bản đồ chuyển giao diện PM và SUP
 
-## Wave 3 · Chờ chủ sản phẩm duyệt
+## Wave 4 · Chờ chủ sản phẩm duyệt
+
+|Màn|Đường dẫn có projectId|Phạm vi|
+|---|---|---|
+|PM Phân công đội|/pm/field-tasks|Danh sách, chi tiết, giao đội, đổi đội, gia hạn, sự cố theo quyền|
+|SUP Nhiệm vụ đội|/sup/field-tasks|Tra cứu nhiệm vụ và lịch sử, không có lệnh PM|
+|PM Kết quả hiện trường|/pm/fast-track?view=results|Kết quả đồng bộ, ảnh và số đo nếu có|
+|PM Duyệt sửa nhanh|/pm/fast-track?view=fast|Danh sách sửa nhanh và quyết định theo trạng thái|
+|SUP Kết quả sửa nhanh|/sup/fast-track|Kết quả đã chấp nhận, chỉ đọc|
+
+Bỏ LegacyFieldTasks, LegacyFastTrackDispatch, LegacyAssignCrew, bảng đo cũ và các thành phần chỉ dùng trong nhánh cũ. Giao gói theo W28 yêu cầu rà soát phạm vi toàn gói. Không tự chọn tuyến hoặc chuyển lệnh ghi từ liên kết cũ.
+
+QA đọc ngày 18/12/2026. Dự án QA-GPS-NOTE20-1217 có bốn nhiệm vụ. Tám dự án PM ngoài TEST-TAY chưa có kết quả đồng bộ khi kiểm tra. Chưa nghiệm thu ảnh trước và sau, quyết định hậu kiểm hay ghi thay đổi nhiệm vụ. Không tự tổng hợp KPI từ trang dữ liệu.
+
+Điều chỉnh Wave 3. S1 chỉ trả items và nextCursor. Kho lỗi SUP sắp xếp theo mã, mức độ và lý trình khi có tuyến. PM có nhắc điểm thiếu và mở bản đồ trong phạm vi dự án nếu hồ sơ chưa có tuyến. Ảnh gốc SB3VK có kích thước 64 × 48 px, tâm ảnh tối.
+
+## Wave 3 · Đã duyệt `8f5fc66`
 
 |Màn|Đường dẫn|Phạm vi kiểm tra|
 |---|---|---|

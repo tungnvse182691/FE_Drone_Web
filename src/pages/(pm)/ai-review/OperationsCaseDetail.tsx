@@ -579,6 +579,7 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
             {data.reports.flatMap(report => report.points.map(point =>
               <i key={point.pointId} data-ready={point.ready || undefined} />))}
           </div>
+          {!data.ready && !status.data?.conclusion && <p className="case-workspace-meta">Hoàn tất xác minh các điểm còn thiếu trước khi kết luận.</p>}
           {status.isError && <ReadError error={status.error} retry={() => void status.refetch()} />}
           {status.data?.conclusion && <>
             <p>{outcomeLabels[status.data.conclusion.outcome]}</p>
@@ -586,7 +587,6 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
           </>}
           {!status.data?.conclusion && status.data?.status === 'AWAITING_EVIDENCE' && <p>Đang chờ bổ sung bằng chứng.</p>}
           {writable && !sourceReadback && <>
-            {!canConclude && <p className="case-workspace-meta">Hoàn tất xác minh các điểm còn thiếu.</p>}
             <button type="button" className="case-action case-action-primary" ref={conclusionTrigger}
               disabled={pending || !canConclude} onClick={() => {
                 if (verification.data && status.data) setConfirm({ etag: verification.data.etag, version: status.data.version })
@@ -619,11 +619,11 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
             const receipt = conclusion.data
             void (receipt ? completeConclusion(receipt) : readback().then(() => setReadbackError(undefined))).catch(setReadbackError)
           }} />}
-          {isCaseId(data.routeId) && <div className="pm-case-path">
-            <Link className="case-action" to={'/pm/map?' + new URLSearchParams({ projectId, routeId: data.routeId })}>
+          <div className="pm-case-path">
+            <Link className="case-action" to={'/pm/map?' + new URLSearchParams(isCaseId(data.routeId) ? { projectId, routeId: data.routeId } : { projectId })}>
               <MapIcon size={16} aria-hidden="true" /> Mở bản đồ tuyến
             </Link>
-          </div>}
+          </div>
           </div>
         </aside>
       </div>}

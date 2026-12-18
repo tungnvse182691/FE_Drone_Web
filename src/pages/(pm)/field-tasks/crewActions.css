@@ -1,0 +1,45 @@
+[role="dialog"].crew-action-dialog {
+  width: min(580px, 94vw);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+  border: 1px solid #e6e0d8;
+  border-radius: 21px;
+  background: #fff;
+  color: #171310;
+  box-shadow: 0 20px 60px #0003;
+  font-variant-numeric: tabular-nums;
+}
+.crew-action-dialog > div:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-items: center;
+  padding: 13px 18px 13px 22px;
+  border-bottom: 1px solid #e6e0d8;
+  background: #fff;
+}
+.crew-action-dialog > div:first-child h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.crew-action-dialog > div:last-child { padding: 22px; overflow-wrap: anywhere; }
+.crew-action-dialog .pm-crew label { max-width: none; gap: 7px; font-weight: 600; }
+.crew-action-dialog .pm-crew .crew-input { width: 100%; border-color: #85796b; }
+.crew-action-dialog .pm-crew textarea { min-height: 94px; resize: vertical; }
+.crew-action-dialog .pm-crew input[type="checkbox"] { flex: none; align-self: start; margin-top: 3px; accent-color: #b53808; }
+.crew-action-dialog :is(input, textarea, select, button):focus-visible {
+  outline: 2px solid #b53808;
+  outline-offset: 2px;
+}
+.crew-action-dialog .pm-crew .actions { padding-top: 16px; border-top: 1px solid #e6e0d8; }
+.pm-crew :is(.crew-task-detail, .crew-supervisor-detail, .crew-task-defects, .crew-incidents) { overflow-wrap: anywhere; }
+.pm-crew .crew-task-preview .crew-card-photos:has(> :only-child) .crew-result-preview {
+  max-width: none;
+  height: 180px;
+  aspect-ratio: auto;
+  overflow: hidden;
+}
+.pm-crew .crew-task-preview .crew-result-preview img { object-fit: cover; min-height: 0; }
+.pm-crew .crew-task-defects .item { padding: 13px 21px; }
+.pm-crew .crew-incidents article > .btn { justify-self: start; }

@@ -294,7 +294,7 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
       </div>
       {detail.isPending && <p role="status">Đang đối chiếu bản nháp…</p>}
       {(pendingOffer || (match && !restart && !draftExpired)) &&
-        <div className="actions"><CrewActionDialog primary title="Giao việc cho đội"
+        <div className="actions"><CrewActionDialog primary busy={submitting} title="Giao việc cho đội"
           label={pendingOffer ? 'Kiểm tra lại phân công' : 'Giao việc'}>
           {close => <form className="stack" onSubmit={event => { event.preventDefault(); void dispatch('offer', close) }}>
             <p>{routeName(route)}</p>
@@ -315,7 +315,7 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
             {revision && <p>Chính sách hiện hành V{revision.revisionNo}</p>}
             {crewId && revision?.revisionId !== revisionId && <p role="status">Chính sách đã đổi. Chọn lại đội để xác nhận.</p>}
             {crews.isSuccess && !crews.data.length && <p>Tuyến chưa có đội đủ điều kiện.</p>}
-            <CrewDialogActions>
+            <CrewDialogActions busy={submitting}>
               <button type="submit" className="btn btn-primary"
                 disabled={submitting || (field && !offer.entry?.receipt && (!!fieldIssue || (!!pendingOffer && !readyToOffer)))
                   || (!pendingOffer && (!readyToOffer || restart || !match || draftExpired))}>

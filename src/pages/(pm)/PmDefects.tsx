@@ -140,7 +140,7 @@ function Gallery({ projectId, session }: Scope) {
     <form className="office-panel pad defect-tools" key={params.toString()} onSubmit={event => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)
-      for (const key of ['defectSearch', 'severity']) {
+      for (const key of ['defectSearch', 'severity', ...(base === '/sup' ? ['sort'] : [])]) {
         const value = String(data.get(key) || '').trim()
         if (value) list.set(key, value)
         else list.delete(key)
@@ -153,6 +153,16 @@ function Gallery({ projectId, session }: Scope) {
         <option value="">Tất cả</option>
         {Object.entries(levels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
+      {base === '/sup' && <label>Sắp xếp<select name="sort" defaultValue={input.sort}>
+        <option value="codeAsc">Mã tăng dần</option>
+        <option value="codeDesc">Mã giảm dần</option>
+        <option value="severityAsc">Mức độ tăng dần</option>
+        <option value="severityDesc">Mức độ giảm dần</option>
+        {input.routeId && <>
+          <option value="fromMAsc">Lý trình tăng dần</option>
+          <option value="fromMDesc">Lý trình giảm dần</option>
+        </>}
+      </select></label>}
       <button className="btn" type="submit">Tìm lỗi</button>
       <output aria-live="polite">{records.size} lỗi đã tải</output>
     </form>

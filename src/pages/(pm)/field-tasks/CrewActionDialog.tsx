@@ -1,3 +1,4 @@
+import './crewActions.css'
 import { useState, type ReactNode } from 'react'
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '../../../components/arc/dialog/dialog'
 
@@ -9,7 +10,7 @@ export function CrewActionDialog({ title, label = title, primary, busy, children
     <DialogTrigger asChild>
       <button type="button" className={primary ? 'btn btn-primary' : 'btn'}>{label}</button>
     </DialogTrigger>
-    <DialogContent title={title} className="crew-dialog" aria-describedby={undefined}>
+    <DialogContent title={title} className="crew-dialog crew-action-dialog" aria-describedby={undefined}>
       <div className="pm-crew stack">{children(() => setOpen(false))}</div>
     </DialogContent>
   </Dialog>

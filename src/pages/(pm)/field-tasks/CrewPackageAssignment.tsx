@@ -69,8 +69,8 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
   const currentSelection = selection.policy === revision && selection.plan === pkg?.planRevisionId
   const queries = [packageQuery, routes, policy, geometry, crews]
   const error = queries.find(query => query.error)?.error
-  const ready = !error && queries.every(query => !query.isFetching) && !!pkg && pkg.state === 'APPROVED'
-    && pkg.items.length > 0 && pkg.items.every(item => item.feasible) && packageQuery.data?.etag
+  const dispatchable = pkg?.state === 'APPROVED' && pkg.items.length > 0 && pkg.items.every(item => item.feasible)
+  const ready = dispatchable && !error && queries.every(query => !query.isFetching) && packageQuery.data?.etag
     && route && !route.locked && geometry.data?.routeId === routeId && geometry.data.sourceCurrent !== false
     && policy.data?.ready && !!revision && currentSelection && date > Date.now()
     && crews.data?.some(row => row.userId === selection.crewId)
@@ -126,13 +126,13 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
       </div>}
       {pkg && geometry.data?.sourceCurrent === false && <p>Nguồn hình học đã thay đổi.</p>}
       {pkg?.state === 'APPROVED' && !packageQuery.data?.etag && <p role="alert">Phương án thiếu ETag để giao gói.</p>}
-      {pkg && <CrewActionDialog title="Giao việc cho đội" label={pending ? 'Kiểm tra lại lệnh giao gói' : 'Giao toàn gói'} primary busy={submit.busy}>
+      {pkg && (dispatchable || pending) && <CrewActionDialog title="Giao việc cho đội" label={pending ? 'Kiểm tra lại lệnh giao gói' : 'Giao toàn gói'} primary busy={submit.busy}>
         {() => <form className="stack" onSubmit={submitPackage}>
           <p>Gói {businessLabel(pkg.packageId, pkg, 'packageId')} · {route ? routeName(route) : pkg.routeId}
             {policy.data?.current?.revisionNo != null && <> · Chính sách V{policy.data.current.revisionNo}</>}</p>
           {!currentSelection && selection.crewId && !pending && <p role="status">Phiên bản đã thay đổi. Chọn lại đội để xác nhận.</p>}
           {pending && <p>Hạn đã gửi · {crewTime(pending.endsAt)}</p>}
-          <CrewError error={submit.error} projectId={projectId} />
+          <CrewError error={submit.error || error} projectId={projectId} retry={() => void reload()} />
           <label className="grid max-w-md gap-1">Đội hiện trường
             <select className={crewInput} value={pending?.crewId ?? (currentSelection ? selection.crewId : '')} disabled={submit.busy || !!pending}
               onChange={event => setSelection({ crewId: event.target.value, policy: revision ?? '', plan: pkg?.planRevisionId ?? '' })}>
@@ -140,6 +140,8 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
               {crews.data?.map(row => <option key={row.userId} value={row.userId}>{row.displayName || businessLabel(row.userId, row, 'userId')}</option>)}
             </select>
           </label>
+          {crews.isFetching && <p role="status">Đang tải danh sách đội…</p>}
+          {crews.isSuccess && !crews.data.length && <p role="status">Tuyến chưa có đội đủ điều kiện.</p>}
           <label className="grid max-w-xs gap-1">Hạn hoàn thành (giờ Việt Nam)
             <input className={crewInput} type="datetime-local" required value={pending ? fieldTimeInput(pending.endsAt) : due}
               disabled={submit.busy || !!pending} onChange={event => setDue(event.target.value)} />

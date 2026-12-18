@@ -35,17 +35,10 @@ test('FIX-PERF-04: PossibleReportMatches prefetches candidate reports & comparis
   assert.ok(photoSrc.includes('h-36') && photoSrc.includes('Thử lại ảnh'), 'ComparisonPhoto must have fixed height skeleton and retry button')
 })
 
-test('FIX-UX-05: FastTrackDispatchModal merges primary scope/instructions and makes extra directive notes optional collapsible', async () => {
-  const modalSrc = await readFile(new URL('../src/pages/(pm)/fast-track/FastTrackDispatchModal.tsx', import.meta.url), 'utf8')
-  assert.ok(modalSrc.includes('Mô tả phạm vi đo và chỉ dẫn hiện trường *'), 'primary textarea must be labeled clearly')
-  assert.ok(modalSrc.includes('Ghi chú chỉ đạo bổ sung (tùy chọn)'), 'extra directive notes must be optional collapsible')
-  assert.ok(!modalSrc.includes('!dispatchNotes.trim()'), 'submit must not be blocked when optional extra notes are empty')
-})
-
-test('FIX-UX-06: fieldTaskService maps real assignedAt & dueAt and MeasurementsTab renders 7-column layout', async () => {
+test('FIX-UX-06: fieldTaskService maps real assignedAt & dueAt and CrewFieldTasks renders the task deadline', async () => {
   const svcSrc = await readFile(new URL('../src/api/services/fieldTaskService.ts', import.meta.url), 'utf8')
-  const tabSrc = await readFile(new URL('../src/pages/(pm)/field-tasks/MeasurementsTab.tsx', import.meta.url), 'utf8')
+  const tabSrc = await readFile(new URL('../src/pages/(pm)/field-tasks/CrewFieldTasks.tsx', import.meta.url), 'utf8')
   assert.ok(svcSrc.includes('assigned_at:') && svcSrc.includes('due_at:'), 'fieldTaskService must map real assigned_at and due_at fields')
-  assert.ok(tabSrc.includes('Ngày Giao') && tabSrc.includes('Hạn Hoàn Thành'), 'MeasurementsTab must display Ngày Giao and Hạn Hoàn Thành columns')
-  assert.ok(tabSrc.includes('field-task-assigned-at') && tabSrc.includes('field-task-due-at'), 'MeasurementsTab must expose date cells')
+  assert.match(tabSrc, /Hạn hoàn thành/)
+  assert.match(tabSrc, /<time dateTime=\{row.dueAt\}>\{crewTime\(row.dueAt\)\}/)
 })

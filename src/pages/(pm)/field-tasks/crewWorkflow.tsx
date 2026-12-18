@@ -11,6 +11,11 @@ export const taskStates: Record<string, string> = {
   DRAFT: 'Chưa giao', OFFERED: 'Chờ nhận', AWAITING_REPLACEMENT: 'Chờ đổi đội', ACCEPTED: 'Đã nhận',
   SUBMITTED: 'Đã nộp', COMPLETED: 'Đã hoàn tất', CLOSED: 'Đã đóng',
 }
+// Some imported tasks carry a machine-generated KIND ? CODE placeholder.
+export function crewTitle(task: { title?: string | null; taskCode?: string | null; kind: string }) {
+  return task.taskCode && task.title === task.kind + ' ? ' + task.taskCode ? undefined : task.title?.trim()
+}
+
 export const taskKinds: Record<string, string> = { MEASURE: 'Đo hư hỏng', FIELD: 'Xác minh hiện trường', SURVEY: 'Khảo sát', NORMAL: 'Sửa theo kế hoạch' }
 export const crewTime = (value?: string | null) => value
   ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
