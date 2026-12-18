@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { acceptanceService, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
@@ -243,10 +244,10 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
       <details className="break-all border-t border-[var(--border)] pt-3 text-[var(--text-secondary)]">
         <summary className="cursor-pointer font-semibold text-[var(--foreground)]">Tham chiếu hồ sơ</summary>
         <div className="mt-2 space-y-1">
-          <p>Khiếm khuyết · {item.defectId}</p>
+          <p>Khiếm khuyết · {businessLabel(item.defectId, item, 'defectId')}</p>
           <p>Hạng mục · {item.id}</p>
-          {taskId && <p>Nhiệm vụ · {taskId}</p>}
-          {version && <p>Bản nộp · {version.submissionId}</p>}
+          {taskId && <p>Nhiệm vụ · {businessLabel(taskId)}</p>}
+          {version && <p>Bản nộp · {businessLabel(version.submissionId, version, 'submissionId')}</p>}
         </div>
       </details>
     </div>

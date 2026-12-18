@@ -176,7 +176,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         right={
           <>
             <MapToolButton data-map-expand="" aria-pressed={expanded} onClick={onToggleExpanded}>
-              {expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
+              {expanded ? 'Thu gọn (Esc)' : 'Mở rộng bản đồ'}
             </MapToolButton>
             <MapToolButton onClick={onFitRoute} aria-label="Xem toàn tuyến" title="Xem toàn tuyến">
               <LocateFixed aria-hidden="true" size={15} />

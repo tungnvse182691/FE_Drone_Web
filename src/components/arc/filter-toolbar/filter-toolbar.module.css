@@ -66,5 +66,4 @@
   .back:hover { background: var(--surface-muted); color: var(--foreground); }
 }
 /* In a column the frame must size from its height, not a zero flex basis, or its spring is ignored and a new line of chips snaps. */
-@media (max-width: 520px) { .toolbar { align-items: stretch; flex-direction: column; } .frame { flex: none; } .actions { justify-content: flex-end; } }
 @media (prefers-reduced-motion: reduce) { .chip button, .clear, .surface, .back { transition: none; } .chip button:active, .clear:active { transform: none; } }

@@ -177,7 +177,7 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
                   <span className="pm-flight-meta">{index + 1}</span>
                   <span>
                     <strong>{candidateLabel(item)}</strong>
-                    <span className="block font-mono text-xs">{item.candidateId}</span>
+                    {item.trace?.timestampMs != null && <span className="block text-xs">{(item.trace.timestampMs / 1000).toFixed(2)} giây</span>}
                     <span className="pm-flight-meta block">{candidateSourceLabels[item.sourceStatus as keyof typeof candidateSourceLabels] ?? item.sourceStatus}</span>
                   </span>
                   <span className="pm-flight-status">{decisionLabels[item.decision as keyof typeof decisionLabels] ?? item.decision}</span>

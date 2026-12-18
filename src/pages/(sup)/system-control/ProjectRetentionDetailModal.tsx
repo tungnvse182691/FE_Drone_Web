@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { warrantyStatus } from './warrantyStatus'
 import React, { useEffect, useRef, useState } from 'react'
 import { ControlDialog } from './ControlDialog'
@@ -211,7 +212,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
               {evalItems.map((it) => (
                 <div key={it.fileId} className="p-2 rounded-lg border border-slate-200 bg-slate-50">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-slate-700">Tệp {it.fileId}</span>
+                    <span className="font-mono text-[11px] text-slate-700">Tệp {businessLabel(it.fileId, it, 'fileId')}</span>
                     <button type="button" onClick={() => showFile(it.fileId)} className="text-[11px] text-blue-700 hover:underline cursor-pointer">Xem chi tiết tệp</button>
                   </div>
                   <div className="text-[11px] text-slate-700 mt-0.5">Điều kiện: <strong>{it.eligibility}</strong></div>

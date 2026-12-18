@@ -125,9 +125,3 @@
   outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
 }
-
-@media (max-width: 480px) {
-  .dialog { top: 6dvh; max-height: calc(94dvh - .75rem); padding-inline: 12px; }
-  .copy { flex-direction: column; }
-  .hints, .result kbd { display: none; }
-}

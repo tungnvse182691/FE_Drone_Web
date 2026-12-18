@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { CalendarDays, ClipboardCheck, Clock3, Eye, SlidersHorizontal } from 'lucide-react'
 import { DEFECT_TYPE_LABELS } from '../../../api/services/surveyService'
 import { useState } from 'react'
@@ -155,7 +156,7 @@ function ProjectPolicy({ scope, projectId, draftId, revisionId, editing }: Polic
         </div>
         <p className="muted">Việc đã giao giữ nguyên phiên bản lúc giao.</p>
         {shownRevision && <p>Hiệu lực từ {crewTime(shownRevision.effectiveAt)}</p>}
-        {shownDraft && <p>Mã bản nháp <span className="mono">{shownDraft.draftId}</span></p>}
+        {shownDraft && <p>Mã bản nháp <span className="mono">{businessLabel(shownDraft.draftId, shownDraft, 'draftId')}</span></p>}
         {status?.editLocked && <p role="status">Đang khóa chỉnh sửa{status.lockReason ? ' · ' + status.lockReason : ''}.</p>}
         {staleDraft && <p role="status">Phiên bản nền đã đổi. Hãy sửa nháp và xác nhận dùng nền mới.</p>}
         {(isDraft || revisionId || editing) && <Link className="rg-btn" to={open()} state={location.state}>Bản hiện hành</Link>}

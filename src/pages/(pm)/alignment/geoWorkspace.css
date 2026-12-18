@@ -1,7 +1,3 @@
-﻿.rg-geo-workspace {
-  container: roadguard-geo / inline-size;
-}
-
 .rg-geo-layout {
   display: grid;
   grid-template-columns: minmax(0, 2.15fr) minmax(260px, 1fr);
@@ -193,34 +189,6 @@
   background: var(--accent-subtle);
   color: var(--accent-ink);
   font-weight: 700;
-}
-
-@container roadguard-geo (max-width: 720px) {
-  .rg-geo-layout,
-  .rg-geo-layout:has(> .rg-geo-map-panel [data-map-expanded]),
-  .rg-geo-editor:has(> .rg-geo-map-panel[data-map-expanded]) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@container roadguard-geo (max-width: 530px) {
-  .rg-geo-map-panel .rg-geo-map-shell > .h-80 {
-    height: 310px;
-  }
-
-  .rg-geo-alignment-map {
-    height: 290px;
-  }
-}
-
-@media (max-width: 767px) {
-  .rg-geo-expanded-map {
-    height: clamp(440px, 62vh, 560px);
-  }
-
-  .rg-geo-map-tools button {
-    min-height: 44px;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

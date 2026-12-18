@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { defectLifecycleError, defectLifecycleService } from '../../../api/services/defectLifecycleService'
@@ -28,7 +29,7 @@ export function DefectRecurrenceHistory({ projectId, defectId }: { projectId: st
               {isPredecessor ? 'Khiếm khuyết tái phát: ' : 'Khiếm khuyết trước: '}
               <Link className="underline" to={`/pm/defects/${related}/verify`}>#{related.slice(0, 8).toUpperCase()}</Link>
               {row.at && ` · ${new Date(row.at).toLocaleString('vi-VN')}`}
-              <p>Quyết định sửa chữa trước: {row.priorRepairDecisionId}</p>
+              <p>Quyết định sửa chữa trước: {businessLabel(row.priorRepairDecisionId, row, 'priorRepairDecisionId')}</p>
             </li>
           })}</ul>}
   </section>

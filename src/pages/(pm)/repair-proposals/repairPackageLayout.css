@@ -58,28 +58,6 @@
 @container repair-package (max-width: 670px) {
   .repair-pad, .repair-section-head, .repair-item { padding: 15px; }
 }
-@media (max-width: 1050px) {
-  .repair-layout { grid-template-columns: minmax(0,1fr); }
-}
-@media (max-width: 840px) {
-  .repair-table :is(thead,tbody) { display: block; }
-  .repair-table thead { background: var(--repair-soft); padding: 5px 15px; }
-  .repair-table tr { display: grid; grid-template-columns: 28px minmax(0,1fr) minmax(96px,33%); gap: 8px; }
-  .repair-table thead th:not(.repair-stt,.repair-record,.repair-status) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .repair-table thead tr th:is(.repair-stt,.repair-record,.repair-status) { width: auto; padding: 0; border: 0; }
-  .repair-table thead .repair-status { text-align: right; }
-  .repair-table tbody tr { padding: 13px 15px; border-bottom: 1px solid var(--repair-line); }
-  .repair-table tbody tr:last-child { border: 0; }
-  .repair-table tbody tr :is(th,td) { padding: 0; border: 0; min-width: 0; }
-  .repair-table tbody .repair-stt { width: auto; grid-row: 1/4; }
-  .repair-table tbody .repair-status { grid-area: 1/3; justify-self: end; text-align: right; }
-  .repair-table .repair-meta { grid-column: 2; }
-  .repair-table .repair-open { grid-column: 3; grid-row: 2/4; align-self: end; }
-  .repair-table .repair-open .repair-button { min-width: 44px; min-height: 44px; }
-}
-@media (max-width: 520px) {
-  .repair-technical { grid-template-columns: minmax(0,1fr) minmax(88px,30%); gap: 10px; }
-}
 
 .repair-button:disabled { cursor: default; opacity: .6; }
 .repair-button.repair-danger { color: var(--danger); }

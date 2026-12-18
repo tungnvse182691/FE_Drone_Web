@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import {fieldEvidenceReuseCommands,type FieldReuseChoice} from '../../../api/services/fieldEvidenceReuseCommands'
 import { fastTrackTypeName } from '../fast-track/defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
@@ -978,7 +979,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
           <div className="rg-holo-card p-6 space-y-4">
             {reuseLoading&&<p role="status">Đang đọc bằng chứng nguồn…</p>}
             {(reuseError||reuseJournalError)&&<p role="alert" data-testid="reuse-error" className="text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2 text-xs break-words">{reuseError||reuseJournalError}</p>}
-            {reuseHeld&&<p role="status" className="text-xs break-all">Giữ yêu cầu {reuseHeld.key} cho file {reuseHeld.body.fileId}; không thay body/key/version.</p>}
+            {reuseHeld&&<p role="status" className="text-xs break-all">Giữ yêu cầu {reuseHeld.key} cho file {businessLabel(reuseHeld.body.fileId, reuseHeld.body, 'fileId')}; không thay body/key/version.</p>}
             {reuseResult&&taskForReuse.project_id&&<ReuseSavedResult projectId={taskForReuse.project_id} taskId={taskForReuse.id} receipt={reuseResult.receipt} file={reuseResult.file} />}
             {!reuseResult&&(<>
             <RgSelect

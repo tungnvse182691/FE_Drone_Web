@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useCallback, useMemo, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -61,7 +62,7 @@ export default function OperationsPortfolioMap({ role, projectId, projects, sess
         {warranties.length ? <ul>{warranties.map(({ warranty, section }) => (
           <li key={warranty.warrantyId}>
             <strong>{warrantyLabel(warranty.scope, section)}</strong>
-            {warranty.roadSectionId && !section && <small className="font-mono break-all">{warranty.roadSectionId}</small>}
+            {warranty.roadSectionId && !section && <small className="font-mono break-all">{businessLabel(warranty.roadSectionId, warranty, 'roadSectionId')}</small>}
             {warranty.warrantyEndDate && <time dateTime={warranty.warrantyEndDate}>Hết hạn {warranty.warrantyEndDate.split('-').reverse().join('/')}</time>}
             {warranty.status && <small>{warrantyStatuses[warranty.status] ?? warranty.status}</small>}
           </li>

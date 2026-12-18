@@ -10,7 +10,6 @@ import { surveyPlanPrimaryClass } from './surveyPlanAppearance'
 
 const cls = 'rg-field w-full'
 const METHOD = 'pm-evidence-review.v1'
-const shortOf = (id: string) => `NV-${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`
 // Mã lý do BE trả khi 409 survey_plan_completion_blocked (SURVEY-TYPE-CONFLICT-AND-PLAN-COMPLETION.md).
 const BLOCK_REASONS: Record<string, string> = {
   plan_not_in_progress: 'Kế hoạch không ở trạng thái đang thực hiện.',
@@ -40,6 +39,10 @@ type Pick = { datasetId: string; assessmentId: string; note: string }
  * Khi COMPLETED, hiển thị `completion` do BE lưu (audit bất biến).
  */
 export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks: { id: string; status: string }[]; onDone?: () => void }> = ({ record, planTasks, onDone }) => {
+  const taskLabel = (id: string) => {
+    const index = planTasks.findIndex(task => task.id === id)
+    return index < 0 ? 'Nhiệm vụ liên kết' : 'Nhiệm vụ ' + (index + 1)
+  }
   const [expanded, setExpanded] = useState(false)
   const [datasets, setDatasets] = useState<Record<string, DatasetListItem[]>>({})
   const [picks, setPicks] = useState<Record<string, Pick>>({})
@@ -100,7 +103,7 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
           { k: 'Lý do', v: c.reason },
           { k: 'Số nguồn', v: String(c.sources.length) },
         ]} /></div>
-        {c.sources.map((s) => <p key={s.datasetId} className="text-xs text-slate-600">{shortOf(s.taskId)} · bản nộp <span className="font-mono">{s.datasetId.slice(0, 8)}</span> · đánh giá <span className="font-mono">{s.assessmentId.slice(0, 8)}</span></p>)}
+        {c.sources.map((s) => <p key={s.datasetId} className="text-xs text-slate-600">{taskLabel(s.taskId)} · Đã chọn bản nộp và đánh giá</p>)}
       </PanelShell>
     )
   }
@@ -113,8 +116,8 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
       <div className="space-y-3">
         {planTasks.map((t) => (
           <div key={t.id} className="rg-subcard text-xs space-y-1">
-            <p><b>{shortOf(t.id)}</b> · {surveyStatusLabel(t.status)}</p>
-            <select aria-label={`Bản nộp của ${shortOf(t.id)}`} className={cls} disabled={busy} value={picks[t.id]?.datasetId || ''} onChange={(e) => { void choose(t.id, e.target.value) }}>
+            <p><b>{taskLabel(t.id)}</b> · {surveyStatusLabel(t.status)}</p>
+            <select aria-label={`Bản nộp của ${taskLabel(t.id)}`} className={cls} disabled={busy} value={picks[t.id]?.datasetId || ''} onChange={(e) => { void choose(t.id, e.target.value) }}>
               <option value="">{(datasets[t.id] || []).length ? 'Không dùng nhiệm vụ này làm nguồn' : 'Chưa có bản nộp'}</option>
               {(datasets[t.id] || []).map((d) => <option key={d.id} value={d.id}>{`Bản ${d.versionNo} · ${d.submittedAt ? new Date(d.submittedAt).toLocaleString('vi-VN') : 'chưa rõ giờ nộp'}`}</option>)}
             </select>

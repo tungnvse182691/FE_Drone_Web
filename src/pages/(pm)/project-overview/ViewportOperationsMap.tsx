@@ -1,3 +1,4 @@
+import { MapInspector, MapSearch } from './MapInspector'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -16,6 +17,7 @@ export function mapReadDenied(error: unknown) {
 }
 
 type Props = {
+  inspector?: boolean
   session: Pm12Session
   projectId?: string
   status?: MapPinStatus
@@ -28,11 +30,14 @@ type Props = {
 
 const routeKey = (route: ViewportRoute) => route.projectId + '/' + route.routeId
 
-export function ViewportOperationsMap({ session, projectId, status, initialPoint, projectNames, onRouteSelect, onRetry, fallback }: Props) {
+export function ViewportOperationsMap({ inspector, session, projectId, status, initialPoint, projectNames, onRouteSelect, onRetry, fallback }: Props) {
   const [viewport, setViewport] = useState<{ bounds?: ViewportBounds | null; revision: number }>({ revision: 0 })
   const { bounds, revision } = viewport
   const [mapUnavailable, setMapUnavailable] = useState(false)
   const showFallback = useCallback(() => setMapUnavailable(true), [])
+  const [collapsed, setCollapsed] = useState(false)
+  const [tab, setTab] = useState('routes')
+  const [search, setSearch] = useState<Record<string, string>>({})
   const [selectedPin, setSelectedPin] = useState('')
   const [selectedRoute, setSelectedRoute] = useState('')
   const [initialFocus] = useState(() => initialPoint ? [initialPoint] : emptyLine)
@@ -58,18 +63,21 @@ export function ViewportOperationsMap({ session, projectId, status, initialPoint
   const selected = routes.find(route => routeKey(route) === selectedRoute)
   const viewportChanged = useCallback((next: ViewportBounds | null | undefined) => {
     setViewport(previous => ({ bounds: next, revision: previous.revision + 1 }))
+    if (inspector) return
     setSelectedPin('')
     setSelectedRoute('')
     onRouteSelect?.()
-  }, [onRouteSelect])
+  }, [inspector, onRouteSelect])
   useEffect(() => { if (denied) onRouteSelect?.() }, [denied, onRouteSelect])
   const busy = !!bounds && !denied && (routesRead.isFetching || pinsRead.isFetching)
 
-  return <div className="min-w-0 space-y-2" aria-busy={busy}>
+  const canvas = <>
     <Suspense fallback={<p role="status">Đang mở bản đồ…</p>}>
       <MapCanvas data={data} focusLine={emptyLine} initialFocus={initialFocus} pins={pins} selectedId={pin?.id ?? ''}
-        onSelect={setSelectedPin} onViewportChange={viewportChanged} onMapUnavailable={showFallback} />
+        onSelect={id => { setSelectedPin(id); setCollapsed(false); setTab('points') }} onViewportChange={viewportChanged} onMapUnavailable={showFallback} />
     </Suspense>
+  </>
+  const notices = <>
     {mapUnavailable && !denied && fallback}
     {bounds === null && <p role="status">Phóng to vùng trong phạm vi 10° mỗi chiều để tải tuyến và lỗi.</p>}
     {busy && <p role="status">Đang tải dữ liệu trong vùng nhìn…</p>}
@@ -82,6 +90,46 @@ export function ViewportOperationsMap({ session, projectId, status, initialPoint
     {routesRead.isSuccess && pinsRead.isSuccess && !routes.length && !pins.length && <p role="status">
       Không có tuyến hoặc lỗi có tọa độ trong vùng nhìn.
     </p>}
+  </>
+  if (inspector) {
+    const projectName = (id: string) => projectNames?.[id.toLowerCase()] ?? ''
+    const list = (kind: string, items: { id: string; label: string; name: string; selected: boolean; choose: () => void }[]) => {
+      const query = search[kind] ?? ''
+      const matches = items.filter(item => (item.name + ' ' + item.label).toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi')))
+      const read = kind === 'routes' ? routesRead : pinsRead
+      return <section className="map-results">
+        <form onSubmit={event => {
+          event.preventDefault()
+          setSearch({ ...search, [kind]: String(new FormData(event.currentTarget).get('search') ?? '').trim() })
+        }}>
+          <MapSearch label={kind === 'routes' ? 'Tìm tuyến đã tải' : 'Tìm điểm đã tải'} value={query} />
+        </form>
+        <p>Trong vùng nhìn</p>
+        {read.isSuccess && !matches.length && <p role="status">Không có kết quả phù hợp.</p>}
+        <ol className="rg-geo-points">{matches.map(item => <li key={item.id}>
+          <button type="button" className="rg-geo-point" aria-pressed={item.selected} onClick={item.choose}>
+            <span className="col-span-3"><strong>{item.label}</strong><small>{item.name}</small></span>
+          </button>
+        </li>)}</ol>
+        {!denied && read.hasNextPage && !read.isError && <MapToolButton disabled={busy}
+          onClick={() => void read.fetchNextPage()}>Tải thêm</MapToolButton>}
+      </section>
+    }
+    return <MapInspector active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
+      routes={list('routes', routes.map((route, index) => ({
+        id: routeKey(route), name: projectName(route.projectId), selected: selected === route,
+        label: `Tuyến ${index + 1}` + (route.sourceCurrent === false ? ' · Nguồn đã thay đổi' : ''),
+        choose: () => setSelectedRoute(selected === route ? '' : routeKey(route)),
+      })))}
+      points={list('points', pins.map(item => ({
+        id: item.id, name: projectName(item.id.split('/')[0]), label: `${item.number} · ${item.label}`,
+        selected: pin === item, choose: () => setSelectedPin(item.id),
+      })))}>
+      {canvas}<div className="map-inspector-notices">{notices}</div>
+    </MapInspector>
+  }
+  return <div className="min-w-0 space-y-2" aria-busy={busy}>
+    {canvas}{notices}
     {routes.length > 0 && <label className="grid gap-1 text-sm">
       Tuyến trong vùng nhìn
       <select className="operations-filter" value={selected ? selectedRoute : ''} onChange={event => {

@@ -78,7 +78,7 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
           <div><dt className="pm-flight-meta">Chuyến bay</dt><dd>{flightMissionLabel(evidence?.mission.missionCode)}</dd></div>
           {evidence && <div>
             <dt className="pm-flight-meta">{mode === 'photo' ? 'Ảnh khung hình' : 'Đoạn quay'}</dt>
-            <dd className="font-mono">{mode === 'photo' ? evidence.trace.frameFileId : evidence.clip.clipId}</dd>
+            <dd className="font-mono">{flightTime(evidence.trace.timestampMs! / 1000)}</dd>
           </div>}
         </dl>
         {evidence && <div className="pm-flight-segment" role="group" aria-label="Chế độ xem nguồn AI">
@@ -142,7 +142,7 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
     </section>
     <aside className="rg-panel pm-flight-panel" aria-label="Quyết định thẩm định">
       <div className="border-b border-[var(--border)] pb-3">
-        <p className="pm-flight-meta font-mono">{row.candidateId}</p>
+        <p className="pm-flight-meta font-mono">Ứng viên {rows.indexOf(row) + 1}</p>
         <h2 className="text-lg font-semibold">{row.code === 'REPAIR_PATCH' ? 'Vết vá' : row.code || 'Ứng viên AI'}</h2>
       </div>
       {evidence?.tag ? <FlightCandidateDecision key={row.version} row={row} session={session} projectId={projectId}

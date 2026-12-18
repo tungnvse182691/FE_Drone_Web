@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { fieldTaskCodeLabel, fieldTaskStatusLabel } from '../../../api/services/fieldTaskService'
 import {fieldReviewCommands,FieldSubmissionNotReady,type FieldReviewInput} from '../../../api/services/fieldReviewCommands'
 import React,{useEffect,useState,useRef} from 'react'
@@ -278,9 +279,9 @@ export function FieldTaskReadDetails({projectId,taskId,onReviewed,renderTaskActi
     {reviews.filter(r=>r.id!==latestReview?.id).map(r=><p key={r.id}>{fieldTime(r.occurredAt)} · {reviewLabels[r.decision]||'Chưa xác định quyết định'} · {name(r.actorId)}{r.reason?` · ${r.reason}`:''}</p>)}
     <details className="space-y-1 break-all"><summary className="cursor-pointer">Thông tin kỹ thuật</summary>
      <p>Nhiệm vụ: {current.task.id} · Phiên bản: {current.task.version}</p>
-     <p>Defect: {current.task.defectId} · Tuyến: {current.task.routeVersionId}</p>
+     <p>Defect: {businessLabel(current.task.defectId, current.task, 'defectId')} · Tuyến: {businessLabel(current.task.routeVersionId, current.task, 'routeVersionId')}</p>
      {current.task.measurementScope&&current.task.measurementScope!=='{}'&&<p>Phạm vi nhiệm vụ: {current.task.measurementScope}</p>}
-     {rb&&<p>Gói: {rb.packageId} · Hạng mục: {rb.itemId} · Phiên bản: {rb.version}</p>}
+     {rb&&<p>Gói: {businessLabel(rb.packageId, rb, 'packageId')} · Hạng mục: {businessLabel(rb.itemId, rb, 'itemId')} · Phiên bản: {rb.version}</p>}
      {current.submission&&<><p>Bản nộp: {current.submission.id} · Hash: {current.submission.contentHash||'—'}</p><p>Tệp bằng chứng: {current.submission.evidence?.map(e=>e.fileId).filter(Boolean).join(', ')||'—'}</p></>}
     </details>
    </details>

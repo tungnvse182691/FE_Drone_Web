@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useState } from 'react'
 import { CaseItem } from './types'
 import { AcceptancePackage } from '../../../api/services/acceptanceService'
@@ -122,7 +123,7 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
               {refs.map((r) => (
                 <li key={`${r.source}:${r.fileId}`} className="p-2.5 rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] text-[11px] flex flex-wrap items-center justify-between gap-1">
                   <span className="font-semibold text-[var(--rg-text)]">{r.source === 'DEFECT_SOURCE' ? 'Ảnh nguồn khiếm khuyết' : r.purpose || 'Ảnh'}</span>
-                  <span className="font-mono text-[#f97316] text-[10px]">{r.fileId.slice(0, 8).toUpperCase()}{r.checksum ? ` · ${r.checksum.slice(0, 10)}…` : ''}</span>
+                  <span className="font-mono text-[#f97316] text-[10px]">{businessLabel(r.fileId, r, 'fileId')}{r.checksum ? ` · ${r.checksum.slice(0, 10)}…` : ''}</span>
                   <span className="text-[var(--rg-text-muted)] basis-full">Chụp: {fmtTime(r.capturedAt)}</span>
                 </li>
               ))}

@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
@@ -143,7 +144,7 @@ function PackageDocument({ project, screen, history, plan, execution, pending, b
           {plan.data.comments.length > 0 && <details className="repair-panel repair-pad repair-round">
             <summary>Lần trình trước</summary>
             <ul className="space-y-2">{plan.data.comments.map(comment => <li key={`${comment.planRevisionId}:${comment.defectId}`} className="text-sm">
-              <p className="repair-muted">{comment.planRevisionId} · {comment.defectId}</p>
+              <p className="repair-muted">{businessLabel(comment.planRevisionId, comment, 'planRevisionId')} · {businessLabel(comment.defectId, comment, 'defectId')}</p>
               <p className="whitespace-pre-wrap">{comment.reason}</p>
             </li>)}</ul>
           </details>}
@@ -151,7 +152,7 @@ function PackageDocument({ project, screen, history, plan, execution, pending, b
       </div>
       <PageModalSlot title={title} isOpen={!!confirmed} onClose={close} presentation="dialog" preventClose={busy}>
         <div className="space-y-4">
-          <p className="break-all text-sm">Bản trình <span className="font-mono">{plan.data.planRevisionId}</span></p>
+          <p className="break-all text-sm">Bản trình <span className="font-mono">{businessLabel(plan.data.planRevisionId, plan.data, 'planRevisionId')}</span></p>
           {confirmed?.body.items && <p className="text-sm">
             {confirmed.body.items.filter(row => row.decision === 'PASS').length} đạt · {confirmed.body.items.filter(row => row.decision === 'RETURN').length} trả lại
           </p>}
@@ -278,8 +279,8 @@ function PackageDetail({ scope, project, id, screen, history, session }: {
             {packageKind(data, data.fastTrackResultIds.length)}{revision ? ` · Bản ${revision}` : ''}
           </p>}
           {data && !outsideHistory && <dl className="repair-muted">
-            <div><dt className="inline">Bản trình </dt><dd className="inline">{data.planRevisionId}</dd></div>
-            <div><dt className="inline">Tuyến </dt><dd className="inline">{data.routeId}</dd></div>
+            <div><dt className="inline">Bản trình </dt><dd className="inline">{businessLabel(data.planRevisionId, data, 'planRevisionId')}</dd></div>
+            <div><dt className="inline">Tuyến </dt><dd className="inline">{businessLabel(data.routeId, data, 'routeId')}</dd></div>
             {data.closedAt && <div><dt className="inline">Thời điểm đóng </dt><dd className="inline">{fmtTime(data.closedAt)}</dd></div>}
           </dl>}
         </div>

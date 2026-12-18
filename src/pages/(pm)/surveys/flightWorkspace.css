@@ -527,7 +527,7 @@
 .rg-v2-office .flight-review .pm-flight-metrics dd { color: var(--ink); font-weight: 550; }
 .rg-v2-office .flight-builder .pm-flight-legs {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-height: 176px;
+  max-height: 108px;
   overflow-y: auto;
   padding: 4px;
 }
@@ -557,3 +557,53 @@
   margin-block: 0;
   border-block: 0;
 }
+
+.rg-v2-office .flight-builder .rg-panel.pm-flight-panel > * + * { margin-block: 0; }
+.rg-v2-office .flight-builder .pm-flight-board {
+  grid-template-columns: minmax(510px, 1.2fr) minmax(0, 1fr);
+  grid-template-areas: "legs map" "inspect map";
+  grid-template-rows: auto 1fr;
+}
+.rg-v2-office .flight-builder .pm-flight-inspect {
+  position: static;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rg-v2-office .flight-builder .pm-flight-inspect > :not(label) { grid-column: 1 / -1; }
+.rg-v2-office .flight-builder .pm-flight-mapping { max-height: 460px; overflow: auto; scrollbar-width: thin; }
+.rg-v2-office .flight-builder .pm-flight-mapping .rg-geo-map-shell:not(:modal) > .h-80 { height: 260px; }
+.rg-v2-office .flight-builder .pm-flight-position-field {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.rg-v2-office .flight-position-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.rg-v2-office .flight-position-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 9px 1px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rg-v2-office .flight-position-card input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+.rg-v2-office .flight-position-card .flight-check { position: absolute; top: 4px; right: 4px; visibility: hidden; }
+.rg-v2-office .flight-position-card:has(:checked) .flight-check { visibility: visible; }
+.rg-v2-office .flight-position-card:hover { border-color: #ea580c; }
+.rg-v2-office .flight-position-card:has(:checked) {
+  border-color: #ea580c;
+  background: #fff1e9;
+  color: #983006;
+}
+.rg-v2-office .flight-position-card:has(:focus-visible) { outline: 2px solid #ea580c; outline-offset: 2px; }
+.rg-v2-office .flight-position-card:has(:disabled) { cursor: not-allowed; opacity: .75; }

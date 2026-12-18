@@ -127,7 +127,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
       if (stale()) { v.release(); return }
       setTimeout(() => v.release(), 10000)
       const a = document.createElement('a')
-      a.href = v.url; a.download = `video-nguon-${ref.fileId.slice(0, 8)}.${/webm/i.test(v.mediaType) ? 'webm' : /quicktime/i.test(v.mediaType) ? 'mov' : 'mp4'}`
+      a.href = v.url; a.download = `video-nguon.${/webm/i.test(v.mediaType) ? 'webm' : /quicktime/i.test(v.mediaType) ? 'mov' : 'mp4'}`
       document.body.appendChild(a); a.click(); a.remove()
     } catch (e) {
       if (!stale()) setDlError(e instanceof SourceVideoError ? e : new SourceVideoError('other', (e as Error).message))

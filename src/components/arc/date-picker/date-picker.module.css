@@ -19,7 +19,6 @@
 /* Grows out of the trigger's calendar icon via Radix Popover Portal and avoids viewport collisions. */
 .popover { position: relative; pointer-events: auto; z-index: 75; width: min(320px, calc(100vw - 24px)); max-height: var(--radix-popover-content-available-height); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 16px; background: var(--surface-raised); color: var(--foreground); box-shadow: var(--shadow-floating); transform-origin: var(--radix-popover-content-transform-origin); will-change: transform, opacity; }
 /* On phone widths a tighter inset keeps the month and its controls on one row. */
-@media (max-width: 360px) { .popover { width: min(320px, calc(100vw - 24px)); padding: 12px; } }
 .footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; border-top: 1px solid var(--border-subtle); padding-top: 11px; color: var(--text-muted); font-size: var(--text-xs); }
 /* Old and new status lines share one cell, pinned to the trailing edge so a shorter line never shifts. */
 .status { display: grid; min-width: 0; justify-items: end; }

@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { ArrowRight, ClipboardCheck, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -139,8 +140,8 @@ export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?:
               {row.state === 'ACCEPTED' && <div><dt>PM chấp nhận lúc</dt><dd>{crewTime(row.acceptedAt)}</dd></div>}
               {measurements.length ? measurements.map(({ field, label, text }) => <div key={field}><dt>{label}</dt><dd>{text}</dd></div>)
                 : <div><dt>Số đo</dt><dd>Chưa có số đo</dd></div>}
-              <div><dt>Chính sách</dt><dd>{row.revisionId ? (readOnly ? <span className="mono">{row.revisionId}</span> : <Link className="mono" to={crewPolicyUrl(projectId, { revisionId: row.revisionId })}
-                state={{ crewPolicyBack: '/pm/fast-track?' + params }}>{row.revisionId}</Link>) : 'Chưa ghi nhận'}</dd></div>
+              <div><dt>Chính sách</dt><dd>{row.revisionId ? (readOnly ? <span className="mono">{businessLabel(row.revisionId, row, 'revisionId')}</span> : <Link className="mono" to={crewPolicyUrl(projectId, { revisionId: row.revisionId })}
+                state={{ crewPolicyBack: '/pm/fast-track?' + params }}>{businessLabel(row.revisionId, row, 'revisionId')}</Link>) : 'Chưa ghi nhận'}</dd></div>
             </dl>
             <Link id={'crew-result-open-' + row.resultId} data-crew-record className="crew-result-action"
               to={resultUrl} state={{ crewListSearch: params.toString() }} aria-label={(row.canReview && !readOnly ? 'Hậu kiểm' : 'Mở kết quả') + (row.resultCode ? ' ' + row.resultCode : '')}>
@@ -313,7 +314,7 @@ function ResultDetail({ projectId, taskId, resultId, scope, fastOnly, onBack, li
           <div className="section-head"><h2>Nguồn đồng bộ</h2></div>
           <div className="item between"><span>Công việc</span><Link className="rg-btn" to={crewTaskUrl(projectId, taskId, readOnly ? '/sup' : '/pm')}>Xem công việc</Link></div>
           {!readOnly && <div className="item between"><span>Chính sách ghim</span>{row.revisionId ? <Link className="rg-btn mono"
-            to={crewPolicyUrl(projectId, { revisionId: row.revisionId })} state={{ crewPolicyBack: pathname + search }}>{row.revisionId}</Link> : 'Chưa ghi nhận'}</div>}
+            to={crewPolicyUrl(projectId, { revisionId: row.revisionId })} state={{ crewPolicyBack: pathname + search }}>{businessLabel(row.revisionId, row, 'revisionId')}</Link> : 'Chưa ghi nhận'}</div>}
           <div className="item between"><span>Hạn nộp</span><strong>{crewTime(row.timing?.dueAt)}</strong></div>
           {!readOnly && row.state === 'ACCEPTED' && <div className="item between"><span>PM chấp nhận lúc</span>
             <strong>{metadata.isFetching ? 'Đang đọc…' : crewTime(row.acceptedAt ?? (metadata.isSuccess ? metadata.data?.acceptedAt : null))}</strong>

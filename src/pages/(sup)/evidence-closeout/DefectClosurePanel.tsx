@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useEffect, useState } from 'react'
 import { defectLifecycleError, defectLifecycleService } from '../../../api/services/defectLifecycleService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
@@ -43,7 +44,7 @@ export function DefectClosurePanel({ projectId, packageId, itemId }: Props) {
 
   return <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm space-y-2">
     <h2 className="font-bold">Đóng khiếm khuyết</h2>
-    {view && <p className="text-slate-600">Khiếm khuyết #{view.defectId.slice(0, 8).toUpperCase()} · Tách biệt với nghiệm thu hạng mục.</p>}
+    {view && <p className="text-slate-600">Khiếm khuyết #{businessLabel(view.defectId, view, 'defectId')} · Tách biệt với nghiệm thu hạng mục.</p>}
     {view?.closed && <p role="status">Khiếm khuyết đã đóng.{view.closure?.at && ` Ngày ghi nhận: ${new Date(view.closure.at).toLocaleString('vi-VN')}.`}</p>}
     {view?.blocker && <p role="status">{view.blocker}</p>}
     {!view && !loadError && <p role="status">Đang đối chiếu hồ sơ vòng đời…</p>}

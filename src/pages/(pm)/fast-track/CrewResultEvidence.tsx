@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import '../field-tasks/crewScreens.css'
 import { ChevronLeft, ChevronRight, Images } from 'lucide-react'
 import { Dialog, DialogContent, DialogTrigger } from '../../../components/arc/dialog/dialog'
@@ -222,8 +223,8 @@ function CrewIncidentCard({ projectId, taskId, scope, incident, refresh }: {
   const needsSeverity = (pending?.decision ?? decision) === 'NEEDS_NORMAL' && (!incident.defectId || !!incident.localDefectId)
   const invalid = !reason.trim() || (!canRequest && !decision) || (needsSeverity && !severity)
   return <article className={crewPanel}>
-    <h4 className="font-semibold">{incident.state} · {incident.incidentId}</h4>
-    <p>{incident.code ?? incident.defectId} · {incident.reason}</p>
+    <h4 className="font-semibold">{incident.state} · {businessLabel(incident.incidentId, incident, 'incidentId')}</h4>
+    <p>{incident.code ?? businessLabel(incident.defectId, incident, 'defectId')} · {incident.reason}</p>
     {!incident.beforeLockProven && <p>Chưa chứng minh được bộ ảnh trước sửa đã khóa.</p>}
     {incident.conditionEvidence.map((photo, index) => <CrewEvidence key={photo.fileId} projectId={projectId}
       taskId={taskId} fileId={photo.fileId} label={'Hiện trạng ' + (index + 1)} />)}

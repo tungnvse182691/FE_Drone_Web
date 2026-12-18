@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -70,7 +71,7 @@ function LateClaimEvidenceCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <p className="font-mono font-semibold text-[var(--foreground)] break-all">
-            Ảnh AFTER · {evidence.fileId}
+            Ảnh AFTER · {businessLabel(evidence.fileId, evidence, 'fileId')}
           </p>
           <p className="text-[11px] text-[var(--text-muted)] break-all">
             SHA-256: <span className="font-mono">{evidence.checksumSha256}</span>
@@ -97,7 +98,7 @@ function LateClaimEvidenceCard({
         <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2">
           {metaQuery.data && (
             <p className="text-[11px] text-[var(--text-secondary)]">
-              Tệp: <span className="font-mono">{metaQuery.data.originalName || evidence.fileId}</span>
+              Tệp: <span className="font-mono">{metaQuery.data.originalName || businessLabel(evidence.fileId, evidence, 'fileId')}</span>
               {metaQuery.data.status ? ` · Trạng thái: ${metaQuery.data.status}` : ''}
             </p>
           )}
@@ -325,11 +326,11 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
             <h6 className="text-xs font-bold text-[var(--foreground)]">Thông tin hồ sơ & ngữ cảnh</h6>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
               <p>Mã hồ sơ: <span className="font-mono text-[var(--foreground)] break-all">{detail.id}</span></p>
-              <p>Nhiệm vụ: <span className="font-mono text-[var(--foreground)] break-all">{taskCode || detail.taskId}</span></p>
-              <p>Crew khai báo (actorId): <span className="font-mono text-[var(--foreground)] break-all">{detail.crewId}</span></p>
+              <p>Nhiệm vụ: <span className="font-mono text-[var(--foreground)] break-all">{taskCode || businessLabel(detail.taskId, detail, 'taskId')}</span></p>
+              <p>Crew khai báo (actorId): <span className="font-mono text-[var(--foreground)] break-all">{businessLabel(detail.crewId, detail, 'crewId')}</span></p>
               <p>Bản nộp xét duyệt hiện hành: <span className="font-mono text-[var(--foreground)] break-all">{detail.latestSubmissionId || 'Chưa có submission'}</span></p>
-              <p>Dự án / Gói / Hạng mục: <span className="font-mono break-all">{detail.projectId.slice(0, 8)} / {detail.packageId.slice(0, 8)} / {detail.itemId.slice(0, 8)}</span></p>
-              <p>START Origin ID: <span className="font-mono break-all">{detail.startOriginId}</span></p>
+              <p>Dự án / Gói / Hạng mục: <span className="font-mono break-all">{businessLabel(detail.projectId, detail, 'projectId')} / {businessLabel(detail.packageId, detail, 'packageId')} / {businessLabel(detail.itemId, detail, 'itemId')}</span></p>
+              <p>START Origin ID: <span className="font-mono break-all">{businessLabel(detail.startOriginId, detail, 'startOriginId')}</span></p>
             </div>
           </div>
 
@@ -362,9 +363,9 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
               <details className="text-[11px] text-[var(--text-muted)]">
                 <summary className="cursor-pointer font-medium">Tham chiếu nguồn đã ký (ID / hash đối soát)</summary>
                 <div className="mt-1.5 space-y-0.5 font-mono break-all">
-                  <p>startBindingId: {latestSource.startBindingId}</p>
+                  <p>startBindingId: {businessLabel(latestSource.startBindingId, latestSource, 'startBindingId')}</p>
                   <p>startContentHash: {latestSource.startContentHash}</p>
-                  <p>deviceRegistrationId: {latestSource.deviceRegistrationId}</p>
+                  <p>deviceRegistrationId: {businessLabel(latestSource.deviceRegistrationId, latestSource, 'deviceRegistrationId')}</p>
                   <p>finishOriginId: {latestSource.finishOriginId || '—'}</p>
                   <p>finishContentHash: {latestSource.finishContentHash || '—'}</p>
                 </div>
@@ -578,7 +579,7 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                       Server ghi lúc: {formatVnTime(entry.recordedAt)}
                     </span>
                   </div>
-                  <p className="text-[var(--text-muted)] font-mono break-all">Actor: {entry.actorId}</p>
+                  <p className="text-[var(--text-muted)] font-mono break-all">Actor: {businessLabel(entry.actorId, entry, 'actorId')}</p>
                   {entry.reason && <p className="whitespace-pre-wrap break-words text-[var(--foreground)]">{entry.reason}</p>}
                   {entry.missingReasons.length > 0 && (
                     <p className="text-amber-700">

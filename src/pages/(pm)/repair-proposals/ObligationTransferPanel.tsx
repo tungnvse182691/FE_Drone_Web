@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { isAxiosError } from 'axios'
 import { apiClient } from '../../../api/client'
@@ -251,7 +252,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
                 {d?.state === 'error' && <p role="alert" className="text-[var(--danger)]">Không đọc được đủ thông tin gói/Defect ({d.error}). Kiểm tra kỹ trước khi gửi.</p>}
               </> : offer ? <>
                 <p>Đề nghị từ dự án: <strong>{projects.find(p => p.id === offer.projectId)?.name ?? offer.projectId}</strong></p>
-                <p className="break-all">Nghĩa vụ: {offer.obligationId} · Đề nghị: {offer.id}</p>
+                <p className="break-all">Nghĩa vụ: {businessLabel(offer.obligationId, offer, 'obligationId')} · Đề nghị: {offer.id}</p>
               </> : null}
               <p>Lý do: {reason.trim()}</p>
             </div>
@@ -266,7 +267,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
         <ul className="mt-2 max-h-56 space-y-2 overflow-auto">
           {view.actions.filter(row => row.kind === 'IssueTransfer' || row.kind === 'AcceptTransfer').slice().reverse().map(row => (
             <li key={row.id} className="break-all rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] p-2 text-xs">
-              <strong>{row.kind === 'IssueTransfer' ? 'Phát hành' : 'Tiếp nhận'}</strong> · {row.at} · Nghĩa vụ: {row.obligationId} · Mã: {row.id}
+              <strong>{row.kind === 'IssueTransfer' ? 'Phát hành' : 'Tiếp nhận'}</strong> · {row.at} · Nghĩa vụ: {businessLabel(row.obligationId, row, 'obligationId')} · Mã: {row.id}
               {row.sourceActionId && ` · Đề nghị nguồn: ${row.sourceActionId}`}
               {row.kind === 'IssueTransfer' && ` · Dự án nhận: ${projects.find(project => project.id === row.receivingProjectId)?.name ?? row.receivingProjectId}`}
               {view.responsibilities.find(item => item.acceptanceActionId === row.id) && ' · Là bản ghi trách nhiệm hiện hành'}

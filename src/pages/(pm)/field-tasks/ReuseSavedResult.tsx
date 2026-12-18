@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useEffect, useState } from 'react'
 import { fieldTaskReadService, fieldReadError } from '../../../api/services/fieldTaskReadService'
 
@@ -52,9 +53,9 @@ export const ReuseSavedResult: React.FC<{ projectId: string; taskId: string; rec
         <summary className="cursor-pointer text-slate-600 font-medium">Chi tiết mã (GUID, checksum, receipt)</summary>
         <div className="mt-1 space-y-0.5 font-mono break-all">
           <div>Receipt: {receipt.id}</div>
-          <div>Tệp: {receipt.fileId}</div>
+          <div>Tệp: {businessLabel(receipt.fileId, receipt, 'fileId')}</div>
           <div>SHA-256: {receipt.fileChecksum}</div>
-          <div>Nhiệm vụ: {receipt.taskId}</div>
+          <div>Nhiệm vụ: {businessLabel(receipt.taskId, receipt, 'taskId')}</div>
         </div>
       </details>
     </div>

@@ -14,6 +14,7 @@ globalThis.pm12FlightFixture = fixture
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/api/services/pm12FlightService'
+    export * from './src/pages/(pm)/surveys/flightLabels'
     export * from './src/api/services/pm12FlightMedia'
     export * from './src/api/services/pm12SurveyReadService'
   ` },
@@ -338,12 +339,14 @@ test('verification W32 rechecks the exact tuple and geometry before offering the
   assert.equal(offer.dueAt, dueAt)
   assert.deepEqual(offer.verificationTargets, [target])
 
+  assert.equal(deadline().props.disabled, true)
   const originalOffer = events[1]
   events.length = 0
   failure = new Error('The successful write may have changed the point eligibility')
   offerFailure = undefined
   await submit()
   assert.deepEqual(events.splice(0), [originalOffer])
+  assert.equal(deadline().props.disabled, false)
 
   failure = undefined
   setDeadline('2026-12-20T18:00')

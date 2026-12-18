@@ -1,3 +1,4 @@
+import { MapInspector, MapSearch } from './MapInspector'
 import { ArrowUpRight, ChevronRight, MapPin } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -41,9 +42,7 @@ export type MapFilters = { routes: RouteFilter; defects: DefectFilter }
 
 type Props = {
   projectId: string
-  allDefects?: boolean
   layout?: 'map' | 'gallery' | 'preview'
-  startAtProject?: boolean
   title?: string
   filters?: MapFilters
   onFiltersChange?: (filters: MapFilters, selection: MapSelection) => void
@@ -60,7 +59,7 @@ export function ProjectMapPreviewCard(props: Props) {
   return <ProjectOperationsMap key={JSON.stringify([...session, props.projectId])} {...props} session={session} />
 }
 
-function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects, layout = 'map', startAtProject, title, filters, onFiltersChange, selection, onSelectionChange }: Props & { session: Pm12Session }) {
+function ProjectOperationsMap({ projectId, session, onOpenAlignment, layout = 'map', title, filters, onFiltersChange, selection, onSelectionChange }: Props & { session: Pm12Session }) {
   const titleId = useId()
   const [localRouteFilter, setLocalRouteFilter] = useState<RouteFilter>({})
   const routeFilter = filters?.routes ?? localRouteFilter
@@ -77,7 +76,7 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects,
   const availableRoutes = [...new Map(routes.filter(item => item.routeId && item.projectId?.toLowerCase() === projectId.toLowerCase())
     .map(item => [item.routeId, item])).values()]
   const unfiltered = !routeFilter.search && routeFilter.locked === undefined
-  const activeRouteId = selectedRouteId ?? ((allDefects || startAtProject) && unfiltered ? '' : availableRoutes[0]?.routeId)
+  const activeRouteId = selectedRouteId ?? ''
   const showProjectDefects = activeRouteId === '' || (routesRead.isSuccess && unfiltered && !availableRoutes.length)
   const route = availableRoutes.find(item => item.routeId === activeRouteId)
   const routeRead = useQuery(routeMapQuery(session, projectId, route?.routeId ?? '', route?.geometryVersion))
@@ -85,12 +84,12 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects,
   const denied = mapReadDenied(routesRead.error) || mapReadDenied(routeRead.error)
 
   const routeNames = new Map(availableRoutes.flatMap(item => item.routeId ? [[item.routeId, routeLabel(item)]] : []))
-  const routeList = <section className="rg-geo-panel grid gap-2" aria-label="Tuyến bảo hành">
-    <div className="rg-geo-panel-head"><h3>Tuyến bảo hành</h3><span>{availableRoutes.length} tuyến đã tải</span></div>
-      <form className="rg-geo-filters" onSubmit={event => {
+  const routeList = <section className="map-results" aria-label="Tuyến bảo hành">
+
+      <form key={JSON.stringify(routeFilter)} className="rg-geo-filters" onSubmit={event => {
         event.preventDefault()
         const values = new FormData(event.currentTarget)
-        const locked = values.get('locked')
+        const locked = values.get('locked') ?? routeFilter.locked?.toString() ?? ''
         const nextFilter = { search: String(values.get('search') ?? '').trim(), locked: locked === '' ? undefined : locked === 'true' }
         if ((routeFilter.search ?? '') !== nextFilter.search || routeFilter.locked !== nextFilter.locked) {
           if (filters && onFiltersChange) {
@@ -105,9 +104,7 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects,
           }
         }
       }}>
-        <label className="grid min-w-0 gap-1 text-xs">Tìm tuyến
-          <input name="search" defaultValue={routeFilter.search} type="search" maxLength={255} placeholder="Tên đoạn, mã tuyến hoặc mã việc" className={inputClass} />
-        </label>
+        <MapSearch label="Tìm tuyến" value={routeFilter.search} filtered={routeFilter.locked !== undefined}>
         <label className="grid gap-1 text-xs">Khóa tuyến
           <select name="locked" defaultValue={routeFilter.locked?.toString() ?? ''} className={inputClass}>
             <option value="">Tất cả</option>
@@ -115,7 +112,7 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects,
             <option value="false">Không khóa</option>
           </select>
         </label>
-        <MapToolButton type="submit">Tìm tuyến</MapToolButton>
+        </MapSearch>
       </form>
       {routesRead.isLoading && <p role="status" className="text-sm">Đang tải danh sách tuyến…</p>}
       {routesRead.isError && <p role="alert" className="flex flex-wrap gap-2 text-sm">
@@ -123,8 +120,10 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects,
         <MapToolButton onClick={() => void routesRead.refetch()}>Thử lại</MapToolButton>
       </p>}
       {routesRead.isSuccess && !availableRoutes.length && <p role="status" className="text-sm">Không có tuyến phù hợp.</p>}
-    <MapToolButton aria-pressed={showProjectDefects} onClick={() => setSelectedRouteId('')}>Toàn dự án · điểm lỗi</MapToolButton>
-    {!!availableRoutes.length && <><div className="rg-geo-list-heading" aria-hidden="true">STT</div><ol className="rg-geo-points">
+    <div className="rg-geo-panel-head"><span>{availableRoutes.length} tuyến đã tải</span>
+      {!showProjectDefects && <MapToolButton onClick={() => setSelectedRouteId('')}>Toàn dự án</MapToolButton>}
+    </div>
+    {!!availableRoutes.length && <><ol className="rg-geo-points">
       {availableRoutes.map((item, index) => <li key={item.routeId}>
         <button type="button" className="rg-geo-point" aria-pressed={item.routeId === route?.routeId}
           onClick={() => setSelectedRouteId(item.routeId)}>
@@ -146,15 +145,9 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects,
         <h2 id={titleId} className="text-lg font-bold font-display">{title ?? 'Bản đồ tuyến và khiếm khuyết'}</h2>
         {onOpenAlignment && <MapToolButton onClick={onOpenAlignment}>Hình học và phân đoạn</MapToolButton>}
       </div>
-      {!denied && route?.locked && <p role="status" className="break-words text-sm">
-        Tuyến đang bị giữ{route.heldByTaskCode ? ` · Việc ${route.heldByTaskCode}` : ''}
+      {denied && <p role="alert">Không còn đọc được bản đồ trong phạm vi này.
+        <MapToolButton onClick={() => { void routesRead.refetch(); if (route) void routeRead.refetch() }}>Thử lại</MapToolButton>
       </p>}
-      {route && routeRead.isLoading && <p role="status" className="text-sm">Đang tải hình học tuyến…</p>}
-      {route && routeRead.isError && <p role="alert" className="flex flex-wrap gap-2 text-sm">
-        Không tải được hình học tuyến. {routeRead.error.message}
-        <MapToolButton onClick={() => { void routesRead.refetch(); void routeRead.refetch() }}>Tải lại tuyến</MapToolButton>
-      </p>}
-      {geometry?.sourceCurrent === false && <p role="status" className="text-sm text-[var(--accent-ink)]">Nguồn hình học đã thay đổi. Bản đồ đang hiển thị phiên bản tuyến đã lưu.</p>}
       {!denied && ((route || showProjectDefects) ? <OperationsDefects
         key={route?.routeId ?? ''}
         projectId={projectId}
@@ -169,6 +162,17 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects,
         layout={layout}
         routeNames={routeNames}
         routeList={routeList}
+        routeNotices={<>
+      {!denied && route?.locked && <p role="status" className="break-words text-sm">
+        Tuyến đang bị giữ{route.heldByTaskCode ? ` · Việc ${route.heldByTaskCode}` : ''}
+      </p>}
+      {route && routeRead.isLoading && <p role="status" className="text-sm">Đang tải hình học tuyến…</p>}
+      {route && routeRead.isError && <p role="alert" className="flex flex-wrap gap-2 text-sm">
+        Không tải được hình học tuyến.
+        <MapToolButton onClick={() => { void routesRead.refetch(); void routeRead.refetch() }}>Tải lại tuyến</MapToolButton>
+      </p>}
+      {geometry?.sourceCurrent === false && <p role="status" className="text-sm text-[var(--accent-ink)]">Nguồn hình học đã thay đổi. Bản đồ đang hiển thị phiên bản tuyến đã lưu.</p>}
+        </>}
         selection={selection}
         onSelectionChange={onSelectionChange}
       /> : routeList)}
@@ -176,7 +180,7 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, allDefects,
   )
 }
 
-function OperationsDefects({ projectId, session, route, geometry, showViewportRoutes, routeList, layout, routeNames, filter, onFilterChange, selection, onSelectionChange }: {
+function OperationsDefects({ projectId, session, route, geometry, showViewportRoutes, routeList, routeNotices, layout, routeNames, filter, onFilterChange, selection, onSelectionChange }: {
   filter?: DefectFilter
   onFilterChange?: (filter: DefectFilter, selection: MapSelection) => void
   projectId: string
@@ -185,12 +189,15 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
   geometry?: RouteMapRead
   showViewportRoutes: boolean
   routeList: ReactNode
+  routeNotices: ReactNode
   layout: NonNullable<Props['layout']>
   routeNames: Map<string, string>
   selection?: MapSelection
   onSelectionChange?: (selection: MapSelection) => void
 }) {
   const location = useLocation()
+  const [tab, setTab] = useState(selection?.defectId ? 'points' : 'routes')
+  const [collapsed, setCollapsed] = useState(false)
   const gallery = layout === 'gallery'
   const isPm = session[2] === RoleCode.PROJECT_MANAGER
   const [localSectionId, setLocalSectionId] = useState('')
@@ -319,7 +326,7 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
   }, [location.hash, records])
 
   const defectList = !denied && records.length > 0 && <>
-    {!gallery && <div className="rg-geo-list-heading" aria-hidden="true">STT</div>}
+    {!gallery && <div className="rg-geo-list-heading">{records.length} điểm đã tải</div>}
     <ol className={gallery ? 'rg-defect-gallery' : 'rg-geo-points'}>
       {records.map((item, index) => {
         const title = item.typeName || item.typeCode || 'Hư hỏng'
@@ -396,78 +403,11 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
 
   return (
     <>
-      {!denied && geometry && !routeDisplay?.canDrawEdges && <p role="status" className="text-sm">
-        Chưa có hồ sơ bề rộng liên tục để vẽ hai mép đường.
-      </p>}
-      <div className="rg-geo-layout">
-        <section className="rg-geo-map-panel rg-geo-panel">
-          <div className="rg-geo-panel-head">
-            <h3>Vị trí theo tuyến</h3>
-            {!denied && (filteredMode ? filteredDensity.isSuccess : read.isSuccess) && <span>{records.length} lỗi đã tải</span>}
-          </div>
-          <OperationsMapCanvas
-            data={denied ? emptyGeometry : routeDisplay?.data ?? visibleGeometry}
-            focusLine={denied ? emptyLine : routeDisplay?.selectedLine ?? geometry?.centerline ?? emptyLine}
-            pins={pins}
-            selectedId={selected?.defectId ?? ''}
-            onSelect={selectDefect}
-            onViewportChange={onViewportChange}
-            revealPoint={isMapPosition(selected?.coordinates) ? selected.coordinates : undefined}
-            crossSection={!denied && widthRange ? routeDisplay?.crossSection : undefined}
-            density={route ? {
-              points: denied || activeDensity.isError ? [] : activeDensity.data?.points ?? [],
-              enabled: densityEnabled,
-              onToggle: () => setDensityEnabled(value => !value),
-            } : undefined}
-          />
-          {!denied && bounds === null && <p role="status" className="text-sm">Phóng to vùng trong phạm vi 10° mỗi chiều để tải dữ liệu vùng nhìn.</p>}
-          {(viewportPins.isFetching || viewportRoutes.isFetching) && <p role="status" className="text-sm">Đang tải vùng nhìn…</p>}
-          {(viewportPins.isError || viewportRoutes.isError) && <p role="alert" className="text-sm">
-            Không tải được dữ liệu vùng nhìn.
-            <MapToolButton onClick={() => {
-              if (viewportPins.isError) void viewportPins.refetch()
-              if (viewportRoutes.isError) void viewportRoutes.refetch()
-            }}>Thử lại</MapToolButton>
-          </p>}
-          {!denied && viewportRoutes.data?.pages.some(page => page.items.some(item => item.sourceCurrent === false)) &&
-            <p role="status" className="text-sm">Một số tuyến đang hiển thị hình học đã lưu vì nguồn đã thay đổi.</p>}
-          {!denied && viewportRoutes.hasNextPage && !viewportRoutes.isError && <MapToolButton
-            disabled={viewportRoutes.isFetching} onClick={() => void viewportRoutes.fetchNextPage()}>Tải thêm tuyến trong vùng</MapToolButton>}
-          {!denied && viewportPins.hasNextPage && !viewportPins.isError && <MapToolButton
-            disabled={viewportPins.isFetching} onClick={() => void viewportPins.fetchNextPage()}>Tải thêm điểm trong vùng</MapToolButton>}
-          {!denied && usePortfolioPins && viewportPins.isSuccess && pins.length === 0 &&
-            <p role="status" className="text-sm">Không có điểm lỗi trong vùng nhìn.</p>}
-          {usePortfolioPins && pins.length > 0 && <details>
-            <summary>Điểm lỗi trong vùng nhìn ({pins.length})</summary>
-            <ol className="rg-geo-points">{pins.map(pin => <li key={pin.id}>
-              <button type="button" className="rg-geo-point" aria-pressed={selectedId === pin.id} onClick={() => selectDefect(pin.id)}>
-                <span className="rg-geo-point-number">{pin.number}</span><span>{pin.label}</span>
-              </button>
-            </li>)}</ol>
-          </details>}
-          {densityEnabled && route && <div className="flex flex-wrap items-end gap-2">
-            <label className="grid gap-1 text-xs">Từ ngày
-              <input className={inputClass} type="date" value={from} onChange={event => setFrom(event.target.value)} />
-            </label>
-            <label className="grid gap-1 text-xs">Đến trước ngày
-              <input className={inputClass} type="date" value={to} onChange={event => setTo(event.target.value)} />
-            </label>
-            <div role="status" className="text-xs text-[var(--text-secondary)]">
-              {from && to ? from >= to ? 'Ngày kết thúc phải sau ngày bắt đầu.'
-                : activeDensity.isLoading ? 'Đang tải mật độ…'
-                : activeDensity.data && !activeDensity.isError && !denied
-                  ? `${quantity.format(activeDensity.data.count)} lỗi ${filtered ? 'theo ngày báo cáo' : 'theo ngày xác nhận'}${activeDensity.data.count > 0 && !activeDensity.data.points.length ? ' · Chưa có điểm để hiển thị' : ''}`
-                  : !filtered && !geometry ? 'Cần hình học đúng phiên bản để hiển thị mật độ.' : ''
-                : 'Chọn khoảng ngày (giờ Việt Nam).'}
-            </div>
-            {activeDensity.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-xs">
-              {activeDensity.error?.message || 'Không tải được mật độ tuyến.'}
-              <MapToolButton onClick={() => void activeDensity.refetch()}>Thử lại</MapToolButton>
-            </div>}
-          </div>}
-          {!denied && widthRows.length > 0 && <div className="grid gap-2">
+      <MapInspector active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
+        routes={<>{routeList}{!denied && widthRows.length > 0 && <details className="map-widths"><summary>Bề rộng mặt đường</summary>
+          <div className="grid gap-2">
             <div className="rg-geo-panel-head">
-              <h3>Bề rộng mặt đường</h3><span>Cùng tỷ lệ, chọn đoạn để xem gần</span>
+              <span>Cùng tỷ lệ, chọn đoạn để xem gần</span>
             </div>
             <div className="rg-geo-widths">
               {widthRows.map((row, index) => <button key={row.fromM} type="button" aria-pressed={widthIndex === index}
@@ -477,24 +417,23 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
                 <small>{quantity.format(row.fromM)} – {quantity.format(row.toM)} m</small>
               </button>)}
             </div>
-          </div>}
-          {!denied && !usePortfolioPins && <p className="text-xs text-[var(--text-secondary)]">Số ghim tương ứng với số thứ tự trong danh sách lỗi.</p>}
-        </section>
-        <aside className="grid min-w-0 gap-4">
-          <section className="rg-geo-panel grid min-w-0 gap-2" aria-label="Danh sách lỗi">
-            <div className="rg-geo-panel-head"><h3>Điểm đã xác nhận</h3></div>
-            <form className="rg-geo-filters" onSubmit={event => {
+          </div>
+        </details>}</>}
+        points={<section className="map-results" aria-label="Danh sách lỗi">
+            <form key={JSON.stringify(filters)} className="rg-geo-filters" onSubmit={event => {
               event.preventDefault()
               const values = new FormData(event.currentTarget)
               const nextFilter = {
                 search: String(values.get('search') ?? '').trim(),
-                typeCode: String(values.get('typeCode') ?? '').trim() || undefined,
-                severity: String(values.get('severity') || '') || undefined,
-                status: String(values.get('status') || '') || undefined,
-                sort: String(values.get('sort') || 'codeAsc') as DefectFilter['sort'],
+                typeCode: String(values.get('typeCode') ?? filters.typeCode ?? '').trim() || undefined,
+                severity: String((values.get('severity') ?? filters.severity) || '') || undefined,
+                status: String((values.get('status') ?? filters.status) || '') || undefined,
+                sort: String((values.get('sort') ?? filters.sort) || 'codeAsc') as DefectFilter['sort'],
               }
               applyFilters(nextFilter)
             }}>
+              <MapSearch label="Tìm khiếm khuyết" value={filters.search}
+                filtered={!!(section || filters.severity || filters.status || filters.typeCode || sort !== 'codeAsc')}>
               {sections.length > 0 && <label className="grid min-w-0 gap-1 text-xs">Đoạn đường
                 <select className={inputClass} value={section?.roadSectionId ?? ''} onChange={event => {
                   const roadSectionId = event.target.value
@@ -508,17 +447,11 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
                   }
                 }}>
                   <option value="">Tất cả đoạn</option>
-                  {sections.map(item => <option key={item.roadSectionId} value={item.roadSectionId}>
-                    {item.code || item.name || item.roadSectionId}{item.fromM != null && item.toM != null ? ` · ${item.fromM}–${item.toM} m` : ''}
+                  {sections.map((item, index) => <option key={item.roadSectionId} value={item.roadSectionId}>
+                    {item.code || item.name || `Đoạn ${index + 1}`}{item.fromM != null && item.toM != null ? ` · ${item.fromM}–${item.toM} m` : ''}
                   </option>)}
                 </select>
               </label>}
-              <label className="grid min-w-0 gap-1 text-xs">Tìm khiếm khuyết
-                <input name="search" defaultValue={filters.search} type="search" maxLength={255} placeholder="Mã lỗi, loại lỗi, đoạn đường" className={inputClass} />
-              </label>
-              <details className="rg-geo-filter-more">
-                <summary>Bộ lọc nâng cao</summary>
-                <div className="grid gap-2 sm:grid-cols-2">
                   <label className="grid gap-1 text-xs">Mã loại lỗi
                     <input name="typeCode" defaultValue={filters.typeCode} maxLength={255} className={inputClass} />
                   </label>
@@ -534,8 +467,7 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
                       {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
                   </label>
-                </div>
-              </details>
+
               <label className="grid gap-1 text-xs">Sắp xếp
                 <select name="sort" defaultValue={filters.sort ?? 'codeAsc'} className={inputClass}>
                   <option value="codeAsc">Mã tăng dần</option>
@@ -546,7 +478,7 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
                   <option value="fromMDesc">Lý trình giảm dần</option>
                 </select>
               </label>
-              <MapToolButton type="submit">Tìm lỗi</MapToolButton>
+              </MapSearch>
             </form>
             {(filteredMode ? filteredDensity.isLoading : read.isLoading) && <p role="status" className="text-sm">Đang tải khiếm khuyết…</p>}
             {!filteredMode && read.isError && <p role="alert" className="text-sm">
@@ -572,11 +504,77 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
               </div>}
             </div>}
             {defectList}
+          {usePortfolioPins && pins.length > 0 && <details>
+            <summary>Điểm lỗi trong vùng nhìn ({pins.length})</summary>
+            <ol className="rg-geo-points">{pins.map(pin => <li key={pin.id}>
+              <button type="button" className="rg-geo-point" aria-pressed={selectedId === pin.id} onClick={() => selectDefect(pin.id)}>
+                <span className="rg-geo-point-number">{pin.number}</span><span>{pin.label}</span>
+              </button>
+            </li>)}</ol>
+          </details>}
+
             {readMore}
-          </section>
-          {routeList}
-        </aside>
-      </div>
+        </section>}>
+          <OperationsMapCanvas
+            data={denied ? emptyGeometry : routeDisplay?.data ?? visibleGeometry}
+            focusLine={denied ? emptyLine : routeDisplay?.selectedLine ?? geometry?.centerline ?? emptyLine}
+            pins={pins}
+            selectedId={selected?.defectId ?? ''}
+            onSelect={id => { selectDefect(id); setTab('points'); setCollapsed(false) }}
+            onViewportChange={onViewportChange}
+            revealPoint={isMapPosition(selected?.coordinates) ? selected.coordinates : undefined}
+            crossSection={!denied && widthRange ? routeDisplay?.crossSection : undefined}
+            density={route ? {
+              points: denied || activeDensity.isError ? [] : activeDensity.data?.points ?? [],
+              enabled: densityEnabled,
+              onToggle: () => setDensityEnabled(value => !value),
+            } : undefined}
+          />
+        <div className="map-inspector-notices">
+          {routeNotices}
+      {!denied && geometry && !routeDisplay?.canDrawEdges && <p role="status" className="text-sm">
+        Chưa có hồ sơ bề rộng liên tục để vẽ hai mép đường.
+      </p>}
+
+          {!denied && bounds === null && <p role="status" className="text-sm">Phóng to vùng trong phạm vi 10° mỗi chiều để tải dữ liệu vùng nhìn.</p>}
+          {(viewportPins.isFetching || viewportRoutes.isFetching) && <p role="status" className="text-sm">Đang tải vùng nhìn…</p>}
+          {(viewportPins.isError || viewportRoutes.isError) && <p role="alert" className="text-sm">
+            Không tải được dữ liệu vùng nhìn.
+            <MapToolButton onClick={() => {
+              if (viewportPins.isError) void viewportPins.refetch()
+              if (viewportRoutes.isError) void viewportRoutes.refetch()
+            }}>Thử lại</MapToolButton>
+          </p>}
+          {!denied && viewportRoutes.data?.pages.some(page => page.items.some(item => item.sourceCurrent === false)) &&
+            <p role="status" className="text-sm">Một số tuyến đang hiển thị hình học đã lưu vì nguồn đã thay đổi.</p>}
+          {!denied && viewportRoutes.hasNextPage && !viewportRoutes.isError && <MapToolButton
+            disabled={viewportRoutes.isFetching} onClick={() => void viewportRoutes.fetchNextPage()}>Tải thêm tuyến trong vùng</MapToolButton>}
+          {!denied && viewportPins.hasNextPage && !viewportPins.isError && <MapToolButton
+            disabled={viewportPins.isFetching} onClick={() => void viewportPins.fetchNextPage()}>Tải thêm điểm trong vùng</MapToolButton>}
+          {!denied && usePortfolioPins && viewportPins.isSuccess && pins.length === 0 &&
+            <p role="status" className="text-sm">Không có điểm lỗi trong vùng nhìn.</p>}
+          {densityEnabled && route && <div className="flex flex-wrap items-end gap-2">
+            <label className="grid gap-1 text-xs">Từ ngày
+              <input className={inputClass} type="date" value={from} onChange={event => setFrom(event.target.value)} />
+            </label>
+            <label className="grid gap-1 text-xs">Đến trước ngày
+              <input className={inputClass} type="date" value={to} onChange={event => setTo(event.target.value)} />
+            </label>
+            <div role="status" className="text-xs text-[var(--text-secondary)]">
+              {from && to ? from >= to ? 'Ngày kết thúc phải sau ngày bắt đầu.'
+                : activeDensity.isLoading ? 'Đang tải mật độ…'
+                : activeDensity.data && !activeDensity.isError && !denied
+                  ? `${quantity.format(activeDensity.data.count)} lỗi ${filtered ? 'theo ngày báo cáo' : 'theo ngày xác nhận'}${activeDensity.data.count > 0 && !activeDensity.data.points.length ? ' · Chưa có điểm để hiển thị' : ''}`
+                  : !filtered && !geometry ? 'Cần hình học đúng phiên bản để hiển thị mật độ.' : ''
+                : 'Chọn khoảng ngày (giờ Việt Nam).'}
+            </div>
+            {activeDensity.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-xs">
+              Không tải được mật độ tuyến.
+              <MapToolButton onClick={() => void activeDensity.refetch()}>Thử lại</MapToolButton>
+            </div>}
+          </div>}
+        </div>
+      </MapInspector>
     </>
   )
 }

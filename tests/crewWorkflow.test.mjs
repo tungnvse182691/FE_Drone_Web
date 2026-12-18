@@ -1,3 +1,4 @@
+import { businessLabel } from '../src/lib/businessLabel.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -11,7 +12,7 @@ async function load(path, dependencies = {}) {
     loader: path.endsWith('tsx') ? 'tsx' : 'ts', format: 'cjs',
   })
   const module = { exports: {} }
-  new Function('module', ...Object.keys(dependencies), code)(module, ...Object.values(dependencies))
+  new Function('module', 'businessLabel', ...Object.keys(dependencies), code)(module, businessLabel, ...Object.values(dependencies))
   return module.exports
 }
 

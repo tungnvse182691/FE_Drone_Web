@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fieldEvidenceReference, fieldTaskReadService, type FieldSubmission } from '../../../api/services/fieldTaskReadService'
@@ -190,7 +191,7 @@ function EvidenceGroup({ projectId, taskId, role, label, files, submission, repa
       : <p className="text-xs text-slate-500">{files.length ? 'Bản nộp chưa có tệp cho ảnh này.' : `Thiếu ${label.toLowerCase()} trong bản nộp.`}</p>}
     {reference && <details className="text-[11px] break-all">
       <summary>Tham chiếu ảnh</summary>
-      <p>Tệp {reference.fileId} · Phiên bản {reference.fileVersion}</p>
+      <p>Tệp {businessLabel(reference.fileId, reference, 'fileId')} · Phiên bản {reference.fileVersion}</p>
       <p>SHA-256 {reference.checksumSha256}</p>
     </details>}
     {evidence?.capturedAt && <p className="text-[11px] text-slate-500">Chụp lúc {fieldTime(evidence.capturedAt)}</p>}

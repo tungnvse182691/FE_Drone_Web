@@ -1,3 +1,4 @@
+import { businessLabel } from '../../lib/businessLabel'
 ﻿import '../records.css'
 import { DataTable } from '../../components/v2/DataTable'
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
@@ -75,7 +76,7 @@ function RoutingHistory({ session, caseId, projectId }: {
             <p className="font-semibold">{decisionLabel[decision.outcome] ?? decision.outcome}</p>
             {Number.isFinite(Date.parse(decision.decidedAt)) &&
               <time dateTime={decision.decidedAt}>{dateTime.format(new Date(decision.decidedAt))}</time>}
-            <p>Phản ánh {decision.reportId}</p>
+            <p>Phản ánh {businessLabel(decision.reportId, decision, 'reportId')}</p>
             <p>{decision.reason}</p>
           </li>)}
         </ol> : <p>Chưa có quyết định điều phối trong lịch sử hồ sơ.</p>}
@@ -94,7 +95,7 @@ function SelectedReportProgress({ session, caseId, projectId, reportId, allRepor
     {report.isPending ? <p role="status">Đang tải phản ánh…</p>
       : report.isError ? <ReadError error={report.error} onRetry={() => void report.refetch()} />
         : selected ? <div className="case-report">
-          <p className="break-words">Phản ánh {selected.reportCode || selected.reportId}</p>
+          <p className="break-words">Phản ánh {selected.reportCode || businessLabel(selected.reportId, selected, 'reportId')}</p>
           <ReportProgress progress={selected.progress} />
         </div> : <p>Phản ánh không còn trong hồ sơ này.</p>}
   </section>

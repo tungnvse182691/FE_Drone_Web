@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -236,15 +237,15 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
     <CrewError error={create.error || assignError || offer.error} projectId={projectId} />
     {reporter ? <>
       <dl className="crew-target-identity">
-        <div><dt>Hồ sơ</dt><dd>{reporter.target.caseId}</dd></div>
-        <div><dt>Phản ánh</dt><dd>{reporter.target.reportId}</dd></div>
-        <div><dt>Điểm xác minh</dt><dd>{reporter.target.pointId}</dd></div>
+        <div><dt>Hồ sơ</dt><dd>{businessLabel(reporter.target.caseId, reporter.target, 'caseId')}</dd></div>
+        <div><dt>Phản ánh</dt><dd>{businessLabel(reporter.target.reportId, reporter.target, 'reportId')}</dd></div>
+        <div><dt>Điểm xác minh</dt><dd>{businessLabel(reporter.target.pointId, reporter.target, 'pointId')}</dd></div>
       </dl>
       <Link className="rg-btn" to={'/pm/ai-inbox?' + new URLSearchParams({ projectId, ...reporter.target, record: 'operations' })}>
         Về điểm xác minh
       </Link>
     </>
-      : followUp ? <p>Điểm {followUp.pointId}<br />Kết quả {followUp.sourceResultId}</p> : <>
+      : followUp ? <p>Điểm {businessLabel(followUp.pointId, followUp, 'pointId')}<br />Kết quả {businessLabel(followUp.sourceResultId, followUp, 'sourceResultId')}</p> : <>
       <div className="flex flex-wrap items-center gap-3">
         <strong aria-live="polite">Đã chọn {selectedIds.length} lỗi</strong>
         <button type="button" className="rg-btn" disabled={selectionLocked || !eligible.length}
@@ -306,9 +307,9 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
                   form.update(previous => ({ ...previous, crewId: value, revisionId: revision?.revisionId ?? '' }))
                 }}>
                 <option value="">Chọn một đội</option>
-                {crews.data?.map(crew => <option key={crew.userId} value={crew.userId}>{crew.displayName || crew.userId}</option>)}
+                {crews.data?.map(crew => <option key={crew.userId} value={crew.userId}>{crew.displayName || businessLabel(crew.userId, crew, 'userId')}</option>)}
                 {pendingOffer && !crews.data?.some(crew => crew.userId === pendingOffer.crewId)
-                  && <option value={pendingOffer.crewId}>{pendingOffer.crewId}</option>}
+                  && <option value={pendingOffer.crewId}>{businessLabel(pendingOffer.crewId, pendingOffer, 'crewId')}</option>}
               </select>
             </label>
             {revision && <p>Chính sách hiện hành V{revision.revisionNo}</p>}

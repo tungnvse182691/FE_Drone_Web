@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -133,11 +134,11 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
       <section className={panel}><h2 className="font-semibold">Lịch sử kế hoạch</h2>
         {plan.comments.map(comment => <div className="border-l border-[var(--border)] pl-3"
           key={comment.planRevisionId + comment.defectId}>
-          <p className={mono}>{comment.defectId}</p><p className="break-words">{comment.reason}</p>
-          <p className={mono}>{comment.planRevisionId}</p>
+          <p className={mono}>{businessLabel(comment.defectId, comment, 'defectId')}</p><p className="break-words">{comment.reason}</p>
+          <p className={mono}>{businessLabel(comment.planRevisionId, comment, 'planRevisionId')}</p>
         </div>)}
         {plan.withdrawal?.reason && <p className="break-words">Lý do rút · {plan.withdrawal.reason}</p>}
-        <p className={mono}>{plan.planRevisionId}</p>
+        <p className={mono}>{businessLabel(plan.planRevisionId, plan, 'planRevisionId')}</p>
       </section>
     </aside>
   </div>
@@ -146,7 +147,7 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
     <div ref={heading} tabIndex={-1}>
       <Heading title={showExecution ? 'Thi công và nghiệm thu' : detailCode ? 'Gói ' + detailCode : 'Chi tiết gói sửa chữa'}
         actions={<button type="button" className="repair-button" onClick={onBack}>Về danh sách</button>}>
-        <p className={muted}>Tuyến <span className={mono}>{plan.routeId}</span>{revisionLabel}</p>
+        <p className={muted}>Tuyến <span className={mono}>{businessLabel(plan.routeId, plan, 'routeId')}</span>{revisionLabel}</p>
       </Heading>
     </div>
     {hasExecution ? <Tabs.Root className="repair-stack" value={showExecution ? 'execution' : 'plan'} activationMode="manual"
@@ -376,7 +377,7 @@ function RepairAction({ session, project, plan, execution, action, nextDate, onD
           <label className="block">Đội thi công<select className={control} required value={crew} onChange={event => setCrew(event.target.value)}>
             <option value="">{crews.isLoading ? 'Đang tải đội…' : 'Chọn một đội'}</option>
             {crew && !members.some(member => member.userId === crew) && <option value={crew}>{crew}</option>}
-            {members.map(member => <option key={member.userId} value={member.userId}>{member.displayName || member.userId}</option>)}
+            {members.map(member => <option key={member.userId} value={member.userId}>{member.displayName || businessLabel(member.userId, member, 'userId')}</option>)}
           </select></label>
           {crews.hasNextPage && <Button type="button" variant="secondary" disabled={crews.isFetching}
             onClick={() => void crews.fetchNextPage()}>Tải thêm đội</Button>}

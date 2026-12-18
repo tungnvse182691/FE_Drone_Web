@@ -120,5 +120,8 @@ export function operationsRouteGeometry(centerline: MapPosition[], sections: Rou
   if (chosen.center.length >= 2) {
     data.features.push(line(chosen.left, 'left', true), line(chosen.right, 'right', true), line(chosen.center, 'centerline', true))
   }
+  for (const feature of data.features) {
+    if (feature.properties?.kind === 'centerline') feature.properties.hasEdges = true
+  }
   return { data, canDrawEdges: true, selectedLine: chosen.center.length >= 2 ? chosen.center : undefined, crossSection }
 }

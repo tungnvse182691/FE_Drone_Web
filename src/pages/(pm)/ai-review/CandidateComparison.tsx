@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useQuery } from '@tanstack/react-query'
 import { surveyService, formatDefectTypeLabel, type CandidateMatchItemDto } from '../../../api/services/surveyService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
@@ -45,7 +46,7 @@ export function CandidateComparison({ projectId, match, sourcePhoto }: {
       <ComparisonPhoto key={sourcePhoto.url} title="Ảnh nguồn đang thẩm định" {...sourcePhoto} />
     </section>
     <section className="min-w-0 space-y-2">
-      <h4 className="font-semibold">DEF-{match.defectId.slice(0, 8).toUpperCase()}</h4>
+      <h4 className="font-semibold">DEF-{businessLabel(match.defectId, match, 'defectId')}</h4>
       {detail.isFetching && <p role="status">Đang tải chi tiết…</p>}
       {detail.error && <p role="alert" className="text-rose-700">{aiApiErrorText(detail.error, 'Không tải được khiếm khuyết')} <button type="button" className="underline" onClick={() => void detail.refetch()}>Thử lại</button></p>}
       {defect?.defectTypeCode && <p>Loại: {formatDefectTypeLabel(defect.defectTypeCode)}</p>}

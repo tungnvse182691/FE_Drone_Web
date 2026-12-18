@@ -92,9 +92,9 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
         filter: ['!=', ['get', 'kind'], 'centerline'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['case', ['boolean', ['get', 'active'], false], '#0284c7', '#075985'],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.65, 19, 1.25],
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 0.8, 18, 1],
+          'line-color': ['case', ['boolean', ['get', 'active'], false], '#c2410c', '#172033'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 16, 1.15, 19, 2],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.9, 18, 1],
         },
       })
       instance.addLayer({
@@ -102,16 +102,11 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
         filter: ['==', ['get', 'kind'], 'centerline'],
         layout: { 'line-join': 'round' },
         paint: {
-          'line-width': 1.35, 'line-dasharray': [4, 3],
-          'line-color': ['case', ['boolean', ['get', 'active'], false], '#0284c7', '#d8520e'],
+          'line-width': 1.5, 'line-dasharray': [4, 3],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 1, 16,
+            ['case', ['boolean', ['get', 'hasEdges'], false], 0, 1]],
+          'line-color': ['case', ['boolean', ['get', 'active'], false], '#9a3412', '#d8520e'],
         },
-      })
-      instance.addSource('operations-cross-section', {
-        type: 'geojson', data: { type: 'FeatureCollection', features: [] },
-      })
-      instance.addLayer({
-        id: 'operations-cross-section', type: 'line', source: 'operations-cross-section', minzoom: 18,
-        paint: { 'line-color': '#004c74', 'line-width': 1, 'line-dasharray': [2, 2] },
       })
       instance.addSource('operations-density', {
         type: 'geojson', data: { type: 'FeatureCollection', features: [] },
@@ -192,7 +187,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
       if (!isMapPosition(pin.position)) continue
       const button = document.createElement('button')
       button.type = 'button'
-      button.className = 'rg-geo-pin rounded-full border-2 border-white bg-[#b63f0a] text-white font-bold text-xs min-w-7 h-7 px-1 shadow-md focus-visible:ring-2 focus-visible:ring-sky-500 aria-pressed:bg-[#075985]'
+      button.className = 'rg-geo-pin rounded-full border-2 border-white bg-[#b63f0a] text-white font-bold text-xs min-w-7 h-7 px-1 shadow-md focus-visible:ring-2 focus-visible:ring-orange-600 aria-pressed:bg-[#111315]'
       button.textContent = String(pin.number)
       button.title = pin.label
       button.setAttribute('aria-label', `Ghim ${pin.number} · ${pin.label}`)
@@ -215,13 +210,6 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
   useEffect(() => {
     const instance = map.current
     if (!ready || !instance) return
-    instance.getSource<maplibre.GeoJSONSource>('operations-cross-section')?.setData({
-      type: 'FeatureCollection',
-      features: crossSection ? [{
-        type: 'Feature', properties: {},
-        geometry: { type: 'LineString', coordinates: crossSection.across },
-      }] : [],
-    })
     if (crossSection) instance.jumpTo({ center: crossSection.center, zoom: 19.5 })
   }, [ready, crossSection])
 
@@ -259,7 +247,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
   }
 
   return (
-    <div className="min-w-0" data-map-expanded={expanded || undefined}>
+    <div className="min-w-0 map-canvas-frame" data-map-expanded={expanded || undefined}>
       <RoadMapSurface label="Tuyến và vị trí hư hỏng" expanded={expanded} onCollapse={() => setExpanded(false)} className="rg-road-specialized rg-geo-map-shell">
         <div className={expanded ? 'rg-geo-expanded-map' : 'h-80'}>
           {/* Keep MapLibre's container classes intact when the map is resized. */}
@@ -267,7 +255,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
         </div>
         <div className="rg-geo-map-tools">
           <MapToolButton data-map-expand="" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>
-            {expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
+            {expanded ? 'Thu gọn (Esc)' : 'Mở rộng bản đồ'}
           </MapToolButton>
           <MapToolButton disabled={!ready} aria-label="Xem toàn tuyến" title="Xem toàn tuyến" onClick={fitVisible}>
             <LocateFixed aria-hidden="true" size={15} />
@@ -287,7 +275,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
       </RoadMapSurface>
       {legend && <div className="flex flex-wrap gap-3 px-3 py-2 text-xs text-[var(--text-secondary)]" aria-label="Chú giải bản đồ">
         <span><span aria-hidden="true" className="text-[#d8520e]">╌ </span>Tim tuyến</span>
-        <span><span aria-hidden="true" className="text-sky-600">━ </span>Mép đường (khi xem gần)</span>
+        <span><span aria-hidden="true" className="text-slate-900">━ </span>Mép đường (khi xem gần)</span>
         <span><span aria-hidden="true" className="text-[#b63f0a]">● </span>Lỗi có tọa độ</span>
       </div>}
     </div>

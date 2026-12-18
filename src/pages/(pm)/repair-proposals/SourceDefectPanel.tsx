@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
@@ -111,7 +112,7 @@ export const SourceDefectPanel: React.FC<{ projectId: string; packageId: string;
               {data.evidence.map((ev) => (
                 <li key={ev.evidenceId} className="rounded-lg border border-brand-border bg-white p-2 space-y-2">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-mono">{ev.evidenceId.slice(0, 8)}</span><Pill tone="neutral">{ev.sourceKind || 'Nguồn chưa rõ'}</Pill>
+                    <span className="font-mono">{businessLabel(ev.evidenceId, ev, 'evidenceId')}</span><Pill tone="neutral">{ev.sourceKind || 'Nguồn chưa rõ'}</Pill>
                     <span className="text-slate-500">{ev.capturedAt ? new Date(ev.capturedAt).toLocaleString('vi-VN') : 'Chưa có thời điểm chụp'}</span>
                     {!images[ev.evidenceId] && <PanelButton onClick={() => { void openImage(ev) }}>Mở ảnh</PanelButton>}
                   </div>

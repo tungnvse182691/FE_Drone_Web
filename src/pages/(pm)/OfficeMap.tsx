@@ -75,7 +75,7 @@ export default function OfficeMap({ defects = false }: { defects?: boolean }) {
   const names = Object.fromEntries(projects.map(item => [item.id.toLowerCase(), item.name]))
   const activeProject = allowedProject ? names[project.toLowerCase()] : undefined
   const projectScope = scoped ? '?' + params.toString() : ''
-  return <div className="office-projects-ui rg-route-page">
+  return <div className="office-projects-ui rg-route-page" data-map-page={!defects}>
     <header className="page-head">
       <div>
         <h1>{defects ? 'Kho lỗi' : 'Bản đồ tuyến'}</h1>
@@ -94,10 +94,10 @@ export default function OfficeMap({ defects = false }: { defects?: boolean }) {
     </header>
     {allowedProject
       ? <ProjectMapPreviewCard key={pathname} title={defects ? 'Hồ sơ lỗi' : 'Tuyến và điểm đã xác nhận'} layout={defects ? 'gallery' : 'map'}
-          projectId={project.toLowerCase()} allDefects={defects} startAtProject selection={selection} filters={filters}
+          projectId={project.toLowerCase()} selection={selection} filters={filters}
           onSelectionChange={updateSelection} onFiltersChange={(next, selected) => updateSelection(selected, next)} />
-      : !scoped && !defects ? <section className="rg-geo-panel" aria-label="Bản đồ tuyến">
-        <ViewportOperationsMap key={JSON.stringify(session)} session={session} projectNames={names}
+      : !scoped && !defects ? <section aria-label="Bản đồ tuyến">
+        <ViewportOperationsMap inspector key={JSON.stringify(session)} session={session} projectNames={names}
           fallback={<ul className="rg-geo-points">{projects.map(item => <li key={item.id}>
             <Link className="rg-link" to={base + '/map?' + new URLSearchParams({ projectId: item.id })}>{item.name}</Link>
           </li>)}</ul>} />

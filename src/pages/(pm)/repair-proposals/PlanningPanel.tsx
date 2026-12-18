@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useCallback, useEffect, useState } from 'react'
 import { verifiedVersionEtag } from '../../../api/versionEtag'
 import { apiClient } from '../../../api/client'
@@ -82,7 +83,7 @@ export const PlanningPanel: React.FC<{ projectId: string; packageId: string; ite
         <div className="rg-alert rg-alert-warn" data-testid="planning-read-failed"><p className="min-w-0 break-words">Không đọc được kế hoạch — đây không phải trạng thái "chưa nhập kế hoạch". {originProject ? `Hồ sơ thuộc dự án gốc …${originProject.slice(-8)}; dự án chịu trách nhiệm hiện hành (đang xem) là …${projectId.slice(-8)}. Máy chủ không trả kế hoạch cho đúng dự án chịu trách nhiệm hiện hành (xem mã lỗi ở trên); FE không tự đổi dự án hay dùng dữ liệu thay thế. Kế hoạch theo hạng mục nhận chuyển đọc được ở khối "Hồ sơ nghĩa vụ nhận chuyển" khi BE cho phép.` : 'Kiểm tra quyền/dự án rồi thử lại.'}</p><PanelButton onClick={() => { void load() }}>Thử lại</PanelButton></div>
       )}
       {!loading && etag && isPkg && minimal && !!originProject && (
-        <div className="rg-alert rg-alert-warn" data-testid="planning-minimal"><p className="min-w-0 break-words">Gói có nhiều bên chịu trách nhiệm (dự án gốc …{originProject.slice(-8)}; dự án chịu trách nhiệm hiện hành …{projectId.slice(-8)}): máy chủ chỉ trả mã và phiên bản của gói, không trả tên, mô tả, hạn kế hoạch cho dự án này. Phần này không hiển thị vì chưa được cấp quyền đọc (không phải "chưa nhập kế hoạch") và không sửa tại đây. Dùng kế hoạch theo hạng mục để xem phần thuộc trách nhiệm của dự án.</p></div>
+        <div className="rg-alert rg-alert-warn" data-testid="planning-minimal"><p className="min-w-0 break-words">Gói có nhiều bên chịu trách nhiệm (dự án gốc …{originProject.slice(-8)}; dự án chịu trách nhiệm hiện hành …{businessLabel(projectId)}): máy chủ chỉ trả mã và phiên bản của gói, không trả tên, mô tả, hạn kế hoạch cho dự án này. Phần này không hiển thị vì chưa được cấp quyền đọc (không phải "chưa nhập kế hoạch") và không sửa tại đây. Dùng kế hoạch theo hạng mục để xem phần thuộc trách nhiệm của dự án.</p></div>
       )}
       {!loading && etag && !(isPkg && minimal && !!originProject) && (
         <div className="space-y-3">

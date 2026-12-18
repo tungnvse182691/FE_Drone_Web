@@ -58,11 +58,6 @@
 
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-@media (max-width: 40rem) {
-  .header { padding-inline: var(--space-4); }
-  .body { padding-inline: var(--space-4); }
-}
-
 /* The close button is a quiet icon button beside the title, centred on its first line, with an invisible ring for a 40px touch target.
    The comfortable density keeps the earlier bordered chip. */
 :root:not([data-arc-density="comfortable"]) .close { position: relative; margin-top: calc((var(--text-lg) * 1.4 - 2rem) / 2); margin-right: -6px; border-color: transparent; background: transparent; color: var(--text-muted); }

@@ -218,7 +218,7 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
       <Feedback error={errorField ? undefined : error} message={message} />
       <div className="rg-footer">
         <PanelButton disabled={busy} onClick={() => setOpen(false)}>Thu gọn</PanelButton>
-        {childId && <PanelButton onClick={openChild}>Mở nhiệm vụ bổ sung #{childId.slice(0, 8)}</PanelButton>}
+        {childId && <PanelButton onClick={openChild}>Mở nhiệm vụ bổ sung</PanelButton>}
         <PanelButton variant={!isTask ? 'secondary' : act === 'cancel' ? 'danger' : 'primary'} className={isTask ? undefined : surveyPlanPrimaryClass} loading={busy} disabled={busy || !priorSchedule && (!reason.trim() || (reschedule && !plannedAt) || (needOperator && (!operatorId || operators.isFetching || operators.isError)) || noOtherOperator || (isTask && act === 'supplement' && !hasSupplementScope))} onClick={() => { void submit() }}>
           {busy ? 'Đang xử lý…' : priorSchedule ? 'Đối chiếu lệnh đã gửi' : reschedule ? 'Xác nhận dời lượt' : !isTask ? 'Xác nhận hoãn kế hoạch' : act === 'cancel' ? 'Xác nhận hủy nhiệm vụ' : act === 'supplement' ? 'Xác nhận tạo nhiệm vụ bổ sung' : 'Xác nhận giao lại'}
         </PanelButton>

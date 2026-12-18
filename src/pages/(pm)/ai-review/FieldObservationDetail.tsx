@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -60,7 +61,7 @@ function ObservationBeforePhoto({ evidence }: { evidence: FieldObservationEviden
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <p className="font-mono font-semibold text-[var(--foreground)] break-all">
-            Ảnh BEFORE · {evidence.fileId}
+            Ảnh BEFORE · {businessLabel(evidence.fileId, evidence, 'fileId')}
           </p>
           <p className="text-[11px] text-[var(--text-muted)] break-all">
             SHA-256: <span className="font-mono">{evidence.checksumSha256}</span>
@@ -269,7 +270,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
             >
               <div>
                 <p className="font-bold text-emerald-700">Khiếm khuyết đã liên kết</p>
-                <p className="font-mono text-[11px] text-[var(--foreground)]">DEF-{detail.defectId.slice(0, 8).toUpperCase()} ({detail.defectId})</p>
+                <p className="font-mono text-[11px] text-[var(--foreground)]">DEF-{businessLabel(detail.defectId, detail, 'defectId')} ({businessLabel(detail.defectId, detail, 'defectId')})</p>
               </div>
               <Link
                 to={`/pm/defects/${encodeURIComponent(detail.defectId)}/verify-a?project=${encodeURIComponent(projectId)}`}
@@ -294,10 +295,10 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
               </p>
               {detail.repair ? (
                 <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5 space-y-1 text-[11px]">
-                  <p className="font-mono">Package: {detail.repair.packageId}</p>
-                  <p className="font-mono">Item: {detail.repair.itemId} · Version: {detail.repair.version}</p>
-                  <p className="font-mono">Nhiệm vụ con (Task): {detail.repair.taskId}</p>
-                  <p className="font-mono">Assignment: {detail.repair.assignmentId}</p>
+                  <p className="font-mono">Package: {businessLabel(detail.repair.packageId, detail.repair, 'packageId')}</p>
+                  <p className="font-mono">Item: {businessLabel(detail.repair.itemId, detail.repair, 'itemId')} · Version: {detail.repair.version}</p>
+                  <p className="font-mono">Nhiệm vụ con (Task): {businessLabel(detail.repair.taskId, detail.repair, 'taskId')}</p>
+                  <p className="font-mono">Assignment: {businessLabel(detail.repair.assignmentId, detail.repair, 'assignmentId')}</p>
                   <div className="pt-1.5">
                     <Link
                       to={`/pm/field-tasks?projectId=${encodeURIComponent(projectId)}&highlightCode=${encodeURIComponent(detail.repair.taskId)}`}

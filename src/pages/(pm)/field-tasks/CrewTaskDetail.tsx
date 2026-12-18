@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import type { CrewTaskRow } from '../../../api/services/crewTaskService'
 import { ArrowRight, ClipboardList, FileText, Route } from 'lucide-react'
 import { useState } from 'react'
@@ -107,8 +108,8 @@ export function CrewAssignment({ projectId, scope, detail, blocked, onError, onA
         <select className={crewInput} disabled={submit.busy || !!pending || crews.isFetching} value={pending?.crewId ?? (selection.revision === revision?.revisionId ? selection.crewId : '')}
           onChange={event => setSelection({ crewId: event.target.value, revision: revision?.revisionId ?? '' })}>
           <option value="">Chọn một đội</option>
-          {crews.data?.map(crew => <option key={crew.userId} value={crew.userId}>{crew.displayName || 'Chưa có tên'} · {crew.userId}</option>)}
-          {pending && !crews.data?.some(crew => crew.userId === pending.crewId) && <option value={pending.crewId}>{pending.crewId}</option>}
+          {crews.data?.map(crew => <option key={crew.userId} value={crew.userId}>{crew.displayName || 'Chưa có tên'} · {businessLabel(crew.userId, crew, 'userId')}</option>)}
+          {pending && !crews.data?.some(crew => crew.userId === pending.crewId) && <option value={pending.crewId}>{businessLabel(pending.crewId, pending, 'crewId')}</option>}
         </select>
       </label>
       {crews.isSuccess && !crews.data.length && <p>Tuyến chưa có đội đủ điều kiện.</p>}
@@ -164,7 +165,7 @@ function CrewTaskChanges({ detail, projectId, scope, refresh, onChanged }: {
         <label className="grid max-w-md gap-1">Đội mới<select className={crewInput} value={transfer.entry?.command.body.newCrewId ?? crew}
           disabled={transfer.busy || !!transfer.entry} onChange={event => setCrew(event.target.value)}>
           <option value="">Chọn đội</option>
-          {crews.data?.filter(row => row.userId !== task.crewId).map(row => <option key={row.userId} value={row.userId}>{row.displayName || row.userId}</option>)}
+          {crews.data?.filter(row => row.userId !== task.crewId).map(row => <option key={row.userId} value={row.userId}>{row.displayName || businessLabel(row.userId, row, 'userId')}</option>)}
         </select></label>
         <label className="flex gap-2"><input type="checkbox" checked={confirmed || !!transfer.entry} disabled={transfer.busy || !!transfer.entry}
           onChange={event => setConfirmed(event.target.checked)} />Tôi đã liên hệ đội mới. Lệnh này dùng hết lượt chuyển.</label>

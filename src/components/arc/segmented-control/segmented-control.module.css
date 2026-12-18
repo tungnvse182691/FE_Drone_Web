@@ -15,5 +15,4 @@
 .root[data-full-width] { display: flex; width: 100%; }
 .root[data-full-width] .track { flex: 1; }
 .root[data-full-width] .button { flex: 1 1 0; min-width: max-content; }
-@media (max-width: 380px) { .button { padding: 0 10px; } }
 @media (prefers-reduced-motion: reduce) { .button { transition: none; } }

@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -170,7 +171,7 @@ export const RepairLateClaimsPanel: React.FC<RepairLateClaimsPanelProps> = ({
                     <span className="font-mono text-[10px] text-[var(--text-muted)]">r{item.revision}</span>
                   </div>
                   <p className="text-[11px] text-[var(--text-secondary)] break-all">
-                    Crew (actorId): <span className="font-mono">{item.crewId}</span> · Tạo lúc: {formatCreatedAt(item.createdAt)}
+                    Crew (actorId): <span className="font-mono">{businessLabel(item.crewId, item, 'crewId')}</span> · Tạo lúc: {formatCreatedAt(item.createdAt)}
                   </p>
                 </div>
                 <ArcButton

@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useCallback, useEffect, useState } from 'react'
 import { defectStatisticsService, type DefectStatisticsView } from '../../../api/services/defectStatisticsService'
 import { exportError } from '../../../api/services/projectExportService'
@@ -130,7 +131,7 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
           <div data-testid="defect-statistics-history" className="space-y-2">
             <SectionTitle icon="history">Lịch sử xác nhận ({view.history.length})</SectionTitle>
             {view.history.length === 0 && <Empty icon="history_toggle_off">Chưa có xác nhận nào trong CSDL.</Empty>}
-            {view.history.map((h) => (<p key={h.id} className="rg-row !py-2"><Pill tone={h.provenance === 'REAL_SOURCE' ? 'ok' : 'warn'}>{h.provenance}</Pill> · shared part <span className="font-mono">#{h.sharedPartId.slice(0, 8)}</span> · khiếm khuyết <span className="font-mono">#{h.defectId.slice(0, 8)}</span> · {h.confirmedAtUtc ? new Date(h.confirmedAtUtc).toLocaleString('vi-VN') : '—'} — {h.reason}</p>))}
+            {view.history.map((h) => (<p key={h.id} className="rg-row !py-2"><Pill tone={h.provenance === 'REAL_SOURCE' ? 'ok' : 'warn'}>{h.provenance}</Pill> · shared part <span className="font-mono">#{businessLabel(h.sharedPartId, h, 'sharedPartId')}</span> · khiếm khuyết <span className="font-mono">#{businessLabel(h.defectId, h, 'defectId')}</span> · {h.confirmedAtUtc ? new Date(h.confirmedAtUtc).toLocaleString('vi-VN') : '—'} — {h.reason}</p>))}
           </div>
         </>
       )}

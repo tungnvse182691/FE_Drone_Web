@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -433,7 +434,7 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
                     Phạm vi tuyến: <span className="font-mono">{grant.scope.fromMeters}m → {grant.scope.toMeters}m (offset {grant.scope.offsetFromMeters}m → {grant.scope.offsetToMeters}m)</span>
                   </p>
                   <p>
-                    Policy Revision: <span className="font-mono">{grant.policyRevisionId}</span>
+                    Policy Revision: <span className="font-mono">{businessLabel(grant.policyRevisionId, grant, 'policyRevisionId')}</span>
                     {grant.checklistVersion ? ` · Checklist ${grant.checklistVersion}` : ''}
                   </p>
                 </div>

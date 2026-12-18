@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
@@ -254,8 +255,8 @@ function RoutingReportDetail({ session, caseId, reportId, onRefreshInbox, assess
       <p className="break-all font-mono text-xs">{reportName}</p>
       {confirm.action === 'supplement' ? <p className="whitespace-pre-wrap break-words">{message.trim()}</p> :
         selected && <div className="break-all font-mono text-xs">
-          <p>Tuyến {selected.routeId}</p>
-          <p>Dự án {selected.projectId}</p>
+          <p>Tuyến {businessLabel(selected.routeId, selected, 'routeId')}</p>
+          <p>Dự án {businessLabel(selected.projectId, selected, 'projectId')}</p>
         </div>}
       {!confirmationCurrent && <p role="alert">Hồ sơ vừa thay đổi. Quay lại để kiểm tra trước khi xác nhận.</p>}
       {command.isError && <ReadError error={command.error} retry={retryAssessment} />}
@@ -293,7 +294,7 @@ function VerificationDispatch({ session, projectId, target, validatingCase }: {
   if (!routeIds.length) return <p role="status">Điểm chưa có tuyến đủ điều kiện giao xác minh.</p>
 
   return <div className="case-dispatch case-stack">
-    {point.data?.routeId ? <p className="break-all">Tuyến {point.data.routeId}</p> :
+    {point.data?.routeId ? <p className="break-all">Tuyến {businessLabel(point.data.routeId, point.data, 'routeId')}</p> :
       <RgSelect label="Chọn tuyến xác minh" value={allowed ? chosenRoute : ''} onValueChange={setSelectedRouteId}
         placeholder="Chọn tuyến để xem trước" options={routeIds.map(id => ({ value: id, label: id }))} />}
     {allowed && preview.isFetching && <p role="status">Đang đọc hình học tuyến…</p>}
@@ -556,7 +557,7 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
                 const dispatchOpen = dispatchPoint?.reportId === report.reportId && dispatchPoint.pointId === point.pointId
                 return <article key={point.pointId} aria-current={selectedPoint ? 'true' : undefined}
                   className={`mt-3 space-y-2 border-t border-[var(--border)] pt-3${selectedPoint ? ' case-selected-point' : ''}`}>
-                <h3 className="break-all font-mono text-xs">Điểm {point.pointId}</h3>
+                <h3 className="break-all font-mono text-xs">Điểm {businessLabel(point.pointId, point, 'pointId')}</h3>
                 <CaseLocation point={point.point} />
                 <p>{point.ready ? 'Sẵn sàng kết luận' : reasonLabels[point.missingReason ?? ''] ?? point.missingReason ?? 'Chờ xác minh'}</p>
                 {point.outcome && <p>{outcomeLabels[point.outcome] ?? point.outcome}</p>}

@@ -1,3 +1,4 @@
+import { businessLabel } from '../src/lib/businessLabel.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -9,6 +10,7 @@ async function load(path, dependencies = {}) {
   const { code } = await transform(source, { loader: path.endsWith('.tsx') ? 'tsx' : 'ts', format: 'cjs' })
   const module = { exports: {} }
   new Function('module', 'require', 'React', code)(module, name => {
+    if (name === '../../../lib/businessLabel') return { businessLabel }
     assert.ok(name in dependencies, 'Missing test adapter for ' + name)
     return dependencies[name]
   }, React)

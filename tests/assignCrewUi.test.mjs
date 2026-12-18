@@ -1,3 +1,4 @@
+import { businessLabel } from '../src/lib/businessLabel.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -53,7 +54,7 @@ const dependencies = {
   fieldTimeInput: () => '2026-12-10', parseFieldDueAt: Date.parse,
   Users2: () => null, ClipboardCheck: () => null, ShieldAlert: () => null,
 }
-new Function('module', ...Object.keys(dependencies), code)(module, ...Object.values(dependencies))
+new Function('module', 'businessLabel', ...Object.keys(dependencies), code)(module, businessLabel, ...Object.values(dependencies))
 
 function render(items, selection, results = []) {
   initialItems = items

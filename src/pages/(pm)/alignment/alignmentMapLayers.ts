@@ -16,9 +16,9 @@ import { setupSlabsAndJointsLayers } from './alignmentSlabLayers'
 import type { PavementPreview } from './alignmentPavementDisplay'
 
 const roadEdgePaint: LineLayerSpecification['paint'] = {
-  'line-color': ['case', ['boolean', ['get', 'isSelected'], false], '#0284c7', '#075985'],
-  'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.65, 19, 1.25],
-  'line-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 0.8, 18, 1],
+  'line-color': ['case', ['boolean', ['get', 'isSelected'], false], '#c2410c', '#172033'],
+  'line-width': ['interpolate', ['linear'], ['zoom'], 16, 1.15, 19, 2],
+  'line-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.9, 18, 1],
 }
 
 export function setupAlignmentSourcesAndLayers(
@@ -202,7 +202,7 @@ export function setupAlignmentSourcesAndLayers(
       filter: ['==', ['get', 'isLine'], true],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': ['case', ['boolean', ['get', 'isSelected'], false], '#0284c7', '#d8520e'],
+        'line-color': ['case', ['boolean', ['get', 'isSelected'], false], '#9a3412', '#d8520e'],
         'line-width': 1.35,
         'line-dasharray': [4, 3]
       }

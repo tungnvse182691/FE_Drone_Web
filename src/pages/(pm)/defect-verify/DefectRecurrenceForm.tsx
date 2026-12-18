@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useEffect, useState } from 'react'
 import { defectRecurrenceService, type RecurrenceInput } from '../../../api/services/defectRecurrenceService'
 import { defectLifecycleError } from '../../../api/services/defectLifecycleService'
@@ -33,7 +34,7 @@ export function DefectRecurrenceForm({ projectId, busy, onSubmit }: { projectId:
       <Field label="Quyết định sửa chữa trước">
         <select className="rg-field w-full" value={sourceId} disabled={busy} onChange={e => setSourceId(e.target.value)}>
           <option value="">{options.sources.length ? 'Chọn hạng mục đã xác nhận' : 'Không có hạng mục đã xác nhận trong dự án'}</option>
-          {options.sources.map(row => <option key={row.priorRepairDecisionId} value={row.priorRepairDecisionId}>Khiếm khuyết #{row.previousDefectId.slice(0, 8)} · Hạng mục #{row.itemId.slice(0, 8)} · Quyết định #{row.priorRepairDecisionId.slice(0, 8)}</option>)}
+          {options.sources.map(row => <option key={row.priorRepairDecisionId} value={row.priorRepairDecisionId}>Khiếm khuyết #{businessLabel(row.previousDefectId, row, 'previousDefectId')} · Hạng mục #{businessLabel(row.itemId, row, 'itemId')} · Quyết định #{businessLabel(row.priorRepairDecisionId, row, 'priorRepairDecisionId')}</option>)}
         </select>
       </Field>
       <Field label="Tệp bằng chứng đã xác minh của dự án">

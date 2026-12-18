@@ -27,10 +27,10 @@ import { surveyCalendarPlacement } from './surveyCalendarDates'
 function TaskCode({ id, code }: { id: string; code: string }) {
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
-      <code title={id} className="min-w-0 break-all font-mono font-semibold text-[var(--accent-ink)]">
+      <code className="min-w-0 break-all font-mono font-semibold text-[var(--accent-ink)]">
         {code}
       </code>
-      <CopyButton value={code} label={`Sao chép mã nhiệm vụ ${code}`} variant="outline" />
+      {code === id && <CopyButton value={code} label={`Sao chép mã nhiệm vụ ${code}`} variant="outline" />}
     </span>
   )
 }
@@ -136,7 +136,6 @@ export function SurveyRecordDetailModal({
                       Bổ sung
                     </span>
                   )}
-                  {isPlan && <span className="font-mono">{`KH-${record.id.slice(0, 8).toUpperCase()}`}</span>}
                 </p>
               </div>
               <span className="px-2.5 py-1 rounded-full text-xs font-bold border bg-[var(--surface-muted)] text-[var(--foreground)] border-[var(--border)]">
@@ -147,7 +146,7 @@ export function SurveyRecordDetailModal({
             {isTask && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-semibold text-[var(--text-secondary)]">Mã nhiệm vụ</span>
-                <TaskCode id={record.id} code={taskCodes.get(record.id) ?? record.id} />
+                <TaskCode id={record.id} code={taskCodes.get(record.id) ?? 'Chưa có mã'} />
               </div>
             )}
 
@@ -159,7 +158,7 @@ export function SurveyRecordDetailModal({
                 <ul className="divide-y divide-[var(--row-border)]">
                   {planTasks.map(task => (
                     <li key={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-xs">
-                      <TaskCode id={task.id} code={taskCodes.get(task.id) ?? task.id} />
+                      <TaskCode id={task.id} code={taskCodes.get(task.id) ?? 'Chưa có mã'} />
                       <span className="text-[var(--text-secondary)]">{surveyStatusLabel(task.status)}</span>
                       {onOpenRelated && (
                         <button

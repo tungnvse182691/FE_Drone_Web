@@ -78,18 +78,6 @@
 .empty small { color: var(--text-secondary); font-size: var(--text-xs); }
 .visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media (max-width: 480px) {
-  .searchRow { gap: 8px; padding: 8px 11px; }
-  .results { padding: 6px; }
-  .highlight { right: 6px; left: 6px; }
-  .result { gap: 8px; }
-  .shortcut, .commandKey { display: none; }
-  }
-
-@media (max-width: 340px) {
-    .result { padding-inline: 6px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .searchRow, .itemIcon, .clearButton, .closeButton { transition: none; }
 }

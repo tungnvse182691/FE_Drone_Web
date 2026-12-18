@@ -172,9 +172,6 @@
 /* The scale above is compact, modelled on the iOS and Material ramps: 12 caption, 13 secondary, 15 body, 17 emphasis, then 20, 22, 28, 34 and 40
    for headings; controls 32, 40 and 44px; radii 14, 20 and 24px. On phones typed text goes to 16px so focusing a field never zooms the page.
    data-arc-density="comfortable" on <html> (or any element) restores the earlier, larger scale. */
-@media (max-width: 640px) {
-  :root { --text-field: 1rem; --text-field-floor: 1rem; }
-}
 [data-arc-density="comfortable"] {
   --text-xs: .75rem; --text-sm: .875rem; --text-base: 1rem; --text-lg: 1.125rem;
   --text-xl: 1.375rem; --text-2xl: 1.75rem; --text-3xl: 2.25rem;

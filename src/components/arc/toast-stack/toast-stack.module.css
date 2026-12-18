@@ -5,7 +5,6 @@
 .contained { position: absolute; z-index: 2; bottom: var(--space-4); }
 .contained.bottom-right { right: var(--space-4); }
 .contained.bottom-left { left: var(--space-4); }
-@media (max-width: 30rem) { .viewport:not(.contained) { right: 0; bottom: var(--space-4); left: 0; margin-inline: auto; } }
 
 /* Toasts hang from the bottom of the list. Its height covers the gaps between open toasts, so hover survives the space between them. */
 .list { position: relative; margin: 0; padding: 0; list-style: none; pointer-events: auto; }

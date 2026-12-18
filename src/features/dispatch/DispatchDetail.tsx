@@ -1,3 +1,4 @@
+import { businessLabel } from '../../lib/businessLabel'
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
@@ -220,7 +221,7 @@ function ScopedDetail({ session, caseId, reportId, onDone, onBack }: DetailProps
               <input name={radioGroup} type="radio" disabled={!eligible} checked={selected === candidate}
                 onChange={() => { if (reading && eligible) setChoice(chooseCandidate(reading, candidate)) }} />
               <span className="dispatch-detail__candidate-copy">
-                <strong>{candidate.projectName || candidate.projectId}</strong>
+                <strong>{candidate.projectName || businessLabel(candidate.projectId, candidate, 'projectId')}</strong>
                 <span className="dispatch-detail__meta">
                   {candidate.roadSectionName || candidate.roadSectionCode || candidate.roadSectionId || 'Chưa có thông tin đoạn đường'}
                 </span>
@@ -266,7 +267,7 @@ function ScopedDetail({ session, caseId, reportId, onDone, onBack }: DetailProps
               <textarea value={message} rows={4} maxLength={1000} required disabled={busy}
                 onChange={event => setMessage(event.target.value)} />
             </label>
-          </> : selected && <p><strong>{selected.projectName || selected.projectId}</strong>
+          </> : selected && <p><strong>{selected.projectName || businessLabel(selected.projectId, selected, 'projectId')}</strong>
             {(selected.roadSectionName || selected.roadSectionCode) && ` · ${selected.roadSectionName || selected.roadSectionCode}`}
           </p>}
           {!fresh && <p role="alert">Phản ánh đã thay đổi. Hãy quay lại và xác nhận lại.</p>}

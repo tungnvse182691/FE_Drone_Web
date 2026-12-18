@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { useEffect, useRef, useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/arc/button/button'
@@ -89,7 +90,7 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
       <fieldset className="repair-stack" disabled={write.busy || write.interrupted}>
         {previous ? <section className={panel + " repair-callout"}><h2 className="font-semibold">Góp ý của Giám sát</h2>
           {previous.comments.length ? previous.comments.map(comment =>
-            <p key={comment.planRevisionId + comment.defectId}><span className={mono}>{comment.defectId}</span> · {comment.reason}</p>)
+            <p key={comment.planRevisionId + comment.defectId}><span className={mono}>{businessLabel(comment.defectId, comment, 'defectId')}</span> · {comment.reason}</p>)
             : <p className={muted}>Chưa có nhận xét.</p>}
         </section> : <section className={panel}>
           <label className="block">Tìm tuyến<input className={control} maxLength={255}

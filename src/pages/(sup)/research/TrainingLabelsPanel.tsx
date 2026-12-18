@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { trainingLabelService, validTrainingLabelBox, type AiDetection, type LabelBox, type TrainingLabel } from '../../../api/services/trainingLabelService'
 import type { AiCandidateFactsDto } from '../../../api/services/surveyService'
@@ -116,7 +117,7 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
         {!research && <Field label="Phát hiện AI cần gán nhãn">
           <select aria-label="Phát hiện AI cần gán nhãn" value={detectionId} disabled={!!busy} onChange={(e) => pickDetection(e.target.value)} className={`${cls} w-full`}>
             <option value="">Chọn phát hiện AI ({detections.length})</option>
-            {detections.map((d) => (<option key={d.detectionId} value={d.detectionId}>{d.typeCode} · {d.timestampMs ?? '—'} ms · #{d.detectionId.slice(0, 8)}</option>))}
+            {detections.map((d) => (<option key={d.detectionId} value={d.detectionId}>{d.typeCode} · {d.timestampMs ?? '—'} ms · #{businessLabel(d.detectionId, d, 'detectionId')}</option>))}
           </select>
         </Field>}
         {!research && !loading && detections.length === 0 && <Empty icon="image_search">Dự án chưa có phát hiện AI nào trong CSDL.</Empty>}
@@ -177,7 +178,7 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
               <span className="font-bold text-brand-dark">{defectTypeLabel(l.defectTypeCode, names)}</span>
               <span>phiên bản {l.revision}</span>
               <Pill tone={l.status === 'APPROVED' ? 'ok' : l.status === 'REJECTED' ? 'bad' : 'warn'}>{STATUS_LABEL[l.status] || l.status}</Pill>
-              <span className="text-slate-500">Nguồn {l.sourceKind === 'AI_DETECTION' ? 'phát hiện AI' : l.sourceKind === 'REPORT' ? 'phản ánh' : l.sourceKind} #{l.sourceId.slice(0, 8)}</span>
+              <span className="text-slate-500">Nguồn {l.sourceKind === 'AI_DETECTION' ? 'phát hiện AI' : l.sourceKind === 'REPORT' ? 'phản ánh' : l.sourceKind} #{businessLabel(l.sourceId, l, 'sourceId')}</span>
             </div>
             <p className="text-slate-600">Khung: <span className="font-mono">x {l.annotation.x}, y {l.annotation.y}, rộng {l.annotation.width}, cao {l.annotation.height}</span>{l.reviewedAt ? ` · duyệt ${new Date(l.reviewedAt).toLocaleString('vi-VN')}${l.reviewReason ? ` — ${l.reviewReason}` : ''}` : ''}</p>
             <div className="flex flex-wrap items-center gap-2 border-t border-brand-border pt-2">

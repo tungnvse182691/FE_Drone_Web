@@ -388,31 +388,15 @@
   margin-inline-start: auto;
 }
 
-@media (max-width: 1450px) {
-  .pm-dashboard .operations-metrics > :is(a, button) {
+.pm-dashboard .operations-metrics > :is(a, button) {
     font-size: 15px;
     gap: 7px;
     padding: 14px 10px;
   }
 
-  .pm-dashboard .operations-external {
+.pm-dashboard .operations-external {
     display: none;
   }
-}
-
-@media (max-width: 1220px) {
-  .pm-dashboard .operations-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .pm-dashboard .operations-metrics > :is(a, button):nth-child(odd) {
-    border-inline-start: 0;
-  }
-
-  .pm-dashboard .operations-metrics > :is(a, button):nth-child(n+3) {
-    border-top: 1px solid var(--rg-border);
-  }
-}
 
 @container pm-dashboard-workspace (max-width: 860px) {
   .pm-dashboard[data-portfolio] .operations-layout {
@@ -461,43 +445,6 @@
     display: flex;
     flex-wrap: wrap;
     text-align: start;
-  }
-}
-
-@media (max-width: 767px) {
-  .pm-dashboard :is(.rg-btn, .pm-dashboard-link, .operations-filter) {
-    min-height: 44px;
-  }
-
-  .pm-dashboard .pm-dashboard-header-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
-}
-
-@media (max-width: 600px) {
-  .pm-dashboard .operations-metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pm-dashboard .operations-metrics > :is(a, button) {
-    font-size: 16px;
-    gap: 10px;
-    padding: 9px 14px;
-  }
-
-  .pm-dashboard .operations-metrics > :is(a, button) + :is(a, button) {
-    border-inline-start: 0;
-    border-top: 1px solid var(--rg-border);
-  }
-
-  .pm-dashboard .operations-external {
-    display: block;
-  }
-
-  .pm-dashboard .operations-metrics strong {
-    font-size: 22px;
   }
 }
 

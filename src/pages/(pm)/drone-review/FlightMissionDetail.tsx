@@ -1,3 +1,4 @@
+import { flightRouteLabel, flightText } from '../surveys/flightLabels'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -18,7 +19,7 @@ import '../surveys/flightWorkspace.css'
 
 export const flightMissionKey = (session: Pm12Session, projectId: string, missionId: string) =>
   ['b6-mission', ...session, projectId, missionId] as const
-const stripName = (strip: string) => flightPositions[strip as FlightPosition] ?? strip
+const stripName = (strip: string) => flightPositions[strip as FlightPosition] ?? (flightText(strip) || 'Dải quay')
 const states: Record<string, string> = {
   OFFERED: 'Đã giao', ACCEPTED: 'Đã nhận', DECLINED: 'Đã từ chối', PASSED: 'Đạt', PENDING: 'Đang chờ',
   GPS_GAP: 'Thiếu GPS', SUPPLEMENT_REQUIRED: 'Cần bổ sung', MEDIA_VALIDATED: 'Đã kiểm tệp',
@@ -128,13 +129,14 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
       if (!controller.signal.aborted) setBusy(false)
     }
   }
+  const operator = 'operatorName' in mission && typeof mission.operatorName === 'string' ? flightText(mission.operatorName) : ''
   return <div className="pm-flight flight-review">
     <div className="pm-flight-head">
       <div>
         <h1 className="pm-flight-title">{flightMissionLabel(mission.missionCode)}</h1>
         <p className="pm-flight-meta pm-flight-mission-meta">
-          <span><Route size={14} aria-hidden="true" />Tuyến {mission.routeId}</span>
-          <span><User size={14} aria-hidden="true" />Người điều khiển {mission.operatorId}</span>
+          <span><Route size={14} aria-hidden="true" />{flightRouteLabel(route ?? mission)}</span>
+          <span><User size={14} aria-hidden="true" />{operator || 'Chưa có tên người điều khiển'}</span>
           <span><Calendar size={14} aria-hidden="true" />Hạn nộp {flightTimeLabel(mission.dueAt)}</span>
         </p>
       </div>
@@ -145,7 +147,7 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
       <div><dt className="font-semibold">Tình trạng hạn nộp</dt>
         <dd className={mission.isLate === true ? 'font-semibold text-[var(--warning)]' : undefined}>{flightLateLabel(mission)}</dd>
       </div>
-      <div><dt className="font-semibold">Thiết bị</dt><dd className="break-all">{flightDroneLabel(mission)}</dd></div>
+      <div><dt className="font-semibold">Thiết bị</dt><dd className="break-all">{flightText(flightDroneLabel(mission)) || 'Chưa có tên'}</dd></div>
       <div><dt className="font-semibold">Thời điểm giao</dt><dd>{flightTimeLabel(mission.assignedAt)}</dd></div>
       <div><dt className="font-semibold">Thời điểm nhận</dt><dd>{flightTimeLabel(mission.acceptedAt)}</dd></div>
       <div><dt className="font-semibold">Nộp đủ lần đầu</dt><dd>{flightTimeLabel(mission.firstSubmittedAt)}</dd></div>
@@ -179,7 +181,7 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
         </details>}
         {mission.coverage.length > 0 && <details className="text-sm"><summary>Độ phủ theo đoạn và vị trí</summary>
           <ul>{mission.coverage.map(part => <li key={part.sectionId + ':' + part.stripId}>
-            {part.sectionId} · {stripName(part.stripId)} · {flightMetres(part.coveredM)} / {flightMetres(part.requiredM)} m</li>)}</ul>
+            {route?.sections.filter(section => section.sectionId === part.sectionId).map(flightRangeLabel).join(', ') || 'Đoạn tuyến'} · {stripName(part.stripId)} · {flightMetres(part.coveredM)} / {flightMetres(part.requiredM)} m</li>)}</ul>
         </details>}
         {selected && <button type="button" className="rg-btn pm-flight-jump"
           onClick={() => inspectionHeading.current?.focus()}>Kiểm tra chặng đã chọn</button>}
@@ -219,7 +221,6 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
         </section>
         <section className="rg-panel pm-flight-panel" aria-label="Kiểm tra chặng">
           <h2 ref={inspectionHeading} tabIndex={-1} className="font-semibold">{selected ? stripName(selected.stripId) + ' · ' + flightRangeLabel(selected) : 'Chưa có chặng'}</h2>
-          {selected && <p className="text-xs font-mono break-all">{selected.legId}{selected.parentLegId && ' · Chặng gốc ' + selected.parentLegId}</p>}
           {clip ? <FlightClipPlayer key={reviewKey} session={session} fileId={clip.videoFileId} paused={dialog !== null}
             onSeen={value => setSeen(value ? reviewKey : '')} />
             : <p className="rg-empty">Chưa có đoạn quay để kiểm tra.</p>}
@@ -232,7 +233,6 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
             <div><dt>Chiều dài đạt bề rộng</dt><dd>{mission.roadWidthCoveredM == null ? 'Chưa có dữ liệu' : flightMetres(mission.roadWidthCoveredM) + ' m'}</dd></div>
           </dl>
           {clip?.reason && <p className="text-sm">{clip.reason}</p>}
-          {clip && <p className="pm-flight-meta font-mono">{clip.clipId}</p>}
           {!!reviewIds.length && <Dialog open={dialog === 'review'} onOpenChange={open => toggleDialog('review', open)}>
             <DialogTrigger asChild>
               <Button type="button" disabled={seen !== reviewKey || busy || refreshing}>Xác nhận dải quay</Button>
@@ -260,11 +260,11 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
       <section className="rg-panel pm-flight-mapping pm-flight-panel">
         <h2 className="pm-flight-list-title">Vị trí chặng</h2>
         {route ? <>
-          <p className="pm-flight-meta">Hình học khi giao · {route.geometryVersion}
+          <p className="pm-flight-meta">Hình học khi giao
             {selected && ' · ' + stripName(selected.stripId) + ' · ' + flightRangeLabel(selected)}</p>
           <FlightRouteDiagram sections={route.sections} selected={selected} />
           <FlightRouteMap route={route} selected={selected} />
-          <FlightRouteWidths sections={route.sections} version={route.geometryVersion} />
+          <FlightRouteWidths sections={route.sections} />
         </> : <p role="status">Chưa có bản chụp hình học khi giao chuyến bay.</p>}
       </section>
     </div>

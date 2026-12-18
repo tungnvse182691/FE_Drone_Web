@@ -153,28 +153,6 @@
   padding: 4px 12px;
 }
 
-@media (max-width: 767px) {
-  .office-reporting-page-head .rg-btn,
-  .office-audit-entry {
-    min-height: 44px;
-  }
-}
-
-@media (max-width: 520px) {
-  .office-audit-entry {
-    grid-template-columns: minmax(0, 1fr) 16px;
-    gap: 4px 8px;
-  }
-
-  .office-audit-icon {
-    display: none;
-  }
-
-  .office-audit-entry > :last-child {
-    grid-area: 1 / 2 / span 2;
-  }
-}
-
 .office-research-evidence {
   display: grid;
   align-items: start;
@@ -186,15 +164,13 @@
   grid-column: 1 / -1;
 }
 
-@media (min-width: 1100px) {
-  .office-research-evidence[data-has-evidence="true"] {
+.office-research-evidence[data-has-evidence="true"] {
     grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
   }
 
-  .office-research-evidence[data-has-evidence="true"] .office-reporting-panel:first-child .grid {
+.office-research-evidence[data-has-evidence="true"] .office-reporting-panel:first-child .grid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
 
 .office-report-analysis {
   display: grid;
@@ -203,11 +179,9 @@
   gap: 16px;
 }
 
-@media (min-width: 940px) {
-  .office-report-analysis {
+.office-report-analysis {
     grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
   }
-}
 
 .office-report-projects li + li {
   border-top: 1px solid var(--border);

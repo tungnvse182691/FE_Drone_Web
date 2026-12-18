@@ -1,3 +1,4 @@
+import { flightRouteLabel, flightText } from './flightLabels'
 import { useDeferredValue, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -41,8 +42,8 @@ function FlightFilters({ filters, routes, apply }: {
           <select className="rg-input" value={draft.missionRoute} onChange={event => change('missionRoute', event.target.value)}>
             <option value="">Tất cả tuyến</option>
             {draft.missionRoute && !routes.some(route => route.routeId === draft.missionRoute) &&
-              <option value={draft.missionRoute}>{draft.missionRoute}</option>}
-            {routes.map(route => <option key={route.routeId} value={route.routeId}>{route.routeId}</option>)}
+              <option value={draft.missionRoute}>Tuyến đang lọc</option>}
+            {routes.map((route, index) => <option key={route.routeId} value={route.routeId}>{flightRouteLabel(route, index)}</option>)}
           </select>
         </label>
         <label className="pm-flight-field">Trạng thái chuyến
@@ -221,6 +222,7 @@ function ProjectFlights({ projectId, session, params, changeFilters }: {
     new URLSearchParams({ mode: 'b6', projectId, ...(leg ? { leg } : {}) })
   const nextCursor = missions.data?.pages.at(-1)?.nextCursor
   const repeatedCursor = !!nextCursor && !!missions.data?.pageParams.includes(nextCursor)
+  const routeLabels = new Map(routes.data?.map((route, index) => [route.routeId, flightRouteLabel(route, index)]))
   const error = missions.error ?? routes.error
   const reset = () => void queryClient.resetQueries({ queryKey: options.queryKey, exact: true })
   return <>
@@ -280,7 +282,7 @@ function ProjectFlights({ projectId, session, params, changeFilters }: {
                 <FlightListLink search={browseSearch} id={'pm-flight-leg-' + row.missionId + '-' + leg.legId}
                   className="rg-link gap-2 text-sm break-all" to={detailHref(row.missionId, leg.legId)}>
                   <span className="min-w-0">
-                    <b className="block font-mono">{leg.legId}</b>
+                    <b className="block">Chặng cần xử lý</b>
                     {leg.state === 'GPS_GAP' ? 'Thiếu GPS' : 'Cần bổ sung'}
                   </span>
                   <ChevronRight size={14} className="ml-auto shrink-0" aria-hidden="true" />
@@ -304,13 +306,13 @@ function ProjectFlights({ projectId, session, params, changeFilters }: {
                   </div>
                 </div>
                 <dl className="pm-flight-meta flight-record">
-                  <div><dt>Tuyến</dt><dd>{row.routeId ?? '—'}</dd></div>
+                  <div><dt>Tuyến</dt><dd>{routeLabels.get(row.routeId ?? '') ?? 'Tuyến chưa có tên'}</dd></div>
                   <div><dt>Người điều khiển</dt><dd>{row.operatorId
                     ? <button type="button" className="rg-link min-h-6 text-left" aria-pressed={row.operatorId === operatorId}
-                      onClick={() => changeFilters({ missionOperator: row.operatorId ?? '' })}>{row.operatorName ?? row.operatorId}</button>
+                      onClick={() => changeFilters({ missionOperator: row.operatorId ?? '' })}>{flightText(row.operatorName) || 'Lọc theo người này'}</button>
                     : '—'}</dd></div>
                   <div><dt>Trạng thái AI</dt><dd>{flightAiLabel(row.aiState)}</dd></div>
-                  <div><dt>Thiết bị</dt><dd>{flightDroneLabel(row)}</dd></div>
+                  <div><dt>Thiết bị</dt><dd>{flightText(flightDroneLabel(row)) || 'Chưa có tên'}</dd></div>
                   <div><dt>Hạn nộp</dt><dd>{flightTimeLabel(row.dueAt)}
                     <span className={row.isLate === true ? 'block font-semibold text-[var(--warning)]' : 'block'}>{flightLateLabel(row)}</span>
                   </dd></div>

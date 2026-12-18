@@ -1,3 +1,4 @@
+import { businessLabel } from '../../lib/businessLabel'
 import { ArrowLeft } from 'lucide-react'
 import { ReportNavigation, reportScopeSearch } from './risk-analytics/ReportScope'
 import type { ReactNode } from 'react'
@@ -115,8 +116,8 @@ function ValidationMetrics({ run, result }: {
       <section className="office-reporting-panel" aria-label="Mẫu thực nghiệm">
         <header className="office-reporting-section-head"><h2>Mẫu thực nghiệm</h2></header>
         {run && <dl className="office-research-run p-4">
-          <div><dt>Phiên bản mô hình</dt><dd>{run.modelVersionId}</dd></div>
-          <div><dt>Tập mẫu</dt><dd>{run.datasetSplitId}</dd></div>
+          <div><dt>Phiên bản mô hình</dt><dd>{businessLabel(run.modelVersionId, run, 'modelVersionId')}</dd></div>
+          <div><dt>Tập mẫu</dt><dd>{businessLabel(run.datasetSplitId, run, 'datasetSplitId')}</dd></div>
           <div><dt>Đại lượng</dt><dd>{measurementLabel(run.measurementType)}</dd></div>
           <div><dt>Đơn vị</dt><dd>{run.unit}</dd></div>
           <div><dt>Trạng thái</dt><dd>{run.status}</dd></div>
@@ -224,9 +225,9 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
         <tr key={run.runId} className={activeRun === run ? 'bg-[var(--surface-subtle)]' : undefined}>
           <td className="text-center tabular-nums">{runPage.runOffset + index + 1}</td>
           <td><button type="button" className="rg-btn font-mono" aria-pressed={activeRun === run}
-            onClick={() => setSelectedRunId(run.runId)}>{run.runId}</button></td>
-          <td className="font-mono">{run.modelVersionId}</td>
-          <td>{run.datasetSplitId}</td>
+            onClick={() => setSelectedRunId(run.runId)}>{businessLabel(run.runId, run, 'runId')}</button></td>
+          <td className="font-mono">{businessLabel(run.modelVersionId, run, 'modelVersionId')}</td>
+          <td>{businessLabel(run.datasetSplitId, run, 'datasetSplitId')}</td>
           <td>{measurementLabel(run.measurementType)}</td>
           <td>{run.unit}</td>
           <td>{run.status}</td>
@@ -263,8 +264,8 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
             <td className="text-center tabular-nums">{pairPage.pairOffset + index + 1}</td>
             <td><button type="button" className="rg-btn text-left" aria-pressed={activePair === pair}
               aria-label={'Chọn cặp mẫu ' + pair.sampleId + ', dòng ' + (pairPage.pairOffset + index + 1)}
-              onClick={() => setSelectedPairKey(key)}>{pair.sampleId}</button></td>
-            <td className="font-mono">{pair.roadSectionVersionId}</td>
+              onClick={() => setSelectedPairKey(key)}>{businessLabel(pair.sampleId, pair, 'sampleId')}</button></td>
+            <td className="font-mono">{businessLabel(pair.roadSectionVersionId, pair, 'roadSectionVersionId')}</td>
             <td>{measurementLabel(pair.measurementType)}</td>
             <td>{pair.unit}</td>
             <td>{pair.derivedUnit}</td>
@@ -273,11 +274,11 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
       })}
     </TableSection>
     {activePair && <section aria-label="Cặp mẫu đã chọn" className="office-reporting-panel p-4 text-sm [overflow-wrap:anywhere]">
-      <h2 className="office-reporting-subtitle">{activePair.sampleId} · {measurementLabel(activePair.measurementType)}</h2>
+      <h2 className="office-reporting-subtitle">{businessLabel(activePair.sampleId, activePair, 'sampleId')} · {measurementLabel(activePair.measurementType)}</h2>
       <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div><dt className="text-[var(--text-muted)]">Phiên bản đoạn đường</dt><dd>{activePair.roadSectionVersionId}</dd></div>
-        <div><dt className="text-[var(--text-muted)]">Thực địa ({activePair.unit})</dt><dd>{activePair.groundTruthId}</dd></div>
-        <div><dt className="text-[var(--text-muted)]">Trích xuất AI ({activePair.derivedUnit})</dt><dd>{activePair.derivedMeasurementId}</dd></div>
+        <div><dt className="text-[var(--text-muted)]">Phiên bản đoạn đường</dt><dd>{businessLabel(activePair.roadSectionVersionId, activePair, 'roadSectionVersionId')}</dd></div>
+        <div><dt className="text-[var(--text-muted)]">Thực địa ({activePair.unit})</dt><dd>{businessLabel(activePair.groundTruthId, activePair, 'groundTruthId')}</dd></div>
+        <div><dt className="text-[var(--text-muted)]">Trích xuất AI ({activePair.derivedUnit})</dt><dd>{businessLabel(activePair.derivedMeasurementId, activePair, 'derivedMeasurementId')}</dd></div>
       </dl>
     </section>}
 

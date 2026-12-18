@@ -1,3 +1,4 @@
+import { businessLabel } from '../../../lib/businessLabel'
 import { ClipboardList, Route } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -30,8 +31,8 @@ export function CrewPackageAssignment() {
     {allowed && <label className="panel pad stack">Gói đã duyệt
       <select className={crewInput} value={packageId} onChange={event => setParams({ projectId, packageId: event.target.value })}>
         <option value="">Chọn gói sửa chữa</option>
-        {packages.data?.map(row => <option key={row.packageId} value={row.packageId}>{row.packageId} · {row.defectIds.length} lỗi</option>)}
-        {packageId && !packages.data?.some(row => row.packageId === packageId) && <option value={packageId}>{packageId}</option>}
+        {packages.data?.map(row => <option key={row.packageId} value={row.packageId}>{businessLabel(row.packageId, row, 'packageId')} · {row.defectIds.length} lỗi</option>)}
+        {packageId && !packages.data?.some(row => row.packageId === packageId) && <option value={packageId}>{businessLabel(packageId)}</option>}
       </select>
     </label>}
     {allowed && packages.isSuccess && !packages.data.length && !packageId && <p>Chưa có gói đã duyệt.</p>}
@@ -98,7 +99,7 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
       {packageQuery.isPending && <p className="pad" role="status">Đang đọc phương án…</p>}
       {pkg && <>
         <dl className="crew-facts">
-          <div><dt>Gói sửa chữa</dt><dd className="mono">{pkg.packageId}</dd></div>
+          <div><dt>Gói sửa chữa</dt><dd className="mono">{businessLabel(pkg.packageId, pkg, 'packageId')}</dd></div>
           <div><dt>Trạng thái</dt><dd><span className={'pill ' + (pkg.state === 'APPROVED' ? 'good' : '')}>{pkg.state === 'APPROVED' ? 'Đã duyệt' : pkg.state}</span></dd></div>
           <div><dt>Tuyến</dt><dd>{route ? routeName(route) : pkg.routeId}</dd></div>
         </dl>
@@ -106,7 +107,7 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
           <div className="section-head crew-route crew-stt-head"><span>STT</span><span>Hư hỏng</span><span>Khả thi</span></div>
           <ol>{pkg.items.map((item, index) => <li className="item crew-route" key={item.defectId}>
             <span className="pm-stt" aria-label={'STT ' + (index + 1)}>{index + 1}</span>
-            <div><strong className="mono">{item.defectId}</strong><p>{item.method}</p></div>
+            <div><strong className="mono">{businessLabel(item.defectId, item, 'defectId')}</strong><p>{item.method}</p></div>
             <span className={'pill ' + (item.feasible ? 'good' : 'warn')}>{item.feasible ? 'Khả thi' : 'Chưa khả thi'}</span>
           </li>)}</ol>
         </> : <p className="empty">Gói không có hạng mục sửa theo kế hoạch cần giao đội.</p>}
@@ -127,7 +128,7 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
       {pkg?.state === 'APPROVED' && !packageQuery.data?.etag && <p role="alert">Phương án thiếu ETag để giao gói.</p>}
       {pkg && <CrewActionDialog title="Giao việc cho đội" label={pending ? 'Kiểm tra lại lệnh giao gói' : 'Giao toàn gói'} primary busy={submit.busy}>
         {() => <form className="stack" onSubmit={submitPackage}>
-          <p>Gói {pkg.packageId} · {route ? routeName(route) : pkg.routeId}
+          <p>Gói {businessLabel(pkg.packageId, pkg, 'packageId')} · {route ? routeName(route) : pkg.routeId}
             {policy.data?.current?.revisionNo != null && <> · Chính sách V{policy.data.current.revisionNo}</>}</p>
           {!currentSelection && selection.crewId && !pending && <p role="status">Phiên bản đã thay đổi. Chọn lại đội để xác nhận.</p>}
           {pending && <p>Hạn đã gửi · {crewTime(pending.endsAt)}</p>}
@@ -136,7 +137,7 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
             <select className={crewInput} value={pending?.crewId ?? (currentSelection ? selection.crewId : '')} disabled={submit.busy || !!pending}
               onChange={event => setSelection({ crewId: event.target.value, policy: revision ?? '', plan: pkg?.planRevisionId ?? '' })}>
               <option value="">Chọn đội</option>
-              {crews.data?.map(row => <option key={row.userId} value={row.userId}>{row.displayName || row.userId}</option>)}
+              {crews.data?.map(row => <option key={row.userId} value={row.userId}>{row.displayName || businessLabel(row.userId, row, 'userId')}</option>)}
             </select>
           </label>
           <label className="grid max-w-xs gap-1">Hạn hoàn thành (giờ Việt Nam)
