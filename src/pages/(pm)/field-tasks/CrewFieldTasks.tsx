@@ -11,7 +11,7 @@ import { ResultPhotoGallery } from '../fast-track/CrewResultEvidence'
 import { useAuthStore } from '../../../store/authStore'
 import { CrewMeasureForm } from './CrewMeasureForm'
 import { CrewTaskDetails } from './CrewTaskDetail'
-import { CrewError, CrewProjectSelect, CrewPolicyLink, crewRevisionLabel, crewInput, crewPanel, crewTaskUrl, crewTime, crewTitle, routeHolders, routeName, taskKinds, taskStates, useCrewProjects } from './crewWorkflow'
+import { CrewError, CrewProjectSelect, CrewPolicyLink, crewRevisionLabel, crewInput, crewPanel, crewTaskUrl, crewDeadline, crewTitle, routeHolders, routeName, taskKinds, taskStates, useCrewProjects } from './crewWorkflow'
 import { CrewListPosition } from './CrewListPosition'
 import { CrewActionDialog, CrewDialogActions } from './CrewActionDialog'
 
@@ -271,7 +271,7 @@ export function CrewTaskList({ projectId, scope, routeNames, basePath = '/pm' }:
         {row.revisionId && <small className="muted">Chính sách {crewRevisionLabel(row.revisionId, row.policyRevisionNo)}</small>}
       </div>
     </div>
-    const due = row.dueAt ? <time dateTime={row.dueAt}>{crewTime(row.dueAt)}</time> : 'Chưa ghi nhận'
+    const due = row.dueAt ? <time dateTime={row.dueAt}>{crewDeadline(row.dueAt)}</time> : 'Chưa ghi nhận'
     const routeInfo = <div>
       <strong>{routeNames.get(row.routeId) ?? 'Tuyến chưa có tên'}</strong>
       <small className="muted">{row.crewName || 'Chưa phân công'}</small>

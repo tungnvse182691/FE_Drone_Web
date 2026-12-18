@@ -123,7 +123,7 @@ test('candidate evidence preserves a null W12 point and distinguishes empty and 
   let result = {}
   let readEvidence
   const dependencies = {
-    React, ...flight, ChevronDown, Image, Map: MapIcon, Scan, Video, lazy: React.lazy, Suspense: React.Suspense, useState: initial => [initial, () => {}],
+    React, ...flight, flightRouteLabel: () => 'Tuyến', flightText: value => value || '', ChevronDown, Image, Map: MapIcon, Scan, Video, lazy: React.lazy, Suspense: React.Suspense, useState: initial => [initial, () => {}],
     useEffect: effect => effect(), useId: () => 'candidate-map', useBlobUrl: () => undefined, ErrorState: () => null,
     FlightCandidateDecision: () => null, FlightClipPlayer: () => null, flightTime: () => '',
     useQuery: options => {
@@ -194,7 +194,7 @@ test('mission search sends the trimmed code to operations and links with the UUI
   const session = [1, 'pm', 'PROJECT_MANAGER']
   const Link = () => null
   const dependencies = {
-    React, ...flight, List, useNavigate: () => () => {}, Link, ChevronRight: () => null, Button: () => null, useLocation: () => ({}), window: { scrollY: 0 },
+    React, ...flight, List, Plane: () => null, useNavigate: () => () => {}, Link, ChevronRight: () => null, Button: () => null, useLocation: () => ({}), window: { scrollY: 0 },
     useDeferredValue: value => value, useLayoutEffect: () => {}, useRef: current => ({ current }),
     useQuery: () => ({}), useQueryClient: () => ({}),
     pm12InfiniteQueryOptions: (...args) => { calls.push(args); return {} },

@@ -1,3 +1,6 @@
+import { projectFastTrackPolicyService } from '../../../api/services/projectFastTrackPolicyService'
+import { DEFECT_TYPE_LABELS } from '../../../api/services/surveyService'
+import { policyModes } from '../policy/fastTrackPolicyForm'
 import { businessLabel } from '../../../lib/businessLabel'
 import { ArrowRight, ClipboardCheck, SlidersHorizontal } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -37,10 +40,31 @@ function measurementValues(measurements?: CrewMeasurements | null) {
   })
 }
 
+function AppliedPolicy({ projectId, scope }: { projectId: string; scope: string }) {
+  const policy = useQuery({
+    queryKey: ['project-fast-track-policy', scope, projectId, 'current'],
+    queryFn: ({ signal }) => projectFastTrackPolicyService.current(projectId, signal),
+    retry: false,
+  })
+  const revision = policy.data?.current
+  return <aside className="panel pad stack result-policy">
+    <div className="between"><h2>Chính sách áp dụng</h2>
+      {revision && <span className="pill">V{revision.revisionNo}</span>}</div>
+    <CrewError error={policy.error} retry={() => void policy.refetch()} />
+    {policy.isPending && <p role="status">Đang đọc chính sách…</p>}
+    {policy.isSuccess && (!policy.data.ready || !revision
+      ? <p>Chưa có chính sách đủ điều kiện áp dụng.</p>
+      : <dl>{revision.rules.map(rule => <div key={rule.code}>
+        <dt>{DEFECT_TYPE_LABELS[rule.code] ?? rule.code}</dt><dd>{policyModes[rule.mode]}</dd>
+      </div>)}</dl>)}
+    <Link className="btn" to={crewPolicyUrl(projectId)}>Xem chính sách</Link>
+  </aside>
+}
+
 function ResultSearch({ search, onSearch }: { search: string; onSearch: (value: string) => void }) {
   const [text, setText] = useState(search)
   return <form role="search" onSubmit={event => { event.preventDefault(); onSearch(text.trim()) }}>
-    <input type="search" aria-label="Tìm mã kết quả, nhiệm vụ hoặc lỗi" placeholder="Tìm mã kết quả, nhiệm vụ, lỗi"
+    <input type="search" aria-label="Tìm mã kết quả, nhiệm vụ hoặc lỗi" placeholder="Tìm mã kết quả…"
       className={crewInput} maxLength={255} value={text} onChange={event => setText(event.target.value)} />
     <button className="btn" type="submit">Tìm</button>
   </form>
@@ -139,8 +163,10 @@ export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?:
     <CrewError error={list.error} retry={() => void list.refetch()} />
     {resultId && !resultTask && <p className="pad" role="alert">Liên kết thiếu mã nhiệm vụ của kết quả.</p>}
     {!resultId && list.isPending && <p className="empty" role="status">Đang đọc kết quả…</p>}
-    {list.isSuccess && !rows.length && <div className="empty stack">
-      <p>{state ? 'Không có kết quả khớp trong trang hiện tại.' : search || canReview ? 'Không có kết quả phù hợp với bộ lọc.' : 'Chưa có kết quả đồng bộ phù hợp.'}</p>
+    {list.isSuccess && !rows.length && <div className={readOnly ? 'panel empty stack' : 'empty stack'}>
+      <p>{state ? 'Không có kết quả khớp trong trang hiện tại.' : search || canReview || selectedTask ? 'Không có kết quả phù hợp với bộ lọc.'
+        : cursor || nextCursor || list.data.items.length ? 'Trang này chưa có kết quả phù hợp.'
+        : fastOnly ? 'Dự án chưa có kết quả sửa nhanh.' : 'Dự án chưa có kết quả hiện trường.'}</p>
       {(state || search || canReview) && <div><button type="button" className="btn"
         onClick={() => update({ view: fastOnly ? 'fast' : 'results', resultState: '', search: '', canReview: '', cursor: '' })}>Xóa bộ lọc</button></div>}
     </div>}
@@ -228,7 +254,9 @@ export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?:
     {allowed && (detail ? <ResultDetail key={[scope, projectId, resultTask, resultId].join(':')} projectId={projectId}
       taskId={resultTask} resultId={resultId} scope={scope} fastOnly={fastOnly} onBack={backToList} listSearch={listParams.toString()}
       onReviewed={() => { if (cursor) update({ cursor: '' }, true) }} readOnly={readOnly} />
-      : listPanel)}
+      : fastOnly && !readOnly ? <div className="result-columns">
+        {listPanel}<AppliedPolicy projectId={projectId} scope={scope} />
+      </div> : listPanel)}
   </div>
 }
 

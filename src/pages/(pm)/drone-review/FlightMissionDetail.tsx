@@ -3,10 +3,10 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Calendar, Route, User } from 'lucide-react'
-import type { Pm12Session } from '../../../api/pm12'
+import { readPm12, type Pm12Session } from '../../../api/pm12'
 import { useAuthStore } from '../../../store/authStore'
 import { changeFlight, clipReviewIds, flightAiLabel, flightDeadlineRefreshInterval, flightDroneLabel, flightError, flightLateLabel, flightSession,
-  flightMissionLabel, flightPositions, flightTimeLabel, groupFlightLegs, pinnedFlightRoute, readFlightMission, supplementableFlightLegs,
+  flightMissionLabel, flightPositions, flightTimeLabel, groupFlightLegs, listFlightRoutes, pinnedFlightRoute, readFlightMission, supplementableFlightLegs,
   type FlightMission, type FlightPosition } from '../../../api/services/pm12FlightService'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '../../../components/arc/dialog/dialog'
@@ -16,6 +16,7 @@ import { FlightRouteMap } from '../create-survey/FlightRouteMap'
 import { FlightRouteWidths } from '../create-survey/FlightRouteWidths'
 import { FlightClipPlayer } from './FlightClipPlayer'
 import '../surveys/flightWorkspace.css'
+import '../surveys/missionOffice.css'
 
 export const flightMissionKey = (session: Pm12Session, projectId: string, missionId: string) =>
   ['b6-mission', ...session, projectId, missionId] as const
@@ -62,7 +63,6 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
   const request = useRef<{ fingerprint: string; key: string } | null>(null)
   const running = useRef<AbortController | null>(null)
   useEffect(() => () => running.current?.abort(), [])
-  const inspectionHeading = useRef<HTMLHeadingElement>(null)
   const route = pinnedFlightRoute(mission)
   const grouped = groupFlightLegs(mission.legs)
   const numberedLegs = grouped.flatMap((group, index) => group.map(leg => ({ leg, number: index + 1 })))
@@ -129,20 +129,34 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
       if (!controller.signal.aborted) setBusy(false)
     }
   }
-  const operator = 'operatorName' in mission && typeof mission.operatorName === 'string' ? flightText(mission.operatorName) : ''
-  return <div className="pm-flight flight-review">
+  // The mission snapshot pins geometry and IDs. The operations list supplies display names.
+  const routes = useQuery({
+    queryKey: ['b6-routes', ...session, projectId], retry: false,
+    queryFn: ({ signal }) => listFlightRoutes(projectId, signal),
+  })
+  const routeIndex = routes.data?.findIndex(item => item.routeId === mission.routeId) ?? -1
+  const summary = useQuery({
+    queryKey: ['b6-mission-label', ...session, projectId, mission.missionId, mission.missionCode, mission.operatorId],
+    enabled: !!mission.missionCode, retry: false,
+    queryFn: async ({ signal }) => {
+      const page = await readPm12('searchProjectDroneMissions', { projectId, search: mission.missionCode!, limit: 25 }, signal)
+      return page.items?.find(item => item.missionId === mission.missionId && item.operatorId === mission.operatorId) ?? null
+    },
+  })
+  const operator = flightText(summary.data?.operatorName)
+  return <div className="pm-flight flight-work mission-review">
     <div className="pm-flight-head">
       <div>
         <h1 className="pm-flight-title">{flightMissionLabel(mission.missionCode)}</h1>
         <p className="pm-flight-meta pm-flight-mission-meta">
-          <span><Route size={14} aria-hidden="true" />{flightRouteLabel(route ?? mission)}</span>
+          <span><Route size={14} aria-hidden="true" />{flightRouteLabel(routes.data?.[routeIndex] ?? route ?? mission, routeIndex)}</span>
           <span><User size={14} aria-hidden="true" />{operator || 'Chưa có tên người điều khiển'}</span>
           <span><Calendar size={14} aria-hidden="true" />Hạn nộp {flightTimeLabel(mission.dueAt)}</span>
         </p>
       </div>
       {back}
     </div>
-    <dl className="pm-flight-metrics pm-flight-mission-metrics text-sm">
+    <dl className="panel mission-summary">
       <div><dt className="font-semibold">Trạng thái chuyến</dt><dd>{status(mission.state)}</dd></div>
       <div><dt className="font-semibold">Tình trạng hạn nộp</dt>
         <dd className={mission.isLate === true ? 'font-semibold text-[var(--warning)]' : undefined}>{flightLateLabel(mission)}</dd>
@@ -158,11 +172,12 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
           <h2 className="pm-flight-list-title">Chặng và độ phủ</h2>
           <p className="pm-flight-meta">{grouped.length} khoảng lý trình · {strips.length} dải · {mission.clips.length} đoạn quay hiện hành</p>
         </div>
-        {strips.map(strip => <div className="pm-flight-strip" key={strip}>
+        {!strips.length && <p className="mission-empty">Chưa có chặng được giao.</p>}
+        {strips.map(strip => <div className="mission-strip" key={strip}>
           <h3>{stripName(strip)}</h3>
-          <div className="pm-flight-legs" role="group" aria-label={stripName(strip)}>
+          <div className="mission-leg-options" role="group" aria-label={stripName(strip)}>
             {numberedLegs.filter(({ leg }) => leg.stripId === strip).map(({ leg, number }) =>
-              <button key={leg.legId} type="button" className="btn pm-flight-leg"
+              <button key={leg.legId} type="button" className="mission-leg"
                 disabled={busy} aria-pressed={leg.legId === selected?.legId}
                 onClick={() => {
                   const next = new URLSearchParams(params)
@@ -183,33 +198,34 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
           <ul>{mission.coverage.map(part => <li key={part.sectionId + ':' + part.stripId}>
             {route?.sections.filter(section => section.sectionId === part.sectionId).map(flightRangeLabel).join(', ') || 'Đoạn tuyến'} · {stripName(part.stripId)} · {flightMetres(part.coveredM)} / {flightMetres(part.requiredM)} m</li>)}</ul>
         </details>}
-        {selected && <button type="button" className="btn pm-flight-jump"
-          onClick={() => inspectionHeading.current?.focus()}>Kiểm tra chặng đã chọn</button>}
       </section>
       <div className="pm-flight-inspect pm-flight-stack">
         <section className="panel pm-flight-panel">
           <div className="pm-flight-head">
             <h2 className="pm-flight-list-title">Phân tích AI</h2>
-            <p className="pm-flight-status">{flightAiLabel(mission.aiState)}</p>
+            <p className="mission-state">{flightAiLabel(mission.aiState)}</p>
           </div>
           {eligible.length > 0 && <Dialog open={dialog === 'supplement'} onOpenChange={open => toggleDialog('supplement', open)}>
             <DialogTrigger asChild>
               <Button type="button" className="w-full" disabled={busy || refreshing}>Yêu cầu bổ sung ({eligible.length})</Button>
             </DialogTrigger>
-            <DialogContent title="Yêu cầu bổ sung" description={flightMissionLabel(mission.missionCode)}>
-              <form className="space-y-3" onSubmit={event => void submit(event, 'supplement')}>
+            <DialogContent className="mission-modal" title="Yêu cầu bổ sung" description={flightMissionLabel(mission.missionCode)}>
+              <form className="mission-decision" onSubmit={event => void submit(event, 'supplement')}>
                 <p className="text-sm">Chọn chặng cần bổ sung. Các đoạn quay đã đạt sẽ được giữ nguyên.</p>
-                {eligible.map(leg => <label key={leg.legId} className="flex gap-2 text-sm">
+                <fieldset className="mission-selection">
+                  <legend className="sr-only">Chặng cần bổ sung</legend>
+                  {eligible.map(leg => <label key={leg.legId} className="mission-check">
                   <input type="checkbox" disabled={busy} checked={pending.includes(leg.legId)} onChange={event => {
                     const add = event.target.checked
                     setPending(previous => add ? [...previous, leg.legId] : previous.filter(id => id !== leg.legId))
                   }} />{stripName(leg.stripId)} · {flightRangeLabel(leg)}</label>)}
-                <label className="grid gap-1 text-sm">Lý do bổ sung (tối đa 1.000 ký tự)
-                  <textarea className="ux-input" value={reason} required maxLength={1000} disabled={busy} onChange={event => setReason(event.target.value)} />
+                </fieldset>
+                <label className="pm-flight-field">Lý do bổ sung (tối đa 1.000 ký tự)
+                  <textarea className="ux-input" rows={4} value={reason} required maxLength={1000} disabled={busy} onChange={event => setReason(event.target.value)} />
                 </label>
                 {busy && <p role="status">Đang gửi và đọc lại chuyến bay…</p>}
                 {error && <p role="alert" className="rg-alert rg-alert-error">{error}</p>}
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="mission-actions">
                   <DialogClose asChild><Button type="button" variant="secondary" disabled={busy}>Hủy</Button></DialogClose>
                   <Button type="submit" disabled={busy || refreshing || !reason.trim() || !eligible.some(leg => pending.includes(leg.legId))}>Gửi yêu cầu</Button>
                 </div>
@@ -220,11 +236,11 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
             to={'/pm/drone-mission/' + mission.missionId + '?' + aiParams}>Xem ứng viên AI của chuyến</Link>
         </section>
         <section className="panel pm-flight-panel" aria-label="Kiểm tra chặng">
-          <h2 ref={inspectionHeading} tabIndex={-1} className="font-semibold">{selected ? stripName(selected.stripId) + ' · ' + flightRangeLabel(selected) : 'Chưa có chặng'}</h2>
+          <h2 aria-live="polite" className="font-semibold">{selected ? stripName(selected.stripId) + ' · ' + flightRangeLabel(selected) : 'Chưa có chặng'}</h2>
           {clip ? <FlightClipPlayer key={reviewKey} session={session} fileId={clip.videoFileId} paused={dialog !== null}
             onSeen={value => setSeen(value ? reviewKey : '')} />
             : <p className="rg-empty">Chưa có đoạn quay để kiểm tra.</p>}
-          <dl className="pm-flight-metrics text-sm">
+          <dl className="mission-quality">
             <div><dt>Đoạn quay</dt><dd>{clip ? status(clip.state) : 'Chưa có đoạn quay hiện hành'}</dd></div>
             <div><dt>GPS</dt><dd>{status(clip?.gpsState)}</dd></div>
             <div><dt>Chất lượng tệp</dt><dd>{status(clip?.qualityState)}</dd></div>
@@ -232,21 +248,22 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
             <div><dt>Chiều dài đã phủ</dt><dd>{mission.roadCoveredM == null ? 'Chưa có dữ liệu' : flightMetres(mission.roadCoveredM) + ' m'}</dd></div>
             <div><dt>Chiều dài đạt bề rộng</dt><dd>{mission.roadWidthCoveredM == null ? 'Chưa có dữ liệu' : flightMetres(mission.roadWidthCoveredM) + ' m'}</dd></div>
           </dl>
-          {clip?.reason && <p className="text-sm">{clip.reason}</p>}
+          {clip?.reason && <p className="mission-reason">{clip.reason}</p>}
+          {reviewAvailable && seen !== reviewKey && <p className="pm-flight-meta">Xem đoạn quay hiện hành để xác nhận dải quay.</p>}
           {!!reviewIds.length && <Dialog open={dialog === 'review'} onOpenChange={open => toggleDialog('review', open)}>
             <DialogTrigger asChild>
               <Button type="button" disabled={seen !== reviewKey || busy || refreshing}>Xác nhận dải quay</Button>
             </DialogTrigger>
-            <DialogContent title="Xác nhận dải quay" description={flightMissionLabel(mission.missionCode)}>
-              <form className="space-y-3" onSubmit={event => void submit(event, 'review')}>
-                <ul className="text-sm">{mission.pendingStripReviews.filter(review => reviewIds.includes(review.reviewId)).map(review =>
+            <DialogContent className="mission-modal" title="Xác nhận dải quay" description={flightMissionLabel(mission.missionCode)}>
+              <form className="mission-decision" onSubmit={event => void submit(event, 'review')}>
+                <ul className="mission-selection">{mission.pendingStripReviews.filter(review => reviewIds.includes(review.reviewId)).map(review =>
                   <li key={review.reviewId}>{stripName(review.stripId)} · {flightRangeLabel(review)}</li>)}</ul>
-                <label className="flex gap-2 text-sm"><input type="checkbox" required disabled={seen !== reviewKey || busy}
+                <label className="mission-check"><input type="checkbox" required disabled={seen !== reviewKey || busy}
                   checked={checked === reviewKey && seen === reviewKey} onChange={event => setChecked(event.target.checked ? reviewKey : '')} />
                   Tôi đã kiểm tra đoạn quay hiện hành và xác nhận bề rộng dải này.</label>
                 {busy && <p role="status">Đang gửi và đọc lại chuyến bay…</p>}
                 {error && <p role="alert" className="rg-alert rg-alert-error">{error}</p>}
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="mission-actions">
                   <DialogClose asChild><Button type="button" variant="secondary" disabled={busy}>Hủy</Button></DialogClose>
                   <Button type="submit" disabled={seen !== reviewKey || checked !== reviewKey || busy || refreshing}>Xác nhận dải quay</Button>
                 </div>

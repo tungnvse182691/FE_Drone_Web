@@ -282,34 +282,90 @@
   outline-offset: 2px;
 }
 
-.rg-v2-office [data-testid="offline-coordination"] { gap: 12px; padding-bottom: 12px; font-size: 13px; }
-.rg-v2-office [data-testid="offline-coordination"] h1 { font-size: 22px; letter-spacing: -.025em; }
-.rg-v2-office [data-testid="offline-coordination"] select { max-width: 260px; }
-.rg-v2-office [data-testid="offline-coordination"] .office-support-tools { padding: 0 0 12px; gap: 8px; }
-.rg-v2-office [data-testid="offline-coordination"] .office-support-panel {
-  max-height: 360px;
-  overflow: auto;
-  scroll-padding-top: 40px;
-  border-radius: 16px;
+.office-support.offline-page {
+  gap: 14px;
+  padding-bottom: 18px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
-.rg-v2-office [data-testid="offline-coordination"] .office-support-row {
-  grid-template-columns: 36px minmax(0,1fr) 220px;
+
+.offline-page > header,
+.offline-page > nav,
+.offline-bar,
+.offline-bar form,
+.offline-button {
+  display: flex;
   align-items: center;
-  padding: 10px 14px;
+  gap: 8px;
 }
-.rg-v2-office [data-testid="offline-coordination"] .office-support-columns {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+
+.offline-page > header { justify-content: space-between; }
+.offline-page h1 { font-size: 24px; font-weight: 700; letter-spacing: -.035em; }
+.offline-page h2 { margin-right: auto; font-size: 17px; font-weight: 650; letter-spacing: -.025em; }
+.offline-page > section { overflow: hidden; }
+.offline-page :is(section,div) > p:is([role="status"],[role="alert"]) { padding: 32px 20px; text-align: center; color: var(--muted); }
+.offline-page p[role="alert"] { color: var(--bad); }
+.offline-bar { padding: 14px 18px; }
+.offline-bar:not(:last-child) { border-bottom: 1px solid var(--line); }
+.offline-bar input,
+.offline-page > header select,
+.offline-bar select {
+  height: 38px;
+  min-width: 0;
+  max-width: 370px;
+  padding: 0 12px;
+  border: 1px solid #85796b;
+  border-radius: 10px;
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.offline-page select { padding-right: 32px; }
+.offline-bar input { width: 250px; }
+.offline-bar > input { flex: 1; }
+.offline-button {
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
-  color: var(--muted);
-  background: var(--soft);
 }
-.rg-v2-office [data-testid="offline-coordination"] :is(summary:hover,details[open] > summary) {
-  background: var(--tint);
-  box-shadow: inset 3px 0 var(--brand);
+
+.offline-button:disabled { opacity: .6; cursor: wait; }
+.offline-button:hover { background: var(--soft); }
+.offline-button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: white; }
+.offline-entry + .offline-entry { border-top: 1px solid var(--line); }
+.offline-entry summary {
+  display: grid;
+  grid-template-columns: 28px 35px minmax(0, 1fr) auto;
+  gap: 13px;
+  align-items: center;
+  list-style: none;
+  padding: 15px 20px;
+  cursor: pointer;
 }
-.rg-v2-office [data-testid="offline-coordination"] summary:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; }
+
+.offline-entry summary:hover, .offline-page tbody tr:hover { background: var(--tint); }
+.offline-entry summary:focus-visible { outline-offset: -3px; }
+.offline-entry[open] summary > svg { transform: rotate(180deg); }
+.offline-entry small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+.offline-radio { display: grid; place-items: center; height: 35px; border-radius: 11px; background: var(--soft); color: var(--muted); }
+.offline-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 14px 20px; gap: 14px; }
+.offline-entry .offline-facts { padding-left: 108px; background: var(--soft); }
+.offline-facts + .offline-facts { border-top: 1px solid var(--line); }
+.offline-facts dt, .offline-page th { color: var(--muted); font-size: 12px; font-weight: 600; }
+.offline-facts dd { margin-top: 4px; font-size: 13px; }
+.offline-page > section table { width: 100%; table-layout: fixed; text-align: left; font-size: 13px; }
+.offline-page th { background: var(--soft); }
+.offline-page th:first-child { width: 52px; }
+.offline-page :is(th, td) { padding: 13px 12px; white-space: normal; overflow-wrap: anywhere; }
+.offline-page td { border-top: 1px solid var(--line); }
+.offline-link { text-align: left; color: var(--brand); font-weight: 600; overflow-wrap: anywhere; }
+.offline-link:hover { text-decoration: underline; }
 
 .office-support-filter-form .office-support-actions {
   position: sticky;

@@ -21,6 +21,10 @@ export const crewTime = (value?: string | null) => value
   ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
   : 'Chưa ghi nhận'
 
+export const crewDeadline = (value?: string | null) => value
+  ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
+  : 'Chưa ghi nhận'
+
 export const crewRevisionLabel = (revisionId: string, revisionNo?: number | null) =>
   revisionNo == null ? revisionId : 'V' + revisionNo
 

@@ -1,0 +1,65 @@
+.candidate-review {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.candidate-review > :not(.candidate-picker, .candidate-toolbar) { grid-column: 1 / -1; }
+.candidate-review .candidate-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 205px 165px;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.candidate-review .candidate-toolbar label, .ai-verdict label { min-width: 0; font-size: 13px; font-weight: 600; }
+.candidate-review .ai-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 304px;
+  align-items: stretch;
+  gap: 16px;
+}
+.candidate-review :is(.ai-media, .ai-verdict) { padding: 16px; gap: 10px; }
+.candidate-review .ai-stage { position: relative; border-radius: 12px; background: #151313; overflow: hidden; }
+.candidate-review .ai-stage img { max-height: 43vh; }
+.candidate-review .ai-box {
+  position: absolute;
+  border: 2px solid #ffb454;
+  box-shadow: 0 0 0 1px #6e3207, 0 0 0 999px #0001;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.candidate-review .clip-bar {
+  position: absolute;
+  inset: auto 0 0;
+  color: white;
+  gap: 10px;
+  padding: 20px 15px 6px 8px;
+  background: linear-gradient(transparent, #000c);
+  border: 0;
+}
+.candidate-review .clip-bar button { background: transparent; border: none; color: white; }
+.candidate-review .clip-bar button:hover { background: #ffffff30; }
+.candidate-review .clip-bar input { cursor: pointer; accent-color: var(--accent); }
+.candidate-review .film { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.candidate-review .film button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 9px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 6px;
+  white-space: normal;
+  text-align: left;
+  font-size: 12px;
+}
+.candidate-review .film button[aria-pressed=true] { background: var(--tint); color: var(--brand); font-weight: 700; }
+.candidate-review .film button[aria-current=true] { border-color: var(--brand); }
+.candidate-review .film img { width: 44%; aspect-ratio: 1.45; object-fit: cover; border-radius: 6px; }
+.candidate-review .film small { display: block; font-size: 11px; }
+.candidate-review .ai-verdict fieldset { min-width: 0; gap: 13px; }
+.candidate-review .ai-verdict textarea { min-height: 74px; resize: vertical; }
+.candidate-review .ai-verdict button[type=submit] { width: 100%; background: var(--brand); color: white; }
+.candidate-review .ai-verdict .pm-flight-segment { justify-self: start; }
+.candidate-review .ai-verdict .pm-flight-segment button { padding-inline: 9px; }
+.candidate-review .pm-flight-ai-sources { grid-template-columns: minmax(0, 1fr) auto; max-width: 60%; }
+.candidate-review .pm-flight-ai-nav button, .candidate-review .pm-flight-choice { min-height: 36px; }

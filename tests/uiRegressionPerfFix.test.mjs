@@ -18,13 +18,13 @@ test('FIX-UX-02: OfficeLayout hides main content via ref-counted data-subview-ac
   assert.ok(subview.includes('PortalSubviewPresence') && subview.includes('useLayoutEffect'), 'PageModalSlot must sync data-subview-active via useLayoutEffect')
 })
 
-test('FIX-PERF-03: DetectionFrame provides bounded background prefetcher and MissionTriageList shows 4-stage preview count', async () => {
+test('FIX-PERF-03: DetectionFrame provides bounded background prefetcher and AI review bounds its versioned thumbnail strip', async () => {
   const frameSrc = await readFile(new URL('../src/pages/(pm)/drone-review/DetectionFrame.tsx', import.meta.url), 'utf8')
-  const triageSrc = await readFile(new URL('../src/pages/(pm)/drone-review/MissionTriageList.tsx', import.meta.url), 'utf8')
+  const triageSrc = await readFile(new URL('../src/pages/(pm)/drone-review/FlightCandidateEvidence.tsx', import.meta.url), 'utf8')
   assert.ok(frameSrc.includes('export function useBackgroundFramePrefetch'), 'DetectionFrame must export useBackgroundFramePrefetch')
   assert.ok(frameSrc.includes('MAX_BG_FRAME_PREFETCH = 40'), 'background frame prefetch must be bounded')
   assert.ok(frameSrc.includes('BG_FRAME_CONCURRENCY = 2'), 'background frame concurrency must be bounded to 2')
-  assert.ok(triageSrc.includes('Ảnh xem trước đã sẵn sàng:'), 'MissionTriageList must distinguish preview-image readiness stage')
+  assert.ok(triageSrc.includes('clipFrames.slice(start, start + 3)') && triageSrc.includes('readFlightFrame(trace.frameFileId!, trace.frameFileVersion!, signal)'))
 })
 
 test('FIX-PERF-04: PossibleReportMatches prefetches candidate reports & comparison photos and ComparisonPhoto uses stable height', async () => {
@@ -40,5 +40,5 @@ test('FIX-UX-06: fieldTaskService maps real assignedAt & dueAt and CrewFieldTask
   const tabSrc = await readFile(new URL('../src/pages/(pm)/field-tasks/CrewFieldTasks.tsx', import.meta.url), 'utf8')
   assert.ok(svcSrc.includes('assigned_at:') && svcSrc.includes('due_at:'), 'fieldTaskService must map real assigned_at and due_at fields')
   assert.match(tabSrc, /Hạn hoàn thành/)
-  assert.match(tabSrc, /<time dateTime=\{row.dueAt\}>\{crewTime\(row.dueAt\)\}/)
+  assert.match(tabSrc, /<time dateTime=\{row.dueAt\}>\{crewDeadline\(row.dueAt\)\}/)
 })

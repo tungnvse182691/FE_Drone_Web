@@ -1,6 +1,21 @@
 # Bản đồ chuyển giao diện PM và SUP
 
-## Wave 4 · Chờ chủ sản phẩm duyệt
+## Wave 5 · Chờ chủ sản phẩm duyệt
+
+|Màn|Đường dẫn có projectId|Phạm vi|
+|---|---|---|
+|PM Chuyến bay|/pm/surveys?flightMode=b6|Danh sách, chặng cần xử lý, chi tiết, xác nhận dải, bổ sung W34 và tạo W32|
+|PM Thẩm định AI|/pm/ai-inbox?tab=ai-candidates|Hàng chờ, bằng chứng gắn với ứng viên, bản đồ và kết luận W13|
+|PM Đồng bộ ngoại tuyến|/pm/offline|Tra cứu gói theo dự án được giao|
+|SUP Đồng bộ ngoại tuyến|/sup/offline|Tra cứu gói và thông tin theo quyền giám sát|
+
+Bỏ LegacyCreateSurvey, LegacyDroneMissionAIReview và CSS không còn dùng. Giữ luồng tạo W32, khóa bản nháp và khóa gửi lại. Không tạo số liệu tổng hợp từ trang hiện tại, không suy ra nhiệm vụ chưa đồng bộ. Không có nút thu hồi hoặc giải quyết xung đột từ danh sách gói. SWG-104 mô tả thu hồi quyền nhưng luồng màn hình chưa chốt thao tác này. Không cấp quyền từ danh sách thiết bị chưa có hợp đồng. Liên kết bộ dữ liệu khảo sát cũ không được dùng như mã nhiệm vụ B6.
+
+Dữ liệu QA đọc ngày 18/12/2026. Tám dự án PM ngoài TEST-TAY có bảy chuyến, gồm chuyến 8JUGG cần bổ sung ở QA12-02. Hàng chờ AI và danh sách gói ngoại tuyến trống ở cả tám dự án. Chưa kiểm chứng nội dung video, khung nhận diện và thao tác W13 trên ứng viên thật, chi tiết gói có dữ liệu hay ghi thay đổi chuyến bay.
+
+Điều chỉnh Wave 4. Thời hạn đội hiển thị đến phút theo giờ Việt Nam. PM xem chính sách hiện hành bên cạnh kết quả sửa nhanh. Phân biệt dự án trống với lọc không có kết quả. Lịch sử phản ánh có gợi ý tìm mã hồ sơ.
+
+## Wave 4 · Đã duyệt `a2a1911`
 
 |Màn|Đường dẫn có projectId|Phạm vi|
 |---|---|---|

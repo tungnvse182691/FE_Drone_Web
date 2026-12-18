@@ -70,19 +70,11 @@ test('sourceVideoService skips eager Range probe on default preview and runs 401
   }
 })
 
-test('MissionViewport preserves 5ddc8c0 (+0.5ms detection seek) and ea95e39 (seek presentation guard) without reverting Khoa #F97316 tokens', async () => {
-  const viewportSrc = await readFile(new URL('../src/pages/(pm)/drone-review/MissionViewport.tsx', import.meta.url), 'utf8')
-  const hookSrc = await readFile(new URL('../src/pages/(pm)/drone-review/useDroneMissionReview.ts', import.meta.url), 'utf8')
-  const scrubberSrc = await readFile(new URL('../src/pages/(pm)/drone-review/MissionScrubber.tsx', import.meta.url), 'utf8')
-
-  // 5ddc8c0: +0.5ms detection seek target
-  assert.ok(viewportSrc.includes('detection ? ms + 0.5 : ms'))
-  // ea95e39: expectedDetectionMs & pendingSelection presentation guards
-  assert.ok(viewportSrc.includes('pendingSelection'))
-  assert.ok(viewportSrc.includes('expectedDetectionMs'))
-  // 59fcca6: memoized timeline markers
-  assert.ok(scrubberSrc.includes('useMemo'))
-  // Khoa UI tokens preserved (no #C9A227 regression)
-  assert.equal(viewportSrc.includes('#C9A227'), false)
-  assert.equal(hookSrc.includes('#C9A227'), false)
+test('B6 seeks to the selected timestamp and suppresses unrelated overlays', async () => {
+  const player = await readFile(new URL('../src/pages/(pm)/drone-review/FlightClipPlayer.tsx', import.meta.url), 'utf8')
+  const viewer = await readFile(new URL('../src/pages/(pm)/drone-review/FlightCandidateEvidence.tsx', import.meta.url), 'utf8')
+  assert.ok(player.includes('onLoadedMetadata') && player.includes('seek(element, timestampMs / 1000)'))
+  assert.ok(player.includes('Math.min(element.duration, Math.max(0, time))'))
+  assert.ok(viewer.includes('Math.abs(visibleTime * 1000 - evidence.trace.timestampMs!) <= 250'))
+  assert.ok(viewer.includes('onTime={setTime}'))
 })

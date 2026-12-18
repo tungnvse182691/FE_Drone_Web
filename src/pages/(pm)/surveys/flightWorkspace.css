@@ -36,7 +36,7 @@
   overflow-wrap: anywhere;
 }
 
-.pm-flight-head, .pm-flight-tools, .pm-flight-card-head {
+.pm-flight-head, .pm-flight-tools {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -73,15 +73,11 @@
 
 .pm-flight-mission-meta svg { flex: none; color: var(--brand); }
 
-.pm-flight-list-title, .pm-flight-card-title {
+.pm-flight-list-title {
   font-size: 1rem;
   line-height: 1.25;
   font-weight: 600;
 }
-
-.pm-flight-card-title { gap: 8px; }
-.pm-flight-card-status { font-size: .75rem; font-weight: 600; text-align: end; }
-.pm-flight-card-head { align-items: start; }
 
 .pm-flight-filters { align-items: end; }
 
@@ -115,29 +111,6 @@
 
 .pm-flight-scope {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-}
-
-.pm-flight-dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.pm-flight-strip {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  gap: 8px;
-}
-
-.pm-flight-strip h3 {
-  display: grid;
-  align-content: center;
-  padding: 6px 8px;
-  border-radius: 9px;
-  background: var(--soft);
-  font-size: .75rem;
-  font-weight: 600;
 }
 
 .pm-flight-widths {
@@ -197,7 +170,7 @@
   border-top: 1px solid var(--line);
 }
 
-.pm-flight-meta, .pm-flight-ledger-label, .pm-flight-track-axis, .pm-flight-metrics dt {
+.pm-flight-meta, .pm-flight-ledger-label, .pm-flight-track-axis {
   color: var(--muted);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
@@ -245,33 +218,13 @@
 .pm-flight-queue-row:hover,
 .pm-flight-queue-row[aria-pressed='true'] { background: var(--soft); }
 
-.pm-flight-filmstrip {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(84px, max-content);
-  gap: 6px;
-  padding: 3px;
-  overflow-x: auto;
-}
-
-.pm-flight-filmstrip > button {
-  display: grid;
-  align-content: center;
-  justify-items: start;
-  min-height: 44px;
-}
-
-.pm-flight-filmstrip > button[aria-current='true'] { border-color: var(--brand); }
-
 .pm-flight-tools [aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
 
-.pm-flight-list, .pm-flight-board, .pm-flight-ai-grid {
+.pm-flight-board, .pm-flight-ai-grid {
   display: grid;
   align-items: start;
   gap: 16px;
 }
-
-.pm-flight-list { gap: 12px 20px; }
 
 .pm-flight .pm-flight-jump { display: none; }
 
@@ -315,22 +268,6 @@
 }
 
 .pm-flight-track-axis span:nth-child(2) { text-align: center; }
-
-.pm-flight-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--line);
-}
-
-.pm-flight-metrics > div {
-  min-width: 0;
-  padding: 8px 10px;
-  background: var(--surface);
-}
 
 .pm-flight-player { min-width: 0; overflow: hidden; }
 
@@ -380,34 +317,8 @@
   text-align: center;
 }
 .pm-flight-card > .pm-stt { padding-top: 12px; }
-.pm-flight-card-title:hover { text-decoration: underline; }
 .pm-flight-priority-row + .pm-flight-priority-row { border-top: 1px solid var(--line); }
 .pm-flight-priority-row a:hover { background: var(--soft); }
-.pm-flight-list:has(.pm-flight-priority) {
-  grid-template-columns: minmax(0, 1fr) minmax(284px, 36%);
-}
-.pm-flight-list > .pm-flight-priority { grid-column: 2; grid-row: 1; }
-.pm-flight-list > .pm-flight-ledger { grid-column: 1; grid-row: 1; }
-.flight-record {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr 1fr 1fr;
-  gap: 6px 12px;
-  margin-top: 6px;
-}
-.flight-record dd { color: var(--ink); font-weight: 550; }
-.flight-record .rg-link { min-height: 0; }
-.flight-directory .pm-flight-filters { grid-template-columns: minmax(0, 1fr) 242px 200px auto; }
-.flight-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.flight-chips span {
-  padding: 4px 10px;
-  font-size: 12px;
-  background: var(--tint);
-  color: var(--brand);
-  border-radius: 999px;
-}
-.flight-directory [data-state='ACCEPTED'] { color: var(--good); }
-.flight-directory [data-state='DECLINED'] { color: var(--bad); }
-.flight-directory [data-state='OFFERED'] { color: var(--info); }
 
 .flight-builder .pm-flight-board {
   grid-template-columns: minmax(490px, 1.2fr) minmax(0, 1fr);
@@ -458,8 +369,6 @@
 .flight-position-card:has(:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
 .flight-position-card:has(:disabled) { cursor: not-allowed; opacity: .75; }
 .pm-flight-widths .road-parts { max-height: 154px; overflow-y: auto; }
-.pm-flight-mission-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.pm-flight-metrics dd { margin-top: 3px; }
 .pm-flight .ai-grid { grid-template-columns: minmax(0, 1fr) minmax(265px, 31%); }
 .pm-flight .ai-grid > * { min-width: 0; }
 .pm-flight-ai-sources { gap: 2px 14px; }

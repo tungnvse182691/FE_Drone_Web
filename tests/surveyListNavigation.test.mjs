@@ -8,7 +8,7 @@ const source = await readFile(new URL('../src/pages/(pm)/surveys/surveyListNavig
   return ''
 })
 const { code } = await transform(source, { loader: 'ts', format: 'esm' })
-const { surveyTabSearch, surveyListView, surveyListSearch, flightListReturnSearch, surveyFilterSearch, parseSurveyStation } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const { showFlightList, surveyTabSearch, surveyListView, surveyListSearch, flightListReturnSearch, surveyFilterSearch, parseSurveyStation } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 test('AI return preserves only list view parameters from the survey route', () => {
   assert.equal(typeof surveyListView, 'function')
@@ -57,4 +57,14 @@ test('B6 project links preserve filters and respect an explicit survey project o
   params.set('flightProject', 'p2')
   assert.equal(surveyTabSearch(params).toString(), 'missionSearch=An&flightProject=p2')
   assert.equal(params.get('flightMode'), 'b6')
+})
+
+test('PM defaults to B6, preserving explicit plans, calendar and survey record aliases', () => {
+  const flights = query => showFlightList(new URLSearchParams(query))
+  assert.equal(flights('flightProject=p1'), true)
+  assert.equal(flights('flightMode=plans&flightProject=p1'), false)
+  assert.equal(flights('flightView=WEEK'), false)
+  assert.equal(flights('flightFilter=TASK'), false)
+  assert.equal(flights('flightMode=b6&flightView=WEEK'), true)
+  assert.equal(flights('flightMode=b6&surveyRecordId=task'), false)
 })

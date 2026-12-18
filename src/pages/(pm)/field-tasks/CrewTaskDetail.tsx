@@ -8,7 +8,7 @@ import { confirmCrewOffer, crewProblem, crewTaskService, resultDetailPhoto, type
 import { ResultPhotoGallery } from '../fast-track/CrewResultEvidence'
 import { CrewPreview } from '../../../components/ui/CrewPreview'
 import { fieldTimeInput, parseFieldDueAt } from '../../../utils/fieldDueAt'
-import { CrewError, CrewPolicyLink, crewInput, crewPolicyUrl, crewRevisionLabel, crewTaskUrl, crewTime, crewTitle, routeName, taskKinds, taskStates, useCrewCommand } from './crewWorkflow'
+import { CrewError, CrewPolicyLink, crewInput, crewPolicyUrl, crewRevisionLabel, crewTaskUrl, crewDeadline, crewTime, crewTitle, routeName, taskKinds, taskStates, useCrewCommand } from './crewWorkflow'
 import { clearFieldDraft, fieldDraftIssue, fieldTargets, readFieldDraft } from './fieldDraftIdentity'
 import { CrewPinnedPolicy } from '../policy/FastTrackPolicy'
 import { CrewActionDialog, CrewDialogActions } from './CrewActionDialog'
@@ -163,7 +163,7 @@ function CrewTaskChanges({ detail, projectId, scope, refresh, onChanged }: {
           close()
         } catch { await refresh() }
       }}>
-        <p>Hạn hiện tại · {crewTime(task.endsAt)}</p>
+        <p>Hạn hiện tại · {crewDeadline(task.endsAt)}</p>
         <CrewError error={transfer.error || crews.error} projectId={projectId} />
         <label className="grid max-w-md gap-1">Đội mới<select className={crewInput} value={transfer.entry?.command.body.newCrewId ?? crew}
           disabled={transfer.busy || !!transfer.entry || crews.isFetching} onChange={event => { setCrew(event.target.value); setConfirmed(false) }}>
@@ -192,7 +192,7 @@ function CrewTaskChanges({ detail, projectId, scope, refresh, onChanged }: {
           close()
         } catch { await refresh() }
       }}>
-        <p>Hạn cũ · {crewTime(task.endsAt)}</p>
+        <p>Hạn cũ · {crewDeadline(task.endsAt)}</p>
         <CrewError error={extend.error} projectId={projectId} />
         <label className="grid max-w-xs gap-1">Hạn mới (giờ Việt Nam)<input className={crewInput} type="datetime-local"
           disabled={extend.busy || !!extend.entry} value={extend.entry ? fieldTimeInput(extend.entry.command.body.endsAt) : due}
@@ -308,7 +308,7 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack, onChanged, r
           </>}
           <div><dt>Tuyến</dt><dd>{route ? routeName(route) : businessLabel(task.routeId, task, 'routeId')}</dd></div>
           <div><dt>Đội được giao</dt><dd>{task.crewName || (task.crewId ? 'Chưa ghi nhận tên đội' : 'Chưa giao')}</dd></div>
-          <div><dt>Hạn hoàn thành</dt><dd className="line">{crewTime(task.endsAt)} {task.overdue && <span className="pill bad">Trễ hạn</span>}</dd></div>
+          <div><dt>Hạn hoàn thành</dt><dd className="line">{crewDeadline(task.endsAt)} {task.overdue && <span className="pill bad">Trễ hạn</span>}</dd></div>
           <div><dt>Chính sách ghim</dt><dd>{task.revisionId && policyLabel ? (readOnly
             ? <CrewPinnedPolicy projectId={projectId} revisionId={task.revisionId} scope={scope} label={task.policyRevisionNo == null ? undefined : policyLabel} />
             : <CrewPolicyLink projectId={projectId} revisionId={task.revisionId}>{policyLabel}</CrewPolicyLink>)

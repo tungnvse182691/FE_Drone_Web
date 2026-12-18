@@ -55,8 +55,13 @@ export async function readFlightClip(fileId: string, signal: AbortSignal, versio
     }
     try {
       assertCurrent()
-      if (response.status === 206 && /^video\/mp4(?:;|$)/i.test(response.headers.get('Content-Type') ?? '') &&
-          /^bytes 0-0\/[1-9]\d*$/i.test(response.headers.get('Content-Range') ?? '')) {
+      // A cross-origin 206 can expose Content-Length but hide Content-Range.
+      // Only accept a one-byte probe of the validated preview in that case.
+      const range = response.headers.get('Content-Range')
+      const validProbe = range === null
+        ? response.type === 'cors' && response.headers.get('Content-Length') === '1'
+        : /^bytes 0-0\/[1-9]\d*$/i.test(range)
+      if (response.status === 206 && /^video\/mp4(?:;|$)/i.test(response.headers.get('Content-Type') ?? '') && validProbe) {
         if (version) await verifyFile(fileId, version, /^video\/mp4$/i, signal)
         assertCurrent()
         return { status: 'READY' as const, stream: { ...preview.stream, url } }

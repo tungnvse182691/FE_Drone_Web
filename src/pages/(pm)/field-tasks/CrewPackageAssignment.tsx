@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { crewTaskService, type DispatchCrewPackage } from '../../../api/services/crewTaskService'
 import { CrewActionDialog, CrewDialogActions } from './CrewActionDialog'
 import { fieldTimeInput, parseFieldDueAt } from '../../../utils/fieldDueAt'
-import { CrewError, CrewPolicyLink, CrewProjectSelect, crewInput, crewTaskUrl, crewTime, routeName, useCrewCommand, useCrewProjects } from './crewWorkflow'
+import { CrewError, CrewPolicyLink, CrewProjectSelect, crewInput, crewTaskUrl, crewDeadline, routeName, useCrewCommand, useCrewProjects } from './crewWorkflow'
 
 export function CrewPackageAssignment() {
   const [params, setParams] = useSearchParams()
@@ -131,7 +131,7 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
           <p>Gói {businessLabel(pkg.packageId, pkg, 'packageId')} · {route ? routeName(route) : pkg.routeId}
             {policy.data?.current?.revisionNo != null && <> · Chính sách V{policy.data.current.revisionNo}</>}</p>
           {!currentSelection && selection.crewId && !pending && <p role="status">Phiên bản đã thay đổi. Chọn lại đội để xác nhận.</p>}
-          {pending && <p>Hạn đã gửi · {crewTime(pending.endsAt)}</p>}
+          {pending && <p>Hạn đã gửi · {crewDeadline(pending.endsAt)}</p>}
           <CrewError error={submit.error || error} projectId={projectId} retry={() => void reload()} />
           <label className="grid max-w-md gap-1">Đội hiện trường
             <select className={crewInput} value={pending?.crewId ?? (currentSelection ? selection.crewId : '')} disabled={submit.busy || !!pending}

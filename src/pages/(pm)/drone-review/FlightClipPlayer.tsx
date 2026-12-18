@@ -151,7 +151,7 @@ function FlightPreview({ fileId, version, session, timestampMs, overlay, sourceA
     {version === undefined && <button type="button" className="btn" onClick={() => void regenerate()}>Thử tạo lại bản xem nhanh</button>}
   </div>
   if (stream.data?.status !== 'READY') return null
-  return <div className="pm-flight-player">
+  return <div className={timestampMs === undefined ? 'pm-flight-player' : 'pm-flight-player ai-stage'}>
     <div className="bg-black">
       <div className="relative mx-auto max-w-full overflow-hidden"
       style={sourceAspect ? { aspectRatio: sourceAspect, width: 'min(100%, ' + 52 * sourceAspect + 'vh)' } : undefined}>
@@ -176,7 +176,7 @@ function FlightPreview({ fileId, version, session, timestampMs, overlay, sourceA
       {overlay}
       </div>
     </div>
-    <div className="pm-flight-player-controls" aria-label="Điều khiển đoạn quay" role="group">
+    <div className={timestampMs === undefined ? 'pm-flight-player-controls' : 'pm-flight-player-controls clip-bar'} aria-label="Điều khiển đoạn quay" role="group">
       <button type="button" aria-label={playing ? 'Tạm dừng đoạn quay' : 'Phát đoạn quay'} className="btn min-h-11 min-w-11"
         onClick={() => void toggle()}>{playing ? <Pause size={18} /> : <Play size={18} />}</button>
       <input type="range" className="min-w-0 flex-1" aria-label="Tua đoạn quay" min={0} max={duration || 1} step={0.01}

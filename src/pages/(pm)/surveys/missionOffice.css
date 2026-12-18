@@ -1,0 +1,178 @@
+.flight-work {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.flight-work .pm-flight-title { font-size: 26px; }
+.flight-work .pm-flight-list-title { font-size: 18px; font-weight: 700; letter-spacing: -.025em; }
+.mission-directory .pm-flight-toolbar { gap: 12px; padding: 15px 18px; }
+.mission-directory .pm-flight-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px 200px auto;
+  align-items: end;
+  gap: 10px;
+}
+.mission-directory .pm-flight-filters > .btn { min-height: 40px; }
+.mission-directory .pm-flight-field, .mission-modal .pm-flight-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+  color: var(--ink);
+}
+.mission-directory .ux-input, .mission-modal .ux-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 450;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  padding-block: 8px;
+}
+.mission-chips, .mission-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mission-actions { justify-content: end; }
+.mission-chips button, .mission-state {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 620;
+  color: var(--muted);
+  background: color-mix(in srgb, currentColor 9%, var(--surface));
+  padding: 4px 9px;
+  border-radius: 15px;
+}
+.mission-chips button { background: var(--tint); color: var(--brand); }
+.mission-chips button:hover { text-decoration: underline; }
+.mission-state[data-state='ACCEPTED'] { color: var(--good); }
+.mission-state[data-state='DECLINED'] { color: var(--bad); }
+.mission-state[data-state='OFFERED'] { color: var(--info); }
+.mission-attention { color: var(--warn); }
+.mission-empty { padding: 40px 18px; color: var(--muted); text-align: center; }
+.mission-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.mission-list:has(.pm-flight-priority) { grid-template-columns: minmax(0, 2.2fr) minmax(250px, 1fr); }
+.mission-list .pm-flight-priority { grid-area: 1 / 2; }
+.mission-list .pm-flight-ledger { grid-area: 1 / 1; min-width: 0; }
+.mission-list .pm-flight-ledger > ol { display: grid; gap: 10px; }
+.mission-list .pm-flight-ledger-label {
+  padding: 0 13px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.mission-card {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  padding: 15px 12px;
+}
+.mission-card > .pm-stt { padding-top: 8px; }
+.mission-card .mission-identity { justify-content: start; gap: 9px; }
+.mission-identity > svg {
+  box-sizing: content-box;
+  color: var(--brand);
+  background: var(--tint);
+  padding: 9px;
+  border-radius: 10px;
+}
+.mission-code, .mission-priority-code, .mission-leg-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+.mission-code { min-height: 36px; font-size: 16px; margin-right: auto; }
+.mission-code:hover, .mission-priority-code:hover { color: var(--brand); text-decoration: underline; }
+.mission-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.mission-facts dt, .mission-summary dt, .mission-quality dt { font-size: 12px; color: var(--muted); }
+.mission-facts dd, .mission-summary dd, .mission-quality dd { font-size: 13px; font-weight: 570; margin-top: 3px; }
+.mission-facts .rg-link { min-height: 0; padding: 0; font: inherit; color: var(--brand); }
+.mission-priority-title { padding: 15px 16px 10px; }
+.mission-list .pm-flight-priority-group { padding: 10px 16px; border-top: 1px solid var(--line); }
+.mission-priority-code { justify-content: space-between; min-height: 32px; }
+.mission-list .pm-flight-priority-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding-block: 5px;
+}
+.mission-leg-link { font-size: 12px; color: var(--warn); font-weight: 500; border-radius: 8px; padding: 5px; }
+.mission-leg-link b { color: var(--ink); }
+.mission-leg-link:hover { background: var(--soft); }
+.mission-summary, .mission-quality {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  overflow: hidden;
+}
+.mission-summary > div, .mission-quality > div { background: var(--surface); padding: 10px 15px; }
+.mission-quality { grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; }
+.mission-quality > div { padding: 8px 10px; }
+.mission-review .pm-flight-board { grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr); }
+.mission-review .pm-flight-planning { gap: 11px; }
+.mission-strip {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 8px;
+}
+.mission-strip h3 {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 6px;
+  background: var(--soft);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.mission-leg-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(134px, 1fr)); gap: 8px; }
+.mission-leg {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px;
+  text-align: left;
+  font-size: 13px;
+}
+.mission-leg:hover { background: var(--soft); }
+.mission-leg[aria-pressed=true] { border-color: var(--brand); background: var(--tint); color: var(--brand); }
+.mission-reason { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--warn); font-size: 13px; }
+.mission-modal[role=dialog] {
+  width: 540px;
+  max-height: 90dvh;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 21px;
+  box-shadow: 0 20px 60px #0003;
+  overflow-wrap: anywhere;
+}
+.mission-modal.ux-filter { width: 440px; }
+.mission-decision { display: grid; gap: 16px; font-size: 13px; }
+.mission-selection { max-height: 172px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.mission-selection > * + * { border-top: 1px solid var(--line); }
+.mission-selection > :is(li, label) { padding: 10px 12px; }
+.mission-check { display: flex; gap: 9px; align-items: start; cursor: pointer; }
+.mission-check input { flex: none; margin-top: 2px; }
+.mission-check:has(input:checked) { background: var(--tint); color: var(--brand); }
+.mission-modal textarea.ux-input { padding: 10px 12px; resize: vertical; }

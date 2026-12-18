@@ -7,7 +7,7 @@ test('BUG-06 & BUG-09 regression: ProposalApproval, SidebarSegmentsTab, and Dron
   const approvalModalsSrc = await readFile(new URL('../src/pages/(sup)/proposal-approval/ApprovalModals.tsx', import.meta.url), 'utf8')
   const batchModalSrc = await readFile(new URL('../src/pages/(sup)/proposal-approval/BatchApproveModal.tsx', import.meta.url), 'utf8')
   const segmentsTabSrc = await readFile(new URL('../src/pages/(pm)/alignment/SidebarSegmentsTab.tsx', import.meta.url), 'utf8')
-  const aiReviewSrc = await readFile(new URL('../src/pages/(pm)/DroneMissionAIReview.tsx', import.meta.url), 'utf8')
+  const aiReviewSrc = await readFile(new URL('../src/pages/(pm)/drone-review/FlightCandidateWorkspace.tsx', import.meta.url), 'utf8')
 
   assert.equal(/window\.prompt\(/.test(approvalStateSrc), false, 'useProposalApprovalState must not use native window.prompt')
   assert.ok(approvalModalsSrc.includes('AppDialog'), 'ApprovalModals must use UIArc AppDialog for single-item approval reason')
@@ -17,7 +17,7 @@ test('BUG-06 & BUG-09 regression: ProposalApproval, SidebarSegmentsTab, and Dron
   assert.ok(segmentsTabSrc.includes('AppDialog'), 'SidebarSegmentsTab must use UIArc AppDialog for delete confirmations')
 
   assert.equal(/window\.confirm\(/.test(aiReviewSrc), false, 'DroneMissionAIReview must not use native window.confirm()')
-  assert.ok(aiReviewSrc.includes('AppDialog'), 'DroneMissionAIReview must use UIArc AppDialog for unsaved draft confirmation')
+  assert.ok(aiReviewSrc.includes('AppDialog') && aiReviewSrc.includes('draft.current.dirty') && aiReviewSrc.includes('draft.current.busy'), 'DroneMissionAIReview must use UIArc AppDialog for unsaved draft confirmation')
 })
 
 test('BUG-09 regression: RequestSurveyModal removes hardcoded fake crew/drone options while preserving component', async () => {

@@ -57,14 +57,10 @@ function InboxEntry() {
     return <Navigate to={{ pathname: '/sup/cases', search: queueParams.toString() }} replace />
   }
   if (isPm && tab === 'ai-candidates' && !params.has('caseId')) {
-    return <section className="case-workspace space-y-4">
-      <Link className="rg-row-title inline-block" to={{ search: queueParams.toString() }}>
-        ← Xác minh phản ánh
-      </Link>
-      {session ? <Suspense fallback={<p role="status">Đang mở thẩm định AI…</p>}>
-        <FlightCandidateWorkspace key={JSON.stringify(session)} session={session} />
-      </Suspense> : <p role="alert">Phiên hiện tại chưa thể đọc ứng viên AI.</p>}
-    </section>
+    return session ? <Suspense fallback={<p role="status">Đang mở thẩm định AI…</p>}>
+      <FlightCandidateWorkspace key={JSON.stringify(session)} session={session}
+        inboxBack={<Link className="btn" to={{ search: queueParams.toString() }}>Xác minh phản ánh</Link>} />
+    </Suspense> : <p role="alert">Phiên hiện tại chưa thể đọc ứng viên AI.</p>
   }
 
   const legacyDetail = params.has('caseId') && !params.has('record') &&

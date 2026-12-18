@@ -88,7 +88,7 @@ function History({ session }: { session: Pm12Session }) {
           {!waitingSearch && page.isSuccess && <small>{rows.length} hồ sơ trên trang</small>}
         </header>
         <div className="cases-filters">
-          <label>Mã hồ sơ<input type="search" value={input} onChange={e => updateListParam('q', e.target.value)} /></label>
+          <label>Mã hồ sơ<input type="search" placeholder="Tìm mã hồ sơ…" value={input} onChange={e => updateListParam('q', e.target.value)} /></label>
           <label>Trạng thái<select value={status ?? ''} onChange={e => updateListParam('status', e.target.value)}>
             <option value="">Tất cả trạng thái</option>
             {Object.entries(caseStatus).map(([key, label]) => <option key={key} value={key}>{label}</option>)}

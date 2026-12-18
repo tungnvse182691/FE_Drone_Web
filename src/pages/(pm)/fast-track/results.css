@@ -1,4 +1,4 @@
-﻿.pm-crew.result-screen { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pm-crew.result-screen { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .result-screen .ux-toolbar, .result-screen form[role=search], .result-screen .ux-chips {
   display: flex;
   align-items: center;
@@ -45,3 +45,9 @@
 .result-screen .sg-result .crew-result-preview img { object-fit: cover; }
 .result-screen .result-detail-proof .crew-card-photos { display: grid; gap: 12px; grid-template-columns: repeat(3,minmax(0,1fr)); }
 .result-screen .crew-decision .btn { white-space: normal; max-width: 100%; }
+
+.result-screen .result-columns { display:grid; grid-template-columns:minmax(0,1fr) 288px; gap:16px; align-items:start; }
+.result-policy dl > div { padding:9px 0; border-top:1px solid var(--line); }
+.result-policy dt { font-weight:600; }
+.result-policy dd { margin:3px 0 0; font-size:12px; color:var(--muted); }
+.result-columns .ux-toolbar input[type=search] { width:204px; }

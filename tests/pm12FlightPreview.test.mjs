@@ -258,3 +258,16 @@ test('a cancelled preview never probes content', async () => {
   await assert.rejects(readFlightClip(fileId, controller.signal))
   assert.deepEqual(requests, [])
 })
+
+test('cross-origin one-byte MP4 preview tolerates hidden Content-Range but rejects invalid probes', async () => {
+  for (const [length, range, valid] of [['1', null, true], ['2', null, false], ['1', 'bytes 1-1/900', false]]) {
+    globalThis.fetch = async () => {
+      const response = new Response(new Uint8Array(Number(length)), {
+        status: 206, headers: { 'Content-Type': 'video/mp4', 'Content-Length': length, ...(range && { 'Content-Range': range }) },
+      })
+      return Object.defineProperty(response, 'type', { value: 'cors' })
+    }
+    if (valid) assert.equal((await readFlightClip(fileId, signal)).status, 'READY')
+    else await assert.rejects(readFlightClip(fileId, signal), /HTTP 206/)
+  }
+})

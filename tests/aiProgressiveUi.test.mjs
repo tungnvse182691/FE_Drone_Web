@@ -4,88 +4,58 @@ import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-async function component(file, name) {
-  const source = await readFile(new URL(`../src/pages/(pm)/drone-review/${file}.tsx`, import.meta.url), 'utf8')
-  const stripped = source.replace(/^import .*$/gm, '')
-  const { code } = await transform(`const React = globalThis.reviewUiReact; const Icon = () => null; const useAuthStore = () => ({user: {role: 'PROJECT_MANAGER'}}); const RoleCode = {SUPERVISOR: 'SUPERVISOR'}; const useLocation = () => ({search: '', pathname: '/review'}); const surveyService = {hasPendingCandidate: () => false}; const Link = () => null; const DetectionFrame = () => null; const DetectionFrameDialog = () => null; const detectionLocation = () => ''; const RgSelect = ({ label, value, options = [] }) => React.createElement('label', null, label, React.createElement('select', { value }, options.map(o => React.createElement('option', { key: o.value, value: o.value }, o.label)))); ${stripped}`, { loader: 'tsx', format: 'esm', jsx: 'transform' })
-  globalThis.reviewUiReact = React
-  return (await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64')))[name]
+import * as icons from 'lucide-react'
+
+const source = await readFile(new URL('../src/pages/(pm)/drone-review/FlightCandidateEvidence.tsx', import.meta.url), 'utf8')
+const { code } = await transform(source.replace(/^import [\s\S]*? from '[^']+'\r?$/gm, ''), { loader: 'tsx', format: 'cjs' })
+const row = { candidateId: 'selected', code: 'POTHOLE', sourceStatus: 'READY',
+  trace: { timestampMs: 1000, frameWidth: 1920, frameHeight: 1080, boundingBox: { x: .1, y: .2, width: .3, height: .4 } } }
+let evidence
+const dependencies = {
+  React, ...React, ChevronDown: icons.ChevronDown, Image: icons.Image, Map: icons.Map, Scan: icons.Scan, Video: icons.Video,
+  useQuery: ({ queryKey }) => queryKey[0] === 'b6-candidate-evidence' ? evidence : {},
+  useBlobUrl: () => 'blob:frame', flightText: value => value, flightRouteLabel: () => 'Tuyến',
+  flightMissionLabel: () => 'Chuyến bay', flightTime: value => String(value),
+  currentCandidateClip: item => item.trace?.timestampMs != null && { clipId: 'current' },
+  FlightCandidateDecision: () => React.createElement('form'), FlightClipPlayer: ({ overlay }) => overlay,
 }
-const Quality = await component('MissionQualitySection', 'MissionQualitySection')
-const Scrubber = await component('MissionScrubber', 'MissionScrubber')
-test('partial hydrated counts cannot claim review complete', () => {
-  const html = renderToStaticMarkup(React.createElement(Quality, { statisticsComplete: false, pendingCount: 0, reviewedCount: 0, totalCount: NaN }))
-  assert.doesNotMatch(html, /HOÀN TẤT/)
-  assert.match(html, /chưa đầy đủ/i)
-})
-test('unknown timestamps never become timeline markers at zero', () => {
-  const html = renderToStaticMarkup(React.createElement(Scrubber, { currentFrame: 0, totalFrames: 1000, detections: [{ id: 'unknown', code: 'UNKNOWN', type: 'CRACK', confidence: 99 }, { id: 'known', code: 'KNOWN', type: 'CRACK', timestampMs: 500, confidence: 99 }], statisticsComplete: false }))
-  assert.doesNotMatch(html, /title="UNKNOWN/)
-  assert.match(html, /title="KNOWN/)
-  assert.match(html, /chưa đầy đủ/i)
-})
-
-const Triage = await component('MissionTriageList', 'MissionTriageList')
-test('unhydrated list row renders list facts without invented bbox or pending disposition', () => {
-  const html = renderToStaticMarkup(React.createElement(Triage, {
-    detections: [{id: 'd', code: 'D', type: 'CRACK', confidence: 92, detailState: 'unloaded', status: 'UNKNOWN', stateUnknown: true, bbox: {dims: 'FAKE BOX', left: '0', top: '0', width: '0', height: '0'}}],
-    selectedDetectionId: 'd', statusFilter: 'ALL', totalCount: NaN, statisticsComplete: false, listComplete: false, pendingCount: 0,
+const mod = { exports: {} }
+new Function('module', ...Object.keys(dependencies), code)(mod, ...Object.values(dependencies))
+function render(overrides = {}, trace = row.trace) {
+  evidence = { data: { mission: {}, trace, clip: { clipId: 'current' }, tag: 'verified' } }
+  return renderToStaticMarkup(React.createElement(mod.exports.FlightCandidateEvidence, {
+    row, rows: [row], session: [], projectId: 'project', mode: 'photo', showRegion: true, ...overrides,
   }))
-  assert.match(html, /CRACK/)
-  assert.match(html, /92%/)
-  assert.match(html, /Chưa đọc chi tiết/)
-  assert.doesNotMatch(html, /role="alert"|Cần đối soát trạng thái thẩm định/)
-  assert.doesNotMatch(html, /FAKE BOX|NaN|Mức độ:|Tọa độ khung bao/)
+}
+test('validated frame draws the normalized box and offers the verdict', () => {
+  const html = render()
+  assert.match(html, /class="ai-box" style="left:10%;top:20%;width:30%;height:40%"/)
+  assert.match(html, /<form/)
 })
-test('pending filter excludes unknown detail rows while labeling results incomplete', () => {
-  const html = renderToStaticMarkup(React.createElement(Triage, {
-    detections: [{id: 'unknown', code: 'UNREAD', status: 'UNKNOWN'}], statusFilter: 'PENDING', statisticsComplete: false, totalCount: NaN,
-  }))
-  assert.doesNotMatch(html, /UNREAD/)
-  assert.match(html, /chưa đầy đủ/)
+test('invalid regions never become synthetic boxes', () => {
+  for (const boundingBox of [null, {}, { x: .8, y: .2, width: .3, height: .3 }]) {
+    assert.doesNotMatch(render({}, { ...row.trace, boundingBox }), /class="ai-box"/)
+  }
 })
-test('deep linked selection outside loaded pages is visible without changing list counts or order', () => {
-  const selected = {id: 'deep', code: 'DEEP', type: 'POTHOLE', confidence: 98, status: 'PENDING', detailState: 'ready', bbox: {}}
-  const props = { detections: [{id: 'first', code: 'FIRST', type: 'CRACK', confidence: 90, status: 'UNKNOWN', detailState: 'unloaded'}], prioritySelectedItem: selected, selectedDetectionId: 'deep', statusFilter: 'ALL', totalCount: NaN, loadedCount: 1, listComplete: false, statisticsComplete: false }
-  const html = renderToStaticMarkup(React.createElement(Triage, props))
-  assert.match(html, /DEEP/)
-  assert.match(html, /chưa tới trang danh sách/)
-  assert.match(html, /Đã tải 1 phát hiện/)
-  assert.equal((html.match(/data-detection-id=/g) || []).length, 1)
-  const appended = renderToStaticMarkup(React.createElement(Triage, {...props, detections: [...props.detections, selected]}))
-  assert.doesNotMatch(appended, /chưa tới trang danh sách/)
-  assert.equal((appended.match(/data-detection-id=/g) || []).length, 2)
+test('historical evidence cannot display cached media or permit decisions', () => {
+  const html = render({ row: { ...row, sourceStatus: 'HISTORICAL' } })
+  assert.match(html, /Quyết định đã khóa/)
+  assert.doesNotMatch(html, /<form|<img|class="ai-box"/)
 })
-
-const summarizeHydration = await component('MissionTriageList', 'summarizeDetectionHydration')
-test('BUG-07 regression: hydration summary never counts error rows as verified and shows exact filter scope', () => {
-  const detections = [
-    { id: 'r1', code: 'R1', status: 'PENDING', detailState: 'ready', stateUnknown: false },
-    { id: 'r2', code: 'R2', status: 'APPROVED', detailState: 'ready', stateUnknown: false },
-    { id: 'e1', code: 'E1', status: 'UNKNOWN', detailState: 'error' },
-    { id: 'l1', code: 'L1', status: 'UNKNOWN', detailState: 'loading' },
-    { id: 'u1', code: 'U1', status: 'UNKNOWN', detailState: 'unloaded' },
-  ]
-  const summary = summarizeHydration(detections)
-  assert.deepEqual(summary, { loadedCount: 5, verifiedCount: 2, errorCount: 1, loadingCount: 1, unreadCount: 1 })
-
-  const html = renderToStaticMarkup(React.createElement(Triage, {
-    detections,
-    selectedDetectionId: 'r1',
-    statusFilter: 'PENDING',
-    loadedCount: 5,
-    totalCount: 5,
-    pendingCount: 1,
-    approvedCount: 1,
-    rejectedCount: 0,
-    listComplete: true,
-    statisticsComplete: false,
-  }))
-  assert.match(html, /Đã tải 5 phát hiện/)
-  assert.match(html, /Đã đọc trạng thái 2\/5/)
-  assert.match(html, /Đang đọc 1/)
-  assert.match(html, /Chưa đọc 1/)
-  assert.match(html, /Đọc lỗi 1/)
-  assert.match(html, /Phạm vi lọc: đang lọc trên 2\/5 phát hiện đã đọc trạng thái \(1 đọc lỗi\)/)
-  assert.match(html, /Chờ duyệt \(1…\)/)
+test('absent GPS never enables the map', () => {
+  assert.match(render(), /Chưa có tọa độ hợp lệ/)
+  assert.doesNotMatch(render(), /Bản đồ/)
+})
+test('frames outside the current generation and unknown timestamps are excluded', () => {
+  const stale = { ...row, candidateId: 'old', code: 'STALE', trace: { ...row.trace, clipGeneration: 3 } }
+  const unknown = { ...row, candidateId: 'no-time', code: 'UNKNOWN', trace: {} }
+  const html = render({ rows: [row, stale, unknown] })
+  assert.doesNotMatch(html, /STALE|UNKNOWN/)
+  assert.match(html, /1 khung đã tải/)
+})
+test('film strip loads at most three thumbnails, retaining selected evidence', () => {
+  const other = Array.from({ length: 8 }, (_, i) => ({ ...row, candidateId: String(i), trace: { ...row.trace, timestampMs: i * 1000 } }))
+  const html = render({ rows: [row, ...other] })
+  assert.equal((html.match(/<img/g) || []).length, 4)
+  assert.match(html, /aria-current="true"/)
 })

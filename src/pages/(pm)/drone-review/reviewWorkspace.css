@@ -1,5 +1,0 @@
-.ai-review .ai-grid {
-  grid-template-columns: minmax(0, 1fr) minmax(265px, 31%);
-  gap: 16px;
-}
-.ai-review .ai-grid > * { min-width: 0; }

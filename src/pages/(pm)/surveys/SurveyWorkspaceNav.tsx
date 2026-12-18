@@ -8,6 +8,7 @@ export function SurveyWorkspaceNav({ flights = false }: { flights?: boolean }) {
   const plans = surveyTabSearch(params)
   const missions = new URLSearchParams(plans)
   missions.set('flightMode', 'b6')
+  plans.set('flightMode', 'plans')
 
   return <nav className="pm-flight-segment justify-self-start" aria-label="Khảo sát và chuyến bay">
     <Link to={{ search: plans.toString() }} state={state} aria-current={!flights ? 'page' : undefined}>
