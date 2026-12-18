@@ -1,8 +1,15 @@
 .project-team { --office-pad: 14px; --office-stt: 28px; display: grid; gap: 12px; min-width: 0; font-variant-numeric: tabular-nums; }
 .project-team .page-head > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.project-team section[aria-label="Chọn dự án"] { padding: 12px var(--office-pad); }
-.project-team section[aria-label="Chọn dự án"] label { max-width: 100%; }
-.project-team section[aria-label="Chọn dự án"] select { width: 100%; min-width: 0; }
+.team-picker { display: grid; gap: 12px; padding: 20px; }
+.team-picker h2 { font-weight: 700; font-size: 16px; }
+.team-picker select { width: 100%; max-width: 620px; min-width: 0; }
+.rg-office-main .team-supervisor { gap: 18px; }
+.team-supervisor .section-head { min-height: 58px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.team-supervisor .section-head h2 { font-size: 16px; }
+.team-supervisor .team-toolbar { padding: 16px 18px; }
+.team-facts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; padding: 18px 20px 22px; }
+.team-facts dt { color: var(--muted); font-size: 12px; }
+.team-facts dd { font-weight: 600; margin-top: 6px; font-size: 13px; overflow-wrap: anywhere; }
 .team-toolbar { padding: 10px 14px 14px; }
 .team-expanded, .team-current, .team-primary footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .team-expanded > span { min-width: 0; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }

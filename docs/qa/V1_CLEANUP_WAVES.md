@@ -10,12 +10,12 @@
 |SUP nhân sự|/sup/team|Thành viên dự án và PrimaryPmDialog|
 |PM sửa nhanh|/pm/field-tasks?view=policy|policy/FastTrackPolicy.tsx, policy.css, bản nháp và phát hành|
 
-Đã tách trang chính sách và fastTrackPolicyForm khỏi field-tasks. Không tạo nút gỡ thành viên đã lưu vì hợp đồng không có endpoint. Không tính tổng KPI từ trang dữ liệu. SUP quản trị tài khoản /sup/personnel vẫn thuộc Wave 9.
+Đã tách trang chính sách và fastTrackPolicyForm khỏi field-tasks. Không tạo nút gỡ thành viên đã lưu vì hợp đồng không có endpoint. Không tính tổng KPI từ trang dữ liệu. Danh bạ yêu cầu projectId nên khi chưa chọn dự án, PM chọn dự án trước khi tra cứu. Thẻ chính sách đọc trạng thái thực tế khi đi vào vùng nhìn. SUP quản trị tài khoản /sup/personnel vẫn thuộc Wave 9.
 
 ### Kiểm tra bổ sung Wave 1
 
 - Bản đồ PM hiện nét đứt ở giữa hai mép, chọn bề rộng tại zoom 17,5. Khung 300 px để thẻ nằm trọn trong 720 px.
-- Phân biệt đoạn bề rộng và phân đoạn vận hành. RG-QA-R4-01 có hình học đã xác nhận, khóa nhập lại. Modal ghi rõ thứ tự GeoJSON và tọa độ nguồn. Thu gọn trạng thái rỗng SUP.
+- Phân biệt đoạn bề rộng và phân đoạn vận hành. GET road-geometry-submission của RG-QA-R4-01 trả CONFIRMED. Khóa nhập đè bản gốc. Bản sửa đổi theo roadSectionId là luồng riêng (BE 54bf8afa, GeometryWorkflowPersistenceService.cs dòng 172–179, 221–223). Modal ghi rõ thứ tự GeoJSON và tọa độ nguồn. Thu gọn trạng thái rỗng SUP.
 - Cả 16 dự án không có lỗi đã xác nhận. 5 điểm ngoài TEST-TAY đều missing_result, không có bằng chứng. Không thể tạo lỗi qua source-decisions nếu thiếu kết quả CONFIRMED và ảnh. Đã kiểm thử độc lập hai thông báo rỗng. Chưa xác minh ảnh chi tiết thật.
 - Các thao tác ghi trên môi trường dùng chung chưa được chạy.
 

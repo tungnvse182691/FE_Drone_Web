@@ -6,6 +6,7 @@ import type { ProjectFilterTab, ProjectViewMode } from './types'
 export type ProjectCatalogStatus = '' | 'PLANNING' | 'ACTIVE' | 'CLOSED'
 
 interface ProjectListFiltersProps {
+  compact?: boolean
   filterTab: ProjectFilterTab
   onSelectFilterTab: (tab: ProjectFilterTab) => void
   scopedCount?: number
@@ -23,7 +24,7 @@ interface ProjectListFiltersProps {
 }
 
 export function ProjectListFilters({
-  filterTab, onSelectFilterTab, scopedCount, activeCount, nearExpiryCount, pendingAlignmentCount, closedCount,
+  compact = false, filterTab, onSelectFilterTab, scopedCount, activeCount, nearExpiryCount, pendingAlignmentCount, closedCount,
   searchQuery, onChangeSearchQuery, catalogStatus, onChangeCatalogStatus, onReset, viewMode, onChangeViewMode,
 }: ProjectListFiltersProps) {
   const [filterOpen, setFilterOpen] = useState(false)
@@ -41,15 +42,16 @@ export function ProjectListFilters({
     requestAnimationFrame(() => trigger.current?.focus())
   }
 
-  return (
-    <div className="office-catalog-tools">
-      <div className="ux-toolbar office-line office-catalog-fields">
+  const activeCountFilters = Number(!!searchQuery) + Number(!!catalogStatus) + Number(filterTab !== 'ALL')
+  const fields = (
+    <>
         <label className="office-member-search">
           <Search size={16} aria-hidden="true" />
           <input type="search" maxLength={255} value={searchQuery}
             onChange={event => onChangeSearchQuery(event.target.value)}
             placeholder="Tên hoặc mã dự án" aria-label="Tìm kiếm dự án" className="ux-field w-full" />
         </label>
+        <label className="catalog-status-field">Tình trạng
         <select aria-label="Tình trạng dự án" value={catalogStatus}
           onChange={event => onChangeCatalogStatus(event.target.value as ProjectCatalogStatus)}
           className="ux-field max-w-full">
@@ -58,10 +60,7 @@ export function ProjectListFilters({
           <option value="ACTIVE">Đang hoạt động</option>
           <option value="CLOSED">Đã đóng hồ sơ</option>
         </select>
-        <button ref={trigger} type="button" className="btn" aria-haspopup="dialog" aria-expanded={filterOpen}
-          onClick={() => setFilterOpen(true)}>
-          <SlidersHorizontal size={16} aria-hidden="true" /> Bộ lọc{filterTab !== 'ALL' && ' (1)'}
-        </button>
+        </label>
         <div className="office-line" role="group" aria-label="Chế độ hiển thị dự án">
           <button type="button" className="btn" aria-label="Danh sách và bản đồ"
             title="Danh sách và bản đồ" aria-pressed={viewMode === 'grid'} onClick={() => onChangeViewMode('grid')}>
@@ -72,7 +71,31 @@ export function ProjectListFilters({
             <Table2 size={16} aria-hidden="true" />
           </button>
         </div>
+    </>
+  )
+  const triggerButton = (
+    <button ref={trigger} type="button" className="btn project-filter-trigger" aria-haspopup="dialog"
+      aria-expanded={filterOpen} aria-label={compact ? 'Bộ lọc và chế độ hiển thị dự án' : undefined}
+      title={compact ? 'Bộ lọc và chế độ hiển thị dự án' : undefined} onClick={() => setFilterOpen(true)}>
+      <SlidersHorizontal size={16} aria-hidden="true" />
+      {!compact && 'Bộ lọc'}{activeCountFilters > 0 && ` (${activeCountFilters})`}
+    </button>
+  )
+
+  return (
+    <>
+      <div className="section-head">
+        <h2 id="office-catalog-heading">{compact ? 'Dự án đã bàn giao' : 'Dự án'}</h2>
+        {compact && triggerButton}
       </div>
+      {!compact && (
+        <div className="office-catalog-tools">
+          <div className="ux-toolbar office-line office-catalog-fields">
+            {fields}
+            {triggerButton}
+          </div>
+        </div>
+      )}
       {(searchQuery || catalogStatus || filterTab !== 'ALL') && (
         <div className="ux-chips">
           {searchQuery && <button type="button" onClick={() => onChangeSearchQuery('')}>{searchQuery} ×</button>}
@@ -87,6 +110,7 @@ export function ProjectListFilters({
       )}
       {filterOpen && <AppDialog open className="ux-filter office-project-dialog" title="Bộ lọc dự án" size="sm"
         onOpenChange={open => { if (!open) closeFilters() }}>
+        {compact && <div className="project-filter-fields">{fields}</div>}
         <div className="office-catalog-filter-options" role="group" aria-label="Vòng đời dự án">
           {tabs.map(tab => <button type="button" className="btn" key={tab.key} aria-pressed={filterTab === tab.key}
             onClick={() => { onSelectFilterTab(tab.key); closeFilters() }}>
@@ -94,6 +118,6 @@ export function ProjectListFilters({
           </button>)}
         </div>
       </AppDialog>}
-    </div>
+    </>
   )
 }

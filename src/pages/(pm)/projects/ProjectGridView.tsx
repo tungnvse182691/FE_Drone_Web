@@ -1,12 +1,14 @@
-import { ArrowUpRight, ChevronRight } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, FolderOpen, Map } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/arc/button/button'
-import { ProjectFacts } from './ProjectFacts'
+import { ProjectFacts, projectWarrantyDate } from './ProjectFacts'
 import { projectClosureAction } from './projectClosureQuery'
 import type { HubProject } from './types'
 
 interface ProjectGridViewProps {
   filteredProjects: HubProject[]
+  mapProjectId?: string
+  onShowMap: (projectId: string) => void
   isSupervisor: boolean
   catalogReturn: string
   onNavigateAlignment: (projectId: string) => void
@@ -16,7 +18,7 @@ interface ProjectGridViewProps {
 }
 
 export function ProjectGridView({
-  filteredProjects, isSupervisor, catalogReturn, onNavigateAlignment, onOpenDetails, onOpenCloseModal, onOpenEditModal,
+  filteredProjects, mapProjectId, onShowMap, isSupervisor, catalogReturn, onNavigateAlignment, onOpenDetails, onOpenCloseModal, onOpenEditModal,
 }: ProjectGridViewProps) {
   const base = isSupervisor ? '/sup' : '/pm'
   const projectPath = (id: string) => base + '/projects/' + encodeURIComponent(id)
@@ -27,6 +29,14 @@ export function ProjectGridView({
       <div className="office-column-label office-card-heading" aria-hidden="true"><span className="office-stt pm-stt">STT</span></div>
       <div className="office-catalog-records" role="list">
         {filteredProjects.map((project, index) => {
+          const mapButton = (
+            <button type="button" className="office-project-icon catalog-map-trigger"
+              title="Xem trên bản đồ" aria-label={`Xem ${project.name} trên bản đồ`}
+              aria-controls="catalog-project-map" aria-pressed={mapProjectId === project.id}
+              onClick={() => onShowMap(project.id)}>
+              {isSupervisor ? <Map size={16} aria-hidden="true" /> : <FolderOpen size={18} aria-hidden="true" />}
+            </button>
+          )
           const closeAction = isSupervisor && onOpenCloseModal && projectClosureAction(project)
           if (isSupervisor) return <article className="office-project-entry office-catalog-supervisor-row" key={project.id} role="listitem">
             <Link className="office-catalog-supervisor-link work-row" to={projectPath(project.id)} state={{ catalogReturn }}>
@@ -35,12 +45,13 @@ export function ProjectGridView({
                 <strong>{project.name}</strong>
                 <small>{[project.code, project.stationing_text].filter(Boolean).join(' · ')}</small>
                 <small>PM · {project.server_facts?.primaryError ? 'Không tải được' : project.pm_name || 'Chưa phân công'}</small>
-                <small>Bảo hành đến {project.warranty_read_error ? 'Không tải được' : project.warranty_end_date || 'Chưa cập nhật'}</small>
+                <small>Bảo hành đến {projectWarrantyDate(project)}</small>
               </span>
-              <span className="office-short-label office-work-status">{project.operationalClosure === 'CONFIRMED' ? 'Đã đóng vận hành' : project.status_label}</span>
+              <span className="office-short-label office-work-status" data-status={project.operationalClosure === 'CONFIRMED' ? 'CLOSED' : project.status}>{project.operationalClosure === 'CONFIRMED' ? 'Đã đóng vận hành' : project.status_label}</span>
               <ChevronRight size={16} aria-hidden="true" />
             </Link>
             <div className="office-line office-catalog-supervisor-actions">
+              {mapButton}
               <Button type="button" size="sm" variant="secondary" aria-haspopup="dialog"
                 onClick={event => onOpenDetails(project, event.currentTarget)}>Chi tiết dự án</Button>
               {onOpenEditModal && <Button type="button" size="sm" variant="ghost"
@@ -52,7 +63,7 @@ export function ProjectGridView({
           return <article className="office-project-entry office-numbered-card" key={project.id} role="listitem">
             <span className="office-stt pm-stt" aria-label={'STT ' + (index + 1)}>{String(index + 1).padStart(2, '0')}</span>
             <div className="min-w-0">
-              <ProjectFacts project={project} />
+              <ProjectFacts project={project} mapButton={mapButton} />
               <div className="office-line">
                 <Button type="button" size="sm" variant="secondary" aria-haspopup="dialog"
                   onClick={event => onOpenDetails(project, event.currentTarget)}>Chi tiết dự án</Button>

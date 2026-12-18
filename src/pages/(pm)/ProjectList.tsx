@@ -389,10 +389,8 @@ export const ProjectList: React.FC = () => {
         ? 'office-project-layout office-layout' : 'office-project-stack'}>
         <section className={viewMode === 'table' ? 'office-panel office-catalog-table' : 'office-panel'}
           aria-labelledby="office-catalog-heading">
-          <div className="section-head">
-            <h2 id="office-catalog-heading">{isSupervisor ? 'Dự án' : 'Dự án đã bàn giao'}</h2>
-          </div>
           <ProjectListFilters
+            compact={!isSupervisor}
             filterTab={filterTab}
             onSelectFilterTab={tab => updateCatalog({ tab: tab === 'ALL' ? '' : tab })}
             scopedCount={showCounts ? projectsInScope.length : undefined}
@@ -486,6 +484,8 @@ export const ProjectList: React.FC = () => {
             </div>
           ) : viewMode === 'grid' ? (
               <ProjectGridView
+                mapProjectId={visibleMap?.id}
+                onShowMap={showProjectOnMap}
                 key={JSON.stringify([authEpoch, user?.id, user?.role])}
                 filteredProjects={filteredProjects}
                 isSupervisor={isSupervisor}
@@ -509,15 +509,9 @@ export const ProjectList: React.FC = () => {
         </section>
         {visibleMap && (
           <div className="office-project-stack scroll-mt-24" id="catalog-project-map" tabIndex={-1}>
-            {filteredProjects.length > 1 && <label className="office-panel office-line px-3 py-2">
-              <span className="text-sm font-semibold">Dự án trên bản đồ</span>
-              <select className="ux-field min-w-0 max-w-full" value={visibleMap.id}
-                onChange={event => updateCatalog({ mapProjectId: event.target.value })}>
-                {filteredProjects.map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
-              </select>
-            </label>}
+            <span className="sr-only" role="status">Dự án trên bản đồ · {visibleMap.name}</span>
             <Suspense fallback={<p role="status">Đang mở bản đồ tuyến…</p>}>
-              <CatalogMap projectId={visibleMap.id} onOpenAlignment={() => handleNavigateAlignment(visibleMap.id)} />
+              <CatalogMap title="Bản đồ dự án" projectId={visibleMap.id} onOpenAlignment={() => handleNavigateAlignment(visibleMap.id)} />
             </Suspense>
           </div>
         )}

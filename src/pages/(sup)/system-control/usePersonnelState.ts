@@ -143,8 +143,10 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       console.info('[Primary PM verified]',{projectId:result.projectId,membershipId:result.assignment.membershipId,version:result.assignment.membershipVersion})
       setPrimaryPending(null); setPrimaryMessage(''); setShowAddPersonnelModal(false)
       triggerNoticeRef.current('Đã chuyển PM chính thành công', 'success')
-      if (fixedProjectId) refreshProjectFacts(queryClient, authEpoch, user?.id, user?.role, fixedProjectId)
-      else await loadUsers()
+      if (fixedProjectId) {
+        refreshProjectFacts(queryClient, authEpoch, user.id, user.role, fixedProjectId)
+        void queryClient.invalidateQueries({ queryKey: ['project-primary-pm', authEpoch, user.id, user.role, fixedProjectId] })
+      } else await loadUsers()
     } catch (error: any) {
       if (!current()) return
       try { setPrimaryPending(pendingPrimaryPm()) } catch { /* Keep the original error visible. */ }

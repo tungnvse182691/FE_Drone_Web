@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { isAxiosError } from 'axios'
 import { pm12InfiniteQueryOptions, selectPm12Session } from '../../api/pm12'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
-import { mapRoleCodeToBackendRole } from '../../api/services/personnelService'
+import { mapRoleCodeToBackendRole, personnelService } from '../../api/services/personnelService'
 import { ProjectMemberDirectory } from '../(pm)/project-overview/ProjectMemberDirectory'
 import { ArrowLeftRight, Mail } from 'lucide-react'
 import { useToastStore } from '../../store/toastStore'
@@ -38,7 +38,7 @@ export const PersonnelManagement: React.FC = () => {
 type SessionProps = { session: NonNullable<ReturnType<typeof selectPm12Session>> }
 
 function PmPersonnel({ session }: SessionProps) {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const catalog = useQuery(projectCatalogQuery(...session))
   const project = catalog.isSuccess
     ? catalog.data.find(row => row.id.toLowerCase() === params.get('projectId')?.toLowerCase())
@@ -63,7 +63,17 @@ function PmPersonnel({ session }: SessionProps) {
         message={personnelMessage(catalog.error)} onRetry={() => { void catalog.refetch() }} />}
       {catalog.isSuccess && (!catalog.data.length ? <EmptyState title="Không có dự án trong phạm vi được cấp" /> : (
         <>
-          {!project && <EmptyState title="Chọn dự án trên thanh đầu trang để xem nhân sự" />}
+          {!project && <section className="office-panel team-picker" aria-labelledby="team-picker-title">
+            <h2 id="team-picker-title">Chọn dự án để xem nhân sự</h2>
+            <select className="ux-field" aria-label="Chọn dự án" value="" onChange={event => {
+              const next = new URLSearchParams(params)
+              next.set('projectId', event.target.value)
+              setParams(next)
+            }}>
+              <option disabled value="">Chọn dự án</option>
+              {catalog.data.map(row => <option key={row.id} value={row.id}>{row.name} · {row.code}</option>)}
+            </select>
+          </section>}
           {project && (
             <ProjectMemberDirectory projectId={project.id} projectName={project.name}
               projectActive={project.status === 'ACTIVE'} showToast={message => useToastStore.getState().success(message)} />
@@ -80,34 +90,37 @@ function SupervisorProjectTeam({ session }: SessionProps) {
   const catalog = useQuery(projectCatalogQuery(...session))
   const projectId = params.get('projectId') || ''
   const project = catalog.isSuccess ? catalog.data.find(row => row.id.toLowerCase() === projectId.toLowerCase()) : undefined
+  const primary = useQuery({
+    queryKey: ['project-primary-pm', ...session, project?.id],
+    enabled: !!project,
+    queryFn: ({ signal }) => personnelService.getPrimaryProjectManager(project!.id, signal),
+  })
+  const canAssign = project?.status === 'ACTIVE' && primary.isSuccess && !!primary.data?.membershipVersion
   return (
-    <div className="office-projects-ui project-team">
+    <div className="office-projects-ui project-team team-supervisor">
       <header className="page-head">
-        <div>
-          <h1>Nhân sự dự án</h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">{project?.name ?? 'Chọn dự án để xem thành viên được phân công'}</p>
-        </div>
-        <Link className="btn office-ghost" to="/sup/projects">Danh mục dự án</Link>
+        <h1>Nhân sự dự án</h1>
+        {canAssign && <ArcButton type="button" aria-haspopup="dialog" onClick={() => {
+          const next = new URLSearchParams(params)
+          next.set('assignPm', '1')
+          navigate('/sup/team?' + next)
+        }}>Phân công PM chính</ArcButton>}
       </header>
       {catalog.isPending && <p role="status">Đang tải danh mục dự án…</p>}
       {catalog.isError && <ErrorState title="Không tải được danh mục dự án"
         message={personnelMessage(catalog.error)} onRetry={() => { void catalog.refetch() }} />}
-      {catalog.isSuccess && (
-        <section className="office-panel office-line" aria-label="Chọn dự án">
-          <label className="grid gap-1 text-sm min-w-[16rem]">Dự án
-            <select className="ux-field" value={projectId} onChange={event => {
-              const next = new URLSearchParams(params)
-              next.delete('assignPm')
-              next.set('projectId', event.target.value)
-              navigate('/sup/team?' + next.toString(), { replace: true })
-            }}>
-              <option value="">Chọn dự án</option>
-              {catalog.data.map(row => <option key={row.id} value={row.id}>{row.name} · {row.code}</option>)}
-            </select>
-          </label>
-        </section>
-      )}
-      {project && project.status === 'ACTIVE' && params.get('assignPm') === '1' &&
+      {project && <section className="office-panel" aria-labelledby="team-pm-title">
+        <div className="section-head"><h2 id="team-pm-title">PM chính</h2></div>
+        {primary.isPending && <p className="p-5" role="status">Đang tải phân công…</p>}
+        {primary.isError && <ErrorState title="Không tải được phân công PM chính"
+          message={personnelMessage(primary.error)} onRetry={() => { void primary.refetch() }} />}
+        {primary.isSuccess && (primary.data ? <dl className="team-facts">
+          <div><dt>Đang phụ trách</dt><dd>{primary.data.displayName?.trim() || 'Chưa cập nhật tên'}</dd></div>
+          <div><dt>Hiệu lực từ</dt><dd>{primary.data.validFrom?.split('-').reverse().join('/') || '—'}</dd></div>
+          <div><dt>Kết thúc</dt><dd>{primary.data.validTo?.split('-').reverse().join('/') || '—'}</dd></div>
+        </dl> : <p className="p-5">Chưa có PM chính.</p>)}
+      </section>}
+      {project && canAssign && params.get('assignPm') === '1' &&
         <PrimaryPmDialog key={project.id} projectId={project.id} projectName={project.name} onClose={() => {
           const next = new URLSearchParams(params)
           next.delete('assignPm')
@@ -115,7 +128,8 @@ function SupervisorProjectTeam({ session }: SessionProps) {
         }} />}
       {project && <ProjectMemberDirectory projectId={project.id} projectName={project.name}
         view="memberships" projectActive={project.status === 'ACTIVE'} showToast={message => useToastStore.getState().success(message)} />}
-      {!project && catalog.isSuccess && <EmptyState title="Chọn dự án để xem nhân sự" />}
+      {!project && catalog.isSuccess && <EmptyState title={catalog.data.length
+        ? 'Chọn dự án trên thanh đầu trang để xem nhân sự' : 'Không có dự án trong phạm vi được cấp'} />}
     </div>
   )
 }

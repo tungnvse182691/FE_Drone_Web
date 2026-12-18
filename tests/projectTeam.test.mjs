@@ -32,6 +32,7 @@ async function directory(viewer, active = true) {
           displayName: 'Operator', status: 'ACTIVE', validFrom: '2026-12-03', validTo: null }] }] }),
       }),
     },
+    'react-router-dom': { Link: 'a' },
     axios: { isAxiosError: () => false },
     'lucide-react': { Search: () => null, UserPlus: () => null, ChevronDown: () => null },
     '@/components/arc/button/button': { Button: 'button' },
@@ -59,4 +60,53 @@ test('SUP uses membership dates and contact without operator flight or membershi
   assert.ok(html.includes('03/12/2026'))
   assert.match(html, /Liên hệ/)
   assert.doesNotMatch(html, /Thêm thành viên|Gỡ thành viên|Xem chuyến bay/)
+})
+
+
+async function teamPage(viewer, selected, status = 'ACTIVE') {
+  const source = await readFile(new URL('../src/pages/(sup)/PersonnelManagement.tsx', import.meta.url), 'utf8')
+  const { code } = await transform(source, { loader: 'tsx', format: 'cjs', jsx: 'automatic' })
+  const module = { exports: {} }
+  const keys = []
+  const deps = {
+    react: React, 'react/jsx-runtime': jsx, '../../types/enums': { RoleCode },
+    '../../store/authStore': { useAuthStore: () => [1, 'actor', viewer] },
+    'zustand/react/shallow': { useShallow: f => f },
+    'react-router-dom': {
+      Link: 'a', useNavigate: () => () => {}, useLocation: () => ({ pathname: '/sup/team' }),
+      useSearchParams: () => [new URLSearchParams(selected ? { projectId: selected } : {})],
+    },
+    '../../api/services/projectQueries': { projectCatalogQuery: () => ({ queryKey: ['catalog'] }) },
+    '@tanstack/react-query': { useQuery: options => {
+      if (options.enabled === false) return {}
+      keys.push(options.queryKey)
+      return { isSuccess: true, data: options.queryKey[0] === 'catalog'
+        ? [{ id: 'project', status, name: 'Project' }]
+        : { displayName: 'PM Example', validFrom: '2026-12-01', membershipVersion: 'v1' } }
+    } },
+    '../(pm)/project-overview/ProjectMemberDirectory': { ProjectMemberDirectory: () => 'Directory' },
+    '../../components/ui/StateBlocks': { EmptyState: () => 'Empty' },
+    '@/components/arc/button/button': { Button: 'button' },
+  }
+  new Function('module', 'require', code)(module, id => deps[id] ?? {})
+  return { html: renderToStaticMarkup(React.createElement(module.exports.PersonnelManagement)), keys }
+}
+
+test('SUP reads ProjectPM only for an authorized project and cannot hand over a closed project', async () => {
+  const { html, keys } = await teamPage('SUP', 'project')
+  assert.deepEqual(keys[1], ['project-primary-pm', 1, 'actor', 'SUP', 'project'])
+  assert.match(html, /Phân công PM chính/)
+  assert.match(html, /PM Example/)
+  assert.ok(html.includes('01/12/2026'))
+  assert.doesNotMatch(html, /<select/)
+  assert.doesNotMatch((await teamPage('SUP', 'project', 'CLOSED')).html, /Phân công PM chính/)
+  assert.deepEqual((await teamPage('SUP', 'other')).keys, [['catalog']])
+})
+
+test('PM selects a project before opening its directory and never reads ProjectPM', async () => {
+  const { html, keys } = await teamPage('PM')
+  assert.match(html, /<select/)
+  assert.doesNotMatch(html, /Directory/)
+  assert.deepEqual(keys, [['catalog']])
+  assert.deepEqual((await teamPage('PM', 'project')).keys, [['catalog']])
 })

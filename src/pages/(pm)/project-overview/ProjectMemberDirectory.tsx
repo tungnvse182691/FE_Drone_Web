@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
@@ -86,6 +87,7 @@ function MemberDirectory({
       <section className="office-panel office-staff" aria-label="Danh bạ dự án">
         <div className="section-head">
           <h2>Danh bạ dự án</h2>
+          {memberships && <Link className="btn" to={'/sup/projects/' + encodeURIComponent(projectId)}>Hồ sơ dự án</Link>}
           {canAdd && <Button type="button" size="sm" onClick={() => setAdding(true)}>
             <UserPlus size={16} aria-hidden="true" /> Thêm thành viên
           </Button>}

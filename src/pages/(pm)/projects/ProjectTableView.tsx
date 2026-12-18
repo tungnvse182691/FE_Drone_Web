@@ -25,7 +25,7 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
   onOpenEditModal,
 }) => {
   return (
-    <div className="office-scroll-table" role="region" aria-labelledby="catalog-table-heading" tabIndex={0}>
+    <div className="office-scroll-table" role="region" aria-labelledby="office-catalog-heading" tabIndex={0}>
       <table className="rg-table office-project-table">
         <thead className="office-column-label">
           <tr>

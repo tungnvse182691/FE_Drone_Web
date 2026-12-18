@@ -24,6 +24,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/pages/(pm)/projects/ProjectGridView.tsx'
+      export * from './src/pages/(pm)/projects/ProjectListFilters.tsx'
       export * from './src/pages/(pm)/projects/ProjectListHeader.tsx'
       export * from './src/pages/(pm)/projects/CreateProjectModal.tsx'
       export * from './src/pages/(pm)/project-overview/ProjectOverviewHeader.tsx'
@@ -53,7 +54,7 @@ const { outputFiles } = await build({
 const compiled = { exports: {} }
 const initialize = runInThisContext('(function (require, module, exports) {' + outputFiles[0].text + '\n})')
 initialize(createRequire(import.meta.url), compiled, compiled.exports)
-const { ProjectGridView, ProjectListHeader, CreateProjectModal, ProjectOverviewHeader, ProjectHighlightsGrid } = compiled.exports
+const { ProjectGridView, ProjectListFilters, ProjectListHeader, CreateProjectModal, ProjectOverviewHeader, ProjectHighlightsGrid } = compiled.exports
 
 const active = {
   id: 'kenh-dong', code: 'DA-102', name: 'Kênh Đông', status: 'ACTIVE',
@@ -67,7 +68,7 @@ const closed = {
 
 function render(filteredProjects, isSupervisor = false) {
   return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ProjectGridView, {
-    filteredProjects, isSupervisor,
+    filteredProjects, isSupervisor, mapProjectId: active.id,
     onNavigateAlignment() {},
     onShowMap() {},
     onOpenCloseModal() {},
@@ -126,4 +127,23 @@ test('detail uses the returned lifecycle and never assumes a closure date, reten
     project: { ...active, open_defects: 0, repair_packages: undefined },
   }))
   assert.match(metrics, /Khiếm khuyết mở.*<strong>0<.*Gói sửa chữa.*Chưa có số liệu/)
+})
+
+test('PM filters stay accessible in the heading and SUP has direct search and status fields', () => {
+  const renderFilters = compact => renderToStaticMarkup(createElement(ProjectListFilters, {
+    compact, filterTab: 'ALL', searchQuery: '', catalogStatus: '', viewMode: 'grid',
+  }))
+  assert.match(renderFilters(true), /Dự án đã bàn giao.*aria-haspopup="dialog".*Bộ lọc/)
+  assert.doesNotMatch(renderFilters(true), /type="search"|office-catalog-tools/)
+  assert.match(renderFilters(false), /type="search".*Tình trạng dự án/)
+})
+
+test('both roles can select the mapped row and see a local calendar date without mutating it', () => {
+  for (const supervisor of [false, true]) {
+    const html = render([active, closed], supervisor)
+    assert.match(html, /Xem Kênh Đông trên bản đồ.*aria-controls="catalog-project-map" aria-pressed="true"/)
+    assert.match(html, /Xem Kênh Tây trên bản đồ.*aria-pressed="false"/)
+    assert.ok(html.includes('30/12/2026'))
+    assert.ok(!html.includes('2026-12-30'))
+  }
 })
