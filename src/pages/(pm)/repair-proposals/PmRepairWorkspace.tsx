@@ -198,9 +198,6 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
               <Link className="block text-sm font-semibold underline" to={'/pm/acceptance' + (project ? '?' + new URLSearchParams({ projectId: project }) : '')}>
                 Nghiệm thu sửa chữa
               </Link>
-              <Link className="block text-sm underline" to={'?' + new URLSearchParams({ ...(project && { projectId: project }), legacy: '1' })}>
-                Hồ sơ sửa chữa cũ và chuyển giao
-              </Link>
             </section>
           </aside>
         </div>

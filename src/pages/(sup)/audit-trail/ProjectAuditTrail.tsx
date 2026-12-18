@@ -1,3 +1,4 @@
+import { officeDateTime } from '../../../features/reporting-v2/presentation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { isAxiosError } from 'axios'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/arc/dialog/dialog'
@@ -115,10 +116,7 @@ const additionalLimits: Record<string, string> = {
   CASE_CANDIDATE_HISTORY_NOT_INCLUDED: 'Nguồn này chưa bao gồm lịch sử ứng viên của hồ sơ phản ánh.',
   REAL_AI_NONTERMINAL_HISTORY_NOT_RECORDED: 'Nguồn AI thực hiện chỉ ghi nhận kết quả kết thúc lượt xử lý.',
 }
-const dateTime = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',
-  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-})
+
 
 
 function describeEvent(summary: string, action: string) {
@@ -130,10 +128,7 @@ function describeEvent(summary: string, action: string) {
 }
 
 function formatTime(value: string) {
-  const timestamp = Date.parse(value)
-  if (!Number.isFinite(timestamp)) return 'Chưa xác định thời điểm'
-  const parts = Object.fromEntries(dateTime.formatToParts(timestamp).map(({ type, value }) => [type, value]))
-  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`
+  return Number.isFinite(Date.parse(value)) ? officeDateTime(value) : 'Chưa xác định thời điểm'
 }
 
 function readError(error: Error, subject: string) {
@@ -231,7 +226,7 @@ function ProjectHistory({ projectId, projectName, projectPicker }: {
   listParams.delete('event')
   const days: Array<{ day: string; start: number; rows: typeof rows }> = []
   rows.forEach((row, index) => {
-    const day = Number.isFinite(Date.parse(row.occurredAt)) ? formatTime(row.occurredAt).slice(0, 10) : 'Chưa xác định ngày'
+    const day = Number.isFinite(Date.parse(row.occurredAt)) ? formatTime(row.occurredAt).slice(6) : 'Chưa xác định ngày'
     const group = days.at(-1)
     if (group?.day === day) group.rows.push(row)
     else days.push({ day, start: index, rows: [row] })
@@ -272,12 +267,12 @@ function ProjectHistory({ projectId, projectName, projectPicker }: {
       <h2>{wholeProject ? 'Tất cả hoạt động' : sourceTypes[requestedType] ?? 'Nhật ký theo nguồn'}</h2>
       <Link className="btn" to={reportLink}>Xem báo cáo chỉ số</Link>
     </header>
-    <div className="office-report-inline-filters">
+    <div className="office-report-inline-filters audit-filters">
       {projectPicker}
       <Dialog open={filterKey === key} onOpenChange={changeFilter}>
         <DialogTrigger asChild><button type="button" className="btn">Bộ lọc nhật ký</button></DialogTrigger>
         <DialogContent title="Bộ lọc nhật ký" description="Mốc thời gian dùng UTC+7.">
-          <form className="office-report-filter-fields" onSubmit={applyFilters}>
+          <form className="office-report-filter-fields audit-filter" onSubmit={applyFilters}>
             <label>Từ thời điểm<input className="ux-field" type="datetime-local" value={draft.from}
               onChange={event => setDraft({ ...draft, from: event.target.value })} /></label>
             <label>Đến trước thời điểm<input className="ux-field" type="datetime-local" value={draft.to}
@@ -336,7 +331,7 @@ function ProjectHistory({ projectId, projectName, projectPicker }: {
     </div>}
     {!selectedId && coverage !== 'UNAVAILABLE' && days.length > 0 && <div className="office-audit-timeline">
       <div className="office-audit-sequence-heading">STT</div>
-      {days.map(({ day, start, rows: events }) => <section key={start} className="office-audit-day">
+      {days.map(({ day, start, rows: events }) => <section key={start} className="office-audit-day audit-day">
         <h3>{day}</h3>
         <ol start={start + 1}>
           {events.map((row, index) => {
@@ -348,13 +343,13 @@ function ProjectHistory({ projectId, projectName, projectPicker }: {
             const time = formatTime(row.occurredAt)
             const action = Object.prototype.hasOwnProperty.call(actions, row.action) ? actions[row.action] : row.action
             return <li key={id}>
-              <span className="office-audit-number" aria-hidden="true">{String(start + index + 1).padStart(2, '0')}</span>
-              <Link id={'audit-entry-' + id} className="office-audit-entry"
+              <span className="office-audit-number pm-stt" aria-hidden="true">{String(start + index + 1).padStart(2, '0')}</span>
+              <Link id={'audit-entry-' + id} className="office-audit-entry audit-entry"
                 to={{ search: eventParams.toString() }} state={{ auditReturnSearch: returnParams.toString() }} preventScrollReset>
                 {Number.isFinite(Date.parse(row.occurredAt))
-                  ? <time dateTime={row.occurredAt}>{time.slice(11)}</time>
+                  ? <time dateTime={row.occurredAt}>{time.slice(0, 5)}</time>
                   : <span>{time}</span>}
-                <span className="office-audit-icon"><Files size={16} aria-hidden="true" /></span>
+                <span className="office-audit-icon audit-icon"><Files size={16} aria-hidden="true" /></span>
                 <span className="office-audit-entry-text">
                   <span className="office-audit-entry-meta">{[row.displayCode, sourceTypes[row.source.type] ?? row.source.type, timelineActorName(row)].filter(Boolean).join(' · ')}</span>
                   <strong>{action}</strong>

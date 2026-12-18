@@ -128,9 +128,6 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
             </DialogContent>
           </Dialog>}
         </div>
-        {detections.isSuccess && <dl className="office-sample-size">
-          <dt>Số phát hiện trong lượt xử lý</dt><dd>{detections.data.rows.length.toLocaleString('vi-VN')}</dd>
-        </dl>}
         {job.isSuccess && <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
           <Pill>{jobState(job.data.status)}</Pill>
           {job.data.attemptNumber != null && <span className="text-xs text-[var(--text-secondary)]">Lần xử lý {job.data.attemptNumber}</span>}

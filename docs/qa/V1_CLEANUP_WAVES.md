@@ -1,6 +1,85 @@
 # Bản đồ chuyển giao diện PM và SUP
 
-## Wave 5 · Chờ chủ sản phẩm duyệt
+## Wave 6–10 · Đã tích hợp, chờ kiểm định Preview
+
+Đã duyệt Wave 1–5. Bảng audit gốc bên dưới là mốc trước chuyển đổi. 24 trang sau đã được tích hợp, không suy ra 50/50 đạt nghiệm thu.
+
+|Lane|Màn hình|Route|Trạng thái|
+|---|---|---|---|
+|A|PM Gói sửa chữa|/pm/proposals|Chờ QA|
+|A|SUP Duyệt kế hoạch|/sup/proposals|Chờ QA|
+|A|PM Nghiệm thu sửa chữa|/pm/acceptance|Chờ QA|
+|A|SUP Nghiệm thu|/sup/acceptance|Chờ QA|
+|A|SUP Lịch sử sửa chữa|/sup/closed|Chờ QA|
+|B|PM Công bố tiến độ|/pm/publication|Chờ QA|
+|B|PM Báo cáo chỉ số|/pm/reports|Chờ QA|
+|B|SUP Báo cáo chỉ số|/sup/reports|Chờ QA|
+|B|SUP Xuất hồ sơ|/sup/exports|Chờ QA|
+|B|PM Thực nghiệm AI|/pm/research-validation|Chờ QA|
+|B|SUP Kiểm định|/sup/research-validation|Chờ QA|
+|B|PM Nhật ký hoạt động|/pm/audit-trail|Chờ QA|
+|B|SUP Nhật ký hoạt động|/sup/audit-trail|Chờ QA|
+|C|PM Lưu trữ hồ sơ|/pm/retention|Chờ QA|
+|C|SUP Lưu trữ hồ sơ|/sup/system-control?tab=retention-legal-hold|Chờ QA|
+|C|SUP Tài khoản|/sup/personnel|Chờ QA|
+|C|SUP Thiết bị Drone|/sup/drones|Chờ QA|
+|C|SUP Danh mục lỗi|/sup/system-control?tab=defect-catalog|Chờ QA|
+|C|PM Hồ sơ cá nhân|/pm/profile|Chờ QA|
+|C|SUP Hồ sơ cá nhân|/sup/profile|Chờ QA|
+|D|PM Tổng quan|/pm/dashboard|Chờ QA|
+|D|SUP Tổng quan|/sup/dashboard|Chờ QA|
+|D|PM Thông báo|/pm/notifications|Chờ QA|
+|D|SUP Thông báo|/sup/notifications|Chờ QA|
+
+### Tích hợp và kiểm tra
+
+- Merge A a62fd81, B 9a10f22, C 47b54e9, D daa2370. Lane C từng sửa App.tsx trong a277a68, đã hoàn nguyên ở bcf9adb trước merge. Diff cuối giữa các lane không trùng và không vượt phạm vi. Luồng chính nối /sup/personnel, giữ /sup/team và nhân sự PM.
+- TypeScript và build đạt, 598/598 node:test đạt, Vitest chạy qua một bộ chuyển tiếp tạm vì repo không có Vitest. S1 đạt 7 ánh xạ và 4 ca âm.
+- Bỏ đếm phát hiện AI từ các trang, bỏ giây ở nhật ký và nghiệm thu, dọn nhánh LegacyProposalApprovalDetail, LegacyAcceptanceList. Crew, hồ sơ phản ánh và ngoại tuyến vẫn dùng các rule còn hiệu lực trong crewScreens.css, caseWorkspace.css, officeSupport.css. Đã loại rule hồ sơ và thông báo cũ, chuyển rule báo cáo đang dùng ra khỏi records.css.
+- Ràng buộc W25 và dữ liệu thực tế xem [Lane DATA](lanes/LANE_DATA_REPORT.md). Không có quyền ghi danh mục lỗi theo controller 54bf8afa. Không tạo số tổng khi BE không cung cấp.
+
+### Tệp đã loại bỏ
+
+- `src/pages/(pm)/notifications/NotificationsFeed.tsx`
+- `src/pages/(pm)/repair-proposals/CreateProposalModal.tsx`
+- `src/pages/(pm)/repair-proposals/DefectRepairProfiles.tsx`
+- `src/pages/(pm)/repair-proposals/NotificationSupervisorPanel.tsx`
+- `src/pages/(pm)/repair-proposals/PlanningPanel.tsx`
+- `src/pages/(pm)/repair-proposals/ProposalBOQCard.tsx`
+- `src/pages/(pm)/repair-proposals/ProposalDetailModal.tsx`
+- `src/pages/(pm)/repair-proposals/ProposalFilterBar.tsx`
+- `src/pages/(pm)/repair-proposals/ProposalHeader.tsx`
+- `src/pages/(pm)/repair-proposals/ProposalModals.tsx`
+- `src/pages/(pm)/repair-proposals/ProposalPDFPreviewModal.tsx`
+- `src/pages/(pm)/repair-proposals/ProposalStats.tsx`
+- `src/pages/(pm)/repair-proposals/ProposalTable.tsx`
+- `src/pages/(pm)/repair-proposals/ProposalTableRow.tsx`
+- `src/pages/(pm)/repair-proposals/RepairSafetyPanel.tsx`
+- `src/pages/(pm)/repair-proposals/SafetyResolutionPanel.tsx`
+- `src/pages/(pm)/repair-proposals/SafetyResolveForm.tsx`
+- `src/pages/(pm)/repair-proposals/SourceDefectPanel.tsx`
+- `src/pages/(pm)/repair-proposals/useProposalChainage.ts`
+- `src/pages/(pm)/repair-proposals/useRepairProposalsState.ts`
+- `src/pages/(sup)/evidence-closeout/AfterViewer.tsx`
+- `src/pages/(sup)/evidence-closeout/ComparisonViewer.tsx`
+- `src/pages/(sup)/proposal-approval/ApprovalDetailHeader.tsx`
+- `src/pages/(sup)/proposal-approval/ApprovalItemsTable.tsx`
+- `src/pages/(sup)/proposal-approval/ApprovalModals.tsx`
+- `src/pages/(sup)/proposal-approval/ApprovalStatsBar.tsx`
+- `src/pages/(sup)/proposal-approval/BatchApproveModal.tsx`
+- `src/pages/(sup)/proposal-approval/DefectPhotoModal.tsx`
+- `src/pages/(sup)/proposal-approval/ItemsFilterBar.tsx`
+- `src/pages/(sup)/proposal-approval/ItemsTableRow.tsx`
+- `src/pages/(sup)/proposal-approval/useProposalApprovalState.ts`
+- `src/pages/(sup)/risk-analytics/RiskExportsTable.tsx`
+- `src/pages/(sup)/risk-analytics/RiskMetricsGrid.tsx`
+- `src/pages/(sup)/system-control/DefectCatalogTab.tsx`
+- `src/pages/(sup)/system-control/DefectTypeAdminPanel.tsx`
+- `src/pages/(sup)/system-control/LegalHoldCard.tsx`
+- `src/pages/(sup)/system-control/RetentionLegalHoldTab.tsx`
+- `src/pages/records.css`
+
+## Wave 5 · Đã duyệt 8d7aad5
 
 |Màn|Đường dẫn có projectId|Phạm vi|
 |---|---|---|

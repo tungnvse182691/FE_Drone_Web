@@ -36,7 +36,7 @@ export const EvidenceCloseoutDetail: React.FC = () => {
   const session = useAuthStore(useShallow(selectPm12Session))
   const packageId = batchId || id || ''
   const scope = JSON.stringify([authEpoch, user?.id, user?.role, packageId, requestedProject, requestedItem])
-  if (params.get('source') === 'r4' && !(session?.[2] === RoleCode.PROJECT_MANAGER && params.get('legacy') === '1')) {
+  if (!requestedItem || params.get('source') === 'r4') {
     if (session?.[2] === RoleCode.PROJECT_MANAGER) {
       return <PmAcceptanceDetail key={scope} session={session} project={requestedProject} id={packageId} />
     }

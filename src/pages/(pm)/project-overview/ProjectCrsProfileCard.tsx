@@ -131,7 +131,7 @@ export const ProjectCrsProfileCard: React.FC<{ projectId: string }> = ({ project
     { label: 'Dung sai theo nguồn (m)', value: profile?.definition?.sourcedToleranceMeters },
     { label: 'Nguồn dung sai', value: profile?.definition?.toleranceSource },
     {
-      label: 'Dữ liệu mẫu',
+      label: 'Chỉ dùng minh họa',
       value:
         profile?.definition?.sampleOnly == null
           ? undefined

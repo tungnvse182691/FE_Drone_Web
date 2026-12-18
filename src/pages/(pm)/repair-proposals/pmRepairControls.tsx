@@ -14,7 +14,7 @@ export const control = 'min-w-0 w-full rounded-[var(--radius-control)] border bo
 export const muted = 'text-sm text-[var(--muted)]'
 export const mono = 'break-all font-mono text-sm'
 export function displayCode(value: unknown) {
-  return typeof value === 'string' && /^[A-HJ-NP-Z2-9]{5}$/.test(value) ? value : undefined
+  return typeof value === 'string' && /^[A-HJ-NP-Z2-9]{5,6}$/.test(value) ? value : undefined
 }
 export type RepairScope = { session: Pm12Session; project: string }
 export const states: Record<string, string> = {

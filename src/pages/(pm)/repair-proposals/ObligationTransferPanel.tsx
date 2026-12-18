@@ -210,9 +210,9 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
                 { value: '', label: (mode === 'issue' ? scopes.length : offers.length) ? 'Chọn từ dữ liệu máy chủ' : 'Không có bản ghi từ máy chủ' },
                 ...(mode === 'issue'
                   ? scopes.map(row => ({ value: row.id, label: labelOf(row) }))
-                  : offers.map(row => ({
+                  : offers.map((row, index) => ({
                       value: row.id,
-                      label: `${projects.find(project => project.id === row.projectId)?.name ?? row.projectId} · ${row.obligationId} · ${row.id}`,
+                      label: `${projects.find(project => project.id === row.projectId)?.name ?? 'Dự án nguồn'} · Đề nghị ${index + 1}`,
                     }))),
               ]}
             />
@@ -248,11 +248,10 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
                 <p>Khiếm khuyết: <strong>{d?.defectId ? fastTrackTypeName(d.defectType, names) : 'Chưa đọc được'}</strong> · trạng thái {d?.defectStatus || '—'} · mức độ {d?.severity || '—'}</p>
                 <p>Loại nghĩa vụ: <strong>{row.kind}</strong> · {row.routeLabel} · {row.from}–{row.to} m</p>
                 <p>Dự án nhận: <strong>{rcv ? `${rcv.code} — ${rcv.name}` : '—'}</strong></p>
-                <p className="break-all">Mã nghĩa vụ: {row.id}</p>
                 {d?.state === 'error' && <p role="alert" className="text-[var(--bad)]">Không đọc được đủ thông tin gói/Defect ({d.error}). Kiểm tra kỹ trước khi gửi.</p>}
               </> : offer ? <>
-                <p>Đề nghị từ dự án: <strong>{projects.find(p => p.id === offer.projectId)?.name ?? offer.projectId}</strong></p>
-                <p className="break-all">Nghĩa vụ: {businessLabel(offer.obligationId, offer, 'obligationId')} · Đề nghị: {offer.id}</p>
+                <p>Đề nghị từ dự án: <strong>{projects.find(p => p.id === offer.projectId)?.name ?? "Dự án nguồn"}</strong></p>
+                <p className="break-all">Nghĩa vụ: {businessLabel(offer.obligationId, offer, 'obligationId')}</p>
               </> : null}
               <p>Lý do: {reason.trim()}</p>
             </div>
@@ -267,7 +266,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
         <ul className="mt-2 max-h-56 space-y-2 overflow-auto">
           {view.actions.filter(row => row.kind === 'IssueTransfer' || row.kind === 'AcceptTransfer').slice().reverse().map(row => (
             <li key={row.id} className="break-all rounded-lg bg-[var(--soft)] border border-[var(--line)] p-2 text-xs">
-              <strong>{row.kind === 'IssueTransfer' ? 'Phát hành' : 'Tiếp nhận'}</strong> · {row.at} · Nghĩa vụ: {businessLabel(row.obligationId, row, 'obligationId')} · Mã: {row.id}
+              <strong>{row.kind === 'IssueTransfer' ? 'Phát hành' : 'Tiếp nhận'}</strong> · {row.at} · Nghĩa vụ: {businessLabel(row.obligationId, row, 'obligationId')}
               {row.sourceActionId && ` · Đề nghị nguồn: ${row.sourceActionId}`}
               {row.kind === 'IssueTransfer' && ` · Dự án nhận: ${projects.find(project => project.id === row.receivingProjectId)?.name ?? row.receivingProjectId}`}
               {view.responsibilities.find(item => item.acceptanceActionId === row.id) && ' · Là bản ghi trách nhiệm hiện hành'}

@@ -1,35 +1,34 @@
-﻿import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useId, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { PanelButton, PanelShell } from '../../components/ui/PanelKit'
-import { ArrowLeft } from 'lucide-react'
-import { Button as ArcButton } from '@/components/arc/button/button'
-import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
-import { useAuthStore } from '../../store/authStore'
-import { ProposalHeader } from './repair-proposals/ProposalHeader'
-import { ProposalStats } from './repair-proposals/ProposalStats'
-import { ProposalTable } from './repair-proposals/ProposalTable'
-import { ProposalModals } from './repair-proposals/ProposalModals'
-import { ProposalDetailModal } from './repair-proposals/ProposalDetailModal'
-import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
 import { ObligationTransferPanel } from './repair-proposals/ObligationTransferPanel'
 import { ResponsibilityItemPanel } from './repair-proposals/ResponsibilityItemPanel'
 import type { ProjectChoice } from './repair-proposals/ProjectSelect'
-import { useRepairProposalsState } from './repair-proposals/useRepairProposalsState'
+import { useSearchParams } from 'react-router-dom'
+import { useShallow } from 'zustand/react/shallow'
+import { useAuthStore } from '../../store/authStore'
 import { selectPm12Session } from '../../api/pm12'
 import { RepairQueue } from '../../features/repairs-v2/RepairQueue'
 import { PmRepairWorkspace } from './repair-proposals/PmRepairWorkspace'
-import type {
-  ProposalWorkPackage,
-  UnassignedDefectItem,
-  RouteSegmentOption,
-  RouteOption,
-} from './repair-proposals/types'
+import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
+import { PermissionDeniedState } from '../../components/ui/StateBlocks'
 
-export type {
-  ProposalWorkPackage,
-  UnassignedDefectItem,
-  RouteSegmentOption,
-  RouteOption,
+export type { ProposalWorkPackage, UnassignedDefectItem, RouteSegmentOption, RouteOption } from './repair-proposals/types'
+
+export function RepairProposals() {
+  const [params] = useSearchParams()
+  const session = useAuthStore(useShallow(selectPm12Session))
+  const catalog = useQuery(projectCatalogQuery(session?.[0] ?? 0, session?.[1], session?.[2]))
+  const transfer = catalog.data && !params.get('repairPackageId') ? <RepairTransferSection key={params.get('projectId')} projects={catalog.data} initialProjectId={params.get('projectId') ?? undefined} /> : null
+  if (!session) return <PermissionDeniedState />
+  const key = session.join(':')
+  if (session[2] === 'SUPERVISOR') return <><RepairQueue key={key} session={session} view="approval" />{transfer}</>
+  return <CaseNavigationGuard recordParameter="repairPackageId">
+    {params.get('repairPackageId') ? <PmRepairWorkspace key={key} session={session} />
+      : <RepairQueue key={key} session={session} view="packages" />}
+    {transfer}
+  </CaseNavigationGuard>
 }
 
 const transferTabs = [
@@ -74,259 +73,4 @@ function RepairTransferSection({ projects, initialProjectId }: { projects: Proje
       </div>)}
     </div>
   </PanelShell>
-}
-
-export const RepairProposals: React.FC = () => {
-  const authEpoch = useAuthStore(state => state.authEpoch)
-  const user = useAuthStore(state => state.user)
-  const isAuthenticated = useAuthStore(state => state.isAuthenticated)
-  const status = useAuthStore(state => state.status)
-  const mustChangePassword = useAuthStore(state => state.mustChangePassword)
-  const { pathname } = useLocation()
-  const [params] = useSearchParams()
-  const session = selectPm12Session({ authEpoch, user, isAuthenticated, status, mustChangePassword })
-  const pmWorkspace = session?.[2] === 'PROJECT_MANAGER' && params.get('legacy') !== '1'
-  const supWorkspace = /^\/sup\/(proposals|work-packages|repair-batches)\/?$/i.test(pathname) && user?.role === 'SUPERVISOR' &&
-    params.get('legacy') !== '1' && params.get('source') !== 'legacy' && !params.get('repairPackageId')
-
-  if (supWorkspace && session) return <RepairQueue key={session.join(':')} session={session} view="approval" />
-
-  return <CaseNavigationGuard recordParameter="repairPackageId">
-    {pmWorkspace && !params.get('repairPackageId') ? <RepairQueue key={session.join(':')} session={session} view="packages" />
-      : pmWorkspace ? <PmRepairWorkspace key={session.join(':')} session={session} /> : <RepairProposalsContent />}
-  </CaseNavigationGuard>
-}
-
-function RepairProposalsContent() {
-  const authEpoch = useAuthStore(state => state.authEpoch)
-  const navigate = useNavigate()
-  const location = useLocation()
-  const [params, setParams] = useSearchParams()
-  const detailHeading = useRef<HTMLDivElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  const listScroll = useRef(0)
-  const {
-    isSupervisor,
-    isPM,
-    basePath,
-    packages,
-    searchTerm,
-    setSearchTerm,
-    activeFilterTab,
-    handleTabChange,
-    isPDFPreviewModalOpen,
-    setIsPDFPreviewModalOpen,
-    currentPage,
-    setCurrentPage,
-    pageSize,
-    totalPages,
-    advRoute,
-    setAdvRoute,
-    advScale,
-    setAdvScale,
-    advContractor,
-    setAdvContractor,
-    packageId,
-    selectedPackage,
-    openPackage,
-    showToast,
-    isCreateModalOpen,
-    setIsCreateModalOpen,
-    formRouteId,
-    formSegmentId,
-    formPackageName,
-    setFormPackageName,
-    formContractor,
-    setFormContractor,
-    formDurationDays,
-    setFormDurationDays,
-    formTechnicalMethod,
-    setFormTechnicalMethod,
-    currentRoute,
-    currentRouteSegments,
-    currentSegment,
-    unassignedDefects,
-    handleRouteChange,
-    handleSegmentChange,
-    modalCalculations,
-    handleToggleDefect,
-    handleUpdateDefectSolution,
-    handleSaveDraft,
-    handleSubmitDraftPackage,
-    handleDeleteDraft,
-    handleQuickApprove,
-    stats,
-    filteredPackages,
-    paginatedPackages,
-    projects,
-    currentProject,
-    availableRoutes,
-    projectMembers,
-    apiError, loading, searchLoading, hasList, reloadPackages, createApi,
-  } = useRepairProposalsState()
-  const detailOpen = Boolean(packageId)
-  const wasDetailOpen = useRef(detailOpen)
-  useLayoutEffect(() => {
-    if (detailOpen) {
-      listScroll.current = location.state?.proposalListScroll ?? 0
-      detailHeading.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: 0, behavior: 'instant' })
-    } else if (wasDetailOpen.current) {
-      list.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: listScroll.current, behavior: 'instant' })
-    }
-    wasDetailOpen.current = detailOpen
-  }, [detailOpen, location.state, packageId])
-  const closePackage = () => {
-    if (location.state?.proposalListEntry === true) {
-      navigate(-1)
-      return
-    }
-    const next = new URLSearchParams(params)
-    next.delete('repairPackageId')
-    setParams(next, { replace: true })
-  }
-
-  return (
-    <>
-    <div ref={list} tabIndex={-1} hidden={detailOpen} className="min-w-0 space-y-5">
-      {isSupervisor && /^\/sup\/proposals\/?$/i.test(location.pathname) &&
-        <Link className="text-sm underline" to={'/sup/proposals?' + new URLSearchParams(advRoute === 'ALL' ? {} : { projectId: advRoute })}>
-          Về duyệt kế hoạch
-        </Link>}
-      {isPM && params.get('legacy') === '1' && <Link className="text-sm underline"
-        to={'?' + new URLSearchParams(advRoute === 'ALL' ? {} : { projectId: advRoute })}>Về gói sửa chữa</Link>}
-      {/* 1. WORKSPACE HEADER & BREADCRUMB */}
-      <ProposalHeader
-        basePath={basePath}
-        totalPackagesCount={loading || apiError ? undefined : packages.length}
-        isPM={isPM}
-        onOpenCreateModal={() => setIsCreateModalOpen(true)}
-        projectName={currentProject?.name}
-        projectCode={currentProject?.code}
-      />
-
-      {/* 2. STATS SUMMARY CARDS (reserve exact height during initial load to prevent CLS) */}
-      {loading && !apiError ? (
-        <div className="grid gap-4 grid-cols-4" aria-hidden="true">
-          {[0, 1, 2, 3].map((idx) => (
-            <div
-              key={idx}
-              className="h-[136px] rounded-[18px] border border-[var(--line)] bg-[var(--soft)] animate-pulse"
-            />
-          ))}
-        </div>
-      ) : (
-        !apiError && (
-          <ProposalStats
-            stats={stats}
-            activeFilterTab={activeFilterTab}
-            onTabChange={handleTabChange}
-          />
-        )
-      )}
-
-      {/* 3. PACKAGES TABLE & ACTION HUB */}
-      <ProposalTable
-        loading={loading || searchLoading}
-        hasList={hasList}
-        readError={apiError}
-        onRetry={reloadPackages}
-        onReadPackage={openPackage}
-        searchTerm={searchTerm}
-        onSearchChange={(val) => {
-          setSearchTerm(val)
-          setCurrentPage(1)
-        }}
-        activeFilterTab={activeFilterTab}
-        onTabChange={handleTabChange}
-        stats={stats}
-        packages={packages}
-        paginatedPackages={paginatedPackages}
-        filteredPackages={filteredPackages}
-        currentPage={currentPage}
-        totalPages={totalPages}
-        pageSize={pageSize}
-        onSetPage={setCurrentPage}
-        basePath={basePath}
-        isSupervisor={isSupervisor}
-        isPM={isPM}
-        onSubmitDraft={handleSubmitDraftPackage}
-        onDeleteDraft={handleDeleteDraft}
-        onQuickApprove={handleQuickApprove}
-        showToast={showToast}
-        advRoute={advRoute}
-        onRouteFilterChange={setAdvRoute}
-        advScale={advScale}
-        onScaleFilterChange={setAdvScale}
-        advContractor={advContractor}
-        onContractorFilterChange={setAdvContractor}
-        projects={projects}
-        onResetFilters={() => {
-          setAdvRoute('ALL')
-          setAdvScale('ALL')
-          setAdvContractor('ALL')
-          setCurrentPage(1)
-          showToast('Đã đặt lại tất cả bộ lọc.')
-        }}
-      />
-
-      {(isPM || isSupervisor) && <RepairTransferSection key={`${authEpoch}:${advRoute}`}
-        projects={projects} initialProjectId={advRoute === 'ALL' ? undefined : advRoute} />}
-
-      {/* 4. MODALS HUB */}
-      <ProposalModals
-        createApi={createApi}
-        isCreateModalOpen={isCreateModalOpen}
-        setIsCreateModalOpen={setIsCreateModalOpen}
-        formPackageName={formPackageName}
-        setFormPackageName={setFormPackageName}
-        formRouteId={formRouteId}
-        handleRouteChange={handleRouteChange}
-        availableRoutes={availableRoutes}
-        formSegmentId={formSegmentId}
-        handleSegmentChange={handleSegmentChange}
-        currentRouteSegments={currentRouteSegments}
-        currentSegment={currentSegment}
-        currentRoute={currentRoute}
-        formContractor={formContractor}
-        setFormContractor={setFormContractor}
-        formDurationDays={formDurationDays}
-        setFormDurationDays={setFormDurationDays}
-        formTechnicalMethod={formTechnicalMethod}
-        setFormTechnicalMethod={setFormTechnicalMethod}
-        unassignedDefects={unassignedDefects}
-        handleToggleDefect={handleToggleDefect}
-        handleUpdateDefectSolution={handleUpdateDefectSolution}
-        modalCalculations={modalCalculations}
-        handleSaveDraft={handleSaveDraft}
-        projectMembers={projectMembers}
-        isPDFPreviewModalOpen={isPDFPreviewModalOpen}
-        setIsPDFPreviewModalOpen={setIsPDFPreviewModalOpen}
-        packages={packages}
-        showToast={showToast}
-      />
-    </div>
-    {detailOpen && <div ref={detailHeading} tabIndex={-1} className="min-w-0 space-y-4">
-      <div>
-        <ArcButton type="button" variant="secondary" size="sm" onClick={closePackage}>
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Gói sửa chữa</span>
-        </ArcButton>
-      </div>
-      {selectedPackage ? (
-        <ProposalDetailModal key={`${authEpoch}:${selectedPackage.view.route_id}:${selectedPackage.view.id}`}
-          selectedPackageForDetail={selectedPackage.view} initialItems={selectedPackage.items} isSupervisor={isSupervisor} isPM={isPM} />
-      ) : loading ? (
-        <SkeletonLayout variant="detail" />
-      ) : (
-        <ErrorState
-          title="Không tìm thấy gói sửa chữa"
-          message={apiError || 'Không tìm thấy gói sửa chữa trong phạm vi được phép đọc.'}
-          onRetry={apiError ? reloadPackages : undefined}
-        />
-      )}
-    </div>}
-    </>
-  )
 }

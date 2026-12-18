@@ -3,15 +3,13 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 test('BUG-06 & BUG-09 regression: ProposalApproval, SidebarSegmentsTab, and DroneMissionAIReview replace native prompt/confirm with UIArc dialogs', async () => {
-  const approvalStateSrc = await readFile(new URL('../src/pages/(sup)/proposal-approval/useProposalApprovalState.ts', import.meta.url), 'utf8')
-  const approvalModalsSrc = await readFile(new URL('../src/pages/(sup)/proposal-approval/ApprovalModals.tsx', import.meta.url), 'utf8')
-  const batchModalSrc = await readFile(new URL('../src/pages/(sup)/proposal-approval/BatchApproveModal.tsx', import.meta.url), 'utf8')
+  const approval = await readFile(new URL('../src/pages/(sup)/proposal-approval/SupervisorPackageDetail.tsx', import.meta.url), 'utf8')
   const segmentsTabSrc = await readFile(new URL('../src/pages/(pm)/alignment/SidebarSegmentsTab.tsx', import.meta.url), 'utf8')
   const aiReviewSrc = await readFile(new URL('../src/pages/(pm)/drone-review/FlightCandidateWorkspace.tsx', import.meta.url), 'utf8')
 
-  assert.equal(/window\.prompt\(/.test(approvalStateSrc), false, 'useProposalApprovalState must not use native window.prompt')
-  assert.ok(approvalModalsSrc.includes('AppDialog'), 'ApprovalModals must use UIArc AppDialog for single-item approval reason')
-  assert.ok(batchModalSrc.includes('RgTextarea'), 'BatchApproveModal must collect approval reason via UIArc RgTextarea')
+  assert.doesNotMatch(approval, /window\.(prompt|confirm)\(/)
+  assert.match(approval, /<textarea[^>]*aria-invalid=\{invalidReason\}/)
+  assert.match(approval, /reasonLength < 1 \|\| reasonLength > 2000/)
 
   assert.equal(/\bconfirm\(/.test(segmentsTabSrc), false, 'SidebarSegmentsTab must not use native confirm()')
   assert.ok(segmentsTabSrc.includes('AppDialog'), 'SidebarSegmentsTab must use UIArc AppDialog for delete confirmations')

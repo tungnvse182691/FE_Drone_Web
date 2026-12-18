@@ -8,7 +8,8 @@ import { Link, MemoryRouter, useLocation, useNavigate, useSearchParams } from 'r
 import { ChevronRight, Files } from 'lucide-react'
 
 const file = new URL('../src/pages/(sup)/audit-trail/ProjectAuditTrail.tsx', import.meta.url)
-const source = (await readFile(file, 'utf8')).replace(/^import .*$/gm, '')
+const formatter = await readFile(new URL('../src/features/reporting-v2/presentation.ts', import.meta.url), 'utf8')
+const source = formatter.replace(/^import .*$/gm, '') + '\n' + (await readFile(file, 'utf8')).replace(/^import .*$/gm, '')
 const { code } = await transform(source + '\nexport { ProjectHistory }', { loader: 'tsx', format: 'cjs', jsx: 'transform' })
 const availability = { availability: 'PARTIAL', reasonCodes: ['CASE_CANDIDATE_HISTORY_NOT_INCLUDED'] }
 const row = { eventId: 'first', source: { id: 'source', type: 'RepairItem', version: 'one' },
@@ -42,7 +43,7 @@ test('a partial history keeps visible rows during reload without opening details
   const html = render({ data: { items: [row], availability }, isSuccess: true, isFetching: true })
   assert.match(html, /Phê duyệt hạng mục sửa chữa/)
   assert.match(html, /02\/12\/2026/)
-  assert.match(html, /<time[^>]+datetime="2026-12-01T18:20:00Z"[^>]*>01:20:00<\/time>/i)
+  assert.match(html, /<time[^>]+datetime="2026-12-01T18:20:00Z"[^>]*>01:20<\/time>/i)
   assert.match(html, /Hệ thống/)
   assert.match(html, /<ol[^>]*>/)
   assert.doesNotMatch(html, /Chi tiết sự kiện/)

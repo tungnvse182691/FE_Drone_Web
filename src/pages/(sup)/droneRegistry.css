@@ -21,7 +21,3 @@
 .drone-registry .office-scroll-table tbody td:last-child { min-width: 142px; }
 .drone-registry .office-stt { color: var(--muted); font-weight: 600; text-align: center; }
 .drone-registry .drone-form-intro { margin: 0; border-radius: 10px; background: var(--soft); color: var(--muted); font-size: 12px; line-height: 1.5; padding: 9px 11px; }
-@media (max-width: 720px) {
-  .drone-registry .drone-registry-page-head { align-items: stretch; }
-  .drone-registry .drone-registry-page-head > button { width: 100%; }
-}

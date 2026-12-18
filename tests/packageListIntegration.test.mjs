@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
@@ -169,7 +169,7 @@ test('PM uses only the header scope, and a project switch drops detail and reset
   assert.equal(first.request.input.kind, 'NORMAL')
   assert.match(first.html, /<th[^>]*>STT<\/th>/)
   assert.equal((first.html.match(/<select\b/g) ?? []).length, 3)
-  assert.match(first.html, /legacy=1/)
+  assert.doesNotMatch(first.html, /legacy=1/)
   view.next()
   const open = search + '&repairPackageId=' + normal
   assert.equal(view.render(open, fixture).detail.id, normal)
