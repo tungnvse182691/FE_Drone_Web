@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 async function load(path, dependencies = {}) {
   const source = await readFile(new URL('../src/' + path, import.meta.url), 'utf8')
@@ -17,9 +18,9 @@ async function load(path, dependencies = {}) {
   return module.exports
 }
 
-const fieldTasks = 'pages/(pm)/field-tasks/'
+const policyDir = 'pages/(pm)/policy/'
 const dates = await load('utils/fieldDueAt.ts')
-const form = await load(fieldTasks + 'fastTrackPolicyForm.ts', { '../../../utils/fieldDueAt': dates })
+const form = await load(policyDir + 'fastTrackPolicyForm.ts', { '../../../utils/fieldDueAt': dates })
 
 function baseline() {
   const value = form.initializePolicy(null)
@@ -156,10 +157,11 @@ test('W05 refreshes W02 after publish and requires reconfirmation after a 412', 
     fetchQuery: async ({ queryKey }) => { events.push(queryKey.at(-1)) },
     invalidateQueries: async ({ queryKey }) => { events.push(queryKey.at(-1)) },
   }
-  const { CrewFastTrackPolicy } = await load(fieldTasks + 'CrewFastTrackPolicy.tsx', {
+  const { FastTrackPolicy } = await load(policyDir + 'FastTrackPolicy.tsx', {
+    './policy.css': {},
     react: { useState: () => [true, value => { events.push(['confirm', value]) }] },
     'lucide-react': await import('lucide-react'),
-    './CrewActionDialog': { CrewActionDialog: 'dialog', CrewDialogActions: 'footer' },
+    './PolicyDialog': { PolicyDialog: 'dialog', PolicyDialogActions: 'footer' },
     'react-router-dom': {
       Link: 'a', useLocation: () => ({ state: {} }), useSearchParams: () => [new URLSearchParams(props)],
       useNavigate: () => () => { events.push('navigate') },
@@ -188,7 +190,7 @@ test('W05 refreshes W02 after publish and requires reconfirmation after a 412', 
       },
     } },
     './fastTrackPolicyForm': form,
-    './crewWorkflow': {
+    '../field-tasks/crewWorkflow': {
       CrewError: 'p', CrewProjectSelect: 'select', crewPolicyUrl: () => '/policy', crewTaskUrl: () => '/tasks',
       useCrewProjects: () => ({ allowed: true, catalog: {}, projects: [], scope: props.scope }),
       useCrewSession: () => ({ value: 'publish reason', clear: () => events.push('clear') }),
@@ -204,7 +206,7 @@ test('W05 refreshes W02 after publish and requires reconfirmation after a 412', 
       } }),
     },
   })
-  const root = CrewFastTrackPolicy()
+  const root = FastTrackPolicy()
   const screen = findElement(root, element => element.type.name === 'ProjectPolicy')
   const publish = findElement(screen.type(screen.props), element => element.type.name === 'PublishPolicy')
   const submit = () => new Promise(resolve => {
@@ -223,11 +225,17 @@ test('W05 refreshes W02 after publish and requires reconfirmation after a 412', 
 
 test('a pinned task revision opens W06 read-only and does not enable W02 or W04', async () => {
   const queries = []
-  const revision = { revisionId: 'pinned', revisionNo: 1, rules: [], methods: [], effectiveAt: '2027-01-01T00:00:00Z' }
-  const { CrewFastTrackPolicy } = await load(fieldTasks + 'CrewFastTrackPolicy.tsx', {
+  const revision = { revisionId: 'pinned', revisionNo: 1, rules: [
+    { code: 'POTHOLE', mode: 'CONDITIONAL', maxLengthMm: 412, maxWidthMm: 123, maxDepthMm: 24,
+      maxVolumeM3: '0.000000123', checkIds: ['SAFE', 'CHECK_A'], methodRef: 'METHOD_A' },
+    { code: 'LONGITUDINAL_CRACK', mode: 'OBSERVE' },
+    { code: 'TRANSVERSE_CRACK', mode: 'CONDITIONAL', maxOpeningMmExclusive: '1.23', checkIds: ['SAFE'], methodRef: 'METHOD_B' },
+  ], methods: [], effectiveAt: '2027-01-01T00:00:00Z' }
+  const { FastTrackPolicy } = await load(policyDir + 'FastTrackPolicy.tsx', {
+    './policy.css': {},
     react: {},
     'lucide-react': await import('lucide-react'),
-    './CrewActionDialog': { CrewActionDialog: 'dialog', CrewDialogActions: 'footer' },
+    './PolicyDialog': { PolicyDialog: 'dialog', PolicyDialogActions: 'footer' },
     'react-router-dom': {
       Link: 'a', useLocation: () => ({}), useSearchParams: () => [new URLSearchParams('view=policy&projectId=p&revisionId=pinned')],
       useNavigate: () => () => { throw new Error('Unexpected navigation') },
@@ -246,13 +254,19 @@ test('a pinned task revision opens W06 read-only and does not enable W02 or W04'
       revision: async (...args) => args,
     } },
     './fastTrackPolicyForm': form,
-    './crewWorkflow': {
+    '../field-tasks/crewWorkflow': {
       CrewError: 'p', CrewProjectSelect: 'select', crewPolicyUrl: () => '/policy', crewTaskUrl: () => '/tasks',
       crewTime: date => date, useCrewProjects: () => ({ allowed: true, catalog: {}, projects: [], scope: '0:actor' }),
     },
   })
-  const screen = findElement(CrewFastTrackPolicy(), element => element.type.name === 'ProjectPolicy')
+  const screen = findElement(FastTrackPolicy(), element => element.type.name === 'ProjectPolicy')
   const view = screen.type(screen.props)
+  const markup = renderToStaticMarkup(findElement(view, element => element.type.name === 'PolicyRules'))
+  for (const value of ['412 mm', '123 mm', '24 mm', '0,000000123 m³', '1,23 mm', 'SAFE, CHECK_A', 'METHOD_A', 'METHOD_B']) {
+    assert.ok(markup.includes(value), value)
+  }
+  assert.match(markup, /Theo dõi.*LONGITUDINAL_CRACK/)
+  assert.doesNotMatch(markup, /<input|<button|<select/)
   assert.equal(findElement(view, element => ['PolicyEditor', 'PublishPolicy'].includes(element.type.name)), undefined)
   assert.equal(queries.find(query => query.queryKey[3] === 'current').enabled, false)
   assert.equal(queries.find(query => query.queryKey[3] === 'draft').enabled, false)
@@ -260,4 +274,39 @@ test('a pinned task revision opens W06 read-only and does not enable W02 or W04'
   assert.equal(pinned.enabled, true)
   const signal = new AbortController().signal
   assert.deepEqual(await pinned.queryFn({ signal }), ['p', 'pinned', signal])
+})
+
+test('all-project policy cards fetch W02 only in view and distinguish missing, draft, active, locked and failed reads', async () => {
+  let visible = false
+  let current = { data: { ready: false, missingCodes: form.policyCodes, current: null, editLocked: false } }
+  let request
+  const { FastTrackPolicy } = await load(policyDir + 'FastTrackPolicy.tsx', {
+    './policy.css': {}, './PolicyDialog': {}, './fastTrackPolicyForm': form,
+    react: { useRef: () => ({ current: null }), useEffect: () => {}, useState: () => [visible] },
+    'lucide-react': await import('lucide-react'),
+    'react-router-dom': { Link: 'a', useLocation: () => ({}), useSearchParams: () => [new URLSearchParams('view=policy')] },
+    '@tanstack/react-query': { useQuery: options => { request = options; return current } },
+    '../../../api/services/surveyService': {}, '../../../api/services/defectTypeCatalog': {},
+    '../../../api/services/crewTaskService': {}, '../../../api/services/projectFastTrackPolicyService': {},
+    '../field-tasks/crewWorkflow': {
+      CrewError: 'p', crewPolicyUrl: id => '/policy/' + id,
+      useCrewProjects: () => ({ allowed: false, catalog: {}, projects: [{ id: 'p', name: 'Dự án A' }], scope: '4:actor' }),
+    },
+  })
+  const card = findElement(FastTrackPolicy(), element => element.type.name === 'PolicyCard')
+  const render = () => renderToStaticMarkup(card)
+  assert.match(render(), /Thiếu 6 loại.*Thiết lập chính sách/)
+  assert.equal(request.enabled, false)
+  visible = true
+  current.data.latestDraftId = 'draft'
+  assert.match(render(), /Có bản nháp/)
+  assert.equal(request.enabled, true)
+  assert.deepEqual(request.queryKey, ['project-fast-track-policy', '4:actor', 'p', 'current'])
+  current.data = { ready: true, current: { revisionNo: 3 }, missingCodes: [] }
+  assert.match(render(), /Đang áp dụng V3.*Đủ 6 loại hư hỏng/)
+  current.data.editLocked = true
+  assert.match(render(), /Đang khóa chỉnh sửa/)
+  current.isError = true
+  assert.match(render(), /Không đọc được chính sách/)
+  assert.doesNotMatch(render(), /Thiếu|Đang áp dụng/)
 })

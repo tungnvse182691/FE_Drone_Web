@@ -38,7 +38,9 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
           {primaryError ? <p role="alert" className="text-rose-700">{primaryError}</p> : <p>PM chính: {primaryPm ? primaryPm.displayName || 'Chưa cập nhật tên' : 'Chưa có phân công PM chính'}</p>}
           {primaryPm && !primaryError && <p>Hiệu lực từ {primaryPm.validFrom}{primaryPm.validTo ? ` đến ${primaryPm.validTo}` : ''}</p>}
           {isSupervisor && <label className="flex gap-2"><input type="checkbox" checked={includeHistory} onChange={e => onChangeHistory?.(e.target.checked)} />Xem lịch sử thành viên</label>}
-          {isSupervisor && <Link to="/sup/personnel" className="inline-block underline text-[var(--brand)]">Đổi PM chính: Nhân sự → Điều chuyển &amp; Bàn giao dự án</Link>}
+          {isSupervisor && <Link className="btn" to={'/sup/team?' + new URLSearchParams({ projectId: project.id })}>
+            Nhân sự dự án
+          </Link>}
           {includeHistory && memberError && <p role="alert" className="text-rose-700">{memberError}</p>}
           {((includeHistory && memberError) || primaryError) && <button type="button" className="underline text-[var(--brand)] cursor-pointer" onClick={() => { void onReloadMembers() }}>Thử lại phân công</button>}
         </div>}

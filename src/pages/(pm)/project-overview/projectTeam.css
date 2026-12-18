@@ -1,0 +1,25 @@
+.project-team { --office-pad: 14px; --office-stt: 28px; display: grid; gap: 12px; min-width: 0; font-variant-numeric: tabular-nums; }
+.project-team .page-head > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.project-team section[aria-label="Chọn dự án"] { padding: 12px var(--office-pad); }
+.project-team section[aria-label="Chọn dự án"] label { max-width: 100%; }
+.project-team section[aria-label="Chọn dự án"] select { width: 100%; min-width: 0; }
+.team-toolbar { padding: 10px 14px 14px; }
+.team-expanded, .team-current, .team-primary footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.team-expanded > span { min-width: 0; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
+.team-actions { display: flex; gap: 6px; flex: none; }
+.team-memberships { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+.team-memberships :is(th,td) { text-align: left; padding: 12px 9px; border-top: 1px solid var(--line); }
+.team-memberships thead { background: var(--soft); color: var(--muted); font-size: 12px; white-space: nowrap; }
+.team-memberships th[scope=row] { overflow-wrap: anywhere; min-width: 100px; }
+.team-memberships td:nth-child(n+4) { white-space: nowrap; }
+.team-memberships tbody tr:hover { background: var(--soft); }
+.team-active { padding: 4px 8px; border-radius: 99px; color: var(--good); background: #e8f6ec; font-size: 12px; font-weight: 600; }
+.team-contact dl, .team-current { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.team-contact dd { min-width: 0; overflow-wrap: anywhere; color: var(--brand); }
+.team-contact dt { color: var(--muted); }
+.team-primary, .team-primary fieldset, .team-primary label { display: grid; gap: 12px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.team-primary label { gap: 6px; font-weight: 600; }
+.team-primary .ux-field { width: 100%; font-weight: 400; min-width: 0; }
+.team-primary textarea { height: auto; resize: vertical; }
+.team-primary [role=alert] { color: var(--bad); }
+.team-primary footer { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 12px; }

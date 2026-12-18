@@ -179,7 +179,7 @@ function Gallery({ projectId, session }: Scope) {
           </div>
         </article>
       })}
-      {notice || (!records.size && <p role="status" className="office-panel pad">Không tìm thấy lỗi phù hợp.</p>)}
+      {notice || (!records.size && <p role="status" className="office-panel pad">{input.search || input.severity || input.routeId || input.roadSectionId || input.typeCode || input.status ? 'Không tìm thấy lỗi phù hợp.' : 'Dự án chưa có điểm lỗi đã xác nhận.'}</p>)}
       {more}
     </div>
   </>

@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { crewTaskService, resultDetailPhoto, resultETag, type CrewMeasurements, type CrewResult, type CrewResultSort, type ReviewCrewResult } from '../../../api/services/crewTaskService'
 import { CrewError, crewInput, crewPolicyUrl, crewTaskUrl, crewTime, useCrewCommand, useCrewProjects } from '../field-tasks/crewWorkflow'
 import { CrewActionDialog, CrewDialogActions } from '../field-tasks/CrewActionDialog'
-import { CrewPinnedPolicy } from '../field-tasks/CrewFastTrackPolicy'
+import { CrewPinnedPolicy } from '../policy/FastTrackPolicy'
 import { ResultPhotoGallery } from './CrewResultEvidence'
 
 const resultStates: Record<string, string> = {

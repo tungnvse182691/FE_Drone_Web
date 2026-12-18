@@ -1,15 +1,34 @@
 # Bản đồ chuyển giao diện PM và SUP
 
-## Wave 1 · Đã chuyển JSX, chờ duyệt trực quan
+## Wave 2 · Chờ chủ sản phẩm duyệt
+
+|Màn|Route|Thành phần mới hoặc đã viết lại|
+|---|---|---|
+|PM dự án|/pm/projects và /pm/projects/:id|ProjectList, ProjectGridView, ProjectOverview, thông tin dự án|
+|SUP dự án|/sup/projects và /sup/projects/:id|Danh sách, bộ lọc, tạo, sửa, đóng vận hành và liên kết Giao PM|
+|PM nhân sự|/pm/personnel và /pm/team|Danh bạ, liên hệ, thêm thành viên|
+|SUP nhân sự|/sup/team|Thành viên dự án và PrimaryPmDialog|
+|PM sửa nhanh|/pm/field-tasks?view=policy|policy/FastTrackPolicy.tsx, policy.css, bản nháp và phát hành|
+
+Đã tách trang chính sách và fastTrackPolicyForm khỏi field-tasks. Không tạo nút gỡ thành viên đã lưu vì hợp đồng không có endpoint. Không tính tổng KPI từ trang dữ liệu. SUP quản trị tài khoản /sup/personnel vẫn thuộc Wave 9.
+
+### Kiểm tra bổ sung Wave 1
+
+- Bản đồ PM hiện nét đứt ở giữa hai mép, chọn bề rộng tại zoom 17,5. Khung 300 px để thẻ nằm trọn trong 720 px.
+- Phân biệt đoạn bề rộng và phân đoạn vận hành. RG-QA-R4-01 có hình học đã xác nhận, khóa nhập lại. Modal ghi rõ thứ tự GeoJSON và tọa độ nguồn. Thu gọn trạng thái rỗng SUP.
+- Cả 16 dự án không có lỗi đã xác nhận. 5 điểm ngoài TEST-TAY đều missing_result, không có bằng chứng. Không thể tạo lỗi qua source-decisions nếu thiếu kết quả CONFIRMED và ảnh. Đã kiểm thử độc lập hai thông báo rỗng. Chưa xác minh ảnh chi tiết thật.
+- Các thao tác ghi trên môi trường dùng chung chưa được chạy.
+
+## Wave 1 · Đã duyệt tại 9eac69f
 
 Build đạt, 573/573 test đạt. Kiểm tra chỉ đọc, không ghi dữ liệu. Chưa nghiệm thu thao tác ghi hoặc chi tiết lỗi khi danh sách rỗng. Các dòng ❌ dưới đây lưu hiện trạng trước khi chuyển.
 
 |Màn|Ruột mới trong src/pages/(pm)|Trạng thái|
 |---|---|---|
-|PM alignment|AlignmentSegments, SegmentTools, BranchPreviewForm, alignmentEditor.css|Chờ duyệt|
-|SUP alignment|AlignmentApprovalList, SupPublishedRoutes, supGeometry.css, AlignmentSegments|Chờ duyệt|
-|PM map|RouteMapLayout, routeMap.css, ProjectMapPreviewCard|Chờ duyệt|
-|SUP map|RouteMapLayout, routeMap.css, OfficeMap|Chờ duyệt|
+|PM alignment|AlignmentSegments, SegmentTools, BranchPreviewForm, alignmentEditor.css|Đã duyệt giao diện|
+|SUP alignment|AlignmentApprovalList, SupPublishedRoutes, supGeometry.css, AlignmentSegments|Đã duyệt giao diện|
+|PM map|RouteMapLayout, routeMap.css, ProjectMapPreviewCard|Đã duyệt giao diện|
+|SUP map|RouteMapLayout, routeMap.css, OfficeMap|Đã duyệt giao diện|
 |PM defects|PmDefects, pmDefectRecords, pmDefects.css|Chờ dữ liệu chi tiết|
 
 Đã xóa AlignmentHeader, AlignmentSidebar, AlignmentModals, AlignmentAddBranchModal, AlignmentMapLegend và alignmentMapMarkers. Giữ riêng SUP Kho lỗi cho Wave 3.

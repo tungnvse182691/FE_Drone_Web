@@ -23,24 +23,21 @@ export function ProjectGridView({
 
   if (!filteredProjects.length) return null
   return (
-    <section className="office-panel" aria-labelledby="office-catalog-heading">
-      <div className="section-head">
-        <h2 id="office-catalog-heading">{isSupervisor ? 'Dự án' : 'Dự án đã bàn giao'}</h2>
-      </div>
+    <>
       <div className="office-column-label office-card-heading" aria-hidden="true"><span className="office-stt pm-stt">STT</span></div>
       <div className="office-catalog-records" role="list">
         {filteredProjects.map((project, index) => {
           const closeAction = isSupervisor && onOpenCloseModal && projectClosureAction(project)
           if (isSupervisor) return <article className="office-project-entry office-catalog-supervisor-row" key={project.id} role="listitem">
-            <Link className="office-catalog-supervisor-link" to={projectPath(project.id)} state={{ catalogReturn }}>
+            <Link className="office-catalog-supervisor-link work-row" to={projectPath(project.id)} state={{ catalogReturn }}>
               <span className="office-stt pm-stt" aria-label={'STT ' + (index + 1)}>{String(index + 1).padStart(2, '0')}</span>
-              <span className="office-catalog-supervisor-copy">
+              <span className="office-catalog-supervisor-copy office-work-copy">
                 <strong>{project.name}</strong>
                 <small>{[project.code, project.stationing_text].filter(Boolean).join(' · ')}</small>
                 <small>PM · {project.server_facts?.primaryError ? 'Không tải được' : project.pm_name || 'Chưa phân công'}</small>
                 <small>Bảo hành đến {project.warranty_read_error ? 'Không tải được' : project.warranty_end_date || 'Chưa cập nhật'}</small>
               </span>
-              <span className="office-short-label">{project.operationalClosure === 'CONFIRMED' ? 'Đã đóng vận hành' : project.status_label}</span>
+              <span className="office-short-label office-work-status">{project.operationalClosure === 'CONFIRMED' ? 'Đã đóng vận hành' : project.status_label}</span>
               <ChevronRight size={16} aria-hidden="true" />
             </Link>
             <div className="office-line office-catalog-supervisor-actions">
@@ -53,7 +50,7 @@ export function ProjectGridView({
             </div>
           </article>
           return <article className="office-project-entry office-numbered-card" key={project.id} role="listitem">
-            <span className="office-stt pm-stt" aria-label={'STT ' + (index + 1)}>{index + 1}</span>
+            <span className="office-stt pm-stt" aria-label={'STT ' + (index + 1)}>{String(index + 1).padStart(2, '0')}</span>
             <div className="min-w-0">
               <ProjectFacts project={project} />
               <div className="office-line">
@@ -69,6 +66,6 @@ export function ProjectGridView({
           </article>
         })}
       </div>
-    </section>
+    </>
   )
 }

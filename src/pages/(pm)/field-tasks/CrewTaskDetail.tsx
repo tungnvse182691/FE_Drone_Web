@@ -10,7 +10,7 @@ import { CrewPreview } from '../../../components/ui/CrewPreview'
 import { fieldTimeInput, parseFieldDueAt } from '../../../utils/fieldDueAt'
 import { CrewError, CrewPolicyLink, crewInput, crewPolicyUrl, crewRevisionLabel, crewTaskUrl, crewTime, routeName, taskKinds, taskStates, useCrewCommand } from './crewWorkflow'
 import { clearFieldDraft, fieldDraftIssue, fieldTargets, readFieldDraft } from './fieldDraftIdentity'
-import { CrewPinnedPolicy } from './CrewFastTrackPolicy'
+import { CrewPinnedPolicy } from '../policy/FastTrackPolicy'
 import { CrewActionDialog, CrewDialogActions } from './CrewActionDialog'
 import { CrewIncidents } from '../fast-track/CrewResultEvidence'
 

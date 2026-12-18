@@ -59,11 +59,10 @@
 .pm-crew .crew-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .pm-crew .crew-toolbar .line{gap:8px}
 .pm-crew .crew-stt-head{color:var(--muted);font-size:12px;font-weight:650}
-.pm-crew .crew-policy-card:hover{border-color:var(--line);background:var(--soft)}
 .pm-crew .crew-list-head{padding-inline:16px}
-.pm-crew :is(.crew-policy-card,.crew-route){display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start}
+.pm-crew .crew-route{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start}
 .pm-crew .crew-route{grid-template-columns:28px minmax(0,1fr) minmax(0,38%);align-items:center}
-.pm-crew :is(.crew-policy-card,.crew-route,.crew-result-card)>.pm-stt{justify-self:start}
+.pm-crew :is(.crew-route,.crew-result-card)>.pm-stt{justify-self:start}
 .pm-crew .crew-label{color:var(--muted);font-weight:650;font-size:12px}
 .pm-crew .crew-title{display:flex;align-items:center;gap:10px}
 .pm-crew .crew-title svg{color:var(--brand);flex:none}
@@ -137,27 +136,6 @@
 .pm-crew .crew-result-preview{display:grid;place-items:center;inline-size:100%;aspect-ratio:4 / 3;padding:0;color:var(--muted)}
 .pm-crew .crew-result-preview span{padding:8px}
 .pm-crew .crew-result-preview img{inline-size:100%;block-size:100%;object-fit:contain}
-.pm-crew .policy-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,29%);align-items:start;gap:16px}
-.pm-crew .policy-rules{grid-column:1;grid-row:1;display:grid;gap:12px;min-width:0}
-.pm-crew .policy-version{grid-column:2;grid-row:1;display:grid;gap:12px;padding:17px}
-.pm-crew .policy-version-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}
-.pm-crew .policy-version-head .pill{margin:0}
-.pm-crew .policy-history{display:grid;gap:8px;padding-top:11px;border-top:1px solid var(--line)}
-.pm-crew .policy-history h3{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
-.pm-crew .policy-history a[aria-current=page]{background:var(--tint);color:var(--brand)}
-.pm-crew .policy-fast{padding:16px;display:grid}
-.pm-crew .policy-rule{display:grid;gap:8px;min-width:0;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.pm-crew .policy-other h2 svg{color:var(--brand);flex:none}
-.pm-crew .policy-heading,.pm-crew .policy-type{display:flex;align-items:center;gap:8px}
-.pm-crew .policy-measures{display:grid;margin:0}
-.pm-crew .policy-measure{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:baseline;gap:8px;min-width:0;padding-block:4px}
-.pm-crew .policy-measure :is(dt,span){font-size:13px;color:var(--muted)}
-.pm-crew .policy-measure dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
-.pm-crew .policy-measure input{min-width:0;width:100%}
-.pm-crew .policy-other{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px}
-.pm-crew .policy-other section{padding:13px 15px}
-.pm-crew .policy-other h2{display:flex;align-items:center;gap:7px;font-size:15px}
-.pm-crew .policy-types{display:flex;gap:8px 16px;flex-wrap:wrap;padding:0;margin:9px 0 0;list-style:none;font-weight:650}
 
 .crew-dialog { width: min(540px, calc(100% - 24px)); }
 .pm-crew .crew-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }

@@ -14,7 +14,6 @@ import { MeasurementsTab } from './field-tasks/MeasurementsTab'
 import { reportKeepNewCommands } from '../../api/services/reportKeepNewCommands'
 
 import { CrewFieldTasks, CrewTaskList } from './field-tasks/CrewFieldTasks'
-import { CrewFastTrackPolicy } from './field-tasks/CrewFastTrackPolicy'
 import { CrewListPosition } from './field-tasks/CrewListPosition'
 import { CrewTaskDetails } from './field-tasks/CrewTaskDetail'
 import { crewTaskService } from '../../api/services/crewTaskService'
@@ -26,7 +25,6 @@ export const FieldTasks: React.FC = () => {
   const [params] = useSearchParams()
   const { user } = useAuthStore()
   const legacyLink = ['taskId', 'highlightCode', 'defectId', 'tab'].some(key => params.has(key))
-  if (user?.role === RoleCode.PROJECT_MANAGER && params.get('view') === 'policy') return <CrewFastTrackPolicy />
   if (user?.role === RoleCode.PROJECT_MANAGER && (params.has('crewTaskId') || (!legacyLink && params.get('view') !== 'legacy'))) {
     return <CrewFieldTasks />
   }

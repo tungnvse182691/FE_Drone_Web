@@ -105,7 +105,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
         paint: {
           'line-width': 1.5, 'line-dasharray': [4, 3],
           'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 1, 16,
-            ['case', ['boolean', ['get', 'hasEdges'], false], 0, 1]],
+            ['case', ['boolean', ['get', 'hasEdges'], false], 0.75, 1]],
           'line-color': ['case', ['boolean', ['get', 'active'], false], '#9a3412', '#d8520e'],
         },
       })
@@ -211,7 +211,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
   useEffect(() => {
     const instance = map.current
     if (!ready || !instance) return
-    if (crossSection) instance.jumpTo({ center: crossSection.center, zoom: 19.5 })
+    if (crossSection) instance.jumpTo({ center: crossSection.center, zoom: 17.5 })
   }, [ready, crossSection])
 
   useEffect(() => {

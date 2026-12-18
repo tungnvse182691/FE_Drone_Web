@@ -9,6 +9,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { EmptyState, ErrorState } from '../../../components/ui/StateBlocks'
 import { Button } from '@/components/arc/button/button'
+import './projectTeam.css'
 import { AddProjectMemberModal } from './AddProjectMemberModal'
 import { ProjectMemberDetail, memberAssignmentAction, memberRoleLabels as roles, type DirectoryMember, type MemberDetailView } from './ProjectMemberDetail'
 
@@ -70,30 +71,18 @@ function MemberDirectory({
     }
   }
 
+  function actions(row: DirectoryMember) {
+    const assignment = !memberships || row.status === 'ACTIVE' ? memberAssignmentAction(session[2], row.role) : undefined
+    return <div className="office-line team-actions">
+      <Button type="button" size="sm" variant="secondary" aria-haspopup="dialog"
+        onClick={event => showDetail(event.currentTarget, row, 'contact')}>Liên hệ</Button>
+      {assignment && <Button type="button" size="sm" variant="secondary" aria-haspopup="dialog"
+        onClick={event => showDetail(event.currentTarget, row, 'assignments')}>{assignment}</Button>}
+    </div>
+  }
+
   return (
     <div className="office-project-stack">
-      <div className="office-line office-member-filters">
-        <label className="office-member-search">
-          <Search size={16} aria-hidden="true" />
-          <input type="search" maxLength={255} className="ux-field w-full min-w-0"
-            aria-label="Tìm nhân sự dự án" placeholder="Tìm theo tên thành viên"
-            value={search} onChange={event => setSearch(event.target.value)} />
-        </label>
-        <select className="ux-field max-w-full" aria-label="Vai trò thành viên"
-          value={role} onChange={event => setRole(event.target.value as MemberRole | '')}>
-          <option value="">Tất cả vai trò</option>
-          {memberships && <option value="PM">{roles.PM}</option>}
-          <option value="CREW">{roles.CREW}</option>
-          <option value="OPERATOR">{roles.OPERATOR}</option>
-        </select>
-        {memberships && <select className="ux-field max-w-full" aria-label="Sắp xếp thành viên"
-          value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
-          <option value="">Thứ tự mặc định</option>
-          <option value="name">Tên thành viên A–Z</option>
-        </select>}
-        <Button type="button" size="sm" variant="secondary" disabled={!search && !role && !sort}
-          onClick={() => { setSearch(''); setRole(''); setSort('') }}>Đặt lại</Button>
-      </div>
       <section className="office-panel office-staff" aria-label="Danh bạ dự án">
         <div className="section-head">
           <h2>Danh bạ dự án</h2>
@@ -101,11 +90,51 @@ function MemberDirectory({
             <UserPlus size={16} aria-hidden="true" /> Thêm thành viên
           </Button>}
         </div>
+        <div className="office-line office-member-filters team-toolbar">
+          <label className="office-member-search">
+            <Search size={16} aria-hidden="true" />
+            <input type="search" maxLength={255} className="ux-field w-full min-w-0"
+              aria-label="Tìm nhân sự dự án" placeholder="Tìm theo tên thành viên"
+              value={search} onChange={event => setSearch(event.target.value)} />
+          </label>
+          <select className="ux-field max-w-full" aria-label="Vai trò thành viên"
+            value={role} onChange={event => setRole(event.target.value as MemberRole | '')}>
+            <option value="">Tất cả vai trò</option>
+            {memberships && <option value="PM">{roles.PM}</option>}
+            <option value="CREW">{roles.CREW}</option>
+            <option value="OPERATOR">{roles.OPERATOR}</option>
+          </select>
+          {memberships && <select className="ux-field max-w-full" aria-label="Sắp xếp thành viên"
+            value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
+            <option value="">Thứ tự mặc định</option>
+            <option value="name">Tên thành viên A–Z</option>
+          </select>}
+          <Button type="button" size="sm" variant="secondary" disabled={!search && !role && !sort}
+            onClick={() => { setSearch(''); setRole(''); setSort('') }}>Đặt lại</Button>
+        </div>
         {query.isPending && <p role="status" className="text-sm">Đang tải danh bạ dự án…</p>}
         {failed && <ErrorState title="Không tải được danh bạ dự án"
           message={personnelMessage(query.error)} onRetry={() => { void client.resetQueries({ queryKey: scope.queryKey, exact: true }) }} />}
         {!query.isPending && !query.isError && rows.length === 0 && <EmptyState embedded title="Không có thành viên phù hợp" />}
-        {!failed && rows.length > 0 && (
+        {!failed && rows.length > 0 && memberships && (
+          <table className="team-memberships" aria-label="Thành viên hiện hành">
+            <thead><tr>
+              <th className="pm-stt">STT</th><th>Họ tên</th><th>Vai trò</th>
+              <th>Hiệu lực từ</th><th>Kết thúc</th><th>Trạng thái</th><th>Thao tác</th>
+            </tr></thead>
+            <tbody>{rows.map((row, index) => (
+              <tr key={row.membershipId}>
+                <td className="pm-stt">{index + 1}</td>
+                <th scope="row">{row.displayName?.trim() || 'Chưa cập nhật tên'}</th>
+                <td>{roles[row.role]}</td>
+                <td>{memberDate(row.validFrom)}</td><td>{memberDate(row.validTo)}</td>
+                <td>{row.status === 'ACTIVE' ? <span className="team-active">Hiện hành</span> : 'Chưa cập nhật'}</td>
+                <td>{actions(row)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+        {!failed && rows.length > 0 && !memberships && (
           <>
             <div aria-hidden="true" className="office-staff-columns office-column-label">
               <span className="office-stt pm-stt">STT</span><span>Thành viên</span><span className="office-staff-role">Vai trò</span>
@@ -115,7 +144,6 @@ function MemberDirectory({
               {rows.map((row, index) => {
                 const name = row.displayName?.trim() || 'Chưa cập nhật tên'
                 const initials = row.displayName?.trim().split(/\s+/).slice(-2).map(word => word[0]).join('')
-                const assignment = !memberships || row.status === 'ACTIVE' ? memberAssignmentAction(session[2], row.role) : undefined
                 return <li key={row.membershipId}>
                   <details open={index === 0}>
                     <summary className="office-staff-columns">
@@ -132,11 +160,9 @@ function MemberDirectory({
                       </span>
                       <ChevronDown aria-hidden="true" size={16} />
                     </summary>
-                    <div className="office-line office-member-actions">
-                      <Button type="button" size="sm" variant="secondary" aria-haspopup="dialog"
-                        onClick={event => showDetail(event.currentTarget, row, 'contact')}>Liên hệ</Button>
-                      {assignment && <Button type="button" size="sm" variant="secondary" aria-haspopup="dialog"
-                        onClick={event => showDetail(event.currentTarget, row, 'assignments')}>{assignment}</Button>}
+                    <div className="office-member-actions team-expanded">
+                      <span>{projectName}</span>
+                      {actions(row)}
                     </div>
                   </details>
                 </li>
@@ -169,11 +195,15 @@ function MemberDirectory({
 function selectMembers(data: { pages: Pm12Response<'ListProjectMembers'>[] }) {
   const rows = (data.pages ?? []).flatMap(page => page.items ?? [])
   const members = new Map<string, DirectoryMember>()
-  for (const { membershipId, userId, role, displayName, status } of rows) {
+  for (const { membershipId, userId, role, displayName, status, validFrom, validTo } of rows) {
     if (!membershipId || !userId || (role !== 'CREW' && role !== 'OPERATOR' && role !== 'PM')) {
       throw new Error('Danh bạ dự án trả thiếu định danh hoặc sai vai trò.')
     }
-    members.set(membershipId, { membershipId, userId, role, displayName, status })
+    members.set(membershipId, { membershipId, userId, role, displayName, status, validFrom, validTo })
   }
   return [...members.values()]
+}
+
+function memberDate(value?: string | null) {
+  return value?.split('-').reverse().join('/') || '—'
 }

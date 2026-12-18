@@ -2,7 +2,7 @@ import { comparePrimaryPm, pendingPrimaryPm, primaryPmInputIssue, readPrimaryPmS
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { staffDirectoryQuery } from '../../../api/services/personnelQueries'
-import { projectCatalogQuery } from '../../../api/services/projectQueries'
+import { projectCatalogQuery, refreshProjectFacts } from '../../../api/services/projectQueries'
 import { mapConcurrent } from '../../../utils/mapConcurrent'
 import { RoleCode } from '../../../types/enums'
 import { SystemUserAccount } from '../../../types/domain'
@@ -11,7 +11,7 @@ import { projectService } from '../../../api/services/projectService'
 import { accountRow, readPersonnelStatusConflict, resolvePersonnelStatusConflict, PersonnelUiError, reviseRejectedPersonnelStatus, pendingPersonnelStatus, savePersonnelStatus, acceptPhoneVersion, pendingPersonnelPhone, personnelBlocks, personnelMessage, personnelRole, personnelSnapshot, reviseRejectedPhone, savePersonnelPhone, type PersonnelNoticeKind } from '../../../api/services/personnelScreen'
 import { useAuthStore } from '../../../store/authStore'
 
-export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelNoticeKind) => void) {
+export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelNoticeKind) => void, fixedProjectId?: string) {
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const queryClient = useQueryClient()
@@ -68,8 +68,8 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
   const [editStatus, setEditStatus] = useState<'ACTIVE' | 'SUSPENDED'>('ACTIVE')
 
   // Modal Thêm nhân sự / Gửi thư mời / Điều chuyển
-  const [showAddPersonnelModal, setShowAddPersonnelModal] = useState<boolean>(false)
-  const [addPersonnelTab, setAddPersonnelTab] = useState<'NEW' | 'ASSIGN'>('NEW')
+  const [showAddPersonnelModal, setShowAddPersonnelModal] = useState<boolean>(!!fixedProjectId)
+  const [addPersonnelTab, setAddPersonnelTab] = useState<'NEW' | 'ASSIGN'>(fixedProjectId ? 'ASSIGN' : 'NEW')
   const [newPersonnelName, setNewPersonnelName] = useState<string>('')
   const [newPersonnelEmail, setNewPersonnelEmail] = useState<string>('')
   const [newPersonnelPhone, setNewPersonnelPhone] = useState<string>('')
@@ -82,7 +82,7 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
     setNewPersonnelProjectIds(ids => ids.filter(id => allowed && projectsList.some(p => p.id === id) && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)))
   }, [newPersonnelRole, projectsList])
   const [assignExistingUserId, setAssignExistingUserId] = useState<string>('')
-  const [assignExistingProjectIds, setAssignExistingProjectIds] = useState<string[]>([])
+  const [assignExistingProjectIds, setAssignExistingProjectIds] = useState<string[]>(fixedProjectId ? [fixedProjectId] : [])
   const [assignEffectiveFrom, setAssignEffectiveFrom] = useState<string>(new Date().toISOString().split('T')[0])
   const [assignReason, setAssignReason] = useState<string>('')
 
@@ -100,6 +100,10 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
     if (!showAddPersonnelModal || addPersonnelTab !== 'ASSIGN' || user?.role !== RoleCode.SUPERVISOR) return
     try {
       const held = pendingPrimaryPm(); setPrimaryPending(held)
+      if (held && fixedProjectId && held.projectId !== fixedProjectId) {
+        setPrimaryMessage('Còn yêu cầu bàn giao ở dự án khác. Mở đúng dự án đó để đối chiếu.')
+        return
+      }
       if (held) {
         setAssignEffectiveFrom(held.body.effectiveFrom); setAssignReason(held.body.reason)
         if (assignExistingProjectIds.length !== 1 || assignExistingProjectIds[0] !== held.projectId || assignExistingUserId !== held.body.primaryProjectManagerUserId) {
@@ -119,6 +123,7 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
     if (primaryRunning.current || user?.role !== RoleCode.SUPERVISOR) return
     const scope = primaryScope, attempt = primaryAttempt.current, epoch = authEpoch, actor = user.id
     const current = () => selectedPrimaryScope.current === scope && primaryAttempt.current === attempt && useAuthStore.getState().authEpoch === epoch && useAuthStore.getState().user?.id === actor
+    if (fixedProjectId && fixedProjectId !== assignExistingProjectIds[0]) return blocked('Dự án đã thay đổi.')
     if (assignExistingProjectIds.length !== 1 || !assignExistingUserId) return blocked('Cần chọn đúng một dự án và một PM tiếp quản.')
     primaryRunning.current = true; setPrimaryBusy(true)
     try {
@@ -138,7 +143,8 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       console.info('[Primary PM verified]',{projectId:result.projectId,membershipId:result.assignment.membershipId,version:result.assignment.membershipVersion})
       setPrimaryPending(null); setPrimaryMessage(''); setShowAddPersonnelModal(false)
       triggerNoticeRef.current('Đã chuyển PM chính thành công', 'success')
-      await loadUsers()
+      if (fixedProjectId) refreshProjectFacts(queryClient, authEpoch, user?.id, user?.role, fixedProjectId)
+      else await loadUsers()
     } catch (error: any) {
       if (!current()) return
       try { setPrimaryPending(pendingPrimaryPm()) } catch { /* Keep the original error visible. */ }
@@ -181,6 +187,16 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
     const errors: string[] = []
     try {
       const projectsRequest = loadProjects()
+      if (fixedProjectId) {
+        // The handover dialog only needs active PM candidates, never every project's members.
+        const projects = await projectsRequest
+        if (!current() || !projects?.some(project => project.id === fixedProjectId) || user?.role !== RoleCode.SUPERVISOR) return false
+        const options = staffDirectoryQuery(epoch, user.id, user.role, { role: 'PM', status: 'ACTIVE' })
+        const rows = await queryClient.fetchQuery({ ...options, ...(refresh ? { staleTime: 0 } : {}) })
+        if (!current()) return false
+        setUsersList(rows.map(accountRow))
+        return true
+      }
       const loadGroup = async (group: 'staff' | 'reporter') => {
         const options = staffDirectoryQuery(epoch, user?.id, user?.role, group === 'reporter' ? { role: 'REPORTER' } : {})
         const publish = () => setUsersList([...new Map([...groups.current.staff, ...groups.current.reporter].map(row => [row.id, row])).values()])
@@ -259,10 +275,10 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       return errors.length === 0
     } catch (error) { if (current()) setError(personnelMessage(error)); return false }
     finally { if (current()) setIsLoading(false) }
-  }, [user?.id, user?.role, authEpoch, loadProjects, queryClient])
+  }, [user?.id, user?.role, authEpoch, loadProjects, queryClient, fixedProjectId])
   useEffect(() => {
     groups.current = { staff: [], reporter: [] }; setUserRoleFilter('all'); setUserSearchTerm(''); setUsersList([]); setProjectsList([]); setProjectsError(null)
-    setSelectedUserDetail(null); setUserToEdit(null); setShowSuspendModal(false); setShowAddPersonnelModal(false); setShowResetPasswordModal(false)
+    setSelectedUserDetail(null); setUserToEdit(null); setShowSuspendModal(false); setShowAddPersonnelModal(!!fixedProjectId); setShowResetPasswordModal(false)
     setSnapshot(null); setFreshSnapshot(null); setPhonePending(null); setDetailLoading(false); setDetailError(''); setHistory([]); setHistoryError(''); setHistoryLoading(false); setHistoryLoaded(false); setCommandBusy(false); commandRunning.current = false
     void loadUsers(false)
     return () => { loadSequence.current++; projectSequence.current++; detailAttempt.current++; historyAttempt.current++ }

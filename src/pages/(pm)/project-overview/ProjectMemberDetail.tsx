@@ -17,6 +17,8 @@ export interface DirectoryMember {
   userId: string
   role: keyof typeof memberRoleLabels
   displayName?: string | null
+  validFrom?: string
+  validTo?: string | null
   status?: string | null
 }
 
@@ -48,7 +50,7 @@ export function ProjectMemberDetail({ view, open, onClose, restoreFocus, project
   const name = member.displayName?.trim() || 'Chưa cập nhật tên'
   const context = `${projectName} · ${memberRoleLabels[member.role]}`
   return <Dialog open={open} onOpenChange={next => { if (!next) onClose() }}>
-    <DialogContent title={view === 'contact' ? 'Liên hệ thành viên' : assignments!}
+    <DialogContent className="team-member-dialog" title={view === 'contact' ? 'Liên hệ thành viên' : assignments!}
       description={view === 'contact' ? context : `${name} · ${context}`}
       onCloseAutoFocus={event => { event.preventDefault(); restoreFocus() }}>
       <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -74,7 +76,7 @@ function MemberContact({ member, projectId, session, name }: MemberScope & { nam
   if (query.isError) return <ErrorState title="Không tải được thông tin liên hệ"
     message={personnelMessage(query.error)} onRetry={() => { void query.refetch() }} />
   if (!query.data) return <p>Chưa có thông tin liên hệ của thành viên này trong dự án.</p>
-  return <div className="[&_dd]:min-w-0 [&_dd]:[overflow-wrap:anywhere]">
+  return <div className="team-contact">
     <PmContact name={name} email={query.data.email} phone={query.data.phoneNumber} />
   </div>
 }

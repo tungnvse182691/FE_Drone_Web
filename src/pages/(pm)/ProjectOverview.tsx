@@ -14,6 +14,7 @@ import { ProjectMapPreviewCard } from './project-overview/ProjectMapPreviewCard'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
 import { ProjectTimelineStepper } from './project-overview/ProjectTimelineStepper'
 import { ProjectPersonnelCard } from './project-overview/ProjectPersonnelCard'
+import { EditProjectModal } from './projects/EditProjectModal'
 import { CloseProjectModal } from './projects/CloseProjectModal'
 import { projectClosureQuery } from './projects/projectClosureQuery'
 import { ProjectRenewScopeCard } from './project-overview/ProjectRenewScopeCard'
@@ -23,6 +24,7 @@ import { ProjectWarrantyCard } from './project-overview/ProjectWarrantyCard'
 
 import { ProjectFacts } from './projects/ProjectFacts'
 import './projects/officeProjects.css'
+import './projects/projectCatalog.css'
 
 export type { Segment, ProjectMember }
 
@@ -44,6 +46,7 @@ export const ProjectOverview: React.FC = () => {
   const queryClient = useQueryClient()
   const actor = [authEpoch, user?.id, user?.role] as const
   const [includeHistory, setIncludeHistory] = useState(false)
+  const [editScope, setEditScope] = useState('')
   const [closureModalScope, setClosureModalScope] = useState('')
   const detail = useQuery({
     queryKey: ['project-detail', ...actor, projectId],
@@ -92,12 +95,6 @@ export const ProjectOverview: React.FC = () => {
     ...projectClosureQuery(authEpoch, projectId),
     enabled: !!project,
   })
-  const alignmentDetail = {
-    mainlineLengthKm: facts?.mainlineLengthKm ?? Number.NaN,
-    branchesLengthKm: facts?.branchesLengthKm ?? Number.NaN,
-    branchesCount: facts?.branchesCount ?? Number.NaN,
-  }
-
   const showToast = useCallback((msg: string) => {
     useToastStore.getState().success(msg)
   }, [])
@@ -131,22 +128,89 @@ export const ProjectOverview: React.FC = () => {
 
   const projectWithClosure = { ...project, operationalClosure: closure.data?.data.operationalClosure }
 
+  const handover = (
+    <section className="office-panel" aria-labelledby="project-facts-heading">
+      <div className="section-head"><h2 id="project-facts-heading">{isSupervisor ? 'Hồ sơ bàn giao' : 'Thông tin dự án'}</h2></div>
+      <div className="office-project-entry office-filter">
+        <ProjectFacts project={projectWithClosure} showName={!isSupervisor} showIcon={!isSupervisor} />
+        <dl className="project-summary">
+          <div><dt>Địa bàn</dt><dd>{project.region || project.location_detail || 'Chưa thiết lập địa bàn'}</dd></div>
+          {isSupervisor && <div><dt>PM chính</dt><dd>{primaryError || (primaryRead.isLoading
+            ? 'Đang tải…' : primaryPm?.displayName || project.pm_name || 'Chưa phân công')}</dd></div>}
+        </dl>
+        <nav className="office-line" aria-label="Truy cập nhanh">
+          <Link className="btn" to={basePath + '/projects/' + encodeURIComponent(project.id) + '/alignment'}>Tim tuyến</Link>
+          {!isSupervisor && <Link className="btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id, view: 'policy' })}>Chính sách</Link>}
+          {isSupervisor && project.status === 'ACTIVE' && projectWithClosure.operationalClosure !== 'CONFIRMED' && !detail.isError && (
+            <Link className="btn" to={'/sup/team?' + new URLSearchParams({ projectId: project.id, assignPm: '1' })}>
+              Phân công PM chính
+            </Link>
+          )}
+          <a className="btn" href="#project-team">Nhân sự</a>
+          <a className="btn" href="#project-records">Hồ sơ</a>
+          <Link className="btn" to={basePath + '/map?' + new URLSearchParams({ projectId: project.id })}>Bản đồ tuyến</Link>
+        </nav>
+      </div>
+    </section>
+  )
+  const dossier = (
+    <ProjectOverviewHeader
+      submission={submission.data}
+      submissionLoading={submission.loading}
+      submissionError={submission.error}
+      submissionReady={!submission.loading && !submission.error}
+      onRetrySubmission={() => { void loadProjectData() }}
+      project={projectWithClosure}
+      basePath={basePath}
+      isSupervisor={isSupervisor}
+      onNavigate={navigate}
+      onCloseProject={() => setClosureModalScope(submissionScope)}
+    />
+  )
+  const team = (
+    <div id="project-team" className="scroll-mt-24" tabIndex={-1}>
+      <ProjectPersonnelCard
+        key={submissionScope}
+        members={members}
+        loading={membersLoading}
+        project={projectWithClosure}
+        memberError={memberError}
+        primaryError={primaryError}
+        primaryPm={primaryPm}
+        includeHistory={includeHistory}
+        onChangeHistory={setIncludeHistory}
+        onReloadMembers={refreshMembers}
+        showToast={showToast}
+      />
+    </div>
+  )
+  const records = (
+    <aside aria-label="Tài liệu, bàn giao và bảo hành" id="project-records" className="min-w-0 scroll-mt-24" tabIndex={-1}>
+      <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
+    </aside>
+  )
+  const preview = !detail.isError && <ProjectMapPreviewCard projectId={project.id} onOpenAlignment={() => navigate(`${basePath}/projects/${project.id}/alignment`)} />
+
   return (
-    <div className="office-projects-ui font-body">
+    <div className="office-projects-ui pm-office office-catalog project-workspace">
       <header className="page-head">
         <div>
           <h1>{project.name}</h1>
           {isSupervisor && <span className="office-record-code">{project.code}</span>}
         </div>
-        {fromCatalog ? (
-          <button type="button" className="btn" onClick={() => navigate(-1)}>
-            <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
-          </button>
-        ) : (
-          <Link className="btn" to={catalogPath}>
-            <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
-          </Link>
-        )}
+        <div className="office-line">
+          {isSupervisor && !detail.isError && <button type="button" className="btn" aria-haspopup="dialog"
+            onClick={() => setEditScope(submissionScope)}>Cập nhật dự án</button>}
+          {fromCatalog ? (
+            <button type="button" className="btn" onClick={() => navigate(-1)}>
+              <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
+            </button>
+          ) : (
+            <Link className="btn" to={catalogPath}>
+              <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
+            </Link>
+          )}
+        </div>
       </header>
       {projectError && (
         <ErrorState
@@ -175,75 +239,41 @@ export const ProjectOverview: React.FC = () => {
         />
       )}
 
+      {isSupervisor && editScope === submissionScope && (
+        <EditProjectModal key={submissionScope} projectId={project.id} onClose={() => setEditScope('')}
+          onSaved={() => {
+            setEditScope('')
+            showToast('Đã cập nhật dự án')
+            void loadProjectData()
+            refreshProjectList()
+          }} />
+      )}
+      {isSupervisor ? (
+        <div className="sup-project-columns">
+          {handover}
+          {records}
+          {team}
+          {dossier}
+        </div>
+      ) : (
+        <div className="office-project-layout office-layout">
+          <div className="office-project-stack">
+            {handover}
+            {dossier}
+          </div>
+          {preview}
+        </div>
+      )}
+
+      <ProjectHighlightsGrid project={project} />
+
       <div className="office-project-layout">
         <div className="office-project-stack">
-          <section className="office-panel" aria-labelledby="project-facts-heading">
-            <div className="section-head"><h2 id="project-facts-heading">{isSupervisor ? 'Hồ sơ bàn giao' : 'Thông tin dự án'}</h2></div>
-            <div className="office-project-entry office-filter">
-              <ProjectFacts project={projectWithClosure} showName={false} />
-              <p className="mb-3 text-sm text-[var(--text-secondary)]">
-                Địa bàn · {project.region || project.location_detail || 'Chưa thiết lập địa bàn'}
-              </p>
-              <nav className="office-line" aria-label="Truy cập nhanh">
-                <Link className="btn" to={basePath + '/projects/' + encodeURIComponent(project.id) + '/alignment'}>Tim tuyến</Link>
-                {!isSupervisor && <Link className="btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id, view: 'policy' })}>Chính sách</Link>}
-                <a className="btn" href="#project-team">Nhân sự</a>
-                <a className="btn" href="#project-records">Hồ sơ</a>
-                <Link className="btn" to={basePath + '/map?' + new URLSearchParams({ projectId: project.id })}>Bản đồ tuyến</Link>
-              </nav>
-            </div>
-          </section>
-          <ProjectOverviewHeader
-            submission={submission.data}
-            submissionLoading={submission.loading}
-            submissionError={submission.error}
-            submissionReady={!submission.loading && !submission.error}
-            onRetrySubmission={() => { void loadProjectData() }}
-            project={projectWithClosure}
-            basePath={basePath}
-            isSupervisor={isSupervisor}
-            onNavigate={navigate}
-            onCloseProject={() => setClosureModalScope(submissionScope)}
-            mainlineLengthKm={alignmentDetail.mainlineLengthKm}
-            branchesLengthKm={alignmentDetail.branchesLengthKm}
-            branchesCount={alignmentDetail.branchesCount}
-          />
-        </div>
-        {!detail.isError && <ProjectMapPreviewCard projectId={project.id} onOpenAlignment={() => navigate(`${basePath}/projects/${project.id}/alignment`)} />}
-      </div>
-
-      {/* Project metrics and operational records */}
-      <ProjectHighlightsGrid
-        project={project}
-        mainlineLengthKm={alignmentDetail.mainlineLengthKm}
-        branchesLengthKm={alignmentDetail.branchesLengthKm}
-        branchesCount={alignmentDetail.branchesCount}
-      />
-
-      <div className="grid min-w-0 items-start gap-4 grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="min-w-0 space-y-4">
-          <div id="project-team" className="scroll-mt-24" tabIndex={-1}>
-            <ProjectPersonnelCard
-              key={submissionScope}
-              members={members}
-              loading={membersLoading}
-              project={projectWithClosure}
-              memberError={memberError}
-              primaryError={primaryError}
-              primaryPm={primaryPm}
-              includeHistory={includeHistory}
-              onChangeHistory={setIncludeHistory}
-              onReloadMembers={refreshMembers}
-              showToast={showToast}
-            />
-          </div>
-          <aside aria-label="Tài liệu, bàn giao và bảo hành" id="project-records" className="min-w-0 scroll-mt-24" tabIndex={-1}>
-            <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
-          </aside>
+          {isSupervisor ? preview : <>{team}{records}</>}
           {isSupervisor && <ProjectRenewScopeCard key={submissionScope} projectId={project.id}
             view={closure.data?.data} readError={closure.isError} onReload={closure.refetch} />}
         </div>
-        <div className="min-w-0 space-y-4">
+        <div className="office-project-stack">
           <ProjectTimelineStepper
             geometryStatus={project.geometry_read_error ? null : project.server_facts?.geometryState === 'CONFIRMED' ? 'CONFIRMED' : submission.data?.status === 'CONFIRMED' ? null : submission.data?.status ?? null}
             project={projectWithClosure}

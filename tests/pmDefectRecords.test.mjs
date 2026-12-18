@@ -1,4 +1,4 @@
-﻿import test from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import React from 'react'
@@ -41,7 +41,7 @@ test('PM gallery binds each unique defect to its own project and latest evidence
 const source = await readFile(new URL('../src/pages/(pm)/PmDefects.tsx', import.meta.url), 'utf8')
 const { code } = await transform(source.trimStart().replace(/^import .*$/gm, ''), { loader: 'tsx', format: 'cjs' })
 
-function render(params, role = 'PM') {
+function render(params, role = 'PM', empty = false) {
   const module = { exports: {} }
   const item = { projectId: 'p', defectId: 'd', defectCode: 'DEF-A', coordinates: [105, 21] }
   const fixture = {
@@ -53,7 +53,7 @@ function render(params, role = 'PM') {
     pm12InfiniteQueryOptions: (_, operation) => operation,
     useInfiniteQuery: operation => {
       assert.equal(role, 'PM')
-      return operation === 'SearchOperationsDefects' ? { data: { pages: [{ items: [item] }] }, hasNextPage: true } : {}
+      return operation === 'SearchOperationsDefects' ? { data: { pages: [{ items: empty ? [] : [item] }] }, hasNextPage: !empty } : {}
     },
     CrewPreview: () => null, Route: () => null, MapPin: () => null, ArrowLeft: () => null, ArrowUpRight: () => null,
     useBlobUrl: () => undefined, isMapPosition: Array.isArray, projectDefects, defectRequest,
@@ -78,4 +78,11 @@ test('PM gallery links to the exact record, keeps filters and shows no substitut
   const unloaded = render('projectId=p&defectId=other')
   assert.match(unloaded, /Tải thêm lỗi/)
   assert.doesNotMatch(unloaded, /DEF-A|defect-photo/)
+})
+
+test('PM gallery distinguishes an empty project from an empty filter result', () => {
+  assert.match(render('projectId=p&sort=codeDesc', 'PM', true), /Dự án chưa có điểm lỗi đã xác nhận/)
+  for (const filter of ['severity=HIGH', 'routeId=r', 'defectSearch=x', 'typeCode=t', 'roadSectionId=s', 'status=OPEN']) {
+    assert.match(render('projectId=p&' + filter, 'PM', true), /Không tìm thấy lỗi phù hợp/)
+  }
 })

@@ -26,3 +26,6 @@
 .sup-route-tools input { flex:1; min-width:0; background:transparent; color:var(--ink); font-size:13px; outline:none; }
 .sup-route-tools label:focus-within { outline:2px solid var(--brand); outline-offset:2px; }
 .sup-route-tools .btn { height:42px; border-color:var(--control-line); }
+
+.sup-geometry[data-empty] > header { padding:8px 16px; }
+.sup-geometry[data-empty] > p { padding:8px 16px; }

@@ -1,23 +1,14 @@
-import React, { useMemo } from 'react'
-import {
-  AlertCircle,
-  AlertTriangle,
-  Calendar,
-  FolderPlus,
-  Paperclip,
-  UserCog,
-} from 'lucide-react'
+import React, { useMemo, useState } from 'react'
+import { AlertTriangle, FolderPlus } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { validateHandoverFile } from '../../../api/services/handoverUploadService'
 import { RgFileDropzone } from '../../../components/ui/RgFileDropzone'
 import {
-  FormSection,
   RgDatePicker,
   RgInput,
   RgSelect,
-  StickyFormFooter,
 } from '../../../components/ui/FormControls'
 
 export interface PmOption {
@@ -98,153 +89,98 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     return new Date(endDate).getTime() < new Date(startDate).getTime()
   }, [startDate, endDate])
 
-  const isFormValid = useMemo(() => {
-    if (validateHandoverFile(handoverFile)) return false
-    if (pendingCreate) return !isSubmitting
-    return (
-      ['32648', '32649'].includes(engineeringCrs) &&
-      projectName.trim().length > 0 &&
-      projectName.trim().length <= 255 &&
-      projectCode.trim().length > 0 &&
-      projectCode.trim().length <= 50 &&
-      pmOptions.some((option) => option.id === projectPM && option.status === 'ACTIVE') &&
-      projectPM.trim().length > 0 &&
-      projectPM !== '-- Để trống --' &&
-      startDate.length > 0 &&
-      endDate.length > 0 &&
-      !isDateInvalid &&
-      !isSubmitting
-    )
-  }, [
-    engineeringCrs,
-    projectName,
-    projectCode,
-    projectPM,
-    startDate,
-    endDate,
-    isDateInvalid,
-    isSubmitting,
-    pendingCreate,
-    pmOptions,
-    handoverFile,
-  ])
-
+  const [currentStep, setStep] = useState(0)
+  const step = pendingCreate ? 1 : currentStep
+  const labels = ['Thông tin', 'PDF bàn giao', 'PM chính', 'Xem lại']
   const crsInvalid = !pendingCreate && !['32648', '32649'].includes(engineeringCrs)
-  const busy = pendingCreate || isSubmitting
   const codeError = !!errorMessage && errorMessage.toLowerCase().includes('mã dự án')
+  const manager = pmOptions.find(option => option.id === projectPM && option.status === 'ACTIVE')
+  const infoReady = !crsInvalid && !!projectName.trim() && projectName.trim().length <= 255 &&
+    !!projectCode.trim() && projectCode.trim().length <= 50 && !!startDate && !!endDate && !isDateInvalid
+  const fileReady = !validateHandoverFile(handoverFile)
+  const managerReady = !!manager && !!projectPM.trim() && projectPM !== '-- Để trống --'
+  const reviewing = pendingCreate || step === 3
+  const isFormValid = !isSubmitting && fileReady && (pendingCreate || (infoReady && managerReady))
+  const busy = pendingCreate || isSubmitting
+
+  function submit(event: React.FormEvent) {
+    if (reviewing && isFormValid) return onSubmit(event)
+    event.preventDefault()
+    if (!reviewing && [infoReady, fileReady, managerReady][step]) setStep(step + 1)
+  }
 
   return (
-    <PageModalSlot
-      isOpen={isOpen}
-      onClose={isSubmitting ? () => {} : onClose}
-      breadcrumbs={[
-        { label: 'Danh mục dự án', onClick: isSubmitting ? undefined : onClose },
-        { label: 'Khởi tạo dự án mới' },
-      ]}
-      title="Khởi tạo dự án bảo hành mới"
-      subtitle="Thiết lập thông tin bàn giao, hệ tọa độ UTM và chỉ định 1 PM chính."
-      backLabel="Quay lại danh mục"
-    >
-      <form onSubmit={onSubmit} className="max-w-4xl panel p-6 space-y-5 text-xs">
-        {errorMessage && (
-          <ErrorState title="Trạng thái yêu cầu tạo dự án" message={errorMessage} />
-        )}
-
-        {pmError && (
-          <div
-            className="rounded-xl border border-amber-500/40 bg-amber-500/12 p-3.5 flex items-start gap-2.5 text-[var(--ink)]"
-            role="alert"
-          >
-            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-            <p className="min-w-0 break-words">
-              {pmError}{' '}
-              <button
-                type="button"
-                onClick={onRetryPms}
-                className="font-semibold underline text-[#f97316] cursor-pointer"
-              >
-                Thử lại danh sách PM
-              </button>
-            </p>
+    <AppDialog open={isOpen} title="Tạo dự án" className="office-project-dialog"
+      preventClose={isSubmitting} onOpenChange={open => { if (!open) onClose() }}>
+      <form onSubmit={submit} className="project-form">
+        {!pendingCreate && <ol className="project-steps">
+          {labels.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined}>
+            {index + 1}. {label}
+          </li>)}
+        </ol>}
+        {errorMessage && <ErrorState title="Trạng thái yêu cầu tạo dự án" message={errorMessage} />}
+        {pmError && !pendingCreate && (
+          <div className="project-notice" role="alert">
+            <AlertTriangle size={16} aria-hidden="true" />
+            <p>{pmError} <button type="button" onClick={onRetryPms}>Thử lại danh sách PM</button></p>
           </div>
         )}
-
-        <fieldset disabled={busy} className="space-y-4 border-0 p-0 m-0 min-w-0">
-          <FormSection
-            title="Thông tin dự án"
-            subtitle="Khai báo mã hiệu, tên công trình và địa bàn phụ trách."
-            icon={<FolderPlus className="w-4 h-4" />}
-          >
-            <div className="grid grid-cols-3 gap-3.5">
+        {step === 0 && (
+          <fieldset className="project-fields" disabled={busy}>
+            <RgInput
+              id="project-code"
+              label="Mã dự án"
+              required
+              maxLength={50}
+              value={projectCode}
+              onChange={handleCodeChange}
+              placeholder="VD: PRJ-QL1A-03"
+              error={codeError ? 'Kiểm tra lại mã dự án.' : undefined}
+              className="font-mono font-bold"
+            />
+            <div className="min-w-0">
               <RgInput
-                id="project-code"
-                label="Mã dự án"
+                id="project-name"
+                label="Tên công trình dự án"
                 required
-                maxLength={50}
-                value={projectCode}
-                onChange={handleCodeChange}
-                placeholder="VD: PRJ-QL1A-03"
-                error={codeError ? 'Kiểm tra lại mã dự án.' : undefined}
-                className="font-mono font-bold"
+                maxLength={255}
+                value={projectName}
+                onValueChange={onChangeProjectName}
+                placeholder="VD: Quốc lộ 1A - Đoạn Diễn Châu"
               />
-              <div className="col-span-2">
-                <RgInput
-                  id="project-name"
-                  label="Tên công trình dự án"
-                  required
-                  maxLength={255}
-                  value={projectName}
-                  onValueChange={onChangeProjectName}
-                  placeholder="VD: Quốc lộ 1A - Đoạn Diễn Châu"
-                />
-              </div>
-              <div className="col-span-3">
-                <RgInput
-                  id="project-region"
-                  label="Khu vực địa bàn quản lý"
-                  value={projectRegion}
-                  onValueChange={onChangeProjectRegion}
-                  placeholder="VD: Nghệ An - Hà Tĩnh"
-                />
-              </div>
             </div>
-          </FormSection>
-
-          <FormSection
-            title="Phụ trách & hệ tọa độ"
-            subtitle="Chọn Chỉ huy trưởng PM chính và chuẩn CRS kỹ thuật cho tim tuyến."
-            icon={<UserCog className="w-4 h-4" />}
-          >
-            <div className="grid grid-cols-2 gap-3.5">
-              <RgSelect
-                id="project-pm"
-                label="Chỉ định 1 PM chính"
-                required
-                disabled={busy}
-                value={projectPM}
-                onValueChange={onChangeProjectPM}
-                placeholder="Chọn PM chính"
-                options={[
-                  {
-                    value: '',
-                    label:
-                      pmOptions.length === 0
-                        ? pmLoading
-                          ? 'Đang tải danh sách PM...'
-                          : 'Không có PM đủ điều kiện'
-                        : 'Chọn PM chính',
-                  },
-                  ...(pendingCreate &&
-                  projectPM &&
-                  !pmOptions.some((option) => option.id === projectPM)
-                    ? [{ value: projectPM, label: 'PM của yêu cầu đang đối chiếu' }]
-                    : []),
-                  ...pmOptions.map((pm) => ({
-                    value: pm.id,
-                    label: `${pm.name} (${pm.email})`,
-                  })),
-                ]}
+            <div className="col-span-2">
+              <RgInput
+                id="project-region"
+                label="Khu vực địa bàn quản lý"
+                value={projectRegion}
+                onValueChange={onChangeProjectRegion}
+                placeholder="VD: Nghệ An - Hà Tĩnh"
               />
+            </div>
+            <RgDatePicker
+              id="project-handover"
+              label="Ngày bàn giao đưa vào sử dụng"
+              required
+              disabled={busy}
+              value={startDate}
+              onValueChange={onChangeStartDate}
+            />
+            <RgDatePicker
+              id="project-warranty-end"
+              label="Ngày hết hạn bảo hành"
+              required
+              disabled={busy}
+              value={endDate}
+              onValueChange={onChangeEndDate}
+              minDate={startDate || undefined}
+              error={
+                isDateInvalid
+                  ? `Ngày hết hạn (${endDate}) không được nhỏ hơn ngày bàn giao (${startDate}).`
+                  : undefined
+              }
+            />
+            <div className="col-span-2">
               <RgSelect
                 id="project-crs"
                 label="CRS kỹ thuật dự án"
@@ -261,53 +197,16 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 ]}
               />
             </div>
-          </FormSection>
-
-          <FormSection
-            title="Thời hạn nghiệm thu & hiệu lực bảo hành"
-            icon={<Calendar className="w-4 h-4" />}
-          >
-            <div className="grid grid-cols-2 gap-3.5">
-              <RgDatePicker
-                id="project-handover"
-                label="Ngày bàn giao đưa vào sử dụng"
-                required
-                disabled={busy}
-                value={startDate}
-                onValueChange={onChangeStartDate}
-              />
-              <RgDatePicker
-                id="project-warranty-end"
-                label="Ngày hết hạn bảo hành"
-                required
-                disabled={busy}
-                value={endDate}
-                onValueChange={onChangeEndDate}
-                minDate={startDate || undefined}
-                error={
-                  isDateInvalid
-                    ? `Ngày hết hạn (${endDate}) không được nhỏ hơn ngày bàn giao (${startDate}).`
-                    : undefined
-                }
-              />
-            </div>
-          </FormSection>
-
-          <FormSection
-            title="Tài liệu / Biên bản bàn giao ban đầu"
-            icon={<Paperclip className="w-4 h-4" />}
-            badge={
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/35">
-                Bắt buộc
-              </span>
-            }
-          >
+          </fieldset>
+        )}
+        {step === 1 && (
+          <div>
             <RgFileDropzone
               label="Biên bản bàn giao (PDF)"
               description="Kéo thả hoặc nhấn để chọn tệp biên bản bàn giao"
               accept="application/pdf,.pdf"
               maxSize={20 * 1024 * 1024}
-              disabled={busy}
+              disabled={isSubmitting}
               inputId="project-handover-file"
               inputTestId="project-handover-file"
               inputAriaLabel="Biên bản bàn giao (PDF)"
@@ -320,40 +219,88 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 {handoverFile.name}
               </span>
             ) : (
-              <p className="text-[11px] text-rose-500 text-center" role="note">
+              <p className="project-note" role="note">
                 Chưa chọn biên bản bàn giao — không thể khởi tạo dự án.
               </p>
             )}
             {pendingCreate && (
-              <p className="text-[11px] text-amber-500">
+              <p className="project-notice">
                 Có yêu cầu tạo dự án đang chờ đối chiếu: chọn lại đúng tệp PDF đã dùng lần trước.
               </p>
             )}
-            {isSubmitting && stepLabel && (
-              <p className="text-[11px] text-[#f97316] font-medium" role="status">
-                {stepLabel}
-              </p>
-            )}
-          </FormSection>
-        </fieldset>
-
-        <StickyFormFooter>
+          </div>
+        )}
+        {step === 2 && (
+          <RgSelect
+            id="project-pm"
+            label="Chỉ định 1 PM chính"
+            required
+            disabled={busy}
+            value={projectPM}
+            onValueChange={onChangeProjectPM}
+            placeholder="Chọn PM chính"
+            options={[
+              {
+                value: '',
+                label:
+                  pmOptions.length === 0
+                    ? pmLoading
+                      ? 'Đang tải danh sách PM...'
+                      : 'Không có PM đủ điều kiện'
+                    : 'Chọn PM chính',
+              },
+              ...(pendingCreate &&
+              projectPM &&
+              !pmOptions.some((option) => option.id === projectPM)
+                ? [{ value: projectPM, label: 'PM của yêu cầu đang đối chiếu' }]
+                : []),
+              ...pmOptions.map((pm) => ({
+                value: pm.id,
+                label: `${pm.name} (${pm.email})`,
+              })),
+            ]}
+          />
+        )}
+        {reviewing && (
+          <dl className="project-summary">
+            <div><dt>Mã dự án</dt><dd>{projectCode}</dd></div>
+            <div><dt>Tên dự án</dt><dd>{projectName}</dd></div>
+            <div><dt>Địa bàn</dt><dd>{projectRegion || '—'}</dd></div>
+            <div><dt>CRS kỹ thuật</dt><dd>EPSG:{engineeringCrs}</dd></div>
+            <div><dt>Ngày bàn giao</dt><dd>{startDate}</dd></div>
+            <div><dt>Hết hạn bảo hành</dt><dd>{endDate}</dd></div>
+            <div><dt>PDF bàn giao</dt><dd>{handoverFile?.name || 'Chưa chọn'}</dd></div>
+            <div><dt>PM chính</dt><dd>{manager?.name || (pendingCreate ? 'Theo yêu cầu đang đối chiếu' : 'Cần chọn lại PM')}</dd></div>
+          </dl>
+        )}
+        {isSubmitting && stepLabel && <p role="status">{stepLabel}</p>}
+        <footer className="project-actions">
           <ArcButton type="button" variant="secondary" size="sm" disabled={isSubmitting} onClick={onClose}>
             Hủy bỏ
           </ArcButton>
-          <ArcButton type="submit" variant="primary" size="sm" loading={isSubmitting} disabled={!isFormValid}>
-            <FolderPlus className="w-4 h-4" />
-            <span>
-              {pendingCreate
-                ? receivedCreate
-                  ? 'Đọc lại kết quả'
-                  : 'Gửi lại đúng yêu cầu'
-                : 'Khởi tạo dự án'}
-            </span>
-          </ArcButton>
-        </StickyFormFooter>
+          {!pendingCreate && step > 0 && (
+            <ArcButton type="button" variant="secondary" size="sm" disabled={isSubmitting}
+              onClick={() => setStep(step - 1)}>Quay lại</ArcButton>
+          )}
+          {!reviewing ? (
+            <ArcButton type="submit" size="sm" variant="primary" disabled={busy || ![infoReady, fileReady, managerReady][step]}>
+              Tiếp tục
+            </ArcButton>
+          ) : (
+            <ArcButton type="submit" variant="primary" size="sm" loading={isSubmitting} disabled={!isFormValid}>
+              <FolderPlus className="w-4 h-4" />
+              <span>
+                {pendingCreate
+                  ? receivedCreate
+                    ? 'Đọc lại kết quả'
+                    : 'Gửi lại đúng yêu cầu'
+                  : 'Khởi tạo dự án'}
+              </span>
+            </ArcButton>
+          )}
+        </footer>
       </form>
-    </PageModalSlot>
+    </AppDialog>
   )
 }
 

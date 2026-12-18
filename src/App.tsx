@@ -8,6 +8,7 @@ import {
   RouterProvider,
   Route,
   Navigate,
+  useSearchParams,
 } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import { useToastStore } from './store/toastStore'
@@ -99,6 +100,13 @@ function OfficeRedirect({ destination }: { destination: 'dashboard' | 'notificat
   return <Navigate to={isAuthenticated ? `${basePath}/${destination}` : '/login'} replace />
 }
 
+const FastTrackPolicy = lazy(() => import('./pages/(pm)/policy/FastTrackPolicy'))
+
+function PMFieldTasksRoute() {
+  const [params] = useSearchParams()
+  return params.get('view') === 'policy' ? <FastTrackPolicy /> : <FieldTasks />
+}
+
 const router = createBrowserRouter(createRoutesFromElements(
   <>
     {/* Auth routes guarded against already logged in users */}
@@ -140,7 +148,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="repair-batches/create" element={<Navigate to="/pm/proposals" replace />} />
         <Route path="repair-batches/:id/submit" element={<Navigate to="/pm/proposals" replace />} />
         <Route path="repair-batches/assign" element={<AssignCrew />} />
-        <Route path="field-tasks" element={<FieldTasks />} />
+        <Route path="field-tasks" element={<PMFieldTasksRoute />} />
         <Route path="offline" element={<OfflineCoordination />} />
         <Route path="conflicts" element={<Navigate to="/pm/offline" replace />} />
         <Route path="conflict-center" element={<OfflineCoordination key="pm-offline-results" initialSync />} />

@@ -1,5 +1,5 @@
 import React from 'react'
-import { FileUp, FileText, Sparkles } from 'lucide-react'
+import { FileUp, FileText, Trash2, FileCheck } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
 import { RgTextarea } from '../../../components/ui/FormControls'
@@ -73,14 +73,14 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[var(--muted)]">
-              GeoJSON hoặc tọa độ nguồn [X, Y]
+              GeoJSON [lng, lat] (kinh độ, vĩ độ) hoặc tọa độ nguồn [X, Y]
             </span>
             <button
               type="button"
               onClick={() => onSetManualCoordsText(activeProject.defaultManualText)}
               className="text-[11px] text-[var(--brand)] hover:underline flex items-center gap-1 cursor-pointer font-semibold"
             >
-              <Sparkles className="w-3 h-3" />
+              <Trash2 className="w-3 h-3" />
               <span>Xóa bản nhập</span>
             </button>
           </div>
@@ -101,7 +101,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
               onClick={() => onProcessManualCoordinates(manualCoordsText)}
               className="gap-1.5"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <FileCheck className="w-3.5 h-3.5" />
               <span>Kiểm tra nội dung nhập</span>
             </ArcButton>
           </div>

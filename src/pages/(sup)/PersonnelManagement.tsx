@@ -11,6 +11,7 @@ import { ArrowLeftRight, Mail } from 'lucide-react'
 import { useToastStore } from '../../store/toastStore'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
+import { PrimaryPmDialog } from './system-control/PrimaryPmDialog'
 import { AccountsTab } from './system-control/AccountsTab'
 import { SuspendUserModal } from './system-control/SuspendUserModal'
 import { UserDetailModal } from './system-control/UserDetailModal'
@@ -43,12 +44,19 @@ function PmPersonnel({ session }: SessionProps) {
     ? catalog.data.find(row => row.id.toLowerCase() === params.get('projectId')?.toLowerCase())
     : undefined
   return (
-    <div className="office-projects-ui">
+    <div className="office-projects-ui project-team">
       <header className="page-head">
         <div>
           <h1>Nhân sự dự án</h1>
           {project && <p className="mt-1 text-sm text-[var(--muted)]">{project.name}</p>}
         </div>
+        {project && (
+          <nav className="office-line" aria-label="Công việc liên quan">
+            <Link className="btn office-ghost" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id })}>Công việc</Link>
+            <Link className="btn office-ghost" to={'/pm/surveys?' + new URLSearchParams({ projectId: project.id, flightMode: 'b6' })}>Chuyến bay</Link>
+            <Link className="btn office-ghost" to={'/pm/dashboard?' + new URLSearchParams({ projectId: project.id }) + '#work-calendar'}>Lịch công việc</Link>
+          </nav>
+        )}
       </header>
       {catalog.isPending && <p role="status">Đang tải dự án…</p>}
       {catalog.isError && <ErrorState title="Không tải được danh mục dự án"
@@ -57,15 +65,8 @@ function PmPersonnel({ session }: SessionProps) {
         <>
           {!project && <EmptyState title="Chọn dự án trên thanh đầu trang để xem nhân sự" />}
           {project && (
-            <>
-              <ProjectMemberDirectory projectId={project.id} projectName={project.name}
-                projectActive={project.status === 'ACTIVE'} showToast={message => useToastStore.getState().success(message)} />
-              <nav className="office-line" aria-label="Công việc liên quan">
-                <Link className="btn office-ghost" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id })}>Công việc</Link>
-                <Link className="btn office-ghost" to={'/pm/surveys?' + new URLSearchParams({ projectId: project.id, flightMode: 'b6' })}>Chuyến bay</Link>
-                <Link className="btn office-ghost" to={'/pm/dashboard?' + new URLSearchParams({ projectId: project.id }) + '#work-calendar'}>Lịch công việc</Link>
-              </nav>
-            </>
+            <ProjectMemberDirectory projectId={project.id} projectName={project.name}
+              projectActive={project.status === 'ACTIVE'} showToast={message => useToastStore.getState().success(message)} />
           )}
         </>
       ))}
@@ -80,11 +81,11 @@ function SupervisorProjectTeam({ session }: SessionProps) {
   const projectId = params.get('projectId') || ''
   const project = catalog.isSuccess ? catalog.data.find(row => row.id.toLowerCase() === projectId.toLowerCase()) : undefined
   return (
-    <div className="office-projects-ui">
+    <div className="office-projects-ui project-team">
       <header className="page-head">
         <div>
           <h1>Nhân sự dự án</h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">Chọn dự án để xem thành viên được phân công</p>
+          <p className="mt-1 text-sm text-[var(--muted)]">{project?.name ?? 'Chọn dự án để xem thành viên được phân công'}</p>
         </div>
         <Link className="btn office-ghost" to="/sup/projects">Danh mục dự án</Link>
       </header>
@@ -96,6 +97,7 @@ function SupervisorProjectTeam({ session }: SessionProps) {
           <label className="grid gap-1 text-sm min-w-[16rem]">Dự án
             <select className="ux-field" value={projectId} onChange={event => {
               const next = new URLSearchParams(params)
+              next.delete('assignPm')
               next.set('projectId', event.target.value)
               navigate('/sup/team?' + next.toString(), { replace: true })
             }}>
@@ -105,6 +107,12 @@ function SupervisorProjectTeam({ session }: SessionProps) {
           </label>
         </section>
       )}
+      {project && project.status === 'ACTIVE' && params.get('assignPm') === '1' &&
+        <PrimaryPmDialog key={project.id} projectId={project.id} projectName={project.name} onClose={() => {
+          const next = new URLSearchParams(params)
+          next.delete('assignPm')
+          navigate('/sup/team?' + next, { replace: true })
+        }} />}
       {project && <ProjectMemberDirectory projectId={project.id} projectName={project.name}
         view="memberships" projectActive={project.status === 'ACTIVE'} showToast={message => useToastStore.getState().success(message)} />}
       {!project && catalog.isSuccess && <EmptyState title="Chọn dự án để xem nhân sự" />}

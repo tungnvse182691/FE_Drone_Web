@@ -10,8 +10,8 @@ import {
 } from '../../../api/services/projectService'
 import { Lock, RefreshCw } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
-import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
+import { AppDialog } from '../../../components/ui/OverlayKit'
+import { RgTextarea } from '../../../components/ui/FormControls'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
 import { projectClosureLabel, projectClosureQuery } from './projectClosureQuery'
@@ -181,67 +181,18 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
   const close = () => { if (!isSubmitting) onClose() }
 
   return (
-    <PageModalSlot
-      isOpen
-      onClose={close}
-      breadcrumbs={[
-        { label: 'Danh mục dự án', onClick: close },
-        { label: `Đóng vận hành ${project.code}` },
-      ]}
-      title="Đóng vận hành dự án"
-      subtitle="Kiểm tra thông tin dự án và ghi lý do đóng vận hành."
-      backLabel="Quay lại"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="close-project-heading"
-        aria-describedby="close-project-description"
-        className="max-w-2xl panel p-6 space-y-4 font-body"
-      >
-        <div className="border-b border-[var(--line)] pb-3">
-          <h3 id="close-project-heading" className="font-headline text-base font-bold text-[var(--ink)]">
-            Đóng vận hành dự án
-          </h3>
-          <p id="close-project-description" className="mt-1 text-xs text-[var(--muted)]">
-            Kiểm tra thông tin dự án và ghi lý do đóng vận hành.
-          </p>
-        </div>
+    <AppDialog open title="Đóng vận hành dự án" className="office-project-dialog"
+      description="Kiểm tra thông tin dự án và ghi lý do đóng vận hành."
+      preventClose={isSubmitting} onOpenChange={open => { if (!open) close() }}>
+        <form noValidate onSubmit={handleSubmit} className="project-form">
+          <dl className="project-summary">
+            <div><dt>Dự án</dt><dd>{project.name}</dd></div>
+            <div><dt>Mã dự án</dt><dd>{project.code}</dd></div>
+            <div><dt>Trạng thái vận hành</dt><dd>{projectClosureLabel(view?.operationalClosure) ?? '—'}</dd></div>
+            <div><dt>Nghĩa vụ bắt buộc còn tồn</dt><dd>{outstandingLabel}</dd></div>
+          </dl>
 
-        <form noValidate onSubmit={handleSubmit} className="space-y-4">
-          <section
-            aria-label="Thông tin dự án"
-            className="space-y-3 rounded-xl border border-[var(--line)] bg-[var(--soft)] p-4"
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <span className="min-w-0 break-words text-sm font-semibold text-[var(--ink)]">
-                {project.name}
-              </span>
-              <span className="min-w-0 break-words rounded-md border border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] bg-[var(--tint)] px-2.5 py-0.5 font-mono text-xs font-bold text-[var(--brand)]">
-                {project.code}
-              </span>
-            </div>
-            <dl className="grid gap-x-4 gap-y-2 border-t border-[var(--line)] pt-3 text-xs grid-cols-2">
-              <div>
-                <dt className="text-[var(--muted)]">Trạng thái vận hành</dt>
-                <dd className="mt-1 font-semibold text-[var(--ink)]">
-                  {projectClosureLabel(view?.operationalClosure) ?? '—'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[var(--muted)]">Nghĩa vụ bắt buộc còn tồn</dt>
-                <dd className="mt-1 font-semibold text-[var(--ink)]">{outstandingLabel}</dd>
-              </div>
-            </dl>
-          </section>
-
-          <div
-            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
-              statusError
-                ? 'border-rose-500/35 bg-rose-500/10 text-rose-500'
-                : 'border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] bg-[var(--tint)] text-[var(--ink)]'
-            }`}
-          >
+          <div className={statusError ? 'project-notice' : 'office-line'}>
             <p role={statusError ? 'alert' : 'status'} className="flex-1 min-w-0">
               {statusMessage}
             </p>
@@ -276,7 +227,7 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
             />
           )}
 
-          <StickyFormFooter>
+          <footer className="project-actions">
             <ArcButton type="button" variant="secondary" size="sm" onClick={close} disabled={isSubmitting}>
               Hủy bỏ
             </ArcButton>
@@ -286,9 +237,8 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
                 <span>{pending ? 'Đối chiếu yêu cầu' : 'Xác nhận đóng vận hành'}</span>
               </ArcButton>
             )}
-          </StickyFormFooter>
+          </footer>
         </form>
-      </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

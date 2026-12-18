@@ -568,7 +568,7 @@ export const AlignmentSegments: React.FC = () => {
           )}
           </section>
           <section className="panel alignment-set">
-            <div className="rg-geo-panel-head"><h2>{viewingPublishedSet ? 'Phân đoạn đã duyệt' : 'Phân đoạn'}</h2>
+            <div className="rg-geo-panel-head"><h2>{viewingPublishedSet ? 'Phân đoạn vận hành đã công bố' : 'Phân đoạn'}</h2>
               {segmentCount !== null && <span className="alignment-status">{segmentCount} đoạn</span>}</div>
             {segmentWorkflow.enabled && <div className="alignment-actions">{segmentActions}</div>}
             {tableRows.length ? <div className="alignment-table-scroll">

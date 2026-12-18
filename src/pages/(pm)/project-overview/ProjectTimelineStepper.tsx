@@ -249,13 +249,10 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
             </div>
             {isClosed && (
               <p className="text-xs text-[var(--muted)] leading-relaxed">
-                  Dự án đã chính thức đóng kết thúc bảo hành vào ngày{' '}
-                  <strong>
-                    {project.closed_at
-                      ? new Date(project.closed_at).toLocaleDateString('vi-VN')
-                      : 'vừa qua'}
-                  </strong>{' '}
-                  bởi <strong>{project.closed_by || 'Giám sát viên'}</strong>. Toàn bộ hồ sơ trắc địa, nhật ký bay và nghiệm thu được chuyển sang kho số lưu trữ 5 năm.
+                Đã đóng dự án
+                {project.closed_at && ` ngày ${new Date(project.closed_at).toLocaleDateString('vi-VN')}`}
+                {project.closed_by && ` bởi ${project.closed_by}`}.
+                {project.retention_until && ` Hạn lưu trữ: ${project.retention_until}.`}
               </p>
             )}
           </div>

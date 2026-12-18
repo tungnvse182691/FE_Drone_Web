@@ -99,7 +99,7 @@ export default function OfficeMap({ defects = false }: { defects?: boolean }) {
   </div>
 
   return <RouteMapRole.Provider value={base === '/sup' ? 'sup' : 'pm'}>
-    <div className="pm-geo office-route-map" data-map-page="true">
+    <div className="pm-geo office-route-map" data-map-page="true" data-map-role={base.slice(1)}>
       <header className="page-head">
         <div><h1>Bản đồ tuyến</h1>{base === '/pm' && <p>{activeProject || (scoped ? 'Phạm vi dự án' : 'Tất cả dự án')}</p>}</div>
         {allowedProject && <nav aria-label="Truy cập nhanh">{base === '/pm' && alignment}

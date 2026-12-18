@@ -14,7 +14,7 @@ export function SupPublishedRoutes({ projectId, model }: Props) {
     [row.name, row.code].some(value => value?.toLocaleLowerCase('vi').includes(needle)))
     .sort((a, b) => (descending ? -1 : 1) * (a.name ?? '').localeCompare(b.name ?? '', 'vi', { numeric: true }))
 
-  return <section className="panel sup-geometry" aria-label="Tuyến đã công bố">
+  return <section className="panel sup-geometry" data-empty={!model.currentRoutes.length || undefined} aria-label="Tuyến đã công bố">
     <header><h2>Tuyến đã công bố</h2>
       <Link className="btn" to={'/sup/projects/' + encodeURIComponent(projectId)}>Hồ sơ dự án</Link>
     </header>

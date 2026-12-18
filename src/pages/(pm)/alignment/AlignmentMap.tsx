@@ -100,6 +100,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   }, [mapContainerRef, mapRef])
 
   const selected = (currentBranch?.segments || segments).find(row => row.id === selectedSegmentId)
+  const pickedWidth = widthRows.find(row => row.id === selectedWidthId)
   const summary = summarizePavementPreview(pavementPreview, selectedSegmentId === 'ALL' ? undefined : selected?.id, !!currentBranch)
   return (
     <section className="panel rg-geo-panel rg-geo-map-panel" data-map-expanded={expanded || undefined}>
@@ -116,6 +117,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
             <button aria-label="Phóng to" onClick={() => mapRef.current?.zoomIn()}><Plus size={17}/></button>
             <button aria-label="Thu nhỏ" onClick={() => mapRef.current?.zoomOut()}><Minus size={17}/></button>
           </div>
+          {!isPickingOnMap && pickedWidth && <output className="alignment-range">Đoạn {formatQuantity(pickedWidth.startKm * 1000)} – {formatQuantity(pickedWidth.endKm * 1000)} m</output>}
           {isPickingOnMap && <div className="alignment-picking">
             <span>{pickedCoords.length} điểm · {formatQuantity(pickedLenKm * 1000)} m {detectedDivergeStation?.stationText}</span>
             <button className="btn" disabled={!pickedCoords.length} onClick={onRemoveLastPickedCoord}>Bỏ điểm cuối</button>
@@ -126,7 +128,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         </div>
       </RoadMapSurface>
       <section className="road-widths" aria-label="Bề rộng mặt đường">
-        <div className="rg-geo-panel-head"><h3>Bề rộng mặt đường</h3><span>Cùng tỷ lệ, chọn đoạn để xem gần</span></div>
+        <div className="rg-geo-panel-head"><h3>Bề rộng mặt đường</h3><span>{widthRows.length} đoạn bề rộng hình học</span></div>
         {widthRows.length ? <div className="road-parts">
           {widthRows.map((row, index) => <button type="button" key={row.id} aria-pressed={(selectedWidthId ?? selectedSegmentId) === row.id}
             onClick={() => onSelectWidth(row)}>

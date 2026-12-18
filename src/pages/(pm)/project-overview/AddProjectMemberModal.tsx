@@ -128,15 +128,13 @@ export function AddProjectMemberModal({
     <PageModalSlot
       isOpen
       onClose={submitting ? () => {} : onClose}
-      breadcrumbs={[
-        { label: projectName || 'Tổng quan dự án', onClick: submitting ? undefined : onClose },
-        { label: 'Thêm thành viên dự án' },
-      ]}
+      presentation="dialog"
+      size="lg"
+      preventClose={submitting}
       title="Thêm thành viên vào dự án"
       subtitle={projectName}
-      backLabel="Quay lại dự án"
     >
-      <div className="max-w-2xl space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 text-sm">
+      <div className="team-add space-y-4 text-sm">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo vai trò">
           {(['OPERATOR', 'CREW'] as const).map((option) => (
             <ArcButton
@@ -174,7 +172,7 @@ export function AddProjectMemberModal({
           onClick={() => setSearch('')}>Đặt lại tìm kiếm</ArcButton>}
 
         {held && !result?.pending && (
-          <p role="status" className="text-amber-500 font-medium">
+          <p role="status" className="text-[var(--warn)] font-medium">
             Có một lệnh phân công đang chờ đối chiếu.
           </p>
         )}
@@ -192,7 +190,7 @@ export function AddProjectMemberModal({
               {result.unsent ? ` · Chưa gửi ${result.unsent}` : ''}
             </p>
             {[...result.failed, ...(result.pending ? [result.pending] : [])].map((failure) => (
-              <p key={failure.userId} className="break-words text-rose-500">
+              <p key={failure.userId} className="break-words text-[var(--bad)]">
                 {selected.find((member) => member.userId === failure.userId)?.displayName ||
                   failure.userId}{' '}
                 · {failure.message}
@@ -206,7 +204,7 @@ export function AddProjectMemberModal({
             {selected.map((member) => (
               <li
                 key={member.userId}
-                className="max-w-full flex items-center gap-1.5 bg-[#f97316]/12 border border-[#f97316]/35 text-[var(--ink)] rounded-lg pl-2.5 pr-1 py-1"
+                className="max-w-full flex items-center gap-1.5 bg-[var(--tint)] border border-[var(--line)] text-[var(--ink)] rounded-lg pl-2.5 pr-1 py-1"
               >
                 <span className="min-w-0 break-words font-medium">
                   {member.displayName}
@@ -217,7 +215,7 @@ export function AddProjectMemberModal({
                   aria-label={`Bỏ chọn ${member.displayName}`}
                   disabled={submitting || held?.userId === member.userId}
                   onClick={() => remove(member.userId)}
-                  className="p-1 shrink-0 text-[var(--muted)] hover:text-rose-500 cursor-pointer"
+                  className="p-1 shrink-0 text-[var(--muted)] hover:text-[var(--bad)] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -256,8 +254,8 @@ export function AddProjectMemberModal({
                   key={member.userId}
                   className={`grid min-w-0 grid-cols-[2rem_1rem_minmax(0,1fr)] items-start gap-2 border-t border-[var(--line)] p-3 cursor-pointer transition-colors ${
                     checked
-                      ? 'border-[#f97316] bg-[#f97316]/12'
-                      : 'border-[var(--line)] bg-[var(--soft)] hover:border-[#f97316]/45'
+                      ? 'border-[var(--accent)] bg-[var(--tint)]'
+                      : 'border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--soft)]'
                   }`}
                 >
                   <span className="text-center font-mono text-xs text-[var(--muted)]">{index + 1}</span>
@@ -285,7 +283,7 @@ export function AddProjectMemberModal({
 
         <footer className="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
           <p role="status" className="font-semibold text-[var(--muted)]">
-            Đã chọn <span className="font-mono text-[#f97316]">{readyCount}</span> nhân sự
+            Đã chọn <span className="tabular-nums text-[var(--brand)]">{readyCount}</span> nhân sự
           </p>
           <div className="flex flex-wrap gap-2">
             <ArcButton type="button" variant="secondary" size="sm" onClick={onClose} disabled={submitting}>

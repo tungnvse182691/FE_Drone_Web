@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { RefreshCw, Save } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
-import { FormSection, RgInput, StickyFormFooter } from '../../../components/ui/FormControls'
+import { RgInput } from '../../../components/ui/FormControls'
 import { projectUpdateService, type EditableProject } from '../../../api/services/projectUpdateService'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -115,21 +115,13 @@ export function EditProjectModal({
   if (!allowed) return null
 
   return (
-    <PageModalSlot
-      isOpen
-      onClose={busy ? () => {} : onClose}
-      breadcrumbs={[
-        { label: 'Danh mục dự án', onClick: busy ? undefined : onClose },
-        { label: `Sửa dự án${base?.projectCode ? ` (${base.projectCode})` : ''}` },
-      ]}
-      title="Chỉnh sửa thông tin dự án"
-      subtitle={base ? `${base.projectCode} · ${base.name}` : undefined}
-      backLabel="Quay lại danh mục"
-    >
+    <AppDialog open title="Cập nhật dự án" className="office-project-dialog"
+      description={base ? `${base.projectCode} · ${base.name}` : undefined}
+      preventClose={busy} onOpenChange={open => { if (!open) onClose() }}>
       {loading && !base ? (
         <SkeletonLayout variant="detail" />
       ) : (
-        <form onSubmit={submit} className="max-w-2xl panel p-6 space-y-4 text-xs">
+        <form onSubmit={submit} className="project-form">
           {loading && (
             <p role="status" className="text-[var(--muted)]">
               Đang đọc hồ sơ dự án…
@@ -141,7 +133,7 @@ export function EditProjectModal({
           {held && (
             <p
               role="status"
-              className="p-3 rounded-xl bg-amber-500/12 border border-amber-500/35 text-amber-500"
+              className="project-notice"
             >
               {held.received
                 ? 'Đã nhận phản hồi lưu. Chỉ đọc lại để xác minh, không gửi lại lệnh sửa.'
@@ -149,7 +141,7 @@ export function EditProjectModal({
             </p>
           )}
 
-          <FormSection title="Thông tin cơ bản" subtitle="Cập nhật tên công trình và địa bàn phụ trách.">
+          <div className="project-form">
             <RgInput
               label="Mã dự án"
               aria-label="Mã dự án"
@@ -174,10 +166,10 @@ export function EditProjectModal({
                 onValueChange={setDescription}
               />
             </fieldset>
-          </FormSection>
+          </div>
 
           {conflict && (
-            <p className="text-amber-500 font-medium">
+            <p className="project-notice">
               Nội dung bạn nhập được giữ nguyên. Hãy tải lại và so sánh trước khi bấm Lưu.
             </p>
           )}
@@ -187,8 +179,8 @@ export function EditProjectModal({
             </p>
           )}
 
-          <StickyFormFooter
-            left={
+          <footer className="project-actions">
+            {
               !held && (error || conflict) ? (
                 <ArcButton
                   type="button"
@@ -202,7 +194,6 @@ export function EditProjectModal({
                 </ArcButton>
               ) : undefined
             }
-          >
             <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
               Hủy bỏ
             </ArcButton>
@@ -222,9 +213,9 @@ export function EditProjectModal({
                   : 'Lưu thay đổi'}
               </span>
             </ArcButton>
-          </StickyFormFooter>
+          </footer>
         </form>
       )}
-    </PageModalSlot>
+    </AppDialog>
   )
 }
