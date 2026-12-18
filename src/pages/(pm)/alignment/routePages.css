@@ -42,13 +42,12 @@
   clip-path: inset(50%);
 }
 .rg-route-page > .rg-geo-workspace > div:first-child:has(h2:only-child) + * { margin-top: 0; }
-.rg-route-page .rg-geo-layout:not(:has([data-map-expanded])),
+.rg-route-page .rg-geo-layout:not(.alignment-editor):not(:has([data-map-expanded])),
 .rg-verify-page .case-defect-split {
   grid-template-columns: minmax(0, 1fr) 344px;
   gap: 12px;
   align-items: start;
 }
-.rg-route-page .rg-geo-editor[data-inspector="false"] { grid-template-columns: minmax(0, 1fr); }
 .rg-route-page .rg-geo-layout > :last-child:not(:first-child) {
   max-height: 526px;
   overflow: auto;
@@ -61,7 +60,6 @@
 .rg-route-page .rg-geo-map-shell { border-radius: 8px; background: var(--soft); }
 .rg-route-page .rg-geo-map-panel .rg-geo-map-shell > .h-80 { height: 386px; }
 .rg-route-page > .rg-geo-panel .rg-geo-map-shell > .h-80 { height: 420px; }
-.rg-route-page .rg-geo-alignment-map { height: 352px; }
 .rg-route-page .rg-geo-map-tools button { border: 1px solid var(--control-line); border-radius: 9px; }
 .rg-route-page .rg-geo-map-tools button[aria-pressed="true"],
 .rg-route-page .rg-geo-point[aria-pressed="true"] {

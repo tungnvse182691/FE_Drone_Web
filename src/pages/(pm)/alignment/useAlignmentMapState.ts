@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { getMapLibreStyle, hasMapBaseStyle } from '../../../utils/maplibre'
+import { getMapLibreStyle, hasMapBaseStyle, trackMapIdle } from '../../../utils/maplibre'
 import type { PavementPreview } from './alignmentPavementDisplay'
 import { SegmentItem } from './types'
 import { initAlignmentMapLayers, syncMapDataDirect } from './alignmentMapSetup'
@@ -55,10 +55,9 @@ export function useAlignmentMapState({
 }: UseAlignmentMapStateParams) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
-  const markersRef = useRef<maplibregl.Marker[]>([])
   const popupRef = useRef<maplibregl.Popup | null>(null)
 
-  const [mapLayer, setMapLayer] = useState<'SATELLITE' | 'VECTOR'>('SATELLITE')
+  const [mapLayer, setMapLayer] = useState<'SATELLITE' | 'VECTOR'>('VECTOR')
   const [showSlabsAndJoints, setShowSlabsAndJoints] = useState<boolean>(true)
   const slabGridVisible = useRef(showSlabsAndJoints); slabGridVisible.current = showSlabsAndJoints
   const [rulerActive, setRulerActive] = useState<boolean>(false)
@@ -136,9 +135,6 @@ export function useAlignmentMapState({
       selId,
       coords,
       kmPts,
-      markersRef,
-      setSelectedSegmentId,
-      showToast,
       {
         stripWidthMeters,
         slabLenM: slabLengthM,
@@ -170,9 +166,10 @@ export function useAlignmentMapState({
       minZoom: 4,
       maxZoom: 22,
       maxPitch: 60,
-      pitch: 32,
-      bearing: -18
+      pitch: 0,
+      bearing: 0
     })
+    trackMapIdle(map)
 
     map.on('mousemove', (e: maplibregl.MapMouseEvent) => {
       const lng = parseFloat(e.lngLat.lng.toFixed(6))
@@ -280,9 +277,7 @@ export function useAlignmentMapState({
         map,
         ...latestMapData.current,
         popupRef,
-        markersRef,
         onSelectSegmentId: setSelectedSegmentId,
-        showToast,
         isPickingRef,
         onSelectSegmentRef
       })
@@ -294,7 +289,6 @@ export function useAlignmentMapState({
     mapRef.current = map
 
     return () => {
-      markersRef.current.forEach((m) => m.remove())
       pickingMarkersRef.current.forEach((m) => m.remove())
       map.remove()
     }
@@ -545,7 +539,6 @@ export function useAlignmentMapState({
     mapContainerRef,
     mapRef,
     popupRef,
-    markersRef,
     mapLayer,
     setMapLayer,
     showSlabsAndJoints,

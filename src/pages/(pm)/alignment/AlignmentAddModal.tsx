@@ -32,7 +32,7 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
   onCreateNewSegment,
 }) => {
   return (
-    <PageModalSlot
+    <PageModalSlot presentation="dialog" size="md"
       isOpen={isOpen}
       onClose={onClose}
       breadcrumbs={[

@@ -1,0 +1,54 @@
+.rg-geo-layout.alignment-editor {
+  grid-template-columns: minmax(0,1.85fr) minmax(275px,1fr);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.alignment-editor:has(> [data-map-expanded]) { grid-template-columns: minmax(0,7fr) minmax(250px,3fr); }
+.alignment-page .alignment-editor .rg-geo-map-panel { padding: 19px 21px; gap: 16px; }
+.alignment-editor .map-shell { isolation: isolate; }
+.alignment-editor .rg-geo-map-tools .btn { font-size: 12px; padding: 6px 10px; }
+.alignment-editor .rg-road-map__controls button { width: 32px; height: 32px; }
+
+.alignment-editor .road-parts { grid-template-columns: repeat(auto-fit,minmax(132px,1fr)); max-height: 184px; }
+.alignment-editor .road-parts strong { white-space: nowrap; }
+.alignment-scale { grid-column: 1/-1; width: 100%; display: grid; justify-items: center; padding: 5px 0; color: #146c35; }
+.alignment-scale i { height: 9px; border-inline: 2px solid; background: linear-gradient(currentColor,currentColor) center / 100% 2px no-repeat; }
+.alignment-legend,.alignment-actions,.alignment-picking { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.alignment-picking { position: absolute; bottom: 24px; left: 12px; right: 12px; padding: 10px; background: var(--surface); border-radius: 10px; }
+.alignment-legend i { width: 26px; border-top: 2px dashed #d8520e; }
+.alignment-legend i + i { border-top: 2px solid #172033; }
+.alignment-editor summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
+.alignment-editor aside { align-content: start; gap: 12px; }
+.alignment-dossier,.alignment-source { display: grid; min-width: 0; padding: 14px; gap: 6px; overflow-wrap: anywhere; }
+.alignment-source { gap: 14px; max-width: 560px; padding: 20px; }
+.alignment-source label { display: grid; gap: 6px; }
+.alignment-source :is(input,select) { border: 1px solid #85796b; padding: 8px 12px; border-radius: 10px; min-width: 0; max-width: 100%; }
+.alignment-editor .btn { justify-content: center; min-height: 32px; max-width: 100%; white-space: normal; }
+.alignment-primary.btn,.alignment-editor .alignment-actions button[aria-pressed=true],.alignment-source .alignment-primary { background: var(--brand); color: white; }
+.alignment-status { font-size: 11px; border-radius: 20px; padding: 5px 9px; color: #075985; background: #edf6fe; }
+.alignment-status[data-ready=true] { color: #146c35; background: #eaf2ed; }
+.alignment-dossier p,.alignment-set p { color: var(--muted); font-size: 12px; }
+.alignment-overview { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-block: 1px solid var(--line); }
+.alignment-overview div { display: grid; gap: 3px; padding: 12px; }
+.alignment-overview div + div { border-left: 1px solid var(--line); }
+.alignment-overview dt { color: var(--muted); font-size: 12px; }
+.alignment-overview dd { margin: 0; font-size: 21px; font-weight: 700; }
+.alignment-set { min-width: 0; overflow: hidden; }
+.alignment-set > :is(.rg-geo-panel-head,.alignment-actions,p) { padding: 12px 14px; }
+.alignment-set > .btn { width: calc(100% - 28px); margin: 14px; }
+.alignment-table-scroll { overflow: auto; max-height: 184px; }
+.alignment-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+.alignment-table thead { position: sticky; top: 0; background: var(--soft); color: var(--muted); }
+.alignment-table :is(th,td) { padding: 10px 12px; border-block: 1px solid var(--line); font-weight: 400; }
+.alignment-table :is(th,td):last-child { text-align: right; }
+.alignment-table td:last-child { font-weight: 700; }
+.alignment-table tbody tr:has([aria-pressed=true]) { background: var(--tint); }
+.alignment-table button { min-width: 26px; text-align: start; }
+
+.alignment-page .alignment-editor .rg-geo-panel-head h2 { font-size: 15px; font-weight: 700; }
+.alignment-page .alignment-editor .rg-geo-map-panel h2 { font-size: 17px; }
+.alignment-page .alignment-editor .alignment-set > .alignment-actions { padding-top: 0; }
+.alignment-page .alignment-editor .alignment-dossier { padding: 14px; }
+.alignment-page .alignment-editor .road-parts button { grid-template-columns: minmax(0,1fr) auto; }
+.alignment-page .alignment-editor .alignment-overview dd { white-space: nowrap; }
+.alignment-page .alignment-editor .map-shell:not(:modal) { border-radius: 14px; }

@@ -355,9 +355,21 @@ export function useAlignmentState() {
     if (selectedServerRowMissing) segmentsState.setSelectedSegmentId('ALL')
   }, [selectedServerRowMissing])
 
+  const mapSegments = useMemo(() => {
+    const rows = segmentRows || pavementWorkflow.previewBase?.segments || segmentsState.segments
+    const geometry = geometryRead.geometry
+    if (!isMainline || !rows.length || !geometry?.widthProfile?.length || geometry.roadSectionId !== geometryRead.roadReference ||
+      geometry.routeVersionId !== geometryRead.versionReference || geometry.projectId !== selectedProjectId) return rows
+    const renderWidths = geometry.widthProfile.map(width => ({
+      fromM: width.fromOffsetMeters, toM: width.toOffsetMeters, widthM: width.widthMeters,
+    }))
+    return [{ ...rows[0], renderWidths }, ...rows.slice(1)]
+  }, [segmentRows, pavementWorkflow.previewBase, segmentsState.segments, geometryRead.geometry,
+    geometryRead.roadReference, geometryRead.versionReference, selectedProjectId, isMainline])
+
   // Hook 2: Map State & Interactions
   const mapState = useAlignmentMapState({
-    segments: segmentRows || pavementWorkflow.previewBase?.segments || segmentsState.segments,
+    segments: mapSegments,
     savedPavement: pavementWorkflow.display?.preview,
     currentCoords: !segmentRows && pavementWorkflow.previewBase ? pavementWorkflow.display ? pavementWorkflow.previewBase.coordinates : pavementWorkflow.previewBase.previewCoordinates : currentCoords,
     currentKmPoints: !segmentRows && pavementWorkflow.previewBase ? pavementWorkflow.previewBase.kmPoints : currentKmPoints,
@@ -512,7 +524,7 @@ export function useAlignmentState() {
   useEffect(() => {
     const context = geometryRead.context
     if (context?.projectId !== selectedProjectId) return
-    const section = geometryRead.draftId ? geometryRead.draft?.data.roadSectionId : geometryRead.newSectionDraft || (context.roadSections.length === 1 ? context.roadSections[0].roadSectionId : '')
+    const section = geometryRead.draftId ? geometryRead.draft?.data.roadSectionId : geometryRead.newSectionDraft
     if (section) draftWorkflow.setForm(old => old.sectionId ? old : { ...old, sectionId: section })
   }, [geometryRead.context, geometryRead.draft?.data.roadSectionId, geometryRead.newSectionDraft, selectedProjectId])
   useEffect(() => {
@@ -564,7 +576,8 @@ export function useAlignmentState() {
   }
 
   useEffect(() => {
-    if (urlProjectId && urlProjectId !== selectedProjectId) {
+    if (!urlProjectId) setSelectedProjectId('')
+    else if (urlProjectId !== selectedProjectId) {
       handleSwitchProject(urlProjectId)
     }
   }, [urlProjectId])

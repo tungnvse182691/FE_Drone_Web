@@ -1,3 +1,4 @@
+import { buildRoadCorridorOutline } from '../../../components/v2/buildRoadCorridorOutline'
 import { branchLineRange, validateBranchCoordinates } from './alignmentBranchHelpers'
 import { pavementNumber, buildMainlinePavementGeoJSON } from './alignmentPavementHelpers'
 import { AssignedProjectOption, SegmentItem } from './types'
@@ -25,249 +26,6 @@ export const SEGMENT_COLORS = [
 // Không còn tim tuyến/dự án mẫu trong FE: tim tuyến và dự án lấy từ API BE
 export const ROUTE_COORDINATES: [number, number][] = []
 export const ROUTE_KM_POINTS: number[] = []
-
-// ==========================================
-// 1. Helpers GeoJSON Alignment & Ribbon
-// ==========================================
-
-// Tính vector pháp tuyến chuẩn hóa toàn cục tại mốc lý trình km để đảm bảo 100% khớp mép giữa các phân đoạn
-export function getAlignmentNormalAtKm(
-  km: number,
-  coords: [number, number][],
-  kmPts: number[],
-  metersPerDegLng: number,
-  metersPerDegLat: number
-): { normX: number; normY: number } {
-  if (!coords || coords.length < 2 || !kmPts || kmPts.length < 2) {
-    return { normX: 0, normY: 1 }
-  }
-  const minKm = kmPts[0]
-  const maxKm = kmPts[kmPts.length - 1]
-  const stepKm = 0.002 // cự ly mẫu ±2m dọc theo tim tuyến
-  const pBack = interpolateCoordAtKm(Math.max(minKm, km - stepKm), coords, kmPts)
-  const pFwd = interpolateCoordAtKm(Math.min(maxKm, km + stepKm), coords, kmPts)
-  const dx = (pFwd[0] - pBack[0]) * metersPerDegLng
-  const dy = (pFwd[1] - pBack[1]) * metersPerDegLat
-  const len = Math.sqrt(dx * dx + dy * dy) || 1
-  return {
-    normX: -dy / len,
-    normY: dx / len
-  }
-}
-
-export function generateRoadRibbonPolygon(
-  coords: [number, number][],
-  widthM: number,
-  prevWidthM?: number,
-  nextWidthM?: number,
-  prevPoint?: [number, number],
-  nextPoint?: [number, number],
-  startNormal?: { normX: number; normY: number },
-  endNormal?: { normX: number; normY: number }
-): [number, number][] {
-  if (!coords || coords.length < 2) return []
-
-  // 1. Lọc bỏ các điểm liên tiếp có khoảng cách quá nhỏ (< 0.35m) để tránh nhiễu vector tiếp tuyến
-  const latMid = coords[0][1]
-  const metersPerDegLat = 111320
-  const metersPerDegLng = Math.max(1000, 111320 * Math.cos((latMid * Math.PI) / 180))
-
-  const cleanCoords: [number, number][] = [coords[0]]
-  for (let i = 1; i < coords.length; i++) {
-    const dx = (coords[i][0] - cleanCoords[cleanCoords.length - 1][0]) * metersPerDegLng
-    const dy = (coords[i][1] - cleanCoords[cleanCoords.length - 1][1]) * metersPerDegLat
-    if (Math.sqrt(dx * dx + dy * dy) >= 0.35 || i === coords.length - 1) {
-      cleanCoords.push(coords[i])
-    }
-  }
-  if (cleanCoords.length < 2) return []
-
-  const currentW = Math.max(1.5, Math.min(60.0, widthM || 8.0))
-
-  const cumDists: number[] = [0]
-  for (let i = 0; i < cleanCoords.length - 1; i++) {
-    const dx = (cleanCoords[i + 1][0] - cleanCoords[i][0]) * metersPerDegLng
-    const dy = (cleanCoords[i + 1][1] - cleanCoords[i][1]) * metersPerDegLat
-    cumDists.push(cumDists[i] + (Math.sqrt(dx * dx + dy * dy) || 0.001))
-  }
-  const totalLenM = cumDists[cumDists.length - 1]
-  if (totalLenM <= 0.2) return []
-
-  const needTaperStart =
-    prevWidthM !== undefined &&
-    Math.abs(prevWidthM - currentW) > 0.1 &&
-    currentW > prevWidthM
-
-  const needTaperEnd =
-    nextWidthM !== undefined &&
-    Math.abs(nextWidthM - currentW) > 0.1 &&
-    currentW > nextWidthM
-
-  const maxTaperDist = Math.min(30.0, totalLenM * 0.35)
-  const taperStartDist = needTaperStart ? maxTaperDist : 0
-  const taperEndDist = needTaperEnd ? maxTaperDist : 0
-
-  const interpolateCoord = (targetD: number): [number, number] => {
-    if (targetD <= 0) return cleanCoords[0]
-    if (targetD >= totalLenM) return cleanCoords[cleanCoords.length - 1]
-    for (let i = 0; i < cumDists.length - 1; i++) {
-      if (targetD >= cumDists[i] && targetD <= cumDists[i + 1]) {
-        const span = cumDists[i + 1] - cumDists[i]
-        if (span <= 1e-6) return cleanCoords[i]
-        const t = (targetD - cumDists[i]) / span
-        const lng = cleanCoords[i][0] + t * (cleanCoords[i + 1][0] - cleanCoords[i][0])
-        const lat = cleanCoords[i][1] + t * (cleanCoords[i + 1][1] - cleanCoords[i][1])
-        return [Number(lng.toFixed(7)), Number(lat.toFixed(7))]
-      }
-    }
-    return cleanCoords[cleanCoords.length - 1]
-  }
-
-  const milestones: number[] = [...cumDists]
-
-  if (needTaperStart && taperStartDist > 2.0) {
-    const fractions = [0.15, 0.35, 0.55, 0.75, 0.90]
-    fractions.forEach((f) => {
-      const d = taperStartDist * f
-      if (d > 0.5 && d < taperStartDist - 0.5) milestones.push(d)
-    })
-  }
-
-  if (needTaperEnd && taperEndDist > 2.0) {
-    const fractions = [0.15, 0.35, 0.55, 0.75, 0.90]
-    fractions.forEach((f) => {
-      const d = totalLenM - taperEndDist * f
-      if (d > totalLenM - taperEndDist + 0.5 && d < totalLenM - 0.5) milestones.push(d)
-    })
-  }
-
-  milestones.sort((a, b) => a - b)
-  const uniqueDists: number[] = [milestones[0]]
-  for (let i = 1; i < milestones.length; i++) {
-    if (milestones[i] - uniqueDists[uniqueDists.length - 1] > 0.25) {
-      uniqueDists.push(milestones[i])
-    }
-  }
-
-  const denseCoords: [number, number][] = uniqueDists.map((d) => interpolateCoord(d))
-  const K = denseCoords.length
-  if (K < 2) return []
-
-  const leftCoords: [number, number][] = []
-  const rightCoords: [number, number][] = []
-
-  for (let j = 0; j < K; j++) {
-    const s = uniqueDists[j]
-    const pt = denseCoords[j]
-
-    let w = currentW
-    if (needTaperStart && s < taperStartDist) {
-      const t = Math.max(0, Math.min(1, s / taperStartDist))
-      const smoothFactor = t * t * (3 - 2 * t)
-      w = prevWidthM! + (currentW - prevWidthM!) * smoothFactor
-    } else if (needTaperEnd && s > totalLenM - taperEndDist) {
-      const t = Math.max(0, Math.min(1, (totalLenM - s) / taperEndDist))
-      const smoothFactor = t * t * (3 - 2 * t)
-      w = nextWidthM! + (currentW - nextWidthM!) * smoothFactor
-    }
-
-    let vinX = 0, vinY = 0, voutX = 0, voutY = 0
-
-    if (j === 0) {
-      if (prevPoint) {
-        vinX = (pt[0] - prevPoint[0]) * metersPerDegLng
-        vinY = (pt[1] - prevPoint[1]) * metersPerDegLat
-      } else {
-        vinX = (denseCoords[1][0] - pt[0]) * metersPerDegLng
-        vinY = (denseCoords[1][1] - pt[1]) * metersPerDegLat
-      }
-      voutX = (denseCoords[1][0] - pt[0]) * metersPerDegLng
-      voutY = (denseCoords[1][1] - pt[1]) * metersPerDegLat
-    } else if (j === K - 1) {
-      vinX = (pt[0] - denseCoords[j - 1][0]) * metersPerDegLng
-      vinY = (pt[1] - denseCoords[j - 1][1]) * metersPerDegLat
-      if (nextPoint) {
-        voutX = (nextPoint[0] - pt[0]) * metersPerDegLng
-        voutY = (nextPoint[1] - pt[1]) * metersPerDegLat
-      } else {
-        voutX = vinX
-        voutY = vinY
-      }
-    } else {
-      vinX = (pt[0] - denseCoords[j - 1][0]) * metersPerDegLng
-      vinY = (pt[1] - denseCoords[j - 1][1]) * metersPerDegLat
-      voutX = (denseCoords[j + 1][0] - pt[0]) * metersPerDegLng
-      voutY = (denseCoords[j + 1][1] - pt[1]) * metersPerDegLat
-    }
-
-    const lenIn = Math.sqrt(vinX * vinX + vinY * vinY) || 1
-    const lenOut = Math.sqrt(voutX * voutX + voutY * voutY) || 1
-    const uInX = vinX / lenIn, uInY = vinY / lenIn
-    const uOutX = voutX / lenOut, uOutY = voutY / lenOut
-
-    let normX = 0
-    let normY = 0
-    let miterScale = 1.0
-
-    if (j === 0) {
-      // Đầu đoạn: Cắt ngang vuông góc 90 độ phẳng hoàn toàn với hướng xuất phát uOut
-      if (startNormal) {
-        normX = startNormal.normX
-        normY = startNormal.normY
-      } else {
-        normX = -uOutY
-        normY = uOutX
-      }
-      miterScale = 1.0
-    } else if (j === K - 1) {
-      // Cuối đoạn: Cắt ngang vuông góc 90 độ phẳng hoàn toàn với hướng tới uIn (triệt tiêu mọi góc vát chéo lung tung)
-      if (endNormal) {
-        normX = endNormal.normX
-        normY = endNormal.normY
-      } else {
-        normX = -uInY
-        normY = uInX
-      }
-      miterScale = 1.0
-    } else {
-      // Đỉnh trung gian: Tính vector pháp tuyến trung bình và kiểm tra chống xoắn mép (anti-twist)
-      const normInX = -uInY, normInY = uInX
-      const normOutX = -uOutY, normOutY = uOutX
-      const avgNormX = normInX + normOutX
-      const avgNormY = normInY + normOutY
-      const avgLen = Math.sqrt(avgNormX * avgNormX + avgNormY * avgNormY) || 0.001
-
-      // Kiểm tra góc cua uIn và uOut
-      const dotTurn = uInX * uOutX + uInY * uOutY
-      if (dotTurn < 0.25 || avgLen < 0.4) {
-        // Cua gắt > 75 độ: dùng trực tiếp pháp tuyến đoạn tới để chống vẹo/chéo cánh bướm
-        normX = normInX
-        normY = normInY
-        miterScale = 1.0
-      } else {
-        normX = avgNormX / avgLen
-        normY = avgNormY / avgLen
-        const cosAngle = normX * normOutX + normY * normOutY
-        miterScale = cosAngle > 0.5 ? Math.min(1.25, 1.0 / cosAngle) : 1.0
-      }
-    }
-
-    const halfW = (w / 2.0) * miterScale
-    const offLng = (normX * halfW) / metersPerDegLng
-    const offLat = (normY * halfW) / metersPerDegLat
-
-    leftCoords.push([
-      Number((pt[0] + offLng).toFixed(7)),
-      Number((pt[1] + offLat).toFixed(7))
-    ])
-    rightCoords.push([
-      Number((pt[0] - offLng).toFixed(7)),
-      Number((pt[1] - offLat).toFixed(7))
-    ])
-  }
-
-  return [...leftCoords, ...rightCoords.reverse(), leftCoords[0]]
-}
 
 function hasVertexStations(coords: [number, number][], kmPts: number[]) {
   return coords.length >= 2 && kmPts.length === coords.length
@@ -365,12 +123,56 @@ export function buildSegmentsGeoJSON(
   }
 }
 
-function appendRoadEdges(features: GeoJSON.Feature[], polygon: GeoJSON.Feature<GeoJSON.Polygon>) {
-  const ring = polygon.geometry.coordinates[0]
-  const sideLength = (ring.length - 1) / 2
-  for (const coordinates of [ring.slice(0, sideLength), ring.slice(sideLength, -1)]) {
-    features.push({ type: 'Feature', properties: polygon.properties, geometry: { type: 'LineString', coordinates } })
+type MapSection = {
+  line: [number, number][]
+  startKm: number
+  endKm: number
+  widthM: number
+  properties: Record<string, unknown>
+}
+
+// The transparent hit targets stay per segment. For rendering, join only contiguous
+// measured lines and taper across their shared vertices without changing chainage.
+function addRoadSections(features: GeoJSON.Feature[], sections: MapSection[]) {
+  let group: MapSection[] = []
+  function flush() {
+    if (!group.length) return
+    const line = group.flatMap(row => row.line)
+    const radians = Math.PI / 180
+    const lat = (line.reduce((min, p) => Math.min(min, p[1]), 90) + line.reduce((max, p) => Math.max(max, p[1]), -90)) * radians / 2
+    const factor = 1 - 0.0066943799901413165 * Math.sin(lat) ** 2
+    const east = radians * 6378137 * Math.cos(lat) / Math.sqrt(factor)
+    const north = radians * 6378137 * (1 - 0.0066943799901413165) / factor ** 1.5
+    let length = 0
+    const profile = group.map(row => {
+      const fromM = length
+      for (let i = 1; i < row.line.length; i++) {
+        const [x, y] = row.line[i], [a, b] = row.line[i - 1]
+        length += Math.hypot((x - a) * east, (y - b) * north)
+      }
+      const edges = buildRoadCorridorOutline(row.line, [{ fromM: 0, toM: length - fromM, widthM: row.widthM }])
+      if (edges.length === 2) features.push({
+        type: 'Feature', properties: row.properties,
+        geometry: { type: 'Polygon', coordinates: [[...edges[0], ...edges[1].reverse(), edges[0][0]]] }
+      })
+      return { fromM, toM: length, widthM: row.widthM }
+    })
+    const properties = group.length === 1 ? group[0].properties : { isSelected: group.every(row => row.properties.isSelected) }
+    for (const coordinates of buildRoadCorridorOutline(line, profile)) {
+      features.push({type: 'Feature', properties, geometry: {type: 'LineString', coordinates}})
+    }
+    group = []
   }
+  for (const row of sections.sort((a,b) => a.startKm - b.startKm)) {
+    if (row.line.length < 2 || !Number.isFinite(row.widthM) || row.widthM <= 0) { flush(); continue }
+    const previous = group[group.length - 1]
+    if (previous) {
+      const end = previous.line[previous.line.length - 1]
+      if (previous.endKm !== row.startKm || end[0] !== row.line[0][0] || end[1] !== row.line[0][1]) flush()
+    }
+    group.push(row)
+  }
+  flush()
 }
 
 export function buildSegmentsSurfaceGeoJSON(
@@ -379,94 +181,29 @@ export function buildSegmentsSurfaceGeoJSON(
   kmPts: number[],
   activeSegId: string | null
 ): GeoJSON.FeatureCollection {
-  const minKm = kmPts[0] || 1020
-  const maxKm = kmPts[kmPts.length - 1] || 1045
-
   const features: GeoJSON.Feature[] = []
-
-  segList.forEach((seg, idx) => {
-    if (!Number.isFinite(seg.roadWidthM) || seg.roadWidthM <= 0) return
-    const lineCoords = segmentLine(seg, coords, kmPts)
-    if (!lineCoords || lineCoords.length < 2) return
-
-    const prevSeg = segList.find((s) => s.id !== seg.id && Number.isFinite(s.roadWidthM) && s.roadWidthM > 0 && Math.abs(s.endKm - seg.startKm) < 0.005)
-    const nextSeg = segList.find((s) => s.id !== seg.id && Number.isFinite(s.roadWidthM) && s.roadWidthM > 0 && Math.abs(s.startKm - seg.endKm) < 0.005)
-
-    const paired = hasVertexStations(coords, kmPts)
-    const prevPt = paired && seg.startKm > minKm ? interpolateCoordAtKm(Math.max(minKm, seg.startKm - 0.02), coords, kmPts) : undefined
-    const nextPt = paired && seg.endKm < maxKm ? interpolateCoordAtKm(Math.min(maxKm, seg.endKm + 0.02), coords, kmPts) : undefined
-
-    const latMid = coords[0] ? coords[0][1] : 16.0
-    const metersPerDegLat = 111320
-    const metersPerDegLng = Math.max(1000, 111320 * Math.cos((latMid * Math.PI) / 180))
-
-    const startNorm = paired ? getAlignmentNormalAtKm(seg.startKm, coords, kmPts, metersPerDegLng, metersPerDegLat) : undefined
-    const endNorm = paired ? getAlignmentNormalAtKm(seg.endKm, coords, kmPts, metersPerDegLng, metersPerDegLat) : undefined
-
-    let ribbonPolygon = generateRoadRibbonPolygon(
-      lineCoords,
-      seg.roadWidthM,
-      prevSeg ? prevSeg.roadWidthM : undefined,
-      nextSeg ? nextSeg.roadWidthM : undefined,
-      prevPt,
-      nextPt,
-      startNorm,
-      endNorm
-    )
-
-    // Fallback: nếu thuật toán trả về < 4 điểm, tự tạo dải dải phẳng chuẩn trực tiếp từ lineCoords
-    if (!ribbonPolygon || ribbonPolygon.length < 4) {
-      const halfW = (seg.roadWidthM) / 2.0
-      const left: [number, number][] = []
-      const right: [number, number][] = []
-      for (let k = 0; k < lineCoords.length; k++) {
-        const pt = lineCoords[k]
-        const nextK = lineCoords[Math.min(lineCoords.length - 1, k + 1)]
-        const prevK = lineCoords[Math.max(0, k - 1)]
-        const dLng = (nextK[0] - prevK[0]) * metersPerDegLng
-        const dLat = (nextK[1] - prevK[1]) * metersPerDegLat
-        const dLen = Math.sqrt(dLng * dLng + dLat * dLat) || 1
-        const nX = -dLat / dLen
-        const nY = dLng / dLen
-        left.push([
-          Number((pt[0] + (nX * halfW) / metersPerDegLng).toFixed(7)),
-          Number((pt[1] + (nY * halfW) / metersPerDegLat).toFixed(7))
-        ])
-        right.push([
-          Number((pt[0] - (nX * halfW) / metersPerDegLng).toFixed(7)),
-          Number((pt[1] - (nY * halfW) / metersPerDegLat).toFixed(7))
-        ])
-      }
-      ribbonPolygon = [...left, ...right.reverse(), left[0]]
+  addRoadSections(features, segList.map((seg, index) => ({
+    line: segmentLine(seg, coords, kmPts),
+    startKm: seg.startKm, endKm: seg.endKm, widthM: seg.roadWidthM,
+    properties: {
+      id: seg.id, code: seg.code, startKm: seg.startKm, endKm: seg.endKm, lengthKm: seg.lengthKm,
+      roadWidthM: seg.roadWidthM, color: seg.color || SEGMENT_COLORS[index % SEGMENT_COLORS.length],
+      isSelected: activeSegId === 'ALL' || seg.id === activeSegId
     }
-
-    if (ribbonPolygon && ribbonPolygon.length >= 4) {
-      const surface: GeoJSON.Feature<GeoJSON.Polygon> = {
-        type: 'Feature',
-        properties: {
-          id: seg.id,
-          code: seg.code,
-          startKm: seg.startKm,
-          endKm: seg.endKm,
-          lengthKm: seg.lengthKm,
-          roadWidthM: seg.roadWidthM,
-          color: seg.color || SEGMENT_COLORS[idx % SEGMENT_COLORS.length] || '#0284C7',
-          isSelected: activeSegId === 'ALL' ? true : seg.id === activeSegId
-        },
-        geometry: {
-          type: 'Polygon',
-          coordinates: [ribbonPolygon]
-        }
-      }
-      features.push(surface)
-      appendRoadEdges(features, surface)
+  })))
+  const widths = segList[0]?.renderWidths
+  if (widths?.length && coords.length >= 2) {
+    const edges = buildRoadCorridorOutline(coords, widths)
+    if (edges.length === 2) {
+      const targets = features.filter(feature => feature.geometry.type === 'Polygon')
+      for (const coordinates of edges) targets.push({
+        type: 'Feature', properties: { isSelected: activeSegId === 'ALL' },
+        geometry: { type: 'LineString', coordinates },
+      })
+      return { type: 'FeatureCollection', features: targets }
     }
-  })
-
-  return {
-    type: 'FeatureCollection',
-    features
   }
+  return { type: 'FeatureCollection', features }
 }
 
 export function buildPlanningCorridorGeoJSON(
@@ -850,22 +587,12 @@ export function buildBranchesSurfaceGeoJSON(branchList: any[], _coords: [number,
     let coords: [number, number][]
     try { coords = validateBranchCoordinates(branch.coords) } catch { continue }
     const segments = branch.segments?.length ? branch.segments : [{ id: branch.id, code: branch.code, startKm: 0, endKm: branch.lengthKm, lengthKm: branch.lengthKm, roadWidthM: branch.roadWidthM, laneCount: branch.laneCount, surfaceMaterial: branch.surfaceMaterial }]
-    for (const segment of segments) {
-      if (!Number.isFinite(segment.roadWidthM) || segment.roadWidthM <= 0) continue
-      const line = branchLineRange(coords, segment.startKm, segment.endKm)
-      if (line.length < 2) continue
-      const left: [number, number][] = [], right: [number, number][] = []
-      for (let i = 0; i < line.length; i++) {
-        const point = line[i], before = line[Math.max(0, i - 1)], after = line[Math.min(line.length - 1, i + 1)], mLng = 111320 * Math.cos(point[1] * Math.PI / 180)
-        const dx = (after[0] - before[0]) * mLng, dy = (after[1] - before[1]) * 111320, norm = Math.hypot(dx, dy), half = segment.roadWidthM / 2
-        if (!(norm > 0)) continue
-        left.push([point[0] - dy / norm * half / mLng, point[1] + dx / norm * half / 111320]); right.push([point[0] + dy / norm * half / mLng, point[1] - dx / norm * half / 111320])
-      }
-      if (left.length < 2) continue
-      const surface: GeoJSON.Feature<GeoJSON.Polygon> = { type: 'Feature', properties: { ...segment, branchId: branch.id, branchCode: branch.code, color: segment.color || branch.color, isSelected: selectedBranchId === branch.id || selectedBranchId === segment.id, preview: true }, geometry: { type: 'Polygon', coordinates: [[...left, ...right.reverse(), left[0]]] } }
-      features.push(surface)
-      appendRoadEdges(features, surface)
-    }
+    addRoadSections(features, segments.map((segment: SegmentItem) => ({
+      line: branchLineRange(coords, segment.startKm, segment.endKm),
+      startKm: segment.startKm, endKm: segment.endKm, widthM: segment.roadWidthM,
+      properties: { ...segment, branchId: branch.id, branchCode: branch.code, color: segment.color || branch.color,
+        isSelected: selectedBranchId === branch.id || selectedBranchId === segment.id, preview: true }
+    })))
   }
   return { type: 'FeatureCollection', features }
 }

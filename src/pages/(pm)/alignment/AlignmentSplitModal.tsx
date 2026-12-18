@@ -39,7 +39,7 @@ export const AlignmentSplitModal: React.FC<AlignmentSplitModalProps> = ({
   const currentSplitNum = parseFloat(splitText) || customSplitKm
 
   return (
-    <PageModalSlot
+    <PageModalSlot presentation="dialog" size="md"
       isOpen={Boolean(segment)}
       onClose={onClose}
       breadcrumbs={[

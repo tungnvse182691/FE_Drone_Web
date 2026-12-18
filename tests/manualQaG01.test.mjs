@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-test('MANUAL-QA-01: branch preview disclaimer is shown only when viewing a local branch (!isMain) or inside AlignmentAddBranchModal', async () => {
+test('MANUAL-QA-01: branch preview disclaimer is shown only when viewing a local branch (!isMain) or inside BranchPreviewForm', async () => {
   const segmentsTabSrc = await readFile(
     new URL('../src/pages/(pm)/alignment/SidebarSegmentsTab.tsx', import.meta.url),
     'utf8',
   )
   const addBranchSrc = await readFile(
-    new URL('../src/pages/(pm)/alignment/AlignmentAddBranchModal.tsx', import.meta.url),
+    new URL('../src/pages/(pm)/alignment/BranchPreviewForm.tsx', import.meta.url),
     'utf8',
   )
 
@@ -27,7 +27,7 @@ test('MANUAL-QA-01: branch preview disclaimer is shown only when viewing a local
   )
   assert.ok(
     addBranchSrc.includes('Chỉ xem trước cục bộ (chưa lưu máy chủ)'),
-    'AlignmentAddBranchModal must retain honest branch preview warning',
+    'BranchPreviewForm must retain honest branch preview warning',
   )
 })
 

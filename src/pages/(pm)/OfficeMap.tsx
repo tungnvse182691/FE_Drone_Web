@@ -12,6 +12,8 @@ import { ProjectMapPreviewCard, type MapFilters, type MapSelection } from './pro
 import './alignment/geoWorkspace.css'
 import './projects/officeProjects.css'
 
+import { RouteMapRole } from './RouteMapLayout'
+
 export default function OfficeMap({ defects = false }: { defects?: boolean }) {
   const [params, setParams] = useSearchParams()
   const project = params.get('projectId')
@@ -75,36 +77,40 @@ export default function OfficeMap({ defects = false }: { defects?: boolean }) {
   const names = Object.fromEntries(projects.map(item => [item.id.toLowerCase(), item.name]))
   const activeProject = allowedProject ? names[project.toLowerCase()] : undefined
   const projectScope = scoped ? '?' + params.toString() : ''
-  return <div className="office-projects-ui rg-route-page" data-map-page={!defects}>
+  const scopeNotice = <div role="status" className="rg-geo-panel">
+    {scoped && catalog.isPending ? 'Đang tải phạm vi dự án…' : scoped && catalog.isError
+      ? <><span>Chưa đọc được phạm vi dự án.</span> <button type="button" className="btn" onClick={() => void catalog.refetch()}>Thử lại</button></>
+      : scoped ? 'Dự án nằm ngoài phạm vi được cấp.' : 'Chọn dự án trên thanh đầu trang.'}
+  </div>
+  const alignment = allowedProject && <Link className="btn" to={base + '/projects/' + encodeURIComponent(project) + '/alignment'}
+    state={{ mapProjectId: project, mapSearch: search, mapDefects: defects }}><Route size={15} aria-hidden="true" />Tim tuyến</Link>
+  const card = allowedProject && <ProjectMapPreviewCard key={pathname} title={defects ? 'Hồ sơ lỗi' : 'Tuyến và điểm đã xác nhận'}
+    layout={defects ? 'gallery' : 'map'} projectId={project.toLowerCase()} selection={selection} filters={filters}
+    onSelectionChange={updateSelection} onFiltersChange={(next, selected) => updateSelection(selected, next)} />
+
+  if (defects) return <div className="office-projects-ui rg-route-page" data-map-page="false">
     <header className="page-head">
-      <div>
-        <h1>{defects ? 'Kho lỗi' : 'Bản đồ tuyến'}</h1>
-        <p className="text-sm text-[var(--text-secondary)]">
-          {defects ? 'Ảnh và hồ sơ hư hỏng đã xác nhận' : activeProject || 'Tất cả dự án'}
-        </p>
-      </div>
-      {allowedProject && <nav className="office-line" aria-label="Truy cập nhanh">
-        <Link className="btn" to={base + '/projects/' + encodeURIComponent(project) + '/alignment'}
-          state={{ mapProjectId: project, mapSearch: search, mapDefects: defects }}><Route size={15} aria-hidden="true" />Tim tuyến</Link>
-        <Link className="btn" to={base + (defects ? '/map' : '/defects') + projectScope}>
-          {defects ? <MapPinned size={15} aria-hidden="true" /> : <Images size={15} aria-hidden="true" />}
-          {defects ? 'Bản đồ và mật độ' : 'Mở kho lỗi'}
-        </Link>
+      <div><h1>Kho lỗi</h1><p className="text-sm text-[var(--text-secondary)]">Ảnh và hồ sơ hư hỏng đã xác nhận</p></div>
+      {allowedProject && <nav className="office-line" aria-label="Truy cập nhanh">{alignment}
+        <Link className="btn" to={base + '/map' + projectScope}><MapPinned size={15} aria-hidden="true" />Bản đồ và mật độ</Link>
       </nav>}
     </header>
-    {allowedProject
-      ? <ProjectMapPreviewCard key={pathname} title={defects ? 'Hồ sơ lỗi' : 'Tuyến và điểm đã xác nhận'} layout={defects ? 'gallery' : 'map'}
-          projectId={project.toLowerCase()} selection={selection} filters={filters}
-          onSelectionChange={updateSelection} onFiltersChange={(next, selected) => updateSelection(selected, next)} />
-      : !scoped && !defects ? <section aria-label="Bản đồ tuyến">
+    {card || scopeNotice}
+  </div>
+
+  return <RouteMapRole.Provider value={base === '/sup' ? 'sup' : 'pm'}>
+    <div className="pm-geo office-route-map" data-map-page="true">
+      <header className="page-head">
+        <div><h1>Bản đồ tuyến</h1>{base === '/pm' && <p>{activeProject || (scoped ? 'Phạm vi dự án' : 'Tất cả dự án')}</p>}</div>
+        {allowedProject && <nav aria-label="Truy cập nhanh">{base === '/pm' && alignment}
+          <Link className="btn" to={base + '/defects' + projectScope}><Images size={15} aria-hidden="true" />{base === '/pm' ? 'Mở kho lỗi' : 'Kho lỗi'}</Link>
+        </nav>}
+      </header>
+      {scoped ? card || scopeNotice :
         <ViewportOperationsMap inspector key={JSON.stringify(session)} session={session} projectNames={names}
           fallback={<ul className="rg-geo-points">{projects.map(item => <li key={item.id}>
             <Link className="rg-link" to={base + '/map?' + new URLSearchParams({ projectId: item.id })}>{item.name}</Link>
-          </li>)}</ul>} />
-      </section> : <div role="status" className="rg-geo-panel">
-        {scoped && catalog.isPending ? 'Đang tải phạm vi dự án…' : scoped && catalog.isError
-          ? <><span>Chưa đọc được phạm vi dự án.</span> <button type="button" className="btn" onClick={() => void catalog.refetch()}>Thử lại</button></>
-          : scoped ? 'Dự án nằm ngoài phạm vi được cấp.' : 'Chọn dự án trên thanh đầu trang.'}
-      </div>}
-  </div>
+          </li>)}</ul>} />}
+    </div>
+  </RouteMapRole.Provider>
 }

@@ -31,6 +31,7 @@ const AcceptInvitation = lazy(() => import('./pages/(auth)/AcceptInvitation').th
 const PMLayout = lazy(() => import('./pages/(pm)/PMLayout').then(module => ({ default: module.PMLayout })))
 const SupLayout = lazy(() => import('./pages/(sup)/SupLayout').then(module => ({ default: module.SupLayout })))
 // PM Pages
+const PmDefects = lazy(() => import('./pages/(pm)/PmDefects'))
 const OfficeMap = lazy(() => import('./pages/(pm)/OfficeMap'))
 const PMDashboard = lazy(() => import('./pages/(pm)/PMDashboard').then(module => ({ default: module.PMDashboard })))
 const OfficeDashboardRoute = lazy(() => import('./pages/(pm)/dashboard/OfficeCalendarPage').then(module => ({ default: module.OfficeDashboardRoute })))
@@ -132,7 +133,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="drone-mission" element={<DroneMissionAIReview />} />
         <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
         <Route path="ai-inbox" element={<AIReviewInbox />} />
-        <Route path="defects" element={<OfficeMap defects />} />
+        <Route path="defects" element={<PmDefects />} />
         <Route path="defects/:id/verify" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify-a" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify-b" element={<DefectDetailVerify />} />

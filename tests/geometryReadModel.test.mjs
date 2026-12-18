@@ -39,7 +39,7 @@ test('changing the selected geometry draft does not reload project CRS; retry an
     },
     readProjectContext: async (projectId, signal) => {
       contextReads.push({ projectId, signal })
-      return { projectId, roadSections: [] }
+      return { projectId, roadSections: [{ roadSectionId: 'road', currentVersionId: 'v1' }] }
     },
   }
   const crsSignals = [], contextReads = [], geometryReads = []
@@ -79,7 +79,14 @@ test('changing the selected geometry draft does not reload project CRS; retry an
   assert.equal(crsSignals[2].aborted, true)
   assert.deepEqual(calls.filter(([kind]) => kind === 'crs'), [['crs', 'a'], ['crs', 'a'], ['crs', 'b'], ['crs', 'b']])
 
-  params = new URLSearchParams({ roadSectionId: 'road', routeVersionId: 'v1' })
+  params = new URLSearchParams()
+  await render('b')
+  const unselected = await render('b')
+  assert.equal(unselected.currentRoutes.length, 1)
+  assert.equal(params.has('roadSectionId'), false, 'even a single published route needs explicit selection')
+  assert.equal(geometryReads.length, 0)
+  unselected.openGeometry('road', 'v1')
+  assert.equal(params.get('routeVersionId'), 'v1')
   await render('b')
   assert.equal(geometryReads.length, 1)
   params = new URLSearchParams({ roadSectionId: 'road', routeVersionId: 'v2' })
@@ -96,4 +103,55 @@ test('changing the selected geometry draft does not reload project CRS; retry an
   assert.equal(updated.geometryError, '')
   effects.forEach(effect => effect.cleanup?.())
   assert.equal(current.signal.aborted, true)
+})
+
+test('Supervisor returns only the matching submitted draft, with a reason and ETag', async () => {
+  const source = await readFile(new URL('../src/pages/(pm)/alignment/useGeometrySubmission.ts', import.meta.url), 'utf8')
+  const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 'ts', format: 'cjs' })
+  const module = { exports: {} }
+  const states = [], refs = [], submitted = []
+  let stateIndex, refIndex, mounted = false, reads = 0
+  const auth = { user: { id: 'reviewer', role: 'SUP' }, authEpoch: 1 }
+  const bindings = {
+    useState(value) {
+      const i = stateIndex++
+      if (!(i in states)) states[i] = value
+      return [states[i], next => { states[i] = next }]
+    },
+    useRef(value) { return refs[refIndex++] ??= { current: value } },
+    useEffect(fn) { if (!mounted) fn() },
+    useQueryClient: () => ({}), refreshProjectFacts: () => {},
+    useAuthStore: Object.assign(select => select(auth), { getState: () => auth }),
+    RoleCode: { PROJECT_MANAGER: 'PM', SUPERVISOR: 'SUP' },
+    pendingSubmission: () => null,
+    runSubmission: async (...args) => { submitted.push(args) }
+  }
+  new Function('module', ...Object.keys(bindings), code)(module, ...Object.values(bindings))
+  const model = {
+    draftId: 'd', submissionReady: true, submission: { draftId: 'd', status: 'SUBMITTED', version: 7 },
+    draft: { data: { projectId: 'p', id: 'd', status: 'SUBMITTED' }, etag: '"6"' },
+    retry: () => { reads++ }
+  }
+  function render() {
+    stateIndex = refIndex = 0
+    const workflow = module.exports.useGeometrySubmission('p', model, true, () => {})
+    mounted = true
+    return workflow
+  }
+  assert.equal(render().canReject, false)
+  model.draft.etag = '"7"'
+  auth.user.role = 'PM'
+  assert.equal(render().canReject, false)
+  auth.user.role = 'SUP'
+  render().openReject()
+  assert.equal(render().rejectOpen, true)
+  render().setRejectReason('  ')
+  await render().reject()
+  assert.equal(submitted.length, 0)
+  assert.ok(render().rejectError)
+  render().setRejectReason('  Sai lý trình  ')
+  await render().reject()
+  assert.deepEqual(submitted, [['p', { draftId: 'd', etag: '"7"', kind: 'reject', reason: 'Sai lý trình' }]])
+  assert.equal(reads, 1)
+  assert.equal(render().rejectOpen, false)
 })

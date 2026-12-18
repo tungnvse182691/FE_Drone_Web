@@ -1,3 +1,4 @@
+import { RouteWidthCards } from '../RouteMapLayout'
 import { MapInspector, MapSearch } from './MapInspector'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
@@ -40,6 +41,10 @@ export function ViewportOperationsMap({ inspector, session, projectId, status, i
   const [search, setSearch] = useState<Record<string, string>>({})
   const [selectedPin, setSelectedPin] = useState('')
   const [selectedRoute, setSelectedRoute] = useState('')
+  const [width, setWidth] = useState<{
+    version: string; index: number; section: ReturnType<typeof operationsRouteGeometry>['crossSection']
+  }>()
+  const [focus, setFocus] = useState<MapPosition[]>(emptyLine)
   const [initialFocus] = useState(() => initialPoint ? [initialPoint] : emptyLine)
   const routesRead = useInfiniteQuery(viewportRoutesQuery(session, { projectId, bounds, revision }))
   const pinsRead = useInfiniteQuery(viewportPinsQuery(session, { projectId, status, bounds, revision }))
@@ -61,6 +66,8 @@ export function ViewportOperationsMap({ inspector, session, projectId, status, i
   }), [routes, selectedRoute])
   const pin = pins.find(item => item.id === selectedPin)
   const selected = routes.find(route => routeKey(route) === selectedRoute)
+  const selectedWidth = !denied && !routesRead.isError && (!routesRead.isSuccess || width?.version === selected?.geometryVersion)
+    ? width : undefined
   const viewportChanged = useCallback((next: ViewportBounds | null | undefined) => {
     setViewport(previous => ({ bounds: next, revision: previous.revision + 1 }))
     if (inspector) return
@@ -73,8 +80,8 @@ export function ViewportOperationsMap({ inspector, session, projectId, status, i
 
   const canvas = <>
     <Suspense fallback={<p role="status">Đang mở bản đồ…</p>}>
-      <MapCanvas data={data} focusLine={emptyLine} initialFocus={initialFocus} pins={pins} selectedId={pin?.id ?? ''}
-        onSelect={id => { setSelectedPin(id); setCollapsed(false); setTab('points') }} onViewportChange={viewportChanged} onMapUnavailable={showFallback} />
+      <MapCanvas data={data} focusLine={focus} crossSection={selectedWidth?.section} legend={!inspector} initialFocus={initialFocus} pins={pins} selectedId={pin?.id ?? ''}
+        onSelect={id => { setWidth(undefined); setSelectedPin(id); setCollapsed(false); setTab('points') }} onViewportChange={viewportChanged} onMapUnavailable={showFallback} />
     </Suspense>
   </>
   const notices = <>
@@ -93,37 +100,49 @@ export function ViewportOperationsMap({ inspector, session, projectId, status, i
   </>
   if (inspector) {
     const projectName = (id: string) => projectNames?.[id.toLowerCase()] ?? ''
-    const list = (kind: string, items: { id: string; label: string; name: string; selected: boolean; choose: () => void }[]) => {
+    const tools = (kind: string) => <form key={search[kind]} onSubmit={event => {
+      event.preventDefault()
+      setSearch({ ...search, [kind]: String(new FormData(event.currentTarget).get('search') ?? '').trim() })
+    }}>
+      <MapSearch label={kind === 'routes' ? 'Tìm tuyến đã tải' : 'Tìm điểm đã tải'} value={search[kind]} />
+    </form>
+    const list = (kind: string, items: { id: string; number: number; label: string; name: string; selected: boolean; choose: () => void }[]) => {
       const query = search[kind] ?? ''
       const matches = items.filter(item => (item.name + ' ' + item.label).toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi')))
       const read = kind === 'routes' ? routesRead : pinsRead
       return <section className="map-results">
-        <form onSubmit={event => {
-          event.preventDefault()
-          setSearch({ ...search, [kind]: String(new FormData(event.currentTarget).get('search') ?? '').trim() })
-        }}>
-          <MapSearch label={kind === 'routes' ? 'Tìm tuyến đã tải' : 'Tìm điểm đã tải'} value={query} />
-        </form>
-        <p>Trong vùng nhìn</p>
+        {kind === 'routes' && tools(kind)}
         {read.isSuccess && !matches.length && <p role="status">Không có kết quả phù hợp.</p>}
         <ol className="rg-geo-points">{matches.map(item => <li key={item.id}>
           <button type="button" className="rg-geo-point" aria-pressed={item.selected} onClick={item.choose}>
-            <span className="col-span-3"><strong>{item.label}</strong><small>{item.name}</small></span>
+            <span className="rg-geo-point-number">{item.number}</span>
+            <span><strong>{item.label}</strong><small>{item.name}</small></span>
           </button>
         </li>)}</ol>
         {!denied && read.hasNextPage && !read.isError && <MapToolButton disabled={busy}
           onClick={() => void read.fetchNextPage()}>Tải thêm</MapToolButton>}
       </section>
     }
-    return <MapInspector active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
+    const widths = selected && operationsRouteGeometry(selected.centerline, selected.sections ?? []).canDrawEdges &&
+      <RouteWidthCards expanded widthRows={selected.sections} widthIndex={selectedWidth?.index} onChoose={index => {
+        const { crossSection } = operationsRouteGeometry(selected.centerline, selected.sections, selected.sections[index])
+        setSelectedPin('')
+        setWidth({ index, section: crossSection, version: selected.geometryVersion })
+      }} />
+    return <MapInspector widths={widths} tools={tools('points')} count={pins.length} active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
       routes={list('routes', routes.map((route, index) => ({
-        id: routeKey(route), name: projectName(route.projectId), selected: selected === route,
+        id: routeKey(route), number: index + 1, name: projectName(route.projectId), selected: selected === route,
         label: `Tuyến ${index + 1}` + (route.sourceCurrent === false ? ' · Nguồn đã thay đổi' : ''),
-        choose: () => setSelectedRoute(selected === route ? '' : routeKey(route)),
+        choose: () => {
+          setWidth(undefined)
+          setSelectedPin('')
+          setSelectedRoute(selected === route ? '' : routeKey(route))
+          setFocus(selected === route ? emptyLine : route.centerline)
+        },
       })))}
       points={list('points', pins.map(item => ({
-        id: item.id, name: projectName(item.id.split('/')[0]), label: `${item.number} · ${item.label}`,
-        selected: pin === item, choose: () => setSelectedPin(item.id),
+        id: item.id, number: item.number, name: projectName(item.id.split('/')[0]), label: item.label,
+        selected: pin === item, choose: () => { setWidth(undefined); setSelectedPin(item.id); setFocus([item.position]) },
       })))}>
       {canvas}<div className="map-inspector-notices">{notices}</div>
     </MapInspector>

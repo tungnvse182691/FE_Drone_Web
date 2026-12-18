@@ -1,6 +1,7 @@
+import { RouteMapRole, RouteWidthCards } from '../RouteMapLayout'
 import { MapInspector, MapSearch } from './MapInspector'
 import { ArrowUpRight, ChevronRight, MapPin } from 'lucide-react'
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { CrewPreview } from '../../../components/ui/CrewPreview'
 import { useShallow } from 'zustand/react/shallow'
@@ -61,6 +62,7 @@ export function ProjectMapPreviewCard(props: Props) {
 
 function ProjectOperationsMap({ projectId, session, onOpenAlignment, layout = 'map', title, filters, onFiltersChange, selection, onSelectionChange }: Props & { session: Pm12Session }) {
   const titleId = useId()
+  const office = useContext(RouteMapRole)
   const [localRouteFilter, setLocalRouteFilter] = useState<RouteFilter>({})
   const routeFilter = filters?.routes ?? localRouteFilter
   const [localRouteId, setLocalRouteId] = useState<string | undefined>()
@@ -104,7 +106,8 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, layout = 'm
           }
         }
       }}>
-        <MapSearch label="Tìm tuyến" value={routeFilter.search} filtered={routeFilter.locked !== undefined}>
+        <MapSearch label="Tìm tuyến" value={routeFilter.search} filtered={routeFilter.locked !== undefined}
+          chips={routeFilter.locked === undefined ? [] : [routeFilter.locked ? 'Đang giữ tuyến' : 'Không khóa']}>
         <label className="grid gap-1 text-xs">Khóa tuyến
           <select name="locked" defaultValue={routeFilter.locked?.toString() ?? ''} className={inputClass}>
             <option value="">Tất cả</option>
@@ -140,8 +143,8 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, layout = 'm
 
 
   return (
-    <section className="rg-geo-workspace panel min-w-0 rounded-xl p-4 space-y-4" aria-labelledby={titleId}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className={office ? 'route-map-project' : 'rg-geo-workspace panel min-w-0 rounded-xl p-4 space-y-4'} aria-labelledby={titleId}>
+      <div className={office ? "sr-only" : "flex flex-wrap items-center justify-between gap-2"}>
         <h2 id={titleId} className="text-lg font-bold font-display">{title ?? 'Bản đồ tuyến và khiếm khuyết'}</h2>
         {onOpenAlignment && <MapToolButton onClick={onOpenAlignment}>Hình học và phân đoạn</MapToolButton>}
       </div>
@@ -198,6 +201,7 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
   const location = useLocation()
   const [tab, setTab] = useState(selection?.defectId ? 'points' : 'routes')
   const [collapsed, setCollapsed] = useState(false)
+  const office = useContext(RouteMapRole)
   const gallery = layout === 'gallery'
   const isPm = session[2] === RoleCode.PROJECT_MANAGER
   const [localSectionId, setLocalSectionId] = useState('')
@@ -294,11 +298,10 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
         : undefined))
     : undefined, [geometry, section, widthRange])
   const widthRows = routeDisplay?.canDrawEdges ? geometry?.sections ?? [] : []
-  const maxWidth = widthRows.reduce((max, section) => Math.max(max, section.widthM), 0)
 
-  function applyFilters(nextFilter: DefectFilter) {
+  function applyFilters(nextFilter: DefectFilter, nextSection = sectionId) {
     if (onFilterChange) {
-      onFilterChange(nextFilter, { routeId: route?.routeId ?? selection?.routeId, roadSectionId: sectionId, defectId: '' })
+      onFilterChange(nextFilter, { routeId: route?.routeId ?? selection?.routeId, roadSectionId: nextSection, defectId: '' })
       setWidthSelection(undefined)
       setEvidenceOpen('')
     } else {
@@ -325,8 +328,9 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
     anchor?.focus()
   }, [location.hash, records])
 
+  const pinNumbers = new Map(pins.map(pin => [pin.id, pin.number]))
   const defectList = !denied && records.length > 0 && <>
-    {!gallery && <div className="rg-geo-list-heading">{records.length} điểm đã tải</div>}
+    {!gallery && !office && <div className="rg-geo-list-heading">{records.length} điểm đã tải</div>}
     <ol className={gallery ? 'rg-defect-gallery' : 'rg-geo-points'}>
       {records.map((item, index) => {
         const title = item.typeName || item.typeCode || 'Hư hỏng'
@@ -355,10 +359,10 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
         return <li className="rg-geo-defect-row" key={item.defectId}>
           <button type="button" className="rg-geo-point" aria-pressed={item.defectId === selected?.defectId}
             onClick={() => selectDefect(item.defectId)}>
-            <span className="rg-geo-point-number">{index + 1}</span>
+            <span className="rg-geo-point-number">{office && usePortfolioPins ? pinNumbers.get(item.defectId) ?? '–' : index + 1}</span>
             <span className="min-w-0">
               <strong>{title}</strong>
-              {item.defectCode && <small className="case-code">{item.defectCode}</small>}
+              {item.defectCode && <small className="case-code">{item.defectCode}{office === 'pm' && routeName ? ' / ' + routeName : ''}</small>}
               <small>{tags}{!isMapPosition(item.coordinates) && (tags ? ' · Thiếu GPS' : 'Thiếu GPS')}</small>
             </span>
           </button>
@@ -401,85 +405,84 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
     {readMore}
   </div>
 
+  const sortField = <label className="grid gap-1 text-xs">Sắp xếp
+    <select name="sort" onChange={office === 'sup' ? event => event.target.form?.requestSubmit() : undefined} defaultValue={filters.sort ?? 'codeAsc'} className={inputClass}>
+      <option value="codeAsc">Mã tăng dần</option>
+      <option value="codeDesc">Mã giảm dần</option>
+      <option value="severityAsc">Mức độ tăng dần</option>
+      <option value="severityDesc">Mức độ giảm dần</option>
+      <option value="fromMAsc">Lý trình tăng dần</option>
+      <option value="fromMDesc">Lý trình giảm dần</option>
+    </select>
+  </label>
+  const widths = !denied && widthRows.length > 0 && <RouteWidthCards widthRows={widthRows} widthIndex={widthIndex}
+    expanded={office ? true : undefined} onChoose={index => {
+      selectDefect('')
+      if (geometry) setWidthSelection({ version: geometry.geometryVersion, index })
+    }} />
+  const tools = <form key={JSON.stringify([filters, sectionId])} className="rg-geo-filters" onSubmit={event => {
+    event.preventDefault()
+    const values = new FormData(event.currentTarget)
+    const nextFilter = {
+      search: String(values.get('search') ?? '').trim(),
+      typeCode: String(values.get('typeCode') ?? filters.typeCode ?? '').trim() || undefined,
+      severity: String((values.get('severity') ?? filters.severity) || '') || undefined,
+      status: String((values.get('status') ?? filters.status) || '') || undefined,
+      sort: String((values.get('sort') ?? filters.sort) || 'codeAsc') as DefectFilter['sort'],
+    }
+    applyFilters(nextFilter, String(values.get('roadSectionId') ?? sectionId))
+  }}>
+    <MapSearch label="Tìm khiếm khuyết" value={filters.search}
+      chips={[section && (section.code || section.name || 'Đoạn đường'), filters.typeCode,
+        severityLabels[filters.severity ?? ''], statusLabels[filters.status ?? ''],
+        sort !== 'codeAsc' ? 'Đã sắp xếp' : ''].filter((label): label is string => !!label)}
+      filtered={!!(section || filters.severity || filters.status || filters.typeCode || sort !== 'codeAsc')}>
+    {sections.length > 0 && <label className="grid min-w-0 gap-1 text-xs">Đoạn đường
+      <select className={inputClass} name="roadSectionId" defaultValue={office ? section?.roadSectionId ?? '' : undefined}
+        value={office ? undefined : section?.roadSectionId ?? ''} onChange={office ? undefined : event => {
+        const roadSectionId = event.target.value
+        if (onSelectionChange) {
+          onSelectionChange({ routeId: route?.routeId, roadSectionId, defectId: '' })
+          setWidthSelection(undefined)
+          setEvidenceOpen('')
+        } else {
+          setLocalSectionId(roadSectionId)
+          selectDefect('')
+        }
+      }}>
+        <option value="">Tất cả đoạn</option>
+        {sections.map((item, index) => <option key={item.roadSectionId} value={item.roadSectionId}>
+          {item.code || item.name || `Đoạn ${index + 1}`}{item.fromM != null && item.toM != null ? ` · ${item.fromM}–${item.toM} m` : ''}
+        </option>)}
+      </select>
+    </label>}
+        <label className="grid gap-1 text-xs">Mã loại lỗi
+          <input name="typeCode" defaultValue={filters.typeCode} maxLength={255} className={inputClass} />
+        </label>
+        <label className="grid gap-1 text-xs">Mức độ
+          <select name="severity" defaultValue={filters.severity ?? ''} className={inputClass}>
+            <option value="">Tất cả</option>
+            {Object.entries(severityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs">Trạng thái
+          <select name="status" defaultValue={filters.status ?? ''} className={inputClass}>
+            <option value="">Tất cả</option>
+            {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+
+    {office !== 'sup' && sortField}
+    </MapSearch>
+    {office === 'sup' && sortField}
+  </form>
   return (
     <>
-      <MapInspector active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
-        routes={<>{routeList}{!denied && widthRows.length > 0 && <details className="map-widths road-widths"><summary>Bề rộng mặt đường</summary>
-          <div className="grid gap-2">
-            <div className="rg-geo-panel-head">
-              <span>Cùng tỷ lệ, chọn đoạn để xem gần</span>
-            </div>
-            <div className="road-parts">
-              {widthRows.map((row, index) => <button key={row.fromM} type="button" aria-pressed={widthIndex === index}
-                onClick={() => { selectDefect(''); if (geometry) setWidthSelection({ version: geometry.geometryVersion, index }) }}>
-                <span>Đoạn {index + 1}</span><strong>{quantity.format(row.widthM)} m</strong>
-                <span className="rg-geo-width-scale" aria-hidden="true"><i style={{ width: `${row.widthM / maxWidth * 100}%` }} /></span>
-                <small>{quantity.format(row.fromM)} – {quantity.format(row.toM)} m</small>
-              </button>)}
-            </div>
-          </div>
-        </details>}</>}
+      <MapInspector tools={tools} widths={widths} total={denied ? 0 : records.length} count={pins.length} active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
+        routes={<>{routeList}{!office && widths}</>}
         points={<section className="map-results" aria-label="Danh sách lỗi">
-            <form key={JSON.stringify(filters)} className="rg-geo-filters" onSubmit={event => {
-              event.preventDefault()
-              const values = new FormData(event.currentTarget)
-              const nextFilter = {
-                search: String(values.get('search') ?? '').trim(),
-                typeCode: String(values.get('typeCode') ?? filters.typeCode ?? '').trim() || undefined,
-                severity: String((values.get('severity') ?? filters.severity) || '') || undefined,
-                status: String((values.get('status') ?? filters.status) || '') || undefined,
-                sort: String((values.get('sort') ?? filters.sort) || 'codeAsc') as DefectFilter['sort'],
-              }
-              applyFilters(nextFilter)
-            }}>
-              <MapSearch label="Tìm khiếm khuyết" value={filters.search}
-                filtered={!!(section || filters.severity || filters.status || filters.typeCode || sort !== 'codeAsc')}>
-              {sections.length > 0 && <label className="grid min-w-0 gap-1 text-xs">Đoạn đường
-                <select className={inputClass} value={section?.roadSectionId ?? ''} onChange={event => {
-                  const roadSectionId = event.target.value
-                  if (onSelectionChange) {
-                    onSelectionChange({ routeId: route?.routeId, roadSectionId, defectId: '' })
-                    setWidthSelection(undefined)
-                    setEvidenceOpen('')
-                  } else {
-                    setLocalSectionId(roadSectionId)
-                    selectDefect('')
-                  }
-                }}>
-                  <option value="">Tất cả đoạn</option>
-                  {sections.map((item, index) => <option key={item.roadSectionId} value={item.roadSectionId}>
-                    {item.code || item.name || `Đoạn ${index + 1}`}{item.fromM != null && item.toM != null ? ` · ${item.fromM}–${item.toM} m` : ''}
-                  </option>)}
-                </select>
-              </label>}
-                  <label className="grid gap-1 text-xs">Mã loại lỗi
-                    <input name="typeCode" defaultValue={filters.typeCode} maxLength={255} className={inputClass} />
-                  </label>
-                  <label className="grid gap-1 text-xs">Mức độ
-                    <select name="severity" defaultValue={filters.severity ?? ''} className={inputClass}>
-                      <option value="">Tất cả</option>
-                      {Object.entries(severityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
-                  </label>
-                  <label className="grid gap-1 text-xs">Trạng thái
-                    <select name="status" defaultValue={filters.status ?? ''} className={inputClass}>
-                      <option value="">Tất cả</option>
-                      {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
-                  </label>
 
-              <label className="grid gap-1 text-xs">Sắp xếp
-                <select name="sort" defaultValue={filters.sort ?? 'codeAsc'} className={inputClass}>
-                  <option value="codeAsc">Mã tăng dần</option>
-                  <option value="codeDesc">Mã giảm dần</option>
-                  <option value="severityAsc">Mức độ tăng dần</option>
-                  <option value="severityDesc">Mức độ giảm dần</option>
-                  <option value="fromMAsc">Lý trình tăng dần</option>
-                  <option value="fromMDesc">Lý trình giảm dần</option>
-                </select>
-              </label>
-              </MapSearch>
-            </form>
+            {!office && tools}
             {(filteredMode ? filteredDensity.isLoading : read.isLoading) && <p role="status" className="text-sm">Đang tải khiếm khuyết…</p>}
             {!filteredMode && read.isError && <p role="alert" className="text-sm">
               Không tải được danh sách khiếm khuyết.
@@ -516,6 +519,7 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
             {readMore}
         </section>}>
           <OperationsMapCanvas
+            legend={!office}
             data={denied ? emptyGeometry : routeDisplay?.data ?? visibleGeometry}
             focusLine={denied ? emptyLine : routeDisplay?.selectedLine ?? geometry?.centerline ?? emptyLine}
             pins={pins}

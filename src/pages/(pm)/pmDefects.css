@@ -1,0 +1,48 @@
+﻿.pm-defects .geo-layout{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(260px,1fr);gap:16px;align-items:start}
+.pm-defects .defect-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,220px) auto auto;gap:12px;align-items:end}
+.pm-defects .defect-tools output{padding:0 0 12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pm-defects .defect-gallery{display:grid;gap:10px}
+.pm-defects .defect-sequence-heading{padding-inline:13px}
+.pm-defects .defect-card{position:relative;display:grid;grid-template-columns:3.5ch minmax(130px,25%) minmax(0,1fr);min-width:0;overflow:hidden;padding-inline-start:12px}
+.pm-defects .defect-card>.pm-stt{grid-row:1/3;align-self:start;padding-top:14px}
+.pm-defects .defect-card>.defect-cover{grid-row:1/3;min-height:120px}
+.pm-defects .defect-card>.defect-cover img{height:100%;aspect-ratio:auto}
+.pm-defects .defect-card:hover,.pm-defects .defect-card:focus-within{background:var(--soft)}
+.pm-defects .defect-cover{position:relative;display:block;overflow:hidden;background:var(--soft)}
+.pm-defects .defect-cover img{display:block;width:100%;aspect-ratio:1.85;object-fit:cover}
+.pm-defects .defect-cover .pill{position:absolute;top:10px;right:10px;background:var(--surface)}
+.pm-defects .defect-card-text{display:grid;gap:7px;padding:14px 16px 12px;align-content:start}
+.pm-defects .defect-card-text h2{font-size:17px;line-height:1.3}
+.pm-defects .defect-card-text .mono{font-size:12px;color:var(--brand)}
+.pm-defects .defect-card-text small{display:flex;align-items:flex-start;gap:6px;color:var(--muted);line-height:1.4}
+.pm-defects .defect-card-text svg{width:14px;height:14px;flex:none}
+.pm-defects .defect-card-footer{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:6px 12px 6px 16px}
+.pm-defects .defect-card-footer a{color:var(--brand)}
+.pm-defects .defect-card-footer a:hover{border-color:transparent;background:var(--tint)}
+.pm-defects .defect-card-footer a::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.pm-defects .defect-card-footer a:focus-visible{outline:none}
+.pm-defects .defect-card-footer a:focus-visible::after{outline:3px solid var(--focus);outline-offset:-3px}
+.pm-defects .defect-card-footer small{color:var(--muted);overflow-wrap:anywhere}
+.pm-defects .defect-photo{overflow:hidden}
+.pm-defects .defect-facts{display:grid;gap:0;margin:0}
+.pm-defects .defect-facts div{padding:10px 0;border-bottom:1px solid var(--line)}
+.pm-defects .defect-facts dt{color:var(--muted);font-size:12px;margin-bottom:3px}
+.pm-defects .defect-facts dd{margin:0;overflow-wrap:anywhere}
+.pm-defects .pad { padding:16px }
+.pm-defects .page-head p, .pm-defects .defect-sequence-heading, .pm-defects .pm-stt { color:var(--muted);font-size:13px }
+.pm-defects .page-head>div { min-width:0;display:grid;justify-items:start;gap:5px }
+.pm-defects .defect-tools label { display:grid;gap:6px;font-size:13px;font-weight:600 }
+.pm-defects .defect-tools :is(input,select) { min-width:0;width:100%;height:40px;border:1px solid #85796b;border-radius:10px;padding:0 12px;background-color:var(--surface);font-size:14px;font-weight:400 }
+.pm-defects .defect-tools .btn { height:40px }
+.pm-defects .defect-cover>span[aria-hidden] { display:grid;position:absolute;inset:0;border:0;width:100%;height:100%;border-radius:0 }
+.pm-defects .pill { border-radius:99px;font-size:12px;padding:4px 9px;color:var(--muted);background:var(--soft);font-weight:650 }
+.pm-defects .pill[data-level="CRITICAL"] { color:#b41538 }
+.pm-defects .pill[data-level="HIGH"] { color:#9a4106 }
+.pm-defects .pill[data-level="LOW"] { color:#146c35 }
+.pm-defects .geo-side { display:grid;gap:12px }
+.pm-defects h2 { font-weight:700;font-size:16px }
+.pm-defects .mono { font-variant-numeric:tabular-nums;color:var(--brand) }
+.pm-defects :is(.defect-card-text,.office-line,.mono,.pill) { overflow-wrap:anywhere;min-width:0 }
+.pm-defects .office-line:empty { display:none }
+.pm-defects .defect-photo p { padding:16px }
+.pm-defects .defect-photo img { display:block;width:100%;aspect-ratio:1.6;object-fit:contain;background:var(--soft) }

@@ -1,10 +1,5 @@
 import { displayStatus, readableTime } from './alignmentLabels'
 import React from 'react'
-import {
-  SplitSquareVertical,
-  Sliders,
-  Grid
-} from 'lucide-react'
 import { SegmentItem, SlabItem, BranchItem } from './types'
 import { SidebarSegmentsTab } from './SidebarSegmentsTab'
 import { SidebarWidthProfileTab } from './SidebarWidthProfileTab'
@@ -14,7 +9,7 @@ import type { usePavementWorkflow } from './usePavementWorkflow'
 import { AsBuiltPanel } from './AsBuiltPanel'
 import { MapPublicationPanel } from './MapPublicationPanel'
 
-export interface AlignmentSidebarProps {
+export interface SegmentToolsProps {
   routeLabel?: string
   draftContentSaved?: boolean
   segmentCount?: number | null
@@ -67,7 +62,7 @@ export interface AlignmentSidebarProps {
   isSupervisor?: boolean
 }
 
-export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
+export const SegmentTools: React.FC<SegmentToolsProps> = ({
   rightTab,
   routeLabel,
   draftContentSaved = false,
@@ -116,54 +111,12 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   editingDisabled = false
 }) => {
   return (
-    <aside aria-label="Thiết lập tuyến và phân đoạn" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]">
-      <div className="panel rounded-xl p-3.5 flex shrink-0 flex-col gap-3">
-        {/* Tabs: Segments vs Road Width Profile vs Slabs */}
-        <div className="flex flex-wrap items-center bg-[var(--soft)] border border-[var(--line)] p-1 rounded-lg gap-1">
-          <button
-            type="button"
-            onClick={() => onSetRightTab('SEGMENTS')}
-            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              rightTab === 'SEGMENTS'
-                ? '[background:var(--brand)] text-[var(--surface)] shadow-2xs'
-                : 'text-[var(--muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            <SplitSquareVertical className="w-3.5 h-3.5 shrink-0" />
-            <span>Phân đoạn{typeof segmentCount === 'number' ? ` (${segmentCount})` : ''}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSetRightTab('WIDTH_PROFILE')}
-            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              rightTab === 'WIDTH_PROFILE'
-                ? '[background:var(--brand)] text-[var(--surface)] shadow-2xs'
-                : 'text-[var(--muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            <Sliders className="w-3.5 h-3.5 shrink-0" />
-            <span>Bề rộng (m)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSetRightTab('SLABS')}
-            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              rightTab === 'SLABS'
-                ? '[background:var(--brand)] text-[var(--surface)] shadow-2xs'
-                : 'text-[var(--muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            <Grid className="w-3.5 h-3.5 shrink-0" />
-            <span>Tấm BTXM</span>
-          </button>
-        </div>
-        {segmentCount == null && segmentCountMessage && (
-          <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-[var(--soft)] border border-[var(--line)] text-[11px] text-[var(--muted)]">
-            <span>Trạng thái bộ phân đoạn</span>
-            <span className="font-mono font-semibold text-[var(--brand)]">{segmentCountMessage}</span>
-          </div>
-        )}
-
+    <div className="grid min-w-0 gap-3">
+      <div className="alignment-actions">
+        {([['SEGMENTS','Phân đoạn'],['WIDTH_PROFILE','Bề rộng'],['SLABS','Tấm BTXM']] as const).map(([tab,label]) =>
+          <button key={tab} className="btn" aria-pressed={tab === rightTab} onClick={() => onSetRightTab(tab)}>{label}</button>)}
+      </div>
+      <div className="min-w-0 grid gap-3">
         {/* TAB CONTENT: SEGMENTS */}
         {rightTab === 'SEGMENTS' && (
           <SidebarSegmentsTab
@@ -259,6 +212,6 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
         importedLengthKm={importedLengthKm}
         alignmentStatus={selectedTargetType === 'MAINLINE' ? alignmentStatus : 'DRAFT'}
       />
-    </aside>
+    </div>
   )
 }

@@ -51,14 +51,14 @@ export const AlignmentImportModal: React.FC<AlignmentImportModalProps> = ({
     }],
   }, [importPreview])
   return (
-    <PageModalSlot
+    <PageModalSlot presentation="dialog" size="lg"
       isOpen={isOpen}
       onClose={onClose}
       breadcrumbs={[
         { label: 'Hình học tuyến', onClick: onClose },
         { label: 'Thiết lập tim tuyến' },
       ]}
-      title="Thiết lập tim tuyến & tọa độ"
+      title="Nhập tim tuyến từ GeoJSON hoặc tọa độ"
       subtitle={`Dự án: ${activeProject?.name || 'Đang chọn'}`}
       backLabel="Quay lại bản đồ"
       actions={

@@ -1,10 +1,15 @@
-import { useState, type ReactNode } from 'react'
+import { RouteMapLayout, RouteMapRole, RouteMapSearch } from '../RouteMapLayout'
+import { useContext, useState, type ReactNode } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import * as Popover from '@radix-ui/react-popover'
 import { PanelRightClose, PanelRightOpen, Search, SlidersHorizontal } from 'lucide-react'
 import './mapInspector.css'
 
-export function MapInspector({ routes, points, children, active, onChange, collapsed, onCollapse }: {
+export function MapInspector({ tools, widths, total, count, routes, points, children, active, onChange, collapsed, onCollapse }: {
+  tools?: ReactNode
+  widths?: ReactNode
+  total?: number
+  count: number
   routes: ReactNode
   points: ReactNode
   children: ReactNode
@@ -13,6 +18,10 @@ export function MapInspector({ routes, points, children, active, onChange, colla
   collapsed: boolean
   onCollapse: (collapsed: boolean) => void
 }) {
+  const role = useContext(RouteMapRole)
+  if (role) return <RouteMapLayout tools={tools} widths={widths} total={total ?? count} supervisor={role === 'sup'} count={count} points={points} routes={routes}>
+    {children}
+  </RouteMapLayout>
   return <div className="map-inspector" data-collapsed={collapsed}>
     <section className="map-inspector-stage">
       {children}
@@ -33,13 +42,16 @@ export function MapInspector({ routes, points, children, active, onChange, colla
   </div>
 }
 
-export function MapSearch({ label, value, children, filtered }: {
+export function MapSearch({ chips, label, value, children, filtered }: {
   label: string
   value?: string
   children?: ReactNode
   filtered?: boolean
+  chips?: string[]
 }) {
   const [open, setOpen] = useState(false)
+  const role = useContext(RouteMapRole)
+  if (role) return <RouteMapSearch label={label} value={value} chips={chips}>{children}</RouteMapSearch>
   return <div className="map-search">
     <input type="search" name="search" aria-label={label} placeholder={label} defaultValue={value} maxLength={255} />
     <button type="submit" aria-label={label} title={label}><Search size={16} /></button>

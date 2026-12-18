@@ -1,4 +1,6 @@
 export interface SegmentItem {
+  /** Display only. Survey widths are independent of the published segment boundaries. */
+  renderWidths?: { fromM: number; toM: number; widthM: number }[]
   serverCoordinates?: [number, number][]
   id: string
   code: string

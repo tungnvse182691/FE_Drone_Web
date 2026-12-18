@@ -35,9 +35,9 @@ test('BUG-10 regression: removes 3 [CANDIDATE3 BE] debug console.logs without re
   }
 })
 
-test('FIX-06 regression: branch preview disclaimer is visibly rendered (not hidden) in SidebarSegmentsTab and AlignmentAddBranchModal', async () => {
+test('FIX-06 regression: branch preview disclaimer is visibly rendered (not hidden) in SidebarSegmentsTab and BranchPreviewForm', async () => {
   const segmentsTabSrc = await readFile(new URL('../src/pages/(pm)/alignment/SidebarSegmentsTab.tsx', import.meta.url), 'utf8')
-  const addBranchSrc = await readFile(new URL('../src/pages/(pm)/alignment/AlignmentAddBranchModal.tsx', import.meta.url), 'utf8')
+  const addBranchSrc = await readFile(new URL('../src/pages/(pm)/alignment/BranchPreviewForm.tsx', import.meta.url), 'utf8')
   assert.equal(/<p\s+hidden[^>]*role="note"/.test(segmentsTabSrc), false, 'Branch preview disclaimer must not be hidden')
   assert.ok(segmentsTabSrc.includes('Nhánh hiện chỉ xem trước cục bộ, chưa lưu máy chủ.'))
   assert.ok(addBranchSrc.includes('Chỉ xem trước cục bộ (chưa lưu máy chủ)'))

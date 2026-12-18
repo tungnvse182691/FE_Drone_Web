@@ -23,7 +23,7 @@ export const AlignmentEditModal: React.FC<AlignmentEditModalProps> = ({
   if (!segment) return null
 
   return (
-    <PageModalSlot
+    <PageModalSlot presentation="dialog" size="md"
       isOpen={Boolean(segment)}
       onClose={onClose}
       breadcrumbs={[

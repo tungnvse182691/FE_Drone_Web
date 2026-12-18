@@ -18,7 +18,7 @@ import type { PavementPreview } from './alignmentPavementDisplay'
 const roadEdgePaint: LineLayerSpecification['paint'] = {
   'line-color': ['case', ['boolean', ['get', 'isSelected'], false], '#c2410c', '#172033'],
   'line-width': ['interpolate', ['linear'], ['zoom'], 16, 1.15, 19, 2],
-  'line-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.9, 18, 1],
+  'line-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 16, 0.9, 18, 1],
 }
 
 export function setupAlignmentSourcesAndLayers(
@@ -124,7 +124,7 @@ export function setupAlignmentSourcesAndLayers(
       layout: { visibility: 'none' },
       paint: {
         'fill-color': '#F59E0B',
-        'fill-opacity': 0.18,
+        'fill-opacity': 0,
         'fill-outline-color': '#D97706'
       }
     })
@@ -213,6 +213,7 @@ export function setupAlignmentSourcesAndLayers(
   if (!map.getLayer('segments-label-layer')) {
     map.addLayer({
       id: 'segments-label-layer',
+      minzoom: 16,
       type: 'symbol',
       source: 'segments-source',
       filter: ['==', ['get', 'isLabelPoint'], true],
@@ -220,12 +221,12 @@ export function setupAlignmentSourcesAndLayers(
         'text-field': ['get', 'code'],
         'text-size': 11.5,
         'text-anchor': 'bottom',
-        'text-allow-overlap': true,
-        'text-ignore-placement': true
+        'text-allow-overlap': false,
+        'text-ignore-placement': false
       },
       paint: {
-        'text-color': '#FEF08A',
-        'text-halo-color': '#0F172A',
+        'text-color': '#171310',
+        'text-halo-color': '#ffffff',
         'text-halo-width': 3.0
       }
     })
@@ -315,8 +316,8 @@ export function setupAlignmentSourcesAndLayers(
         'text-field': ['concat', ['get', 'code'], ' - ', ['get', 'name']],
         'text-size': 11,
         'text-offset': [0, -1.2],
-        'text-allow-overlap': true,
-        'text-ignore-placement': true
+        'text-allow-overlap': false,
+        'text-ignore-placement': false
       },
       paint: {
         'text-color': '#FDE68A',
@@ -376,7 +377,7 @@ export function setupAlignmentSourcesAndLayers(
         'text-field': ['to-string', ['get', 'order']],
         'text-size': 10,
         'text-offset': [0, -1.2],
-        'text-allow-overlap': true
+        'text-allow-overlap': false
       },
       paint: {
         'text-color': '#FFFFFF',

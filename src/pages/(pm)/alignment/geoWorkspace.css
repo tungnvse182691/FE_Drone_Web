@@ -5,17 +5,8 @@
   gap: 16px;
 }
 
-.rg-geo-editor {
-  grid-template-columns: minmax(0, 1.85fr) minmax(275px, 1fr);
-}
-
-.rg-geo-layout:has(> .rg-geo-map-panel [data-map-expanded]),
-.rg-geo-editor:has(> .rg-geo-map-panel[data-map-expanded]) {
+.rg-geo-layout:has(> .rg-geo-map-panel [data-map-expanded]) {
   grid-template-columns: minmax(0, 7fr) minmax(250px, 3fr);
-}
-
-.rg-geo-editor[data-inspector="false"] {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .rg-geo-panel {

@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl'
 export function setupSlabsAndJointsLayers(map: maplibregl.Map) {
   // A transparent hit surface uses the actual polygons; it creates no additional slabs.
   if (!map.getLayer('slabs-fill-layer')) map.addLayer({ id: 'slabs-fill-layer', type: 'fill', source: 'slabs-source', minzoom: 16,
-    paint: { 'fill-color': '#CBD5E1', 'fill-opacity': 0.14 } })
+    paint: { 'fill-opacity': 0 } })
 
   // 1. Viền đổ bóng dưới đáy tấm bê tông
   if (!map.getLayer('slabs-outline-shadow')) {

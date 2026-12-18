@@ -120,15 +120,6 @@ export function useGeometryReadModel(projectId: string) {
     next.set('roadSectionId', activeSubmission.roadSectionId); next.set('routeVersionId', activeSubmission.confirmedRouteVersionId)
     setParams(next, {replace: true})
   }, [activeSubmission, submissionLoading, submissionError, explicitDraft, explicitRoad, explicitVersion])
-  useEffect(() => {
-    if (!activeContext || contextLoading || contextError || submissionLoading || submissionError || explicitRoad || explicitVersion || explicitDraft || newSectionDraft) return
-    if (activeSubmission && activeSubmission.status !== 'CONFIRMED') return
-    if (currentRoutes.length !== 1) return
-    const route = currentRoutes[0], next = new URLSearchParams(params)
-    next.set('roadSectionId', route.roadSectionId); next.set('routeVersionId', route.currentVersionId)
-    if (activeSubmission?.status === 'CONFIRMED' && activeSubmission.roadSectionId === route.roadSectionId && activeSubmission.confirmedRouteVersionId === route.currentVersionId) next.set('draftId', activeSubmission.draftId)
-    setParams(next, {replace: true})
-  }, [activeContext, contextLoading, contextError, submissionLoading, submissionError, activeSubmission, explicitRoad, explicitVersion, explicitDraft, newSectionDraft])
   const invalidate = () => {attempt.current++;setGeometry(null);setGeometryError('');setGeometryLoading(false)}
   const read = async (roadId: string, versionId: string, signal?: AbortSignal) => {
     const currentAttempt = ++attempt.current, actorEpoch = epoch, selectedProject = projectId, selectedDraft = draftId, selectedRoad = roadReference, selectedVersion = versionReference

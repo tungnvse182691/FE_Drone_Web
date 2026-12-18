@@ -92,17 +92,6 @@
   border-radius: 9px;
 }
 
-.rg-road-map.rg-road-editor {
-  display: grid;
-  gap: 10px;
-  background: var(--surface);
-}
-
-.rg-road-editor:modal {
-  grid-template-rows: auto minmax(0, 1fr);
-  padding: 12px;
-}
-
 .rg-road-specialized:modal > .rg-geo-expanded-map {
   height: 100%;
   min-height: 0;

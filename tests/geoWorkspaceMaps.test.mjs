@@ -87,3 +87,45 @@ test('W16 sends Vietnam calendar dates, keeps the server count and deduplicates 
   await assert.rejects(() => query.queryFn({ signal }), /Phạm vi/)
   assert.equal(calls, 1)
 })
+
+test('alignment connects unequal 9 km sections with two open, tapered edges and preserves stations', () => {
+  const stations = [0, 2600, 3400, 9000]
+  const point = m => [m / (6378137 * Math.PI / 180), 0]
+  const rows = [3, 4, 5].map((roadWidthM, i) => ({
+    id: String(i), roadWidthM, startKm: stations[i] / 1000, endKm: stations[i + 1] / 1000,
+    serverCoordinates: [point(stations[i]), point(stations[i + 1])]
+  }))
+  const before = structuredClone(rows)
+  const { features } = buildSegmentsSurfaceGeoJSON(rows, [], [], 'ALL')
+  assert.deepEqual(rows, before)
+  const edges = features.filter(f => f.geometry.type === 'LineString')
+  assert.equal(edges.length, 2)
+  for (const { geometry: { coordinates } } of edges) {
+    assert.equal(coordinates[0][0], 0)
+    assert.ok(Math.abs(coordinates.at(-1)[0] - point(9000)[0]) < 1e-9)
+    for (const [m, offset] of [[0, 1.5], [2600, 1.75], [3400, 2.25], [9000, 2.5]]) {
+      const position = coordinates.find(([x]) => Math.abs(x - point(m)[0]) < 1e-9)
+      assert.ok(position && Math.abs(Math.abs(position[1]) * 110574.276 - offset) < 1e-5)
+    }
+  }
+  assert.equal(Math.sign(edges[0].geometry.coordinates[0][1]), -Math.sign(edges[1].geometry.coordinates[0][1]))
+})
+
+test('alignment retains the full width profile when a published segment crosses both transitions', () => {
+  const centerline = [[0, 0], [9000 / (6378137 * Math.PI / 180), 0]]
+  const row = {
+    id: 'published', startKm: 0, endKm: 9, roadWidthM: Number.NaN, serverCoordinates: centerline,
+    renderWidths: [
+      { fromM: 0, toM: 2600, widthM: 3 }, { fromM: 2600, toM: 3400, widthM: 4 },
+      { fromM: 3400, toM: 9000, widthM: 5 },
+    ],
+  }
+  const { features } = buildSegmentsSurfaceGeoJSON([row], centerline, [], row.id)
+  assert.equal(features.length, 2)
+  for (const edge of features) {
+    assert.equal(edge.geometry.type, 'LineString')
+    assert.ok(edge.geometry.coordinates.length > 4)
+    assert.ok(Math.abs(edge.geometry.coordinates.at(-1)[1]) > Math.abs(edge.geometry.coordinates[0][1]))
+  }
+  assert.ok(Number.isNaN(row.roadWidthM), 'a mixed-width segment cannot have a fabricated single width')
+})

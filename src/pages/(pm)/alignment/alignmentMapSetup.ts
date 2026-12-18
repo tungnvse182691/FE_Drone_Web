@@ -13,10 +13,8 @@ import {
 } from './data'
 import { setupAlignmentSourcesAndLayers } from './alignmentMapLayers'
 import { setupAlignmentMapInteractions } from './alignmentMapInteractions'
-import { renderAlignmentMarkers } from './alignmentMapMarkers'
 import type { PavementPreview } from './alignmentPavementDisplay'
 
-export { renderAlignmentMarkers }
 
 export interface InitMapLayersOptions {
   map: maplibregl.Map
@@ -25,9 +23,7 @@ export interface InitMapLayersOptions {
   currentKmPoints: number[]
   selectedSegmentId: string | null
   popupRef: React.RefObject<maplibregl.Popup | null>
-  markersRef: React.RefObject<maplibregl.Marker[]>
   onSelectSegmentId: (id: string, branchId?: string) => void
-  showToast: (msg: string) => void
   branches?: any[]
   isPickingRef?: React.RefObject<boolean>
   onSelectSegmentRef?: React.RefObject<((id: string, branchId?: string, feature?: any) => void) | null>
@@ -42,9 +38,7 @@ export function initAlignmentMapLayers({
   currentKmPoints,
   selectedSegmentId,
   popupRef,
-  markersRef,
   onSelectSegmentId,
-  showToast,
   branches = [],
   isPickingRef,
   onSelectSegmentRef,
@@ -57,8 +51,6 @@ export function initAlignmentMapLayers({
   // 2. Setup map interaction handlers (clicks, hovers, popups)
   setupAlignmentMapInteractions(map, popupRef, onSelectSegmentId, isPickingRef, onSelectSegmentRef)
 
-  // 3. Render initial markers (Cả trục chính lẫn các tuyến nhánh)
-  renderAlignmentMarkers(map, segments, currentCoords, currentKmPoints, markersRef, onSelectSegmentId, showToast, branches)
 
   // 4. Đồng bộ nhánh ban đầu (Cả bề mặt dải đường Polygon lẫn tim tuyến)
   const branchSurfSrc = map.getSource('branches-surface-source') as maplibregl.GeoJSONSource
@@ -79,9 +71,6 @@ export function syncMapDataDirect(
   selId: string | null,
   coords: [number, number][],
   kmPts: number[],
-  markersRef: React.RefObject<maplibregl.Marker[]>,
-  onSelectSegmentId: (id: string) => void,
-  showToast: (msg: string) => void,
   customCfg?: SlabsCustomConfig,
   branches: any[] = [],
   pavementPreview?: PavementPreview
@@ -166,10 +155,5 @@ export function syncMapDataDirect(
     console.warn('branches setData warning:', err)
   }
 
-  try {
-    renderAlignmentMarkers(map, updatedSegs, coords, kmPts, markersRef, onSelectSegmentId, showToast, branches)
-    map.triggerRepaint()
-  } catch (err) {
-    console.warn('renderAlignmentMarkers warning:', err)
-  }
+  map.triggerRepaint()
 }
