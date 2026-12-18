@@ -72,7 +72,7 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
     <section className="office-reporting-panel min-w-0">
       <header className="office-reporting-section-head"><h2>Mẫu thực nghiệm</h2></header>
       <div className="space-y-4 p-4">
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-3 grid-cols-2">
           <Field label="Bộ dữ liệu khảo sát" span="min-w-0">
             <RgSelect
               hideLabel
@@ -103,7 +103,7 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
             />
           </Field>}
           {!!detections.data?.rows.length && <Dialog>
-            <DialogTrigger asChild><button type="button" className="rg-btn justify-self-start">Chọn phát hiện AI</button></DialogTrigger>
+            <DialogTrigger asChild><button type="button" className="btn justify-self-start">Chọn phát hiện AI</button></DialogTrigger>
             <DialogContent title="Phát hiện AI">
               <Field label="Phát hiện AI" span="min-w-0">
             <RgSelect
@@ -199,8 +199,8 @@ function ResearchSourceWorkspace() {
         </h1>
         {project && <p>{project.name}</p>}
       </div>
-      {allowed && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-        {projectId && <Link className="rg-btn" to={(isPM ? '/pm' : '/sup') + '/rpt-09?' + reportScopeSearch(params, projectId)}>
+      {allowed && <div className="flex flex-wrap items-center gap-2 w-auto">
+        {projectId && <Link className="btn" to={(isPM ? '/pm' : '/sup') + '/rpt-09?' + reportScopeSearch(params, projectId)}>
           Đối soát số đo <ArrowUpRight size={16} aria-hidden="true" />
         </Link>}
         <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">

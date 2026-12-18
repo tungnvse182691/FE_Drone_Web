@@ -27,7 +27,7 @@ export const crewPolicyUrl = (projectId: string, query: { draftId?: string; revi
 
 export function CrewPolicyLink({ projectId, revisionId, children }: { projectId: string; revisionId?: string; children: string }) {
   const { pathname, search } = useLocation()
-  return <Link className="rg-btn" to={crewPolicyUrl(projectId, revisionId ? { revisionId } : {})}
+  return <Link className="btn" to={crewPolicyUrl(projectId, revisionId ? { revisionId } : {})}
     state={{ crewPolicyBack: pathname + search }}>{children}</Link>
 }
 
@@ -44,15 +44,15 @@ export function routeHolders(route: RouteReservation) {
 export function CrewError({ error, retry, projectId, basePath = '/pm' }: { error: unknown; retry?: () => void; projectId?: string; basePath?: '/pm' | '/sup' }) {
   if (!error) return null
   const problem = crewProblem(error)
-  return <div role="alert" className="space-y-2 rounded-lg border border-[var(--border)] p-3">
+  return <div role="alert" className="space-y-2 rounded-lg border border-[var(--line)] p-3">
     <p>{problem.message}</p>
     {problem.issues.some(issue => !issue.defectId) && <ul className="list-disc ps-5">
       {problem.issues.filter(issue => !issue.defectId).map((issue, index) => <li key={index}>{issue.section} · {issue.field} · {issue.reason}</li>)}
     </ul>}
-    {problem.holder && projectId && <Link className="rg-btn" to={crewTaskUrl(projectId, problem.holder, basePath)}>
+    {problem.holder && projectId && <Link className="btn" to={crewTaskUrl(projectId, problem.holder, basePath)}>
       {problem.holderCode ? <>Việc <span className="mono">{problem.holderCode}</span> giữ tuyến</> : 'Xem công việc giữ tuyến'}
     </Link>}
-    {retry && <button className="rg-btn" type="button" onClick={retry}>Đọc lại dữ liệu</button>}
+    {retry && <button className="btn" type="button" onClick={retry}>Đọc lại dữ liệu</button>}
   </div>
 }
 

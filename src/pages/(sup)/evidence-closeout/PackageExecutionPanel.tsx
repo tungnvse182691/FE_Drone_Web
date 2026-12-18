@@ -98,7 +98,7 @@ function ExecutionRows({ project, rows, defects }: {
       return (
         <article key={row.attemptId ?? row.defectId} className="repair-panel">
           <div className="repair-section-head">
-            <h3 className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><span>{defects.find(defect => defect.defectId === row.defectId)?.code ?? 'Lỗi hiện trạng'}</span></h3>
+            <h3 className="repair-row-title"><span className="repair-stt pm-stt-col">{String(index + 1).padStart(2, '0')}</span><span>{defects.find(defect => defect.defectId === row.defectId)?.code ?? 'Lỗi hiện trạng'}</span></h3>
             <span className="repair-badge" data-tone={row.state === 'ACCEPTED' ? 'good' : row.state === 'REWORK' || row.state === 'VERIFY_AGAIN' ? 'warn' : 'info'}>{attemptStates[row.state] ?? row.state}</span>
           </div>
           <div className="repair-pad repair-stack">
@@ -106,7 +106,7 @@ function ExecutionRows({ project, rows, defects }: {
             {row.kind === 'VERIFICATION' && <p className="repair-muted">Xác minh hiện trạng</p>}
             {row.reason && <p className="whitespace-pre-wrap break-words text-sm">{row.reason}</p>}
             {row.gpsStatus && <p className="text-sm">GPS {row.gpsStatus}{row.distanceM != null ? ` · ${row.distanceM} m` : ''}</p>}
-            <div className="repair-evidence-grid">
+            <div className="proof-pair repair-evidence-grid">
               <PackagePhotos project={project} evidence={before} label="Ảnh trước sửa" />
               <PackagePhotos project={project} evidence={after} label="Ảnh sau sửa" />
             </div>

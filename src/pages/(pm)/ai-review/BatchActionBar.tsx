@@ -24,7 +24,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
   if (selectedReportIds.length === 0) return null
 
   return (
-    <div className="rg-holo-card border-[#f97316]/60 bg-[#f97316]/12 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="panel border-[#f97316]/60 bg-[#f97316]/12 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2 text-xs font-bold text-[var(--rg-text)]">
         <CheckSquare className="w-4 h-4 text-[#f97316]" />
         <span>Đã chọn {selectedReportIds.length} hồ sơ</span>

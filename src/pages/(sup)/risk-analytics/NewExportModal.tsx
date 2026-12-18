@@ -50,9 +50,9 @@ export const NewExportModal: React.FC<NewExportModalProps> = ({
       subtitle="Đóng gói hồ sơ kỹ thuật & manifest kiểm toán SHA-256"
       backLabel="Quay lại báo cáo KPI"
     >
-      <div className="rg-holo-card p-6 space-y-4">
+      <div className="panel p-6 space-y-4">
         <form onSubmit={onSubmit} className="space-y-3.5 text-xs">
-          {error&&<p role="alert" className="text-rose-400">{error}</p>}
+          {error&&<p role="alert" className="text-[var(--bad)]">{error}</p>}
           {pending&&<p role="status" className="break-all">Giữ yêu cầu {journalKey}; không thay body/key.</p>}
           <fieldset disabled={busy||pending} className="space-y-3.5 border-0 p-0 m-0">
           {/* Loại báo cáo / hồ sơ */}
@@ -72,8 +72,8 @@ export const NewExportModal: React.FC<NewExportModalProps> = ({
             description="Xuất toàn bộ phạm vi được phép đọc của dự án đã chọn."
           />
 
-          <div className="space-y-1"><label className="font-medium block">Lọc dữ liệu từ thời điểm (tùy chọn)</label><input aria-label="Thời điểm bắt đầu lọc export" type="datetime-local" value={exportForm.fromDate} onChange={e=>setExportForm({...exportForm,fromDate:e.target.value})} className="rg-input w-full px-3 py-2 rounded-lg font-mono" /></div>
-          <p className="text-[var(--text-muted)]">Nhập cả hai mốc Từ và Đến, hoặc bỏ trống cả hai để lấy toàn bộ thời gian. Giờ theo múi giờ trình duyệt ({Intl.DateTimeFormat().resolvedOptions().timeZone}); gửi UTC đến máy chủ. Khoảng lọc gồm Từ và không gồm Đến.</p>
+          <div className="space-y-1"><label className="font-medium block">Lọc dữ liệu từ thời điểm (tùy chọn)</label><input aria-label="Thời điểm bắt đầu lọc export" type="datetime-local" value={exportForm.fromDate} onChange={e=>setExportForm({...exportForm,fromDate:e.target.value})} className="ux-input w-full px-3 py-2 rounded-lg tabular-nums" /></div>
+          <p className="text-[var(--muted)]">Nhập cả hai mốc Từ và Đến, hoặc bỏ trống cả hai để lấy toàn bộ thời gian. Giờ theo múi giờ trình duyệt ({Intl.DateTimeFormat().resolvedOptions().timeZone}); gửi UTC đến máy chủ. Khoảng lọc gồm Từ và không gồm Đến.</p>
           {/* Lọc dữ liệu đến thời điểm (tùy chọn) */}
           <div className="space-y-1">
             <label className="font-medium block">Lọc dữ liệu đến thời điểm (tùy chọn)</label>
@@ -82,13 +82,13 @@ export const NewExportModal: React.FC<NewExportModalProps> = ({
               type="datetime-local"
               value={exportForm.asOfDate}
               onChange={(e) => setExportForm({ ...exportForm, asOfDate: e.target.value })}
-              className="rg-input w-full px-3 py-2 rounded-lg font-mono"
+              className="ux-input w-full px-3 py-2 rounded-lg tabular-nums"
             />
           </div>
 
           {/* Cấu hình toàn vẹn số */}
-          <div className="bg-[var(--surface-subtle)] p-3 rounded-xl border border-[var(--border)] space-y-2">
-            <div className="font-semibold text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+          <div className="bg-[var(--soft)] p-3 rounded-xl border border-[var(--line)] space-y-2">
+            <div className="font-semibold text-[11px] uppercase tracking-wider text-[var(--muted)]">
               Tùy chọn đóng gói kỹ thuật
             </div>
 

@@ -29,33 +29,33 @@ export const ProposalPDFPreviewModal: React.FC<ProposalPDFPreviewModalProps> = (
       subtitle="Tổng hợp hồ sơ kỹ thuật và tiêu chuẩn nghiệm thu TCVN 8819:2011."
       backLabel="Quay lại"
     >
-      <div className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
-        <div className="flex items-center gap-2 font-display font-bold text-sm text-[var(--rg-text)]">
-          <FileText className="w-4 h-4 text-[#f97316]" />
+      <div className="max-w-xl panel p-6 space-y-4 text-xs">
+        <div className="flex items-center gap-2 font-display font-bold text-sm text-[var(--ink)]">
+          <FileText className="w-4 h-4 text-[var(--brand)]" />
           <span>CÔNG TY CỔ PHẦN ĐẦU TƯ XÂY DỰNG HOÀNG HẢI</span>
         </div>
 
-        <div className="p-4 bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] rounded-xl space-y-2">
-          <div className="text-[var(--rg-text-secondary)]">
+        <div className="p-4 bg-[var(--soft)] border border-[var(--line)] rounded-xl space-y-2">
+          <div className="text-[var(--muted)]">
             Ban Điều Hành Dự Án Bảo Trì Quốc Lộ 1A (PK-04)
           </div>
-          <div className="font-mono text-[11px] text-[#f97316]">
+          <div className="font-mono text-[11px] text-[var(--brand)]">
             Mã văn bản: KH-2026/QL1A-PK04-O&amp;M
           </div>
-          <div className="pt-2 border-t border-[var(--rg-border)] text-[var(--rg-text)]">
+          <div className="pt-2 border-t border-[var(--line)] text-[var(--ink)]">
             Tập hợp <strong>{packages.length} gói đề xuất kỹ thuật</strong> với tổng số{' '}
-            <strong className="font-mono text-[#f97316]">
+            <strong className="font-mono text-[var(--brand)]">
               {packages.reduce((sum, p) => sum + p.defect_count, 0)} hạng mục khiếm khuyết
             </strong>{' '}
             được lập phương án thi công trên toàn tuyến.
           </div>
-          <div className="text-[11px] text-[var(--rg-text-muted)] space-y-0.5">
+          <div className="text-[11px] text-[var(--muted)] space-y-0.5">
             <div>· Trạng thái hồ sơ: Đã đồng bộ với máy chủ O&amp;M Hoàng Hải</div>
             <div>· Tiêu chuẩn nghiệm thu: TCVN 8819:2011 &amp; QCVN 41:2019/BGTVT</div>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--rg-border)]">
+        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--line)]">
           <ArcButton
             variant="secondary"
             size="sm"

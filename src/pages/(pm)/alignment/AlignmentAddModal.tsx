@@ -43,7 +43,7 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
       subtitle="Khai báo lý trình, bề rộng mặt đường và màu hiển thị bản đồ."
       backLabel="Quay lại"
     >
-      <form onSubmit={onCreateNewSegment} className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
+      <form onSubmit={onCreateNewSegment} className="max-w-xl panel p-6 space-y-4 text-xs">
         <RgInput
           label="Mã / Tên phân đoạn"
           placeholder={`Phân đoạn #${String(segmentsCount + 1).padStart(2, '0')}`}
@@ -52,7 +52,7 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
           className="font-semibold"
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <RgNumberField
             mode="input"
             label="Lý trình bắt đầu (Km)"
@@ -79,11 +79,11 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
               <Sliders className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span>Bề rộng mặt đường (m)</span>
             </span>
-            <span className="text-xs font-mono font-bold text-[var(--accent-ink)]">
+            <span className="text-xs font-mono font-bold text-[var(--brand)]">
               {Number.isFinite(newSegForm.roadWidthM) && newSegForm.roadWidthM > 0
                 ? `±${(newSegForm.roadWidthM / 2).toFixed(1)}m mỗi bên tim`
                 : 'Chưa có dữ liệu'}

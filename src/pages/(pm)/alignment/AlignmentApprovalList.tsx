@@ -76,7 +76,7 @@ export const AlignmentApprovalList: React.FC = () => {
       {catalogQuery.isLoading ? (
         <SkeletonLayout variant="table" />
       ) : (
-        <div className="rg-holo-card overflow-hidden">
+        <div className="panel overflow-hidden">
           <div className="overflow-x-auto">
             <table className="rg-table text-left">
               <thead>
@@ -113,42 +113,42 @@ export const AlignmentApprovalList: React.FC = () => {
                         />
                       </td>
                       <td>
-                        <div className="font-semibold text-xs text-[var(--rg-text)]">
+                        <div className="font-semibold text-xs text-[var(--ink)]">
                           {prj.pm_name}
                         </div>
                         {prj.pm_email && (
-                          <div className="font-mono text-[11px] text-[var(--rg-text-muted)] mt-0.5">
+                          <div className="font-mono text-[11px] text-[var(--muted)] mt-0.5">
                             {prj.pm_email}
                           </div>
                         )}
                       </td>
                       <td>
                         {totalLen > 0 ? (
-                          <span className="font-mono font-bold text-xs text-[var(--rg-text)]">
+                          <span className="font-mono font-bold text-xs text-[var(--ink)]">
                             {totalLen >= 1
                               ? `${totalLen.toFixed(2)} km`
                               : `${Math.round(totalLen * 1000)}m`}
                           </span>
                         ) : (
-                          <span className="text-[var(--rg-text-muted)] italic text-xs">
+                          <span className="text-[var(--muted)] italic text-xs">
                             {overviewsQuery.isPending ? 'Đang đọc tổng quan...' : 'Chưa có hình học'}
                           </span>
                         )}
                       </td>
                       <td className="text-center">
                         {typeof routesCount === 'number' && routesCount > 0 ? (
-                          <span className="font-mono font-bold text-xs text-[var(--rg-text)]">
+                          <span className="font-mono font-bold text-xs text-[var(--ink)]">
                             {routesCount} tuyến
                           </span>
                         ) : (
-                          <span className="font-mono text-xs text-[var(--rg-text-muted)]">
+                          <span className="font-mono text-xs text-[var(--muted)]">
                             {routesCount === 0 ? '0 tuyến' : '—'}
                           </span>
                         )}
                       </td>
                       <td>
                         {subQuery?.isPending ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--rg-surface-subtle)] text-[var(--rg-text-muted)] border border-[var(--rg-border)]">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]">
                             Đang kiểm tra...
                           </span>
                         ) : subQuery?.isError ? (

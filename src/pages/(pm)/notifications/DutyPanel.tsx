@@ -110,7 +110,7 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
     setBusy(key); setError('')
     try { await fn(); if (current()) { show('success', done, 'amber'); if (key !== 'digest') await load() } } catch (e) { if (current()) setError(notificationError(e)) } finally { if (current()) setBusy(''); guard.release() }
   }
-  const cls = 'rg-field'
+  const cls = 'ux-field'
 
   return (
     <PanelShell icon="assignment_ind" title="Yêu cầu tiếp nhận và phân công nghiệp vụ" className="!p-5 space-y-5" data-testid="duty-panel"

@@ -21,27 +21,27 @@ export const ApprovalStatsBar: React.FC<ApprovalStatsBarProps> = ({ stats }) => 
   const rejectedPct = stats.total > 0 ? (stats.rejected / stats.total) * 100 : 0
 
   return (
-    <section className="rg-holo-card p-5">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-        <div className="lg:col-span-7 space-y-3">
+    <section className="panel p-5">
+      <div className="grid gap-5 items-center grid-cols-12">
+        <div className="space-y-3 col-span-7">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2.5">
-              <span className="font-display font-bold text-sm text-[var(--rg-text)]">
+              <span className="font-display font-bold text-sm text-[var(--ink)]">
                 Tiến độ thẩm định kỹ thuật
               </span>
-              <span className="font-mono text-xs bg-[var(--rg-surface-subtle)] px-2.5 py-0.5 rounded-full text-[#f97316] font-bold border border-[var(--rg-border)]">
+              <span className="font-mono text-xs bg-[var(--soft)] px-2.5 py-0.5 rounded-full text-[var(--brand)] font-bold border border-[var(--line)]">
                 {stats.approved}/{stats.total} hạng mục
               </span>
             </div>
-            <span className="text-xs text-[var(--rg-text-muted)]">
+            <span className="text-xs text-[var(--muted)]">
               Tỷ lệ thông qua:{' '}
-              <strong className="text-[var(--rg-text)] font-mono">
+              <strong className="text-[var(--ink)] font-mono">
                 <CountUpNumber value={Math.round(stats.percent)} suffix="%" />
               </strong>
             </span>
           </div>
 
-          <div className="w-full bg-[var(--rg-surface-subtle)] rounded-full h-2.5 flex overflow-hidden border border-[var(--rg-border)]">
+          <div className="w-full bg-[var(--soft)] rounded-full h-2.5 flex overflow-hidden border border-[var(--line)]">
             <div
               className="bg-emerald-500 h-full rg-bar-fill"
               style={{ width: `${approvedPct}%` }}
@@ -60,7 +60,7 @@ export const ApprovalStatsBar: React.FC<ApprovalStatsBarProps> = ({ stats }) => 
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="px-2.5 py-0.5 rounded-full bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]">
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]">
               Tổng: <strong className="font-mono">{stats.total}</strong>
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
@@ -75,24 +75,24 @@ export const ApprovalStatsBar: React.FC<ApprovalStatsBarProps> = ({ stats }) => 
           </div>
         </div>
 
-        <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] p-4 rounded-xl space-y-1">
-            <span className="text-[11px] text-[#f97316] font-bold uppercase tracking-wider block">
+        <div className="grid gap-3 grid-cols-2 col-span-5">
+          <div className="bg-[var(--soft)] border border-[var(--line)] p-4 rounded-xl space-y-1">
+            <span className="text-[11px] text-[var(--brand)] font-bold uppercase tracking-wider block">
               Diện tích đã duyệt
             </span>
-            <span className="text-lg font-bold text-[var(--rg-text)] block font-display">
-              — <span className="text-xs font-normal text-[var(--rg-text-muted)]">m²</span>
+            <span className="text-lg font-bold text-[var(--ink)] block font-display">
+              — <span className="text-xs font-normal text-[var(--muted)]">m²</span>
             </span>
-            <span className="text-[11px] text-[var(--rg-text-muted)] block">
+            <span className="text-[11px] text-[var(--muted)] block">
               Hạng mục chưa có diện tích từ máy chủ
             </span>
           </div>
 
-          <div className="bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] p-4 rounded-xl space-y-1">
-            <span className="text-[11px] text-[var(--rg-text-muted)] font-bold uppercase tracking-wider block">
+          <div className="bg-[var(--soft)] border border-[var(--line)] p-4 rounded-xl space-y-1">
+            <span className="text-[11px] text-[var(--muted)] font-bold uppercase tracking-wider block">
               Thời gian dự kiến
             </span>
-            <span className="text-lg font-bold text-[var(--rg-text)] block font-display">
+            <span className="text-lg font-bold text-[var(--ink)] block font-display">
               Chưa có dữ liệu
             </span>
           </div>

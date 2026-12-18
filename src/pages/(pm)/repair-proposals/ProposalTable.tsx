@@ -80,7 +80,7 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
   projects = [],
 }) => {
   return (
-    <div className="rg-holo-card p-5 space-y-4">
+    <div className="panel p-5 space-y-4">
       <ProposalFilterBar
         searchTerm={searchTerm}
         onSearchChange={onSearchChange}
@@ -118,7 +118,7 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
                 description="Thử thay đổi bộ lọc trạng thái, dự án hoặc từ khóa tìm kiếm."
               />
             ) : (
-              <div className="overflow-x-auto w-full rounded-xl border border-[var(--rg-border)]">
+              <div className="overflow-x-auto w-full rounded-xl border border-[var(--line)]">
                 <table className="rg-table min-w-[720px] text-left">
                   <thead>
                     <tr>

@@ -56,10 +56,10 @@ export const BranchServerStatus: React.FC<{ projectId: string; localBranchCount:
   ] : []
   const ready = checks.length > 0 && checks.every((c) => c.ok)
   return (
-    <section hidden aria-label="Tuyến nhánh theo máy chủ" data-testid="branch-server-status" className="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-2">
+    <section hidden aria-label="Tuyến nhánh theo máy chủ" data-testid="branch-server-status" className="rounded-xl border border-stone-200 bg-white p-3 text-xs space-y-2">
       <header className="flex flex-wrap items-center gap-2">
-        <h3 className="font-bold text-slate-800">Tuyến nhánh — trạng thái theo máy chủ</h3>
-        <button type="button" onClick={() => setReload((n) => n + 1)} className="underline text-slate-600">Đọc lại</button>
+        <h3 className="font-bold text-stone-800">Tuyến nhánh — trạng thái theo máy chủ</h3>
+        <button type="button" onClick={() => setReload((n) => n + 1)} className="underline text-stone-600">Đọc lại</button>
       </header>
       {!f && <p role="status">Đang đọc tuyến, hồ sơ trình và tiền đề lập nhánh…</p>}
       {f?.error && <p role="alert" className="text-rose-700">Không đọc được tiền đề tuyến nhánh: {f.error}. Không coi là không có dữ liệu.</p>}
@@ -70,7 +70,7 @@ export const BranchServerStatus: React.FC<{ projectId: string; localBranchCount:
         <ul className="space-y-1" data-testid="branch-prereqs">
           {checks.map((c, i) => <li key={i} className={c.ok ? 'text-emerald-700' : 'text-rose-700'}>{c.ok ? '✓' : '✗'} {c.text}</li>)}
         </ul>
-        <p data-testid="branch-verdict" className={ready ? 'text-slate-700' : 'font-semibold text-amber-800'}>{ready ? 'Đủ tiền đề đọc được. Lập nhánh cần nhập tim tuyến native (CRS profile, điểm nối khớp tuyến cha); Web chưa có form native nên chưa lưu được.' : 'BỊ CHẶN bởi guard máy chủ: chưa thể lưu/trình/xác nhận nhánh. Web giữ nguyên guard, không sửa tuyến chính, baseline hay CRS.'}</p>
+        <p data-testid="branch-verdict" className={ready ? 'text-stone-700' : 'font-semibold text-amber-800'}>{ready ? 'Đủ tiền đề đọc được. Lập nhánh cần nhập tim tuyến native (CRS profile, điểm nối khớp tuyến cha); Web chưa có form native nên chưa lưu được.' : 'BỊ CHẶN bởi guard máy chủ: chưa thể lưu/trình/xác nhận nhánh. Web giữ nguyên guard, không sửa tuyến chính, baseline hay CRS.'}</p>
       </>}
     </section>
   )

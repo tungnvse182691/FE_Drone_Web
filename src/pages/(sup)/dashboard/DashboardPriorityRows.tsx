@@ -28,7 +28,7 @@ export function DashboardPriorityRows({ items, projectNames }: {
         const due = dueAt && Number.isFinite(Date.parse(dueAt)) ? dueAt : undefined
         const context = [project, item.crewName].filter(Boolean).join(' · ')
         const content = <>
-          <span className="operations-row-number">{String(index + 1).padStart(2, '0')}</span>
+          <span className="operations-row-number pm-stt">{String(index + 1).padStart(2, '0')}</span>
           <span className="operations-row-copy">
             <strong>{title}</strong>
             {(code || context || due) && <small className="sup-work-context">
@@ -48,8 +48,8 @@ export function DashboardPriorityRows({ items, projectNames }: {
         </>
         return <li key={JSON.stringify([projectId, sourceKind, id])} data-overdue={item.overdue === true}
           data-crew-preview={isCrewWork(item) || undefined}>
-          {destination ? <Link className="operations-row" to={destination}>{content}</Link>
-            : <div className="operations-row">{content}</div>}
+          {destination ? <Link className="operations-row sg-list-row" to={destination}>{content}</Link>
+            : <div className="operations-row sg-list-row">{content}</div>}
         </li>
       })}
     </ol>

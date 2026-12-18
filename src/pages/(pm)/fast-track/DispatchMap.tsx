@@ -4,7 +4,7 @@ import { Icon } from '../../../components/ui/Icon'
 export const DispatchMap: React.FC = () => {
   const mapLayer = null
   return (
-    <div className="rg-holo-card rounded-xl p-4 space-y-3">
+    <div className="panel rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
           <Icon name="location_on" size={16} className="text-[var(--accent-ink)]" />
@@ -37,8 +37,8 @@ export const DispatchMap: React.FC = () => {
         </div>
       </div>
 
-      <div className="relative w-full h-72 rounded-xl overflow-hidden shadow-inner border border-[var(--border)] bg-slate-950">
-        <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-slate-400"><Icon name="map" size={36} /><p className="text-sm">Chưa cập nhật</p></div>
+      <div className="relative w-full h-72 rounded-xl overflow-hidden shadow-inner border border-[var(--border)] bg-stone-950">
+        <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-stone-400"><Icon name="map" size={36} /><p className="text-sm">Chưa cập nhật</p></div>
         <div className="absolute top-2.5 left-2.5 bg-[var(--surface)]/92 backdrop-blur-md text-[var(--foreground)] px-3 py-1.5 rounded-lg text-[10px] border border-[var(--border)] pointer-events-none z-10 shadow-md">
           <div className="flex items-center gap-1.5 text-[var(--accent-ink)] font-bold">
             <Icon name="groups" size={14} className="text-[var(--accent-ink)]" />

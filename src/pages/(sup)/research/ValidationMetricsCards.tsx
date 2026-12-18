@@ -48,9 +48,9 @@ export const ValidationMetricsCards: React.FC<ValidationMetricsCardsProps> = ({
   return (
     <div className="space-y-4">
       {/* Bộ 4 thẻ chỉ số sai số kỹ thuật MET-12 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid gap-4 grid-cols-4">
         {/* Card 1: Số mẫu hợp lệ */}
-        <div className="rg-holo-card bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
+        <div className="panel bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-1">
             <span className="font-semibold text-[var(--text-secondary)]">Mẫu hợp lệ kiểm định</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-[var(--success)] font-bold border border-emerald-500/30">
@@ -70,7 +70,7 @@ export const ValidationMetricsCards: React.FC<ValidationMetricsCardsProps> = ({
         </div>
 
         {/* Card 2: Bias */}
-        <div className="rg-holo-card bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
+        <div className="panel bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-1">
             <span className="font-semibold text-[var(--text-secondary)]">Độ lệch trung bình (Bias)</span>
           </div>
@@ -90,7 +90,7 @@ export const ValidationMetricsCards: React.FC<ValidationMetricsCardsProps> = ({
         </div>
 
         {/* Card 3: MAE */}
-        <div className="rg-holo-card bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
+        <div className="panel bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-1">
             <span className="font-semibold text-[var(--text-secondary)]">Sai số tuyệt đối trung bình (MAE)</span>
           </div>
@@ -107,7 +107,7 @@ export const ValidationMetricsCards: React.FC<ValidationMetricsCardsProps> = ({
         </div>
 
         {/* Card 4: RMSE & Uncertainty */}
-        <div className="rg-holo-card bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
+        <div className="panel bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-1">
             <span className="font-semibold text-[var(--text-secondary)]">Căn sai số toàn phương (RMSE)</span>
           </div>

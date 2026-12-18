@@ -90,7 +90,7 @@ export function CreateRouteSystemModal({
       subtitle="Khai báo mã và tên hệ tuyến theo hồ sơ kỹ thuật."
       backLabel="Quay lại"
     >
-      <form onSubmit={submit} className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
+      <form onSubmit={submit} className="max-w-xl panel p-6 space-y-4 text-xs">
         {(error || journalError) && (
           <ErrorState title="Lỗi tạo hệ tuyến" message={error || journalError} />
         )}

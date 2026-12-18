@@ -91,7 +91,7 @@ export function DefectCatalogTab() {
       <div className="office-support-tools">
         <RgSearchField label="Tìm loại lỗi" placeholder="Tên hoặc mã loại lỗi"
           value={search} onValueChange={setSearch} />
-        <select className="rg-input max-w-full sm:!w-auto" value={sort} aria-label="Sắp xếp danh mục lỗi"
+        <select className="ux-input max-w-full w-auto" value={sort} aria-label="Sắp xếp danh mục lỗi"
           onChange={event => setSort(event.target.value)}>
           <option value="source">Thứ tự danh mục</option>
           <option value="name">Tên loại lỗi</option>

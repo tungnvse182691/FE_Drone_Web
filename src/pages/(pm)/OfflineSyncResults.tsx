@@ -100,7 +100,7 @@ export function OfflineSyncResults({ projectId, isPM }: { projectId: string; isP
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void read() }}>
       <label className="min-w-0">
         <span className="rg-label">Tra cứu theo</span>
-        <select className="rg-field" disabled={loading} value={resource} onChange={event => {
+        <select className="ux-field" disabled={loading} value={resource} onChange={event => {
           const value = event.target.value
           setResource(value === 'artifacts' || !isPM ? 'artifacts' : value === 'origins' ? 'origins' : 'batches')
           setId(''); setItems(null); setArtifact(null); setArtifactFile(null); setRegisteredId(''); setError('')
@@ -112,7 +112,7 @@ export function OfflineSyncResults({ projectId, isPM }: { projectId: string; isP
       </label>
       <label className="min-w-0 flex-1 basis-64">
         <span className="rg-label">{label}</span>
-        <input className="rg-field" value={id} disabled={loading} onChange={event => {
+        <input className="ux-field" value={id} disabled={loading} onChange={event => {
           setId(event.target.value); setItems(null); setArtifact(null); setError('')
         }} />
       </label>
@@ -123,14 +123,14 @@ export function OfflineSyncResults({ projectId, isPM }: { projectId: string; isP
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 basis-64">
           <span className="rg-label">Tệp minh chứng mã hóa đã ký</span>
-          <input key={registeredId} className="rg-field w-full" type="file" accept=".json,application/json" disabled={loading}
+          <input key={registeredId} className="ux-field w-full" type="file" accept=".json,application/json" disabled={loading}
             onChange={event => { setArtifactFile(event.target.files?.[0] ?? null); setError('') }} />
         </label>
         <PanelButton disabled={loading || !artifactFile} onClick={() => void register()}>Đăng ký tệp</PanelButton>
       </div>
     </details>}
     <Feedback error={error} message={registeredId ? 'Đã xác nhận tệp ngoại tuyến được đăng ký.' : ''} />
-    {artifact && <dl className="grid gap-2 break-all text-sm sm:grid-cols-2">
+    {artifact && <dl className="grid gap-2 break-all text-sm grid-cols-2">
       <div><dt className="rg-label">Gói ngoại tuyến</dt><dd>{businessLabel(artifact.parentPackageId, artifact, 'parentPackageId')}</dd></div>
       <div><dt className="rg-label">Nhiệm vụ</dt><dd>{businessLabel(artifact.taskId, artifact, 'taskId')}</dd></div>
       <div><dt className="rg-label">Mã minh chứng</dt><dd>{businessLabel(artifact.captureOriginId, artifact, 'captureOriginId')}</dd></div>

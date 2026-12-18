@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useId, useState, type ReactElement, type ReactNode } from 'react'
+﻿import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import './dashboardShell.css'
@@ -20,7 +20,7 @@ export function Sidebar({ label, id, children }: { label: string; id: string; ch
 }
 
 export function Header({ children }: { children: ReactNode }) {
-  return <header className="rg-v2-topbar">{children}</header>
+  return <header id="header" className="rg-v2-topbar">{children}</header>
 }
 
 export function Main({ children, office }: { children: ReactNode; office?: boolean }) {
@@ -47,7 +47,7 @@ export function DashboardShell({ navigation, navigationLabel, header, children, 
   header: ReactNode
   children: ReactNode
 }) {
-  const sidebarId = useId()
+  const sidebarId = 'sidebar'
   const [collapsed, setCollapsed] = useState(readSidebarPreference)
 
   const toggleSidebar = useCallback(() => {
@@ -78,12 +78,11 @@ export function DashboardShell({ navigation, navigationLabel, header, children, 
         <Sidebar id={sidebarId} label={navigationLabel}>{navigation({ collapsed })}</Sidebar>
         <div className="rg-v2-workspace">
           <Header>
-            <button type="button" className="rg-v2-icon-button rg-v2-collapse"
+            <button type="button" id="toggle" className="rg-v2-icon-button rg-v2-collapse"
               aria-label={collapsed ? 'Mở rộng điều hướng' : 'Thu gọn điều hướng'}
               aria-expanded={!collapsed} aria-controls={sidebarId} onClick={toggleSidebar}>
-              {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+              {collapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
             </button>
-            <span className="rg-v2-header-divider" aria-hidden="true" />
             {header}
           </Header>
           <Main office={office}>{children}</Main>

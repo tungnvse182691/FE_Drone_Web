@@ -72,15 +72,15 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* 1. Filter Tabs & View Toggle */}
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setCalendarView('WEEK')} className={`h-9 px-3 rounded-lg text-xs font-semibold border transition-colors ${calendarView ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--accent-ink)]' : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'}`}>Lịch</button>
-            <button type="button" onClick={() => setCalendarView(null)} className={`h-9 px-3 rounded-lg text-xs font-semibold border transition-colors ${!calendarView ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--accent-ink)]' : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'}`}>Danh sách</button>
+            <button type="button" onClick={() => setCalendarView('WEEK')} className={`h-9 px-3 rounded-lg text-xs font-semibold border transition-colors ${calendarView ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--brand)]' : 'bg-[var(--soft)] border-[var(--line)] text-[var(--muted)] hover:bg-[var(--hover-bg)]'}`}>Lịch</button>
+            <button type="button" onClick={() => setCalendarView(null)} className={`h-9 px-3 rounded-lg text-xs font-semibold border transition-colors ${!calendarView ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--brand)]' : 'bg-[var(--soft)] border-[var(--line)] text-[var(--muted)] hover:bg-[var(--hover-bg)]'}`}>Danh sách</button>
             <button
               type="button"
               onClick={() => setActiveTab('ALL')}
               className={`h-9 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                 activeTab === 'ALL'
                   ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs'
-                  : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
+                  : 'bg-[var(--soft)] text-[var(--muted)] hover:bg-[var(--hover-bg)] border-[var(--line)]'
               }`}
             >
               Tất cả ({missions.length})
@@ -91,7 +91,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
               className={`h-9 px-3 rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer border ${
                 activeTab === 'PENDING'
                   ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs'
-                  : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
+                  : 'bg-[var(--soft)] text-[var(--muted)] hover:bg-[var(--hover-bg)] border-[var(--line)]'
               }`}
             >
               <span>{serverReadOnly ? 'Nhiệm vụ khảo sát' : 'Chờ Thẩm Định AI'}</span>
@@ -99,7 +99,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                   activeTab === 'PENDING'
                     ? 'bg-black/20 text-current'
-                    : 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
+                    : 'bg-[var(--tint)] text-[var(--brand)]'
                 }`}
               >
                 {serverReadOnly ? missions.filter(m=>m.serverRecordKind==='TASK').length : pendingCount}
@@ -111,7 +111,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
               className={`h-9 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                 activeTab === 'SCHEDULED'
                   ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs'
-                  : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
+                  : 'bg-[var(--soft)] text-[var(--muted)] hover:bg-[var(--hover-bg)] border-[var(--line)]'
               }`}
             >
               {serverReadOnly ? 'Kế hoạch khảo sát' : 'Kế hoạch lên lịch'} ({serverReadOnly ? missions.filter(m=>m.serverRecordKind==='PLAN').length : scheduledCount})
@@ -123,7 +123,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
               className={`h-9 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                 activeTab === 'COMPLETED'
                   ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs'
-                  : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
+                  : 'bg-[var(--soft)] text-[var(--muted)] hover:bg-[var(--hover-bg)] border-[var(--line)]'
               }`}
             >
               {serverReadOnly ? 'Chưa đọc trạng thái Baseline' : `Đã khóa Baseline (${completedCount})`}
@@ -132,8 +132,8 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
 
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             {/* Search Box */}
-            <div className="relative w-full sm:w-56">
-              <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]">
+            <div className="relative w-56">
+              <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)]">
                 <Icon name="search" size={15} />
               </div>
               <input
@@ -143,7 +143,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
                 maxLength={255}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9 w-full pl-8 pr-3 text-xs bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl text-[var(--foreground)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] focus:border-[var(--accent)] transition-all"
+                className="h-9 w-full pl-8 pr-3 text-xs bg-[var(--soft)] border border-[var(--line)] rounded-xl text-[var(--ink)] placeholder-[var(--muted)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] focus:border-[var(--accent)] transition-all"
               />
             </div>
           </div>
@@ -152,7 +152,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
 
       {filterStatus}
       {!filterStatus && calendarView && (
-        <div className="rg-holo-card rounded-2xl p-4 space-y-3">
+        <div className="panel rounded-2xl p-4 space-y-3">
           <div className="inline-flex items-center gap-1.5 flex-wrap">
             {(['DAY', 'WEEK', 'MONTH'] as const).map(view => (
               <ArcButton
@@ -188,7 +188,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
           icon="flight_takeoff"
         />
       ) : (
-        <section className="rg-panel pm-flight-ledger" aria-label="Danh sách hồ sơ khảo sát">
+        <section className="panel pm-flight-ledger" aria-label="Danh sách hồ sơ khảo sát">
           <div className="pm-flight-ledger-label">STT</div>
           <ol role="list">{visibleCards.map((survey, index) => {
             const planTasks = survey.serverRecordKind === 'PLAN'
@@ -214,7 +214,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
       )}</>}
 
       {/* Footer Info Note */}
-      {!filterStatus && <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-[var(--rg-text-muted)] pt-2 px-1 gap-2">
+      {!filterStatus && <div className="flex flex-row items-center justify-between text-[11px] text-[var(--rg-text-muted)] pt-2 px-1 gap-2">
         {!serverReadOnly && (
           <div className="flex items-center gap-1.5">
             <Icon name="info" size={15} className="text-[var(--rg-text-muted)]" />
@@ -223,7 +223,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             </span>
           </div>
         )}
-        <span className="font-mono text-[var(--accent-ink)] shrink-0 font-semibold">
+        <span className="tabular-nums text-[var(--brand)] shrink-0 font-semibold">
           {calendarView
             ? `Hiển thị ${filteredMissions.length}/${missions.length} hồ sơ kế hoạch và nhiệm vụ`
             : `${visibleCards.length} mục sau gom nhóm · ${filteredMissions.length}/${missions.length} hồ sơ`}

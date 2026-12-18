@@ -50,7 +50,7 @@ export const ApprovalItemsTable: React.FC<ApprovalItemsTableProps> = ({
   const pageSize = Math.max(1, Math.ceil(filteredItems.length / Math.max(1, totalPages)) || 5)
 
   return (
-    <section className="rg-holo-card p-5 space-y-4">
+    <section className="panel p-5 space-y-4">
       <ItemsFilterBar
         isSupervisor={isSupervisor}
         filterTab={filterTab}
@@ -69,7 +69,7 @@ export const ApprovalItemsTable: React.FC<ApprovalItemsTableProps> = ({
           description="Thử thay đổi từ khóa tìm kiếm hoặc chọn bộ lọc trạng thái khác."
         />
       ) : (
-        <div className="w-full rounded-xl border border-[var(--rg-border)] overflow-x-auto">
+        <div className="w-full rounded-xl border border-[var(--line)] overflow-x-auto">
           <table className="rg-table text-left">
             <thead>
               <tr>

@@ -137,7 +137,7 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
             return <article className="repair-item repair-stack" key={id}>
               <div className="repair-between">
                 <div className="repair-row-title">
-                  <span className="repair-stt">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="repair-stt pm-stt">{String(index + 1).padStart(2, '0')}</span>
                   <div>
                     <h3 className="repair-id">{code || 'Lỗi hiện trạng'}</h3>
                     {resultCode && <p className="repair-muted">Kết quả {resultCode}</p>}
@@ -161,7 +161,7 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
                 </div>
                 <div className="space-y-2">
                   {defect && previous && <Evidence {...scope} label="Ảnh hiện trạng" refs={previous.evidenceRefs} files={defect.photoFileIds} />}
-                  {source?.taskId && <a className="block text-sm text-[var(--accent-ink)] underline" target="_blank" rel="noreferrer"
+                  {source?.taskId && <a className="block text-sm text-[var(--brand)] underline" target="_blank" rel="noreferrer"
                     href={'/pm/field-tasks?' + new URLSearchParams({ taskId: source.taskId, taskProjectId: project })}>Mở kết quả nguồn</a>}
                 </div>
               </div>}

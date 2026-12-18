@@ -360,9 +360,9 @@ const LegacyCreateSurvey: React.FC = () => {
   useEffect(()=>{if(!currentProject)return;try{const c=surveyCreateCommands.pending(currentProject.parentProjectId);if(c){setDueAt(c.input.dueAt?surveyTimeInput(c.input.dueAt):'');setDate(surveyTimeInput(c.input.plannedAt));setSurveyType(c.input.surveyType);setFrequency(c.input.recurrence?.frequency ?? 'NONE');setWarrantyChoice({route:currentProject.id,id:c.input.warrantyId ?? ''});setPilotId(c.input.operatorId);setTargetBand(c.input.scope[0].targetBand);const ss=currentProject.serverSet?.segments.filter(s=>c.input.scope[0].segmentIds.includes(s.id!));if(ss?.length){setStartKm(String(ss[0].startStationMeters/1000));setEndKm(String(ss.at(-1)!.endStationMeters/1000))}}}catch(e){reportSurveyCreateError('Khôi phục yêu cầu đang chờ',e);setSubmitError('Không đọc được yêu cầu khảo sát đang chờ đối chiếu.')}},[currentProject?.id,authEpoch,commandReload])
   if (isLoading && !currentProject) {
     return (
-      <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px]">
-        <Icon name="sync" size={32} className="text-[var(--accent-ink)] animate-spin" />
-        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải danh mục dự án từ CSDL máy chủ...</p>
+      <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface)] border border-[var(--line)] rounded-2xl shadow-2xs min-h-[360px]">
+        <Icon name="sync" size={32} className="text-[var(--brand)] animate-spin" />
+        <p className="text-xs text-[var(--muted)] font-medium">Đang tải danh mục dự án từ CSDL máy chủ...</p>
       </div>
     )
   }
@@ -380,14 +380,14 @@ const LegacyCreateSurvey: React.FC = () => {
       />
     </div>
   )
-  if (readError) return <div className="space-y-4">{projectSelect}<div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={() => { void catalogQuery.refetch(); void routesQuery.refetch() }} className="ml-3 underline cursor-pointer">Thử lại</button></div></div>
+  if (readError) return <div className="space-y-4">{projectSelect}<div role="alert" className="bg-[var(--surface)] border border-[var(--line)] rounded-xl p-6 text-sm text-[var(--ink)]">{readError}<button type="button" onClick={() => { void catalogQuery.refetch(); void routesQuery.refetch() }} className="ml-3 underline cursor-pointer">Thử lại</button></div></div>
 
   if (!currentProject) {
     return (
-      <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px] text-center">
-        <Icon name="wrong_location" size={48} className="text-[var(--accent-ink)]" />
-        <p className="text-base font-bold text-[var(--foreground)]">Chọn tuyến đã xác nhận từ máy chủ</p>
-        <p className="text-xs text-[var(--text-muted)] max-w-md">
+      <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface)] border border-[var(--line)] rounded-2xl shadow-2xs min-h-[360px] text-center">
+        <Icon name="wrong_location" size={48} className="text-[var(--brand)]" />
+        <p className="text-base font-bold text-[var(--ink)]">Chọn tuyến đã xác nhận từ máy chủ</p>
+        <p className="text-xs text-[var(--muted)] max-w-md">
           Theo quy chuẩn kỹ thuật bay trắc địa mặt đường UAV, dự án cần được Chỉ huy trưởng (PM) lập tim tuyến và được Giám sát (Supervisor) phê duyệt trước khi ban hành lệnh bay.
         </p>
         <div className="w-full max-w-md text-left space-y-3">
@@ -411,7 +411,7 @@ const LegacyCreateSurvey: React.FC = () => {
           </button>
           <button
             onClick={() => navigate('/pm/surveys')}
-            className="px-4 py-2 bg-[var(--surface-subtle)] text-[var(--foreground)] border border-[var(--border)] text-xs font-semibold rounded-lg hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
+            className="px-4 py-2 bg-[var(--soft)] text-[var(--ink)] border border-[var(--line)] text-xs font-semibold rounded-lg hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
           >
             Quay lại danh sách khảo sát
           </button>
@@ -434,7 +434,7 @@ const LegacyCreateSurvey: React.FC = () => {
             projectId={projectId}
             onProjectChange={handleProjectChange}
             currentProject={currentProject}
-            corridorMap={<React.Suspense fallback={<div className="h-[260px] rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] animate-pulse" aria-label="Đang tải bản đồ hành lang bay" />}><FlightCorridorMap
+            corridorMap={<React.Suspense fallback={<div className="h-[260px] rounded-xl border border-[var(--line)] bg-[var(--soft)] animate-pulse" aria-label="Đang tải bản đồ hành lang bay" />}><FlightCorridorMap
               targetBand={targetBand}
               currentProject={currentProject}
               fullRouteCoords={fullRouteCoords}
@@ -501,7 +501,7 @@ const LegacyCreateSurvey: React.FC = () => {
                     { value: 'MONTHLY', label: 'Hằng tháng đến hết bảo hành' },
                   ]}
                 />
-                {scheduleField === 'recurrence' && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-recurrence-error">{submitError}</small>}
+                {scheduleField === 'recurrence' && <small role="alert" className="block text-[var(--bad)] text-xs" id="survey-create-recurrence-error">{submitError}</small>}
               </div>
               <div className="space-y-1">
                 <RgSelect
@@ -513,10 +513,10 @@ const LegacyCreateSurvey: React.FC = () => {
                   onValueChange={(v) => setWarrantyChoice({ route: currentProject.id, id: v })}
                   options={eligibleWarranties.map(w => ({ value: w.warrantyId, label: `${w.warrantyStartDate} – ${w.warrantyEndDate} · ${w.scope === 'PROJECT' ? 'Dự án' : 'Tuyến'}` }))}
                 />
-                {scheduleField === 'warrantyId' && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-warrantyId-error">{submitError}</small>}
-                {warrantyQuery.isFetching && <small className="block text-[var(--text-muted)] text-xs">Đang đọc hồ sơ bảo hành…</small>}
-                {warrantyQuery.error && <small role="alert" className="block text-[var(--danger)] text-xs">Không đọc được hồ sơ bảo hành.</small>}
-                {warrantyQuery.isSuccess && !eligibleWarranties.length && <small className="block text-[var(--text-muted)] text-xs">Máy chủ chưa trả hồ sơ bảo hành áp dụng cho tuyến này.</small>}
+                {scheduleField === 'warrantyId' && <small role="alert" className="block text-[var(--bad)] text-xs" id="survey-create-warrantyId-error">{submitError}</small>}
+                {warrantyQuery.isFetching && <small className="block text-[var(--muted)] text-xs">Đang đọc hồ sơ bảo hành…</small>}
+                {warrantyQuery.error && <small role="alert" className="block text-[var(--bad)] text-xs">Không đọc được hồ sơ bảo hành.</small>}
+                {warrantyQuery.isSuccess && !eligibleWarranties.length && <small className="block text-[var(--muted)] text-xs">Máy chủ chưa trả hồ sơ bảo hành áp dụng cho tuyến này.</small>}
               </div>
             </>}
             dueAt={dueAt}
@@ -528,12 +528,12 @@ const LegacyCreateSurvey: React.FC = () => {
             conflictReason={conflictReason}
             errorMessage={['plannedAt','dueAt','operatorId','recurrence','warrantyId'].includes(scheduleField) ? null : submitError}
             onClearError={() => { setSubmitError(null); setScheduleField(''); setConflict(null) }}
-            errorActions={conflict&&conflict.plans.length?<div className="flex flex-wrap gap-2">{conflict.plans.map(p=><button key={p.id} type="button" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(p.id)}&surveyRecordKind=PLAN`)} className="text-xs underline text-[var(--accent-ink)] cursor-pointer">Xem kế hoạch hiện có</button>)}</div>:undefined}
+            errorActions={conflict&&conflict.plans.length?<div className="flex flex-wrap gap-2">{conflict.plans.map(p=><button key={p.id} type="button" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(p.id)}&surveyRecordKind=PLAN`)} className="text-xs underline text-[var(--brand)] cursor-pointer">Xem kế hoạch hiện có</button>)}</div>:undefined}
             onSubmit={handleSubmit}
             onCancel={() => { void handleCancel() }}
           />
-          {pendingCommand?.taskRejected && <section className="mt-4 grid gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-xs sm:grid-cols-2">
-            <h2 className="font-bold text-[var(--foreground)] sm:col-span-2">Cập nhật giao nhiệm vụ cho kế hoạch đã lưu</h2>
+          {pendingCommand?.taskRejected && <section className="mt-4 grid gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 text-xs grid-cols-2">
+            <h2 className="font-bold text-[var(--ink)] col-span-2">Cập nhật giao nhiệm vụ cho kế hoạch đã lưu</h2>
             <RgSelect
               label="Người điều khiển thiết bị bay"
               placeholder="Chọn người điều khiển"
@@ -547,7 +547,7 @@ const LegacyCreateSurvey: React.FC = () => {
               error={scheduleField === 'dueAt' && submitError ? submitError : undefined}
             >
               <input
-                className="rg-input w-full"
+                className="ux-input w-full"
                 type="datetime-local"
                 value={dueAt}
                 disabled={commandBusy}
@@ -555,7 +555,7 @@ const LegacyCreateSurvey: React.FC = () => {
               />
             </FormField>
           </section>}
-          {showResult&&verifiedResult&&<section aria-label="Kết quả kế hoạch và nhiệm vụ" className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2 text-xs text-[var(--foreground)] break-words"><h2 className="font-bold">Kế hoạch và nhiệm vụ đã tạo</h2><p>Kế hoạch: {surveyStatusLabel(verifiedResult.plan.status)}</p><p>Nhiệm vụ: {surveyStatusLabel(verifiedResult.task.status)}</p><p>Người điều khiển: {pilots.find(p=>p.id===verifiedResult.task.operatorId)?.name || 'Chưa có thông tin tên'}</p><div className="flex flex-wrap gap-3"><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.plan.id)}&surveyRecordKind=PLAN`)}>Chi tiết kế hoạch</button><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.task.id)}&surveyRecordKind=TASK`)}>Chi tiết nhiệm vụ</button></div></section>}
+          {showResult&&verifiedResult&&<section aria-label="Kết quả kế hoạch và nhiệm vụ" className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2 text-xs text-[var(--ink)] break-words"><h2 className="font-bold">Kế hoạch và nhiệm vụ đã tạo</h2><p>Kế hoạch: {surveyStatusLabel(verifiedResult.plan.status)}</p><p>Nhiệm vụ: {surveyStatusLabel(verifiedResult.task.status)}</p><p>Người điều khiển: {pilots.find(p=>p.id===verifiedResult.task.operatorId)?.name || 'Chưa có thông tin tên'}</p><div className="flex flex-wrap gap-3"><button type="button" className="underline text-[var(--brand)] cursor-pointer" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.plan.id)}&surveyRecordKind=PLAN`)}>Chi tiết kế hoạch</button><button type="button" className="underline text-[var(--brand)] cursor-pointer" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.task.id)}&surveyRecordKind=TASK`)}>Chi tiết nhiệm vụ</button></div></section>}
       </div>
     </div>
   )

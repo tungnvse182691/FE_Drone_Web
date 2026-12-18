@@ -10,8 +10,8 @@ import './repairPackageLayout.css'
 
 export const panel = 'repair-panel repair-pad repair-stack'
 export const split = 'repair-layout'
-export const control = 'min-w-0 w-full rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-sm'
-export const muted = 'text-sm text-[var(--text-secondary)]'
+export const control = 'min-w-0 w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--soft)] px-3 py-2 text-sm'
+export const muted = 'text-sm text-[var(--muted)]'
 export const mono = 'break-all font-mono text-sm'
 export function displayCode(value: unknown) {
   return typeof value === 'string' && /^[A-HJ-NP-Z2-9]{5}$/.test(value) ? value : undefined
@@ -36,7 +36,7 @@ export function Status({ value }: { value?: string | null }) {
   </span>
 }
 export function Failure({ error, retry }: { error: unknown; retry?: () => void }) {
-  return <div role="alert" className="space-y-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-subtle)] p-3 text-sm">
+  return <div role="alert" className="space-y-2 rounded-lg border border-[var(--bad)]/30 bg-[var(--bad)]/10 p-3 text-sm">
     <p>{pmRepairProblem(error).message}</p>
     {retry && <Button size="sm" variant="secondary" onClick={retry}>Tải lại</Button>}
   </div>
@@ -48,7 +48,7 @@ export function Heading({ title, children, actions }: { title: string; children?
   </header>
 }
 export function TaskLink({ task, project }: { task: string; project: string }) {
-  return <Link className="block break-all text-sm font-medium text-[var(--accent-ink)] underline"
+  return <Link className="block break-all text-sm font-medium text-[var(--brand)] underline"
     to={'/pm/field-tasks?' + new URLSearchParams({ taskId: task, taskProjectId: project })}>Xem nhiệm vụ</Link>
 }
 export function Evidence({ session, project, refs, files, label }: RepairScope & {

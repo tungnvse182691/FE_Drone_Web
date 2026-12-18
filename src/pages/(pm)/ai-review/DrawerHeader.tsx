@@ -15,7 +15,7 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
   const isLinkedCase = selectedCase.case_status === 'LINKED'
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border bg-white p-4 sm:px-5">
+    <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border bg-white p-4 px-5">
       <div className="flex min-w-0 items-center gap-3">
         <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200/90 flex items-center justify-center text-brand-gold shadow-2xs shrink-0">
           <Icon name="description" size={20} className="text-brand-gold" />
@@ -23,7 +23,7 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
         <div className="min-w-0 break-words">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 id="case-workspace-title" className="text-xl font-bold text-brand-dark">{isLinkedCase ? 'Lịch sử hồ sơ' : 'Hồ sơ thẩm định'}</h1>
-            {selectedCase.code && <span className="text-xs font-semibold text-slate-600" title={selectedCase.id}>{selectedCase.code}</span>}
+            {selectedCase.code && <span className="text-xs font-semibold text-stone-600" title={selectedCase.id}>{selectedCase.code}</span>}
             {(isLinkedCase || selectedCase.master_case_id) && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 border border-purple-200">
                 Đã gộp trùng
@@ -40,10 +40,10 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-2 text-slate-400">
+      <div className="flex items-center gap-2 text-stone-400">
         {!isLinkedCase && <button
           onClick={onOpenPhotoZoomModal}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-50 hover:bg-stone-100 text-stone-600 border border-stone-200 text-xs font-semibold transition-colors cursor-pointer"
           title="Mở rộng chi tiết"
           type="button"
         >

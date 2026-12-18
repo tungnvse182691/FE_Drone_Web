@@ -22,7 +22,7 @@ export function ResearchHeader({ isPM, projectName, selectedProject, onSelectPro
           id={projectSelectId}
           value={selectedProject}
           onChange={event => onSelectProject(event.target.value)}
-          className="rg-field max-w-full"
+          className="ux-field max-w-full"
           disabled={!projectOptions.length}
         >
           {!selectedProject && <option value="" disabled>Chọn dự án</option>}

@@ -138,44 +138,44 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
       busy={evalBusy}
     >
       {project && (
-      <div className="rg-holo-card flex flex-col overflow-hidden">
+      <div className="panel flex flex-col overflow-hidden">
         <div className="min-h-0">
-        <div className="grid items-start gap-4 p-5 sm:p-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="grid items-start gap-4 p-6 grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="min-w-0 space-y-4">
           {project.is_legal_hold ? (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5 text-xs">
-              <div className="flex items-center gap-2 font-bold text-rose-800">
-                <span className="material-symbols-outlined text-[18px] text-rose-600">
+            <div className="p-3 rounded-lg bg-[var(--soft)] border border-[var(--line)] text-[var(--bad)] space-y-1.5 text-xs">
+              <div className="flex items-center gap-2 font-bold text-[var(--bad)]">
+                <span className="material-symbols-outlined text-[18px] text-[var(--bad)]">
                   gavel
                 </span>
                 <span>ĐANG CÓ LỆNH PHONG TỎA PHÁP LÝ</span>
               </div>
-              <p className="text-[11px] text-rose-700">Các lệnh dưới đây đang bảo vệ hồ sơ khỏi việc giải phóng dữ liệu.</p>
-              {(project.active_holds ?? []).map(hold => <div key={hold.id} className="border-t border-rose-200 pt-2 text-[11px]">
+              <p className="text-[11px] text-[var(--bad)]">Các lệnh dưới đây đang bảo vệ hồ sơ khỏi việc giải phóng dữ liệu.</p>
+              {(project.active_holds ?? []).map(hold => <div key={hold.id} className="border-t border-[var(--line)] pt-2 text-[11px]">
                 <p className="break-words">{hold.reason}</p>
                 <time dateTime={hold.createdAt}>{new Date(hold.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</time>
               </div>)}
             </div>
           ) : isEligible ? (
-            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center gap-2 text-xs">
-              <span className="material-symbols-outlined text-[18px] text-emerald-600">
+            <div className="p-3 rounded-lg bg-[var(--soft)] border border-[var(--line)] text-[var(--good)] flex items-center gap-2 text-xs">
+              <span className="material-symbols-outlined text-[18px] text-[var(--good)]">
                 check_circle
               </span>
               <div>
                 <span className="font-bold block">CẦN ĐÁNH GIÁ ĐIỀU KIỆN LƯU TRỮ</span>
-                <span className="text-[11px] text-emerald-700">
+                <span className="text-[11px] text-[var(--good)]">
                   Bảo hành đã kết thúc trên 5 năm. Cần đánh giá căn cứ lưu trữ và phong tỏa theo từng tệp.
                 </span>
               </div>
             </div>
           ) : (
-            <div className="p-3 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 flex items-center gap-2 text-xs">
-              <span className="material-symbols-outlined text-[18px] text-slate-500">
+            <div className="p-3 rounded-lg bg-[var(--soft)] border border-[var(--line)] text-[var(--ink)] flex items-center gap-2 text-xs">
+              <span className="material-symbols-outlined text-[18px] text-[var(--muted)]">
                 schedule
               </span>
               <div>
                 <span className="font-bold block">ĐANG TRONG THỜI HẠN LƯU TRỮ PHÁP LÝ</span>
-                <span className="text-[11px] text-slate-600">
+                <span className="text-[11px] text-[var(--muted)]">
                   {warrantyStatus(project.warranty_end_iso)}
                 </span>
               </div>
@@ -183,45 +183,45 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
           )}
 
         <div className="space-y-3 text-xs">
-          <dl className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
-            <div><dt className="text-[var(--text-muted)]">Thời hạn bảo hành</dt><dd className="font-semibold text-[var(--foreground)]">{project.warranty_end_date}</dd></div>
-            <div><dt className="text-[var(--text-muted)]">Tình trạng bảo hành</dt><dd className="font-semibold text-[var(--foreground)]">{warrantyStatus(project.warranty_end_iso)}</dd></div>
+          <dl className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--line)] bg-[var(--soft)] p-3">
+            <div><dt className="text-[var(--muted)]">Thời hạn bảo hành</dt><dd className="font-semibold text-[var(--ink)]">{project.warranty_end_date}</dd></div>
+            <div><dt className="text-[var(--muted)]">Tình trạng bảo hành</dt><dd className="font-semibold text-[var(--ink)]">{warrantyStatus(project.warranty_end_iso)}</dd></div>
           </dl>
-          <div className="space-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-[11px] text-[var(--text-secondary)]">
-            <p className="font-semibold text-[var(--foreground)]">Thời hạn lưu trữ hồ sơ công trình</p>
+          <div className="space-y-1 rounded-lg border border-[var(--line)] bg-[var(--soft)] p-3 text-[11px] text-[var(--muted)]">
+            <p className="font-semibold text-[var(--ink)]">Thời hạn lưu trữ hồ sơ công trình</p>
             <p>Theo quy định quản lý chất lượng công trình giao thông và quy tắc <strong>BR-45</strong>, toàn bộ ảnh khảo sát Drone, video hành trình tuần đường, hồ sơ đo đạc và biên bản nghiệm thu phải được lưu trữ tối thiểu <strong>hết hạn bảo hành + 5 năm</strong>.</p>
           </div>
         </div>
         </div>
         <section aria-label="Kết quả đánh giá lưu trữ" className="min-w-0 text-xs">
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <h4 className="font-bold text-[var(--foreground)]">Kết quả đánh giá lưu trữ từ hệ thống</h4>
+            <h4 className="font-bold text-[var(--ink)]">Kết quả đánh giá lưu trữ từ hệ thống</h4>
             {!evaluationId && <ArcButton type="button" size="sm" variant="secondary" loading={evalBusy}
               disabled={evalBusy || evalLoading} onClick={() => { void runEvaluation() }}>Yêu cầu đánh giá</ArcButton>}
           </div>
-          {evalLoading && <p className="text-slate-500">Đang tải...</p>}
+          {evalLoading && <p className="text-[var(--muted)]">Đang tải...</p>}
           {evalError && (
-            <p className="p-2 text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đánh giá lưu trữ: {evalError}</p>
+            <p className="p-2 text-[var(--bad)] bg-[var(--soft)] border border-[var(--line)] rounded-lg">Không tải được đánh giá lưu trữ: {evalError}</p>
           )}
-          {!evalLoading && !evalError && !evalMeta && <p className="text-slate-500">Chưa có đánh giá lưu trữ nào trong CSDL.</p>}
+          {!evalLoading && !evalError && !evalMeta && <p className="text-[var(--muted)]">Chưa có đánh giá lưu trữ nào trong CSDL.</p>}
           {evalMeta && (
             <div className="space-y-1.5">
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[var(--muted)]">
                 Trạng thái: <strong>{evalMeta.status}</strong> • Chính sách {evalMeta.policyVersion}{evalMeta.evaluatedAt && ' · Đánh giá lúc ' + new Date(evalMeta.evaluatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
               </p>
               {evalItems.map((it) => (
-                <div key={it.fileId} className="p-2 rounded-lg border border-slate-200 bg-slate-50">
+                <div key={it.fileId} className="p-2 rounded-lg border border-[var(--line)] bg-[var(--soft)]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-slate-700">Tệp {businessLabel(it.fileId, it, 'fileId')}</span>
-                    <button type="button" onClick={() => showFile(it.fileId)} className="text-[11px] text-blue-700 hover:underline cursor-pointer">Xem chi tiết tệp</button>
+                    <span className="tabular-nums text-[11px] text-[var(--ink)]">Tệp {businessLabel(it.fileId, it, 'fileId')}</span>
+                    <button type="button" onClick={() => showFile(it.fileId)} className="text-[11px] text-[var(--info)] hover:underline cursor-pointer">Xem chi tiết tệp</button>
                   </div>
-                  <div className="text-[11px] text-slate-700 mt-0.5">Điều kiện: <strong>{it.eligibility}</strong></div>
-                  {it.reasonCodes?.length > 0 && <div className="text-[11px] text-slate-500 mt-0.5">Lý do: {it.reasonCodes.join(', ')}</div>}
-                  {fileInfo[it.fileId] && <div className="text-[11px] text-slate-600 mt-1 pt-1 border-t border-slate-200">{fileInfo[it.fileId]}</div>}
+                  <div className="text-[11px] text-[var(--ink)] mt-0.5">Điều kiện: <strong>{it.eligibility}</strong></div>
+                  {it.reasonCodes?.length > 0 && <div className="text-[11px] text-[var(--muted)] mt-0.5">Lý do: {it.reasonCodes.join(', ')}</div>}
+                  {fileInfo[it.fileId] && <div className="text-[11px] text-[var(--muted)] mt-1 pt-1 border-t border-[var(--line)]">{fileInfo[it.fileId]}</div>}
                   {fileInfo[it.fileId] && (fileReasons[it.fileId] || []).length > 0 && (
-                    <ul className="mt-1 space-y-0.5 text-[11px] text-amber-800" aria-label="Lý do kiểm kê chưa đầy đủ">
+                    <ul className="mt-1 space-y-0.5 text-[11px] text-[var(--warn)]" aria-label="Lý do kiểm kê chưa đầy đủ">
                       {(fileReasons[it.fileId] || []).map((code) => { const d = describeRetentionReason(code); return (
-                        <li key={code}><span className="font-mono">{code}</span>{d.text ? ' — ' + d.text + ' · Xử lý: ' + d.owner : ''}</li>
+                        <li key={code}><span className="tabular-nums">{code}</span>{d.text ? ' — ' + d.text + ' · Xử lý: ' + d.owner : ''}</li>
                       ) })}
                     </ul>
                   )}
@@ -235,7 +235,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
         </div>
 
         {/* Footer actions */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 p-4 sm:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] p-4 px-6">
           <ArcButton type="button" variant="secondary" size="sm" disabled={evalBusy} onClick={onClose}>
             Đóng
           </ArcButton>

@@ -312,8 +312,8 @@ export const LegacyFieldTasks: React.FC = () => {
       {!detailOpen && project && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>{selectedProjectId === 'ALL' ? project.name + ' · ' : ''}{fieldTasks.length} nhiệm vụ trên trang</span>
         <div className="flex gap-2">
-          <button type="button" className="rg-btn" onClick={loadTasks}>Trang đầu</button>
-          <button type="button" className="rg-btn" disabled={isLoadingTasks || !tasks.data || (!nextCursor && page.index + 1 >= pageProjects.length)} onClick={nextPage}>Trang tiếp</button>
+          <button type="button" className="btn" onClick={loadTasks}>Trang đầu</button>
+          <button type="button" className="btn" disabled={isLoadingTasks || !tasks.data || (!nextCursor && page.index + 1 >= pageProjects.length)} onClick={nextPage}>Trang tiếp</button>
         </div>
       </div>}
     </div>

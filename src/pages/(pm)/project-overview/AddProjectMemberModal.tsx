@@ -136,7 +136,7 @@ export function AddProjectMemberModal({
       subtitle={projectName}
       backLabel="Quay lại dự án"
     >
-      <div className="max-w-2xl space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-sm sm:p-5">
+      <div className="max-w-2xl space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 text-sm">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo vai trò">
           {(['OPERATOR', 'CREW'] as const).map((option) => (
             <ArcButton
@@ -156,7 +156,7 @@ export function AddProjectMemberModal({
         <label className="relative block">
           <Search
             aria-hidden="true"
-            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--rg-text-muted)]"
+            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]"
           />
           <input
             type="search"
@@ -166,7 +166,7 @@ export function AddProjectMemberModal({
             value={search}
             disabled={submitting}
             onChange={(event) => setSearch(event.target.value)}
-            className="rg-field w-full !pl-9"
+            className="ux-field w-full !pl-9"
           />
         </label>
 
@@ -184,9 +184,9 @@ export function AddProjectMemberModal({
         {result && (
           <div
             role="status"
-            className="p-3.5 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] space-y-1"
+            className="p-3.5 rounded-xl bg-[var(--soft)] border border-[var(--line)] space-y-1"
           >
-            <p className="font-semibold text-[var(--rg-text)]">
+            <p className="font-semibold text-[var(--ink)]">
               Đã thêm {result.added.length} · Thất bại {result.failed.length}
               {result.pending ? ' · Chờ đối chiếu 1' : ''}
               {result.unsent ? ` · Chưa gửi ${result.unsent}` : ''}
@@ -206,7 +206,7 @@ export function AddProjectMemberModal({
             {selected.map((member) => (
               <li
                 key={member.userId}
-                className="max-w-full flex items-center gap-1.5 bg-[#f97316]/12 border border-[#f97316]/35 text-[var(--rg-text)] rounded-lg pl-2.5 pr-1 py-1"
+                className="max-w-full flex items-center gap-1.5 bg-[#f97316]/12 border border-[#f97316]/35 text-[var(--ink)] rounded-lg pl-2.5 pr-1 py-1"
               >
                 <span className="min-w-0 break-words font-medium">
                   {member.displayName}
@@ -217,7 +217,7 @@ export function AddProjectMemberModal({
                   aria-label={`Bỏ chọn ${member.displayName}`}
                   disabled={submitting || held?.userId === member.userId}
                   onClick={() => remove(member.userId)}
-                  className="p-1 shrink-0 text-[var(--rg-text-muted)] hover:text-rose-500 cursor-pointer"
+                  className="p-1 shrink-0 text-[var(--muted)] hover:text-rose-500 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -227,7 +227,7 @@ export function AddProjectMemberModal({
         )}
 
         {loading ? (
-          <p role="status" className="py-6 text-center text-[var(--rg-text-muted)]">
+          <p role="status" className="py-6 text-center text-[var(--muted)]">
             Đang tải nhân sự đủ điều kiện…
           </p>
         ) : readError ? (
@@ -243,8 +243,8 @@ export function AddProjectMemberModal({
             description="Thử chọn vai trò khác hoặc thay đổi từ khóa tìm kiếm."
           />
         ) : (
-          <div className="overflow-hidden rounded-xl border border-[var(--border)]">
-            <div className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)]">
+          <div className="overflow-hidden rounded-xl border border-[var(--line)]">
+            <div className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 bg-[var(--soft)] px-3 py-2 text-xs font-semibold text-[var(--muted)]">
               <span className="text-center">STT</span><span>Nhân sự đủ điều kiện</span>
             </div>
             {visible.map((member, index) => {
@@ -254,13 +254,13 @@ export function AddProjectMemberModal({
               return (
                 <label
                   key={member.userId}
-                  className={`grid min-w-0 grid-cols-[2rem_1rem_minmax(0,1fr)] items-start gap-2 border-t border-[var(--border)] p-3 cursor-pointer transition-colors ${
+                  className={`grid min-w-0 grid-cols-[2rem_1rem_minmax(0,1fr)] items-start gap-2 border-t border-[var(--line)] p-3 cursor-pointer transition-colors ${
                     checked
                       ? 'border-[#f97316] bg-[#f97316]/12'
-                      : 'border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] hover:border-[#f97316]/45'
+                      : 'border-[var(--line)] bg-[var(--soft)] hover:border-[#f97316]/45'
                   }`}
                 >
-                  <span className="text-center font-mono text-xs text-[var(--text-secondary)]">{index + 1}</span>
+                  <span className="text-center font-mono text-xs text-[var(--muted)]">{index + 1}</span>
                   <input
                     type="checkbox"
                     checked={checked}
@@ -272,10 +272,10 @@ export function AddProjectMemberModal({
                     className="mt-0.5 accent-[#f97316]"
                   />
                   <span className="min-w-0 break-words">
-                    <span className="block font-bold text-[var(--rg-text)]">
+                    <span className="block font-bold text-[var(--ink)]">
                       {member.displayName}
                     </span>
-                    <span className="text-[var(--rg-text-muted)]">{roleLabels[role]}</span>
+                    <span className="text-[var(--muted)]">{roleLabels[role]}</span>
                   </span>
                 </label>
               )
@@ -283,8 +283,8 @@ export function AddProjectMemberModal({
           </div>
         )}
 
-        <footer className="pt-4 border-t border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-2">
-          <p role="status" className="font-semibold text-[var(--rg-text-secondary)]">
+        <footer className="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="font-semibold text-[var(--muted)]">
             Đã chọn <span className="font-mono text-[#f97316]">{readyCount}</span> nhân sự
           </p>
           <div className="flex flex-wrap gap-2">

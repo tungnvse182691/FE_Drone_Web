@@ -123,13 +123,13 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
   // Giao lại: không cho chọn lại Operator đang giữ nhiệm vụ (lịch sử Operator cũ vẫn do BE giữ).
   const candidates = (operators.data ?? []).filter((o) => !(isTask && act === 'reassign' && o.id === record.operatorId))
   const noOtherOperator = isTask && act === 'reassign' && operators.isSuccess && candidates.length === 0
-  const cls = 'rg-field w-full'
+  const cls = 'ux-field w-full'
 
   return (
     <PanelShell icon={isTask ? 'edit_note' : 'event_busy'} title={actionTitle} data-testid="survey-record-actions">
       <div className="rg-grid">
         {isTask && (
-          <Field label="Thao tác nhiệm vụ khảo sát" span="col-span-12 md:col-span-6">
+          <Field label="Thao tác nhiệm vụ khảo sát" span="col-span-6">
             <RgSelect
               hideLabel
               aria-label="Thao tác nhiệm vụ khảo sát"
@@ -141,7 +141,7 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
           </Field>
         )}
         {needOperator && (
-          <Field label="Người điều khiển thiết bị bay nhận nhiệm vụ" span="col-span-12 md:col-span-6">
+          <Field label="Người điều khiển thiết bị bay nhận nhiệm vụ" span="col-span-6">
             <RgSelect
               hideLabel
               aria-label="Người điều khiển thiết bị bay nhận nhiệm vụ"
@@ -154,21 +154,21 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
             />
             {fieldFeedback('operatorId')}
             {operators.isError && (
-              <p role="alert" className="text-[var(--danger)] text-xs mt-1">
+              <p role="alert" className="text-[var(--bad)] text-xs mt-1">
                 Không đọc được danh sách người điều khiển thiết bị bay.{' '}
-                <button type="button" className="underline text-[var(--accent-ink)]" onClick={() => void operators.refetch()}>
+                <button type="button" className="underline text-[var(--brand)]" onClick={() => void operators.refetch()}>
                   Thử lại
                 </button>
               </p>
             )}
           </Field>
         )}
-        {reschedule && <Field label="Lịch mới (UTC+07:00)" span="col-span-12 md:col-span-6">
+        {reschedule && <Field label="Lịch mới (UTC+07:00)" span="col-span-6">
           <input aria-label="Lịch mới" type="datetime-local" disabled={busy || !!priorSchedule} {...fieldAttributes('plannedAt')} value={plannedAt} onChange={e => setPlannedAt(e.target.value)} className={cls} />{fieldFeedback('plannedAt')}
         </Field>}
         {reschedule && errorField === 'warrantyId' && <Field label="Hồ sơ bảo hành gắn với kế hoạch">{fieldFeedback('warrantyId')}</Field>}
         {isTask && act === 'reassign' && (
-          <Field label="Hạn hoàn thành mới" span="col-span-12 md:col-span-6">
+          <Field label="Hạn hoàn thành mới" span="col-span-6">
             <input aria-label="Hạn hoàn thành mới" type="datetime-local" disabled={busy} {...fieldAttributes('dueAt')} value={dueAt} onChange={(e) => setDueAt(e.target.value)} className={cls} />{fieldFeedback('dueAt')}
           </Field>
         )}
@@ -177,16 +177,16 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
         <div className="rg-subcard" data-testid="supplement-scope">
           <SectionTitle icon="route">Phạm vi cần bổ sung (chọn phân đoạn của nhiệm vụ gốc)</SectionTitle>
           {(record.scope || []).map((s, i) => (
-            <div key={i} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-2">
-              <p className="text-[var(--foreground)]">Dải khảo sát: <b>{BAND_LABEL[s.targetBand] || s.targetBand}</b></p>
+            <div key={i} className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 space-y-2">
+              <p className="text-[var(--ink)]">Dải khảo sát: <b>{BAND_LABEL[s.targetBand] || s.targetBand}</b></p>
               <div className="flex flex-wrap gap-2">
                 {s.segmentIds.map((id) => (
                   <div
                     key={id}
                     className={`rounded-full border px-2.5 py-1 transition-colors ${
                       picked[`${i}:${id}`]
-                        ? 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
-                        : 'border-[var(--border)] hover:bg-[var(--surface-muted)]'
+                        ? 'border-[var(--accent)] bg-[var(--tint)] text-[var(--brand)]'
+                        : 'border-[var(--line)] hover:bg-[var(--surface-muted)]'
                     }`}
                   >
                     <RgCheckbox

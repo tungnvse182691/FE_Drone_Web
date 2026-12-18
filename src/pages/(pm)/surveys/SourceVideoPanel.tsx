@@ -145,7 +145,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
       {videos.length === 0 ? (
         <Empty icon="videocam_off">Chưa có video nguồn trong bản nộp</Empty>
       ) : (
-        <ol className="rg-panel pm-flight-ledger" role="list" data-testid="source-video-list">
+        <ol className="panel pm-flight-ledger" role="list" data-testid="source-video-list">
           {videos.map((f, index) => {
             const active = openId === f.fileId
             return (
@@ -153,7 +153,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                 <span className="pm-flight-meta pt-2">{index + 1}</span>
                 <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <span className="rg-panel-icon !h-7 !w-7"><Icon name="smart_display" size={16} /></span>
+                  <span className="rg-panel-icon h-7 w-7"><Icon name="smart_display" size={16} /></span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold wrap-anywhere">{active && loaded?.fileName ? loaded.fileName : 'Video nguồn'}</p>
                     <p className="pm-flight-meta flex flex-wrap items-center gap-x-2 gap-y-1">

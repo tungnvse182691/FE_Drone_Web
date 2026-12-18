@@ -24,7 +24,7 @@ type MetricCode = Pm12Input<'ReadProjectsReportsItems'>['metric']
 function MetricAvailability({ value }: { value: Pick<Metric, 'availability' | 'reasonCodes'> }) {
   return <span className="flex flex-wrap items-center gap-2">
     <Pill tone={availabilityTone(value.availability)}>{availabilityLabel(value.availability)}</Pill>
-    {!!value.reasonCodes.length && <span className="text-xs text-[var(--text-secondary)]">{explainReasons(value.reasonCodes)}</span>}
+    {!!value.reasonCodes.length && <span className="text-xs text-[var(--muted)]">{explainReasons(value.reasonCodes)}</span>}
   </span>
 }
 
@@ -58,16 +58,16 @@ function MetricItems({ projectId, epoch, metric, title, scope, geometry, search,
   return <section className="office-reporting-panel">
     <header className="office-reporting-section-head"><h2>{title}</h2>{data && <MetricAvailability value={data.availability} />}</header>
     <form className="office-report-inline-filters" onSubmit={(event: FormEvent) => { event.preventDefault(); onSearch(draft.trim()) }}>
-      <label>Tìm trong danh sách<input type="search" className="rg-field" value={draft} maxLength={255} onChange={event => setDraft(event.target.value)} /></label>
+      <label>Tìm trong danh sách<input type="search" className="ux-field" value={draft} maxLength={255} onChange={event => setDraft(event.target.value)} /></label>
       <PanelButton type="submit">Lọc kết quả</PanelButton>
       <ReportItemSort value={sort} onChange={value => { onSort(value); setCursors([]) }} />
     </form>
     {query.isLoading && <div className="p-4"><Loading>Đang tải dòng chi tiết…</Loading></div>}
     {query.error && <div className="p-4"><Feedback error={aiApiErrorText(query.error, 'Không đọc được dòng chi tiết')} /></div>}
     {data && <div className="space-y-3 px-4 pb-4">
-      <p className="text-xs text-[var(--text-secondary)]">Mốc đọc {reportTime(data.readAt)} (UTC+7)</p>
+      <p className="text-xs text-[var(--muted)]">Mốc đọc {reportTime(data.readAt)} (UTC+7)</p>
       {!data.items.length && <Empty>Chưa có hồ sơ trong phạm vi đã chọn.</Empty>}
-      {!!data.items.length && <ul className="divide-y divide-[var(--border)]">
+      {!!data.items.length && <ul className="divide-y divide-[var(--line)]">
         {data.items.map((row, index) => {
           const source = reportScopeSearch(params, projectId)
           source.set('aggregateType', row.type)
@@ -80,14 +80,14 @@ function MetricItems({ projectId, epoch, metric, title, scope, geometry, search,
           return <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div className="min-w-0">
               <p className="font-semibold">{cursors.length * 25 + index + 1}. {sourceTypeLabel(row.type)}</p>
-              <p className="break-words text-xs text-[var(--text-secondary)]">{[row.displayCode, row.sourceTime && reportTime(row.sourceTime), row.status && label(row.status), segmentName(row.segmentId), row.band && label(row.band)].filter(Boolean).join(' · ')}</p>
+              <p className="break-words text-xs text-[var(--muted)]">{[row.displayCode, row.sourceTime && reportTime(row.sourceTime), row.status && label(row.status), segmentName(row.segmentId), row.band && label(row.band)].filter(Boolean).join(' · ')}</p>
             </div>
             <Dialog>
-              <DialogTrigger asChild><button className="rg-btn" type="button"
+              <DialogTrigger asChild><button className="btn" type="button"
                 aria-label={'Mở hồ sơ ' + (row.displayCode || sourceTypeLabel(row.type))}>Mở</button></DialogTrigger>
               <DialogContent title={sourceTypeLabel(row.type)}>
                 <dl className="office-research-run">{details.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
-                {aggregateTypes.includes(row.type) && <Link className="rg-btn mt-4" to={{ pathname: auditPath, search: source.toString() }}>Xem nhật ký nguồn</Link>}
+                {aggregateTypes.includes(row.type) && <Link className="btn mt-4" to={{ pathname: auditPath, search: source.toString() }}>Xem nhật ký nguồn</Link>}
               </DialogContent>
             </Dialog>
           </li>
@@ -137,13 +137,13 @@ function ProjectReport({ projectId, isPM, epoch, geometry }: {
   </div>
 
   return <>
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--muted)]">
       <p>Mốc đọc {reportTime(summary.data.readAt)} (UTC+7)</p>
       <PanelButton disabled={summary.isFetching} onClick={() => { void summary.refetch() }}>Tải lại chỉ số</PanelButton>
     </div>
-    {!!summary.data.warnings.length && <p role="status" className="text-sm text-[var(--text-secondary)]">{explainReasons(summary.data.warnings)}</p>}
+    {!!summary.data.warnings.length && <p role="status" className="text-sm text-[var(--muted)]">{explainReasons(summary.data.warnings)}</p>}
     {metric ? <>
-      <Link className="rg-btn" to={{ search: reportScopeSearch(params, projectId).toString() }}>Quay lại chỉ số</Link>
+      <Link className="btn" to={{ search: reportScopeSearch(params, projectId).toString() }}>Quay lại chỉ số</Link>
       <MetricItems key={JSON.stringify([metric, scope, itemSearch])} projectId={projectId} epoch={epoch} metric={metric}
         title={metricTitle(metric)} scope={scope} geometry={geometry} search={itemSearch} sort={itemSort} onSort={setItemSort}
         onSearch={search => setParams(current => {
@@ -223,11 +223,11 @@ export function ReportingMenu() {
   if (!allowed) return <Feedback error="Bạn chưa có quyền đọc báo cáo dự án." />
   if (legacySupExport) return <Navigate replace to={{ pathname: '/sup/exports', search: reportScopeSearch(params, selection).toString() }} />
 
-  return <div className="rg-records text-[var(--foreground)]">
+  return <div className="rg-records text-[var(--ink)]">
     <header className="office-reporting-page-head">
       <div><h1>{title}</h1>{project && <p>{project.name}</p>}</div>
       <label className="grid min-w-0 max-w-full gap-1 text-sm">Dự án
-        <select className="rg-field max-w-full" value={projectId} onChange={event => setProject(event.target.value)} disabled={!rows.length}>
+        <select className="ux-field max-w-full" value={projectId} onChange={event => setProject(event.target.value)} disabled={!rows.length}>
           <option value="">Chọn dự án</option>
           {rows.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
         </select>

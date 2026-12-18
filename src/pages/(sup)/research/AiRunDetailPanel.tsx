@@ -64,7 +64,7 @@ function ProjectMockRuns({ projectId }: { projectId: string }) {
     <PanelShell icon="smart_toy" title="Chi tiết lần chạy AI thử nghiệm" className="!p-5 !rounded-[16px]" data-testid="ai-run-detail-panel">
       <RgSearchField label="Tìm lần chạy AI thử nghiệm" placeholder="Mã đợt, job, dataset, nhiệm vụ hoặc trạng thái"
         maxLength={255} value={search} onValueChange={value => { setSearch(value); reset() }} />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 grid-cols-2">
         <RgSearchField label="Mã bộ dữ liệu" value={dataset} maxLength={36}
           onValueChange={value => { setDataset(value); reset() }} />
         <RgSearchField label="Mã nhiệm vụ khảo sát" value={task} maxLength={36}
@@ -73,7 +73,7 @@ function ProjectMockRuns({ projectId }: { projectId: string }) {
       {invalidFilter && <Feedback error="Nhập mã UUID đầy đủ để lọc bộ dữ liệu hoặc nhiệm vụ." />}
       <Field label="Lần chạy AI">
         <select aria-label="Lần chạy AI" value={activeRunId} disabled={!list?.rows.length}
-          onChange={e => setRunId(e.target.value)} className="rg-field w-full">
+          onChange={e => setRunId(e.target.value)} className="ux-field w-full">
           <option value="">Chọn lần chạy</option>
           {list?.rows.map((row, index) => <option key={row.id} value={row.id}>
             {index + 1}. {row.id} · {row.stage || '—'} · {row.status || '—'} · {row.fixtureVersion || '—'}

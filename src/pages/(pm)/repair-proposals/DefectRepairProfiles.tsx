@@ -29,13 +29,13 @@ export function DefectRepairProfiles({ profiles, projectId, isSupervisor, loadin
   if (!profiles.length) return <span>Chưa có hồ sơ sửa chữa</span>
 
   return <details className="min-w-0" onClick={event => event.stopPropagation()}>
-    <summary className="cursor-pointer text-[#8F7212]">Hồ sơ sửa chữa ({profiles.length})</summary>
+    <summary className="cursor-pointer text-[var(--warn)]">Hồ sơ sửa chữa ({profiles.length})</summary>
     {incomplete && <p>Chưa đọc được đầy đủ hồ sơ sửa chữa.</p>}
     <ul className="mt-1 space-y-2">
-      {profiles.map(profile => <li key={profile.packageId} className="rounded border border-slate-200 bg-white p-2">
+      {profiles.map(profile => <li key={profile.packageId} className="rounded border border-stone-200 bg-white p-2">
         <div className="flex flex-wrap items-center justify-between gap-1">
           <strong>Gói sửa chữa</strong>
-          <Link className="underline text-[#8F7212]" to={`${isSupervisor ? '/sup' : '/pm'}/proposals?${new URLSearchParams({ projectId, repairPackageId: profile.packageId })}`}>{hideCodes ? 'Mở gói sửa chữa' : 'Mở gói'}</Link>
+          <Link className="underline text-[var(--warn)]" to={`${isSupervisor ? '/sup' : '/pm'}/proposals?${new URLSearchParams({ projectId, repairPackageId: profile.packageId })}`}>{hideCodes ? 'Mở gói sửa chữa' : 'Mở gói'}</Link>
         </div>
         {profile.items.length ? <ul className="mt-1 space-y-0.5">
           {profile.items.map(item => <li key={item.id}>

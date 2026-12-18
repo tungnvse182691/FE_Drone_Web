@@ -253,13 +253,13 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
 
             {/* Bản mặt cầu bê tông bên trái */}
             <rect x="20" y="70" width="160" height="70" fill="#64748B" stroke="#334155" strokeWidth="2" />
-            <text x="100" y="110" fill="#F8FAFC" fontSize="12" fontWeight="bold" textAnchor="middle">
+            <text x="100" y="110" fill="#f7f4ef" fontSize="12" fontWeight="bold" textAnchor="middle">
               BẢN MẶT CẦU
             </text>
 
             {/* Mố cầu đường đắp bên phải bị sụt lún chênh cốt 48mm */}
             <rect x="210" y="118" width="170" height="70" fill="#475569" stroke="#1E293B" strokeWidth="2" />
-            <text x="295" y="158" fill="#F8FAFC" fontSize="12" fontWeight="bold" textAnchor="middle">
+            <text x="295" y="158" fill="#f7f4ef" fontSize="12" fontWeight="bold" textAnchor="middle">
               MỐ CẦU (LÚN 48mm)
             </text>
 

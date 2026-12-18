@@ -188,14 +188,14 @@ export function DossierMenuPanel({ projectId, epoch, scope, geometry }: {
           if (current) void jobDetail.refetch()
           if (detail?.status === 'SUCCEEDED') void manifest.refetch()
         }}>Tải lại</PanelButton>
-        {selected && <Link className="rg-btn" to={{ search: listParams.toString() }} onClick={event => {
+        {selected && <Link className="btn" to={{ search: listParams.toString() }} onClick={event => {
           if (!state?.exportList || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
           event.preventDefault()
           navigate(-1)
         }}>Quay lại lịch sử xuất</Link>}
         {!selected && <Dialog open={createKey === key} onOpenChange={changeCreate}>
           <DialogTrigger asChild>
-            <button className="rg-btn office-report-primary" type="button" disabled={!canCreate || busy}>
+            <button className="btn office-report-primary" type="button" disabled={!canCreate || busy}>
               {pending ? 'Đối chiếu tác vụ đang chờ' : 'Tạo tác vụ xuất'}
             </button>
           </DialogTrigger>
@@ -209,7 +209,7 @@ export function DossierMenuPanel({ projectId, epoch, scope, geometry }: {
               {pending ? <p className="text-sm">Định dạng {pending.body.format}{pending.body.includeOriginalFiles ? ' · Kèm tệp gốc' : ''}</p> :
                 <fieldset disabled={busy} className="office-report-filter-fields">
                   <label>Định dạng
-                    <select className="rg-field" value={format} onChange={event => { setFormat(event.target.value === 'ZIP' ? 'ZIP' : 'PDF'); setOriginals(false) }}>
+                    <select className="ux-field" value={format} onChange={event => { setFormat(event.target.value === 'ZIP' ? 'ZIP' : 'PDF'); setOriginals(false) }}>
                       <option value="PDF">PDF</option><option value="ZIP">ZIP</option>
                     </select>
                   </label>
@@ -233,10 +233,10 @@ export function DossierMenuPanel({ projectId, epoch, scope, geometry }: {
         <Empty>Không tìm thấy tác vụ trong lịch sử xuất hồ sơ của dự án này.</Empty>
       )}
       {!selected && <>
-        {scopeError && !pending && <p role="status" className="text-sm text-[var(--text-secondary)]">{scopeError}</p>}
+        {scopeError && !pending && <p role="status" className="text-sm text-[var(--muted)]">{scopeError}</p>}
         {pendingOther && <p className="text-sm">Mở màn đã tạo yêu cầu xuất hạng mục hoặc gói sửa chữa để đối chiếu tác vụ đang chờ.</p>}
         <label className="office-report-sort">Thứ tự theo ngày tạo
-          <select className="rg-field" value={sort} disabled={busy} onChange={event => {
+          <select className="ux-field" value={sort} disabled={busy} onChange={event => {
             setSort(event.target.value === 'oldest' ? 'oldest' : 'newest')
             setPage(0)
           }}>
@@ -250,10 +250,10 @@ export function DossierMenuPanel({ projectId, epoch, scope, geometry }: {
               <span aria-label="Số thứ tự">{currentPage * pageSize + index + 1}</span>
               <div className="min-w-0 space-y-1">
                 <p className="font-semibold">Hồ sơ {row.format} · {reportTime(row.createdAt)}</p>
-                <p className="break-all text-xs text-[var(--text-secondary)]">{row.id}</p>
+                <p className="break-all text-xs text-[var(--muted)]">{row.id}</p>
                 <ExportStatus job={row} />
               </div>
-              <Link className="rg-btn" id={'export-row-' + row.id} state={{ exportList: true }}
+              <Link className="btn" id={'export-row-' + row.id} state={{ exportList: true }}
                 to={{ search: (() => {
                   const next = new URLSearchParams(params)
                   next.set('exportId', row.id)

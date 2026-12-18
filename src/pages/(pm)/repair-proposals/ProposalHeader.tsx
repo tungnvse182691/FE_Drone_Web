@@ -33,7 +33,7 @@ export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
         totalPackagesCount !== undefined ? (
           <span
             title={projectCode}
-            className="px-3 py-1 rounded-full bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316] font-mono text-xs font-bold"
+            className="px-3 py-1 rounded-full bg-[var(--brand)]/15 border border-[var(--brand)]/35 text-[var(--brand)] font-mono text-xs font-bold"
           >
             {projectCode ? `${projectCode} · ` : ''}
             {totalPackagesCount} gói sửa chữa

@@ -55,16 +55,16 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
 
   return (
     <>
-      <div className="rg-holo-card rounded-2xl p-5 sm:p-6 space-y-5">
+      <div className="panel rounded-2xl space-y-5 p-6">
         {/* 1. HEADER SECTION: THÔNG TIN QUY CHUẨN KỸ THUẬT */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
+        <div className="flex gap-3 pb-4 border-b border-[var(--border-subtle)] flex-row items-center justify-between">
           <div className="flex items-center gap-3 flex-wrap">
             <div className="w-10 h-10 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] shrink-0">
               <Icon name="verified_user" size={20} />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold text-[var(--foreground)] tracking-tight">
+                <h2 className="font-bold text-[var(--foreground)] tracking-tight text-lg">
                   Chính sách xử lý nhanh
                 </h2>
                 {currentPolicy ? (
@@ -78,7 +78,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
           </div>
 
           {/* Nút hành động trên Header */}
-          <div className="flex items-center gap-2 flex-wrap self-start md:self-center">
+          <div className="flex items-center gap-2 flex-wrap self-center">
             {!isSupervisor && onOpenPolicyModal && (
               <button
                 onClick={onOpenPolicyModal}
@@ -106,14 +106,14 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
 
         {/* 2. SUB-CARD PHẠM VI TUYẾN ĐƯỜNG BẢO HÀNH */}
         {roadCoverage ? (
-          <div className="bg-[var(--surface-subtle)] rounded-xl p-3.5 sm:p-4 border border-[var(--border)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] flex justify-between gap-3 p-4 flex-row items-center">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--accent-ink)] shrink-0 mt-0.5">
                 <Icon name="map" size={18} />
               </div>
               <div className="space-y-1 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-[var(--foreground)] text-xs sm:text-sm">
+                  <span className="font-bold text-[var(--foreground)] text-sm">
                     Phạm vi nghĩa vụ
                   </span>
                   <span className="font-mono text-[11px] text-[var(--text-secondary)] font-semibold bg-[var(--surface-raised)] px-2 py-0.5 rounded border border-[var(--border)]">
@@ -133,15 +133,15 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                     {roadCoverage.coverageMessage || 'Chưa có kết quả xác nhận theo phạm vi'}
                   </span>
                 </div>
-                {onSelectCoverageScope && <select aria-label="Phạm vi độ phủ đang xem" value={roadCoverage.scopeObligationId} onChange={e=>onSelectCoverageScope(e.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"><option value="">Chọn phạm vi</option>{roadCoverage.scopes?.map((s,i)=><option key={s.obligationId} value={s.obligationId}>Phạm vi {i+1}: {s.from}–{s.to} m · lệch {s.offsetFrom}–{s.offsetTo} m</option>)}</select>}
-                <div className="text-[11px] text-slate-600 flex items-center gap-3 flex-wrap">
-                  <span>Căn cứ pháp lý: <strong className="text-slate-800">{roadCoverage.sourceId ? (roadCoverage.sourceKind === 'WARRANTY' ? 'Hợp đồng bảo hành' : 'Bảo dưỡng thường xuyên') : 'Chưa có căn cứ đã xác nhận'}</strong></span>
+                {onSelectCoverageScope && <select aria-label="Phạm vi độ phủ đang xem" value={roadCoverage.scopeObligationId} onChange={e=>onSelectCoverageScope(e.target.value)} className="px-3 py-2 bg-stone-50 border border-stone-200 rounded-lg text-xs"><option value="">Chọn phạm vi</option>{roadCoverage.scopes?.map((s,i)=><option key={s.obligationId} value={s.obligationId}>Phạm vi {i+1}: {s.from}–{s.to} m · lệch {s.offsetFrom}–{s.offsetTo} m</option>)}</select>}
+                <div className="text-[11px] text-stone-600 flex items-center gap-3 flex-wrap">
+                  <span>Căn cứ pháp lý: <strong className="text-stone-800">{roadCoverage.sourceId ? (roadCoverage.sourceKind === 'WARRANTY' ? 'Hợp đồng bảo hành' : 'Bảo dưỡng thường xuyên') : 'Chưa có căn cứ đã xác nhận'}</strong></span>
                   {roadCoverage.documentNo?.trim() && <>
                     <span>•</span>
-                    <span>Số hiệu văn bản: <strong className="font-mono text-slate-800">{roadCoverage.documentNo}</strong></span>
+                    <span>Số hiệu văn bản: <strong className="font-mono text-stone-800">{roadCoverage.documentNo}</strong></span>
                   </>}
                   <span>•</span>
-                  <span>Hiệu lực áp dụng: <strong className="text-slate-800">{!roadCoverage.applicableFromUtc || roadCoverage.applicableFromUtc === '—' ? 'Chưa xác lập ngày' : `${fastTrackTime(roadCoverage.applicableFromUtc)} → ${fastTrackTime(roadCoverage.applicableToUtc)}`}</strong></span>
+                  <span>Hiệu lực áp dụng: <strong className="text-stone-800">{!roadCoverage.applicableFromUtc || roadCoverage.applicableFromUtc === '—' ? 'Chưa xác lập ngày' : `${fastTrackTime(roadCoverage.applicableFromUtc)} → ${fastTrackTime(roadCoverage.applicableToUtc)}`}</strong></span>
                   {(roadCoverage.confirmedBy || roadCoverage.confirmedAt) && (
                     <>
                       <span>•</span>
@@ -165,47 +165,47 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
             )}
           </div>
         ) : (
-          <div className="p-3 bg-slate-50 rounded-xl border border-dashed border-slate-300 text-xs text-slate-500 text-center">
+          <div className="p-3 bg-stone-50 rounded-xl border border-dashed border-stone-300 text-xs text-stone-500 text-center">
             Chưa có thông tin độ phủ tuyến đường bảo hành cho dự án này trong CSDL.
           </div>
         )}
 
         {/* 3. GRID CHỈ SỐ NGƯỠNG KỸ THUẬT (CHUẨN 100% TIẾNG VIỆT & SPEC 17_10) */}
         {currentPolicy ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+          <div className="grid gap-4 grid-cols-3">
             {/* Cột 1: Diện tích tối đa */}
-            <div className="bg-slate-50/70 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-1">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+            <div className="bg-stone-50/70 rounded-xl border border-stone-200 space-y-1 p-4">
+              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
                 Diện tích mặt đường tối đa
               </span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-xl sm:text-2xl font-black text-brand-dark">
+                <span className="font-black text-brand-dark text-2xl">
                   {policyRuleRange(areaRule)}
                 </span>
-                <span className="text-xs font-bold text-slate-500">{policyRuleHasBounds(areaRule) ? areaRule.unit : ''}</span>
+                <span className="text-xs font-bold text-stone-500">{policyRuleHasBounds(areaRule) ? areaRule.unit : ''}</span>
               </div>
-              {areaRule && !policyRuleSupported(areaRule) ? <p className="text-[10px] text-slate-500">Đơn vị đang lưu không khớp số đo diện tích (m²).</p>
-                : !policyRuleHasBounds(areaRule) && <p className="text-[10px] text-slate-500">Chưa cấu hình quy tắc diện tích.</p>}
+              {areaRule && !policyRuleSupported(areaRule) ? <p className="text-[10px] text-stone-500">Đơn vị đang lưu không khớp số đo diện tích (m²).</p>
+                : !policyRuleHasBounds(areaRule) && <p className="text-[10px] text-stone-500">Chưa cấu hình quy tắc diện tích.</p>}
             </div>
 
             {/* Cột 2: Độ sâu tối đa */}
-            <div className="bg-slate-50/70 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-1">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+            <div className="bg-stone-50/70 rounded-xl border border-stone-200 space-y-1 p-4">
+              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
                 Độ sâu hư hỏng tối đa
               </span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-xl sm:text-2xl font-black text-brand-dark">
+                <span className="font-black text-brand-dark text-2xl">
                   {policyRuleRange(depthRule)}
                 </span>
-                <span className="text-xs font-bold text-slate-500">{policyRuleHasBounds(depthRule) ? depthRule.unit : ''}</span>
+                <span className="text-xs font-bold text-stone-500">{policyRuleHasBounds(depthRule) ? depthRule.unit : ''}</span>
               </div>
-              {depthRule && !policyRuleSupported(depthRule) ? <p className="text-[10px] text-slate-500">Đơn vị đang lưu không khớp số đo độ dài. Cần kiểm tra lại đơn vị.</p>
-                : !policyRuleHasBounds(depthRule) && <p className="text-[10px] text-slate-500">Chưa cấu hình quy tắc độ sâu.</p>}
+              {depthRule && !policyRuleSupported(depthRule) ? <p className="text-[10px] text-stone-500">Đơn vị đang lưu không khớp số đo độ dài. Cần kiểm tra lại đơn vị.</p>
+                : !policyRuleHasBounds(depthRule) && <p className="text-[10px] text-stone-500">Chưa cấu hình quy tắc độ sâu.</p>}
             </div>
 
             {/* Cột 3: Loại hư hỏng áp dụng & Điều kiện dừng */}
-            <div className="bg-slate-50/70 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-1">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+            <div className="bg-stone-50/70 rounded-xl border border-stone-200 space-y-1 p-4">
+              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
                 Hư hỏng áp dụng
               </span>
               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
@@ -213,7 +213,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                   {fastTrackTypeName(currentPolicy.defectTypeCode, typeNames)}
                 </span>
               </div>
-              {!!currentPolicy.stopConditions?.length && <p className="text-[10px] text-slate-500">
+              {!!currentPolicy.stopConditions?.length && <p className="text-[10px] text-stone-500">
                 Điều kiện dừng: {currentPolicy.stopConditions.map(formatStopConditionVi).join(', ')}
               </p>}
             </div>
@@ -250,7 +250,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
         subtitle="Theo dõi xác nhận độ phủ tuyến và các phiên bản quy chuẩn đã ban hành"
         backLabel="Quay lại xử lý nhanh"
       >
-        <div className="rg-holo-card p-6 space-y-4">
+        <div className="panel p-6 space-y-4">
           <div className="inline-flex items-center gap-1.5 flex-wrap">
             <ArcButton
               type="button"

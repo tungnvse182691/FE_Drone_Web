@@ -30,7 +30,7 @@ export const ProjectRenewScopeCard: React.FC<{
       setMessage('Đã ghi nhận gia hạn phạm vi xử lý.'); setScope(''); setBasis(''); setReason(''); await onReload()
     } catch (e) { setError(exportError(e)) } finally { setBusy(false); guard.release() }
   }
-  const cls = 'rg-field w-full'
+  const cls = 'ux-field w-full'
 
   return (
     <PanelShell icon="event_repeat" title="Gia hạn phạm vi xử lý sau đóng vận hành" className="!p-5 !rounded-[16px]" data-testid="project-renew-scope">
@@ -58,9 +58,9 @@ export const ProjectRenewScopeCard: React.FC<{
                 {closures.map((c) => (<option key={c.id} value={c.id}>#{c.id.slice(0, 8)} · {c.recordedAtUtc ? new Date(c.recordedAtUtc).toLocaleString('vi-VN') : '—'}</option>))}
               </select>
             </Field>
-            <Field label="Phạm vi xử lý gia hạn" span="col-span-12 lg:col-span-4"><textarea aria-label="Phạm vi xử lý gia hạn" rows={2} maxLength={4000} disabled={busy} value={scope} onChange={(e) => setScope(e.target.value)} placeholder="Phạm vi xử lý" className={cls} /></Field>
-            <Field label="Căn cứ gia hạn" span="col-span-12 lg:col-span-4"><textarea aria-label="Căn cứ gia hạn" rows={2} maxLength={2000} disabled={busy} value={basis} onChange={(e) => setBasis(e.target.value)} placeholder="Căn cứ" className={cls} /></Field>
-            <Field label="Lý do gia hạn" span="col-span-12 lg:col-span-4"><textarea aria-label="Lý do gia hạn" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className={cls} /></Field>
+            <Field label="Phạm vi xử lý gia hạn" span="col-span-4"><textarea aria-label="Phạm vi xử lý gia hạn" rows={2} maxLength={4000} disabled={busy} value={scope} onChange={(e) => setScope(e.target.value)} placeholder="Phạm vi xử lý" className={cls} /></Field>
+            <Field label="Căn cứ gia hạn" span="col-span-4"><textarea aria-label="Căn cứ gia hạn" rows={2} maxLength={2000} disabled={busy} value={basis} onChange={(e) => setBasis(e.target.value)} placeholder="Căn cứ" className={cls} /></Field>
+            <Field label="Lý do gia hạn" span="col-span-4"><textarea aria-label="Lý do gia hạn" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className={cls} /></Field>
           </div>
           <div className="rg-footer">
             <PanelButton variant="primary" loading={busy} disabled={busy || !closureId || !scope.trim() || !basis.trim() || !reason.trim()} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận gia hạn'}</PanelButton>

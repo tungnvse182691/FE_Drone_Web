@@ -28,7 +28,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
       subtitle="Lịch sử các thay đổi đã được ghi nhận trong hệ thống"
       backLabel="Quay lại xử lý nhanh"
     >
-      <div className="rg-holo-card p-5 space-y-4">
+      <div className="panel p-5 space-y-4">
         <div className="space-y-3 text-xs">
           {auditLogs.map((log, idx) => (
             <div key={idx} className="p-3.5 bg-white/[0.04] rounded-xl border border-white/10 space-y-1">

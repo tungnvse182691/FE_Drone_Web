@@ -6,8 +6,8 @@ import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 
 const controlSize =
   'inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
-export const alignmentControl = `${controlSize} border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--foreground)] hover:border-[var(--accent)] hover:bg-[var(--hover-bg)]`
-export const alignmentPrimary = `${controlSize} border-transparent [background:var(--cta-bg)] text-[var(--cta-fg)] hover:[background:var(--cta-hover-bg)]`
+export const alignmentControl = `${controlSize} border-[var(--line)] bg-[var(--soft)] text-[var(--ink)] hover:border-[var(--accent)] hover:bg-[var(--soft)]`
+export const alignmentPrimary = `${controlSize} border-transparent [background:var(--brand)] text-[var(--surface)] hover:[background:var(--cta-hover-bg)]`
 const actionGroup = 'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden'
 
 export interface AlignmentHeaderProps {
@@ -121,11 +121,11 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           {displayTotalKm > 0 ? (
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-mono font-bold text-[var(--accent-ink)] bg-[var(--accent-subtle)] border border-[var(--accent-border)] px-2.5 py-1 rounded-lg">
+              <span className="text-xs font-mono font-bold text-[var(--brand)] bg-[var(--tint)] border border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] px-2.5 py-1 rounded-lg">
                 Tổng chiều dài {displayRouteDistance(displayTotalKm)}
               </span>
               {showMainlineLength && (
-                <span className="text-xs font-mono text-[var(--text-secondary)] bg-[var(--surface-subtle)] border border-[var(--border)] px-2.5 py-1 rounded-lg">
+                <span className="text-xs font-mono text-[var(--muted)] bg-[var(--soft)] border border-[var(--line)] px-2.5 py-1 rounded-lg">
                   Trục chính: {displayRouteDistance(importedLengthKm)}
                   {branchesCount > 0 ? ` • ${branchesCount} nhánh phụ: ${displayRouteDistance(branchesTotalLengthKm)}` : ''}
                 </span>
@@ -139,7 +139,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--line)] pt-2">
         <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
             {!isSupervisor && ['DRAFT', 'REJECTED'].includes(alignmentStatus) && (
               <ArcButton variant="secondary" size="sm" onClick={onOpenImportModal}>
@@ -231,23 +231,23 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
       </div>
 
       {uniqueNotices.length > 0 && (
-        <details className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs">
+        <details className="rounded-lg border border-[var(--line)] bg-[var(--soft)] px-2.5 py-1.5 text-xs">
           <summary
             role="status"
-            className="flex cursor-pointer items-center justify-between gap-2 font-medium text-[var(--text-secondary)] select-none"
+            className="flex cursor-pointer items-center justify-between gap-2 font-medium text-[var(--muted)] select-none"
           >
             <span className="flex min-w-0 items-center gap-1.5">
-              <AlertCircle className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+              <AlertCircle className="w-3.5 h-3.5 text-[var(--brand)] shrink-0" />
               <span className="truncate">{uniqueNotices[0]}</span>
             </span>
             {uniqueNotices.length > 1 && (
-              <span className="shrink-0 rounded-full bg-[var(--accent-subtle)] text-[var(--accent-ink)] px-2 py-0.5 text-[10px] font-bold">
+              <span className="shrink-0 rounded-full bg-[var(--tint)] text-[var(--brand)] px-2 py-0.5 text-[10px] font-bold">
                 +{uniqueNotices.length - 1} ghi chú
               </span>
             )}
           </summary>
           {uniqueNotices.length > 1 && (
-            <div className="mt-1.5 space-y-1 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] text-[var(--text-secondary)]">
+            <div className="mt-1.5 space-y-1 border-t border-[var(--line)] pt-1.5 text-[11px] text-[var(--muted)]">
               {uniqueNotices.map((notice) => (
                 <p key={notice} role="status" className="break-words">
                   {notice}

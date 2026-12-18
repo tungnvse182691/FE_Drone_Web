@@ -17,7 +17,7 @@ export function DefectRecurrenceHistory({ projectId, defectId }: { projectId: st
       .catch(err => { if (!controller.signal.aborted) setError(defectLifecycleError(err)) })
     return () => controller.abort()
   }, [projectId, defectId, reload])
-  return <section className="rounded-xl border border-slate-200 bg-white p-4 text-xs space-y-2">
+  return <section className="rounded-xl border border-stone-200 bg-white p-4 text-xs space-y-2">
     <h2 className="font-bold text-sm">Lịch sử tái phát</h2>
     {error ? <><p role="alert">Không đọc được lịch sử: {error}</p><button type="button" className="underline" onClick={() => setReload(n => n + 1)}>Đọc lại</button></>
       : !rows ? <p role="status">Đang đọc lịch sử…</p>

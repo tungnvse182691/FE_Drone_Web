@@ -65,7 +65,7 @@ export function CreateFlightMission({ session, requestedProject, requestedRoute,
     },
   })
   const projectField = <label className="pm-flight-field">Dự án
-    <select className="rg-input" value={projectId} onChange={event => mayLeave() && setSelection(event.target.value)}
+    <select className="ux-input" value={projectId} onChange={event => mayLeave() && setSelection(event.target.value)}
       disabled={locked || verificationRequested || catalog.isPending || catalog.isError}>
       <option value="">Chọn dự án</option>
       {catalog.data?.map(project => <option key={project.id} value={project.id}>{[flightText(project.code), flightText(project.name)].filter(Boolean).join(' · ') || 'Dự án chưa có tên'}</option>)}
@@ -83,7 +83,7 @@ export function CreateFlightMission({ session, requestedProject, requestedRoute,
       </Link>
     </div>
     {catalog.isError && <ErrorState title="Không đọc được dự án" message={flightError(catalog.error)} onRetry={() => void catalog.refetch()} />}
-    {!canPlan && <div className="rg-panel pm-flight-toolbar">{projectField}</div>}
+    {!canPlan && <div className="panel pm-flight-toolbar">{projectField}</div>}
     {catalog.isPending && <p role="status">Đang đọc dự án…</p>}
     {verificationRequested && !catalog.isPending && (!fullTarget || !projectId || projectId !== requestedProject) && <p role="alert" className="rg-alert rg-alert-warn">Cần dự án, hồ sơ, báo cáo và điểm xác minh hợp lệ để giao bay.</p>}
     {verificationRequested && fullTarget && projectId && projectId === requestedProject && verification.isPending && <p role="status">Đang đối chiếu điểm xác minh…</p>}
@@ -107,10 +107,10 @@ function CreateProjectFlight({ projectId, session, requestedRoute, target, proje
   const route = useQuery({ queryKey: ['b6-route', ...session, projectId, activeRoute], retry: false, enabled: !!activeRoute,
     queryFn: ({ signal }) => readFlightRoute(projectId, activeRoute, signal) })
   return <div className="pm-flight-stack">
-    <div className="rg-panel pm-flight-toolbar pm-flight-scope">
+    <div className="panel pm-flight-toolbar pm-flight-scope">
       {projectField}
       <label className="pm-flight-field">Tuyến đã công bố
-        <select className="rg-input" value={activeRoute} disabled={scope.locked || !!target || routes.isPending}
+        <select className="ux-input" value={activeRoute} disabled={scope.locked || !!target || routes.isPending}
           onChange={event => scope.mayLeave() && setRouteId(event.target.value)}>
           <option value="">Chọn tuyến</option>
           {routes.data?.map((item, index) => <option key={item.routeId} value={item.routeId}>{flightRouteLabel(item, index)}</option>)}
@@ -235,14 +235,14 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute, setGua
     }
   }
   return <div className="pm-flight-board">
-    <section className="rg-panel pm-flight-planning pm-flight-panel">
+    <section className="panel pm-flight-planning pm-flight-panel">
       <div>
         <h2 className="pm-flight-list-title">Chặng và vị trí quay</h2>
         <p className="pm-flight-meta">{ranges.length} chặng · {videoCount} ô nộp video · Tối đa 3.000 m mỗi chặng</p>
       </div>
       {route.sourceCurrent === false && <p role="alert">Nguồn tuyến đã thay đổi. Cần cập nhật tuyến trước khi giao bay.</p>}
       {!ranges.length && <p role="alert">Tuyến chưa có các khoảng bề rộng và lý trình liên tục để lập chặng.</p>}
-      <div className="pm-flight-legs" role="group" aria-label="Chặng">{ranges.map((part, index) => <button type="button" className="rg-btn pm-flight-leg"
+      <div className="pm-flight-legs" role="group" aria-label="Chặng">{ranges.map((part, index) => <button type="button" className="btn pm-flight-leg"
         key={part.fromM} disabled={busy} aria-pressed={part === range} onClick={() => setSelected(index)}>
         <strong>Chặng {index + 1}</strong>
         <span className="pm-flight-meta">{flightRangeLabel(part)}</span>
@@ -260,17 +260,17 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute, setGua
                 setPositions(previous => ({ ...previous, [range.fromM]: next }))
               }} /><PositionIcon position={position} />{label}</label>)}
         </div>
-        {!positionList(range.fromM).length && <p className="text-sm text-[var(--danger)]">Chọn ít nhất một vị trí quay.</p>}
+        {!positionList(range.fromM).length && <p className="text-sm text-[var(--bad)]">Chọn ít nhất một vị trí quay.</p>}
       </fieldset>}
       {videoCount > 200 && <p role="alert">Chuyến bay vượt quá 200 ô nộp video.</p>}
       {needsReview && <Button size="sm" variant="secondary" disabled={locked} onClick={() => setReviewedVersion(route.geometryVersion)}>Đã kiểm tra lại tuyến và chặng</Button>}
-      <button type="button" className="rg-btn pm-flight-jump" disabled={locked || operators.isPending}
+      <button type="button" className="btn pm-flight-jump" disabled={locked || operators.isPending}
         onClick={() => operatorField.current?.focus()}>Chọn người điều khiển</button>
     </section>
-    <form className="rg-panel pm-flight-inspect pm-flight-panel" onSubmit={event => void submit(event)}>
+    <form className="panel pm-flight-inspect pm-flight-panel" onSubmit={event => void submit(event)}>
       <h2 className="pm-flight-list-title">Giao chuyến bay</h2>
       <label className="pm-flight-field">Người điều khiển
-        <select ref={operatorField} className="rg-input" value={operatorId} onChange={event => setOperatorId(event.target.value)} disabled={locked || operators.isPending} required>
+        <select ref={operatorField} className="ux-input" value={operatorId} onChange={event => setOperatorId(event.target.value)} disabled={locked || operators.isPending} required>
           <option value="">Chọn người điều khiển</option>
           {people.filter(person => flightId(person.userId)).map((person, index) => <option key={person.userId} value={person.userId}>{flightText(person.displayName) || 'Người điều khiển ' + (index + 1)}</option>)}
         </select>
@@ -281,17 +281,17 @@ function FlightDraft({ projectId, route, session, target, onRefreshRoute, setGua
       {operators.hasNextPage && !operators.isError && <Button type="button" size="sm" variant="secondary" disabled={locked || operators.isFetching}
         onClick={() => void operators.fetchNextPage()}>Tải thêm người điều khiển</Button>}
       <label className="pm-flight-field">Hạn nộp (giờ Việt Nam)
-        <input className="rg-input" type="datetime-local" required disabled={locked}
+        <input className="ux-input" type="datetime-local" required disabled={locked}
           value={dueInput} aria-invalid={dueError ? true : undefined}
           aria-describedby={dueError ? 'flight-due-error' : undefined}
           onChange={event => { setDueInput(event.target.value); setDueError('') }} />
       </label>
-      {dueError && <p id="flight-due-error" role="alert" className="text-sm text-[var(--danger)]">{dueError}</p>}
+      {dueError && <p id="flight-due-error" role="alert" className="text-sm text-[var(--bad)]">{dueError}</p>}
       {error && <p role="alert" className="rg-alert rg-alert-error">{error}</p>}
       {uncertain && <p role="status" className="text-sm">Chưa nhận được xác nhận. Gửi lại sẽ dùng nguyên yêu cầu trước.</p>}
       <Button type="submit" className="w-full" disabled={(!ready && !uncertain) || busy}>{busy ? 'Đang giao chuyến…' : uncertain ? 'Gửi lại yêu cầu' : 'Giao chuyến bay'}</Button>
     </form>
-    <section className="rg-panel pm-flight-mapping pm-flight-panel">
+    <section className="panel pm-flight-mapping pm-flight-panel">
       <h2 className="pm-flight-list-title">Vị trí chặng</h2>
       {route.centerline?.length ? <FlightRouteMap route={route} selected={range} /> : <p>Chưa có tim tuyến để vẽ bản đồ.</p>}
       <FlightRouteDiagram sections={route.sections} selected={range} />

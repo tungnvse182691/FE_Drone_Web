@@ -136,13 +136,13 @@ export const SystemExperienceLab: React.FC = () => {
     >
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--rg-border)] bg-[var(--rg-surface-strong)]/92 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto py-3 flex flex-wrap items-center justify-between gap-3 px-6">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--rg-brand-soft)] text-[var(--accent-ink,#f97316)] border border-[var(--rg-border-strong)]">
                 <Sparkles className="w-4 h-4" />
               </span>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight">
+              <h1 className="font-bold tracking-tight text-lg">
                 RoadGuard V2 — Wave 1 System Experience Lab
               </h1>
             </div>
@@ -172,7 +172,7 @@ export const SystemExperienceLab: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-8 min-w-0">
+      <main className="max-w-7xl mx-auto pt-6 space-y-8 min-w-0 px-6">
         {/* Section 1: Bootstrap, Route Progress & Skeletons */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -180,15 +180,15 @@ export const SystemExperienceLab: React.FC = () => {
             <BackgroundRefreshPill label="Đang cập nhật dữ liệu mới..." />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="rg-holo-card p-5 space-y-3">
+          <div className="grid gap-5 grid-cols-2">
+            <div className="panel p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">1. Session Bootstrap Splash (LDRS Ring + Arc TextShimmer)</h3>
               </div>
               <SessionBootstrapSplash className="!min-h-0 !py-2" />
             </div>
 
-            <div className="rg-holo-card p-5 space-y-3">
+            <div className="panel p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">2. RouteSuspenseFallback + NProgress</h3>
                 <ArcButton
@@ -215,7 +215,7 @@ export const SystemExperienceLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="rg-holo-card p-5 space-y-4">
+          <div className="panel p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">3. SkeletonLayout — 5 biến thể dùng chung (Arc Skeleton)</h3>
               <div className="flex flex-wrap gap-1.5">
@@ -240,8 +240,8 @@ export const SystemExperienceLab: React.FC = () => {
         <section className="space-y-4">
           <h2 className="text-base font-bold">5–8 &amp; 19. Nút xác nhận Arc, AI Processing (LDRS), Media/Map HUD, Progress &amp; CountUp</h2>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="rg-holo-card p-5 space-y-4">
+          <div className="grid gap-5 grid-cols-2">
+            <div className="panel p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">5. ActionButton, ConfirmMorph &amp; HoldToConfirm</h3>
                 <div className="text-xs font-mono text-[var(--rg-text-secondary)]">
@@ -298,7 +298,7 @@ export const SystemExperienceLab: React.FC = () => {
               </div>
             </div>
 
-            <div className="rg-holo-card p-5 space-y-4">
+            <div className="panel p-5 space-y-4">
               <h3 className="text-sm font-semibold">6–8. AI Waveform/Ring (LDRS), Media/Map HUD &amp; Upload Progress</h3>
               <AiProcessingIndicator
                 variant="waveform"
@@ -311,7 +311,7 @@ export const SystemExperienceLab: React.FC = () => {
                 title="Worker xuất hồ sơ bất đồng bộ đang xử lý..."
                 description="Trạng thái RUNNING từ hàng đợi máy chủ."
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid gap-3 grid-cols-2">
                 <MediaLoadingOverlay label="Đang tải bản đồ tuyến hành lang..." hint="MapLibre WMS/Vector" />
                 <MediaLoadingOverlay label="Đang mở luồng video HTTP Range 206..." hint="Nạp metadata MP4" onCancel={() => {}} />
               </div>
@@ -325,8 +325,8 @@ export const SystemExperienceLab: React.FC = () => {
         <section data-testid="lab-section-errors" className="space-y-4">
           <h2 className="text-base font-bold">9–16. Alert 4 sắc thái, Empty/Search, 401/403/404/500, Offline, ErrorBoundary &amp; Đối soát 409/412</h2>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="rg-holo-card p-5 space-y-3">
+          <div className="grid gap-4 grid-cols-2">
+            <div className="panel p-5 space-y-3">
               <h3 className="text-sm font-semibold">9. Arc Alert (4 tones) &amp; ValidationErrorAlert</h3>
               <ArcAlert tone="info" title="Thông tin đồng bộ">
                 <span>Dữ liệu được đối chiếu trực tiếp qua WebSession + X-CSRF-TOKEN.</span>
@@ -343,7 +343,7 @@ export const SystemExperienceLab: React.FC = () => {
               <ValidationErrorAlert messages={['Lý trình kết thúc phải lớn hơn lý trình bắt đầu.', 'Vui lòng chọn ít nhất một tuyến đường thuộc phạm vi dự án.']} />
             </div>
 
-            <div className="rg-holo-card p-5 space-y-4">
+            <div className="panel p-5 space-y-4">
               <h3 className="text-sm font-semibold">10–11. EmptyState, SelectProject, Prerequisite &amp; NoSearchResults</h3>
               <EmptyState
                 title="Chưa có biên bản kiểm tra nào"
@@ -372,8 +372,8 @@ export const SystemExperienceLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="rg-holo-card p-5 space-y-4">
+          <div className="grid gap-4 grid-cols-2">
+            <div className="panel p-5 space-y-4">
               <h3 className="text-sm font-semibold">12–13. Session 401/500, Permission 403, Resource 404, ErrorState &amp; Offline</h3>
               <OfflineBanner />
               <ErrorState
@@ -400,7 +400,7 @@ export const SystemExperienceLab: React.FC = () => {
               />
             </div>
 
-            <div className="rg-holo-card p-5 space-y-4">
+            <div className="panel p-5 space-y-4">
               <h3 className="text-sm font-semibold">14–16. RouteErrorBoundary, PartialFailure &amp; Conflict 409/412 (Giữ bản nháp)</h3>
               <RouteErrorBoundary>
                 <CrashWidget />
@@ -439,15 +439,15 @@ export const SystemExperienceLab: React.FC = () => {
         </section>
 
         {/* Section 4: Holo Spotlight & Priority Toast Stress-Test */}
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="rg-holo-card p-5 space-y-4">
+        <section className="grid gap-5 grid-cols-2">
+          <div className="panel p-5 space-y-4">
             <h2 className="text-base font-bold">17. Holographic Spotlight (--mx/--my via rAF) &amp; Table Exclusion</h2>
             <div
               ref={holoRef}
               data-testid="lab-holo-card"
               onMouseMove={updateHoloReadout}
               onPointerMove={updateHoloReadout}
-              className="rg-holo-card rg-holo-interactive p-5 space-y-2 cursor-crosshair"
+              className="panel panel p-5 space-y-2 cursor-crosshair"
             >
               <p className="text-sm font-semibold text-[var(--rg-text)]">
                 Thẻ tương tác Holographic Solar Orange
@@ -478,7 +478,7 @@ export const SystemExperienceLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="rg-holo-card p-5 space-y-4">
+          <div className="panel p-5 space-y-4">
             <h2 className="text-base font-bold">18. Global Priority-Preserving ToastStack Stress Test</h2>
             <p className="text-xs text-[var(--rg-text-secondary)] leading-relaxed">
               Nhấn nút kiểm tra tải cao để phát 1 toast <code className="font-mono">critical</code> + 1 toast <code className="font-mono">reconcile</code> trước 14 toast thường; cả hai cảnh báo ưu tiên phải luôn nằm phía trước và không bị đẩy mất.

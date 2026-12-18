@@ -103,10 +103,10 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
   return (
     <>
       {/* KHỐI 1: CHỌN ĐỐI TƯỢNG PHÂN ĐOẠN (TRỤC CHÍNH HOẶC TUYẾN NHÁNH) */}
-      <div className="bg-[var(--surface-subtle)] p-3 rounded-xl border border-[var(--border)] flex flex-col gap-2">
+      <div className="bg-[var(--soft)] p-3 rounded-xl border border-[var(--line)] flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
-            <GitBranch className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+          <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+            <GitBranch className="w-3.5 h-3.5 text-[var(--brand)]" />
             <span>Đối tượng Tuyến</span>
           </span>
           <div className="flex items-center gap-1.5">
@@ -149,7 +149,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenAddBranchModal}
-                className="text-[11px] font-bold text-[var(--accent-ink)] hover:underline flex items-center gap-1 bg-[var(--accent-subtle)] px-2 py-0.5 rounded-md border border-[var(--accent-border)] transition-colors cursor-pointer"
+                className="text-[11px] font-bold text-[var(--brand)] hover:underline flex items-center gap-1 bg-[var(--tint)] px-2 py-0.5 rounded-md border border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] transition-colors cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
                 <span>Tạo tuyến nhánh</span>
@@ -187,13 +187,13 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
       </div>
 
       {/* KHỐI 2: CHIA ĐOẠN TỰ ĐỘNG THEO CỰ LY KM */}
-      <div className="bg-[var(--surface-subtle)] p-3 rounded-xl border border-[var(--border)] flex flex-col gap-2.5">
+      <div className="bg-[var(--soft)] p-3 rounded-xl border border-[var(--line)] flex flex-col gap-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
-            <SplitSquareVertical className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+          <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+            <SplitSquareVertical className="w-3.5 h-3.5 text-[var(--brand)]" />
             <span>Chia đoạn theo cự ly Km</span>
           </span>
-          <span className="text-[11px] font-mono text-[var(--text-muted)] font-semibold">
+          <span className="text-[11px] font-mono text-[var(--muted)] font-semibold">
             Chiều dài: {displayRouteDistance(importedLengthKm)}
           </span>
         </div>
@@ -208,8 +208,8 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             </span>
           </div>
         ) : isSupervisor ? (
-          <div className="p-3 bg-slate-100 border border-slate-200 rounded-lg flex items-center gap-2 text-xs text-slate-700 font-medium">
-            <Lock className="w-4 h-4 text-slate-500 shrink-0" />
+          <div className="p-3 bg-stone-100 border border-stone-200 rounded-lg flex items-center gap-2 text-xs text-stone-700 font-medium">
+            <Lock className="w-4 h-4 text-stone-500 shrink-0" />
             <span>
               {currentCoords.length === 0
                 ? 'Chế độ Giám sát: Đang chờ Chỉ huy trưởng PM nạp tệp tim tuyến và chia phân đoạn.'
@@ -227,10 +227,10 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                   max="50"
                   value={Number.isFinite(splitDistance) ? splitDistance : ''}
                   onChange={(e) => onSetSplitDistance(parseFloat(e.target.value))}
-                  className="w-full h-8.5 pl-3 pr-14 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg font-mono text-xs font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  className="w-full h-8.5 pl-3 pr-14 bg-[var(--surface)] border border-[var(--line)] rounded-lg font-mono text-xs font-bold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   placeholder="Nhập km..."
                 />
-                <span className="absolute right-2.5 text-[11px] text-[var(--text-muted)] font-medium pointer-events-none">
+                <span className="absolute right-2.5 text-[11px] text-[var(--muted)] font-medium pointer-events-none">
                   km/đoạn
                 </span>
               </div>
@@ -238,7 +238,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               <select
                 value={splitSortOrder}
                 onChange={(e) => onSetSplitSortOrder(e.target.value as any)}
-                className="h-8.5 px-2 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-xs font-medium text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
+                className="h-8.5 px-2 bg-[var(--surface)] border border-[var(--line)] rounded-lg text-xs font-medium text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
               >
                 <option value="asc">Km tăng dần</option>
                 <option value="desc">Km giảm dần</option>
@@ -247,7 +247,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
 
             {/* Nút chọn nhanh cự ly mẫu */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              <span className="text-[10px] text-[var(--text-muted)] font-semibold shrink-0">Mẫu:</span>
+              <span className="text-[10px] text-[var(--muted)] font-semibold shrink-0">Mẫu:</span>
               {[0.2, 0.25, 0.5, 1.0, 2.5, 5.0].map((kmVal) => (
                 <button
                   key={kmVal}
@@ -258,8 +258,8 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                   }}
                   className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-all cursor-pointer shrink-0 border ${
                     splitDistance === kmVal
-                      ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-2xs'
-                      : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]'
+                      ? '[background:var(--brand)] text-[var(--surface)] border-transparent shadow-2xs'
+                      : 'bg-[var(--surface)] border-[var(--line)] text-[var(--muted)] hover:border-[var(--accent)]'
                   }`}
                 >
                   {displayRouteDistance(kmVal)}
@@ -272,7 +272,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               <button
                 type="button"
                 onClick={onApplyAutoSplit}
-                className="w-full h-8.5 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                className="w-full h-8.5 rounded-lg [background:var(--brand)] hover:[background:var(--cta-hover-bg)] text-[var(--surface)] text-xs font-bold transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Áp dụng chia đoạn tự động</span>
@@ -315,18 +315,18 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               onClick={onSelectAllRoute}
               className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-col gap-1.5 ${
                 isAllSelected
-                  ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] shadow-xs ring-1 ring-[var(--accent-border)]'
-                  : 'bg-[var(--surface-raised)] border-[var(--border)] hover:border-[var(--accent-border)]'
+                  ? 'bg-[var(--tint)] border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] shadow-xs ring-1 ring-[color-mix(in_srgb,var(--brand)_35%,var(--line))]'
+                  : 'bg-[var(--surface)] border-[var(--line)] hover:border-[color-mix(in_srgb,var(--brand)_35%,var(--line))]'
               }`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 min-w-0">
                   <div
                     className={`w-3.5 h-3.5 rounded-full shrink-0 ${
-                      isMain ? (hasCoords ? 'bg-[var(--accent)]' : 'bg-[var(--text-muted)]') : 'bg-[var(--accent-strong)]'
+                      isMain ? (hasCoords ? 'bg-[var(--accent)]' : 'bg-[var(--muted)]') : 'bg-[var(--accent-strong)]'
                     }`}
                   />
-                  <span className="font-bold text-xs text-[var(--foreground)] truncate">
+                  <span className="font-bold text-xs text-[var(--ink)] truncate">
                     {title}
                   </span>
                 </div>
@@ -359,7 +359,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                           onConfirm: () => onDeleteBranch(curBranch.id),
                         })
                       }}
-                      className="p-1 hover:bg-rose-100/80 rounded-md text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                      className="p-1 hover:bg-rose-100/80 rounded-md text-stone-400 hover:text-rose-600 transition-colors cursor-pointer"
                       title="Xóa tuyến nhánh này nếu nhập sai muốn nhập lại"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -368,11 +368,11 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 </div>
               </div>
 
-              {subTitle && <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{subTitle}</div>}
+              {subTitle && <div className="text-[11px] text-[var(--muted)] leading-relaxed">{subTitle}</div>}
 
-              <div className="flex items-center justify-between pt-1 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+              <div className="flex items-center justify-between pt-1 border-t border-[var(--line)] text-[11px] text-[var(--muted)]">
                 <span>Nhấn để chọn và xem toàn bộ tuyến trên bản đồ</span>
-                <span className="font-mono font-bold text-[var(--accent-ink)]">
+                <span className="font-mono font-bold text-[var(--brand)]">
                   {isAllSelected ? '● Đang chọn toàn tuyến' : 'Xem toàn tuyến'}
                 </span>
               </div>
@@ -381,7 +381,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
         })()}
 
         {/* TIÊU ĐỀ PHÂN ĐOẠN CHI TIẾT */}
-        <div className="flex items-center justify-between px-1 pt-1 pb-0.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+        <div className="flex items-center justify-between px-1 pt-1 pb-0.5 text-[11px] font-bold text-stone-500 uppercase tracking-wider">
           <span>Phân đoạn chi tiết ({segments.length})</span>
           {canEdit && segments.length > 0 && onClearAllSegments ? (
             <button
@@ -398,7 +398,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               Xóa tất cả
             </button>
           ) : (
-            <span className="text-[10px] lowercase text-slate-400 font-normal">
+            <span className="text-[10px] lowercase text-stone-400 font-normal">
               {segments.length > 0 ? (segmentPlanning ? 'Chỉnh mốc phân đoạn; hình học đã khóa' : isLocked ? 'Chỉ đọc' : 'Bấm chọn để xem từng đoạn') : 'Trống'}
             </span>
           )}
@@ -410,7 +410,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             <span className="text-xs font-bold text-amber-900">
               Dự án mới chưa có tim tuyến &amp; phân đoạn
             </span>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[11px] text-stone-600 leading-relaxed">
               {isSupervisor
                 ? 'Dự án này chưa được PM nạp dữ liệu tim tuyến. Khi PM nạp tọa độ và bấm "Trình duyệt tim tuyến", hồ sơ sẽ xuất hiện để Giám sát thẩm duyệt.'
                 : 'Dự án này chưa được thiết lập tim tuyến đường. Bạn có thể bấm nút "Nhập Tuyến / Tọa độ" để tải lên tệp KML / GeoJSON / CSV hoặc dán chuỗi tọa độ.'}
@@ -419,7 +419,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenImportModal}
-                className="mt-1 px-3 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                className="mt-1 px-3 py-1.5 [background:var(--brand)] hover:[background:var(--cta-hover-bg)] text-[var(--surface)] text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>Nhập Tuyến / Tọa độ ngay</span>
@@ -431,7 +431,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             <span className="text-xs font-bold text-amber-900">
               Tuyến đường chưa có phân đoạn nào
             </span>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[11px] text-stone-600 leading-relaxed">
               Dự án mới cần được thiết lập phân đoạn. Vui lòng chọn cự ly (ví dụ: 1km, 2.5km, 5km) ở trên và bấm <strong className="text-amber-800">"Áp dụng chia đoạn tự động"</strong> để hệ thống tự động sinh các phân đoạn phủ kín chiều dài tuyến ({mainlineLenText}).
             </p>
           </div>
@@ -477,7 +477,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
           </>
         }
       >
-        <p className="text-sm text-[var(--rg-text-secondary)] leading-relaxed">{confirmState?.message}</p>
+        <p className="text-sm text-[var(--muted)] leading-relaxed">{confirmState?.message}</p>
       </AppDialog>
     </>
   )

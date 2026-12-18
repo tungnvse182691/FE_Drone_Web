@@ -25,13 +25,13 @@ export function FlightRouteDiagram({ sections, selected }: { sections: FlightRou
   return <div className="pm-flight-track space-y-2">
     <div className="pm-flight-head">
       <h3 className="font-semibold text-sm">Sơ đồ bề rộng tuyến</h3>
-      {selected && <span className="pm-flight-meta text-[var(--accent-ink)]">{flightRangeLabel(selected)}</span>}
+      {selected && <span className="pm-flight-meta text-[var(--brand)]">{flightRangeLabel(selected)}</span>}
     </div>
     <svg viewBox="-2 0 904 64" preserveAspectRatio="none" className="block h-16 w-full" role="img"
       aria-label={selected ? 'Hai mép đường. Màu cam đánh dấu chặng ' + flightRangeLabel(selected) : 'Hai mép đường và tim tuyến'}>
       {selected && <defs><clipPath id={selectedId}><rect x={x(selected.fromM)} width={x(selected.toM - selected.fromM)} height="64" /></clipPath></defs>}
-      <path d="M 0 32 H 900" fill="none" stroke="var(--text-muted)" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
-      {edges.map(path => <path key={path} d={path} fill="none" stroke="var(--text-muted)" vectorEffect="non-scaling-stroke" />)}
+      <path d="M 0 32 H 900" fill="none" stroke="var(--muted)" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+      {edges.map(path => <path key={path} d={path} fill="none" stroke="var(--muted)" vectorEffect="non-scaling-stroke" />)}
       {selected && <g clipPath={'url(#' + selectedId + ')'}>{edges.map(path => <path key={path} d={path} fill="none"
         stroke="var(--accent)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />)}</g>}
     </svg>

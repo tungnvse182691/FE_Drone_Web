@@ -64,7 +64,7 @@ export function CaseClassification({ selectedCase, sourceDecisions, sourceDecisi
     {failed && <p role="alert" className="text-rose-700">{rows.length
       ? 'Chưa tải được đầy đủ kết quả phân loại.'
       : 'Không tải được kết quả phân loại. Vui lòng thử lại.'}</p>}
-    {current && !failed && rows.length === 0 && classificationResolved && <p className="text-slate-600">Chưa được đánh giá</p>}
+    {current && !failed && rows.length === 0 && classificationResolved && <p className="text-stone-600">Chưa được đánh giá</p>}
     {!!rows.length && catalogError && <p role="alert" className="text-rose-700">Không đọc được danh mục loại khiếm khuyết.</p>}
     {rows?.map(d => <div key={d.id} className="border rounded-lg p-2 space-y-1">
       <p>{d.reportId && media?.caseId === caseId ? drawerReportLabel(media.reports, d.reportId) : "Liên kết hồ sơ"}</p>

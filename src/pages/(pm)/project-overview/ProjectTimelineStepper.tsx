@@ -38,45 +38,45 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
     : 'Giai đoạn: 02/04 • Thiết lập tim tuyến'
 
   return (
-    <div className="relative rg-holo-card rounded-[20px] p-6 overflow-hidden flex flex-col gap-4 font-body">
+    <div className="relative panel rounded-[20px] p-6 overflow-hidden flex flex-col gap-4 font-body">
       <div className="absolute top-0 left-0 right-0 h-[3px] bg-[var(--accent)] opacity-85" />
       
       {/* Header card */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 gap-2 border-b border-[var(--border-subtle)]">
+      <div className="flex flex-row items-center justify-between pb-3 gap-2 border-b border-[var(--line)]">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
-            <h2 className="text-base font-bold text-[var(--foreground)] font-headline">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--tint)]" />
+            <h2 className="text-base font-bold text-[var(--ink)] font-headline">
               Vòng đời quản lý dự án bảo hành
             </h2>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 sm:justify-end">
-          <span className="font-mono text-xs px-3.5 py-1 rounded-full bg-[var(--surface-subtle)] text-[var(--text-secondary)] font-bold border border-[var(--border)] shrink-0">
+        <div className="flex flex-wrap gap-2 justify-end">
+          <span className="font-mono text-xs px-3.5 py-1 rounded-full bg-[var(--soft)] text-[var(--muted)] font-bold border border-[var(--line)] shrink-0">
             {currentStageLabel}
           </span>
           {closureLabel && (
-            <span className="px-3.5 py-1 rounded-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs font-semibold border border-[var(--border)]">
+            <span className="px-3.5 py-1 rounded-full bg-[var(--soft)] text-[var(--ink)] text-xs font-semibold border border-[var(--line)]">
               {closureLabel}
             </span>
           )}
         </div>
       </div>
 
-      <div className="relative grid gap-4 pl-6 pt-2 sm:pl-8 2xl:grid-cols-2 2xl:pl-0">
-        <div className="absolute bottom-4 left-3 top-3 w-0.5 -translate-x-1/2 bg-[var(--border)] sm:left-4 2xl:hidden" />
+      <div className="relative grid gap-4 pt-2 pl-8">
+        <div className="absolute bottom-4 top-3 w-0.5 -translate-x-1/2 bg-[var(--line)] left-4" />
 
         {/* GIAI ĐOẠN 1: Khởi tạo dự án & Bàn giao tuyến */}
-        <div className="relative flex min-w-0 items-stretch 2xl:pl-3">
-          <div className="absolute -left-6 sm:-left-8 2xl:left-0 2xl:top-3.5 w-6 h-6 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center ring-4 ring-[var(--surface-raised)] shadow-2xs border border-emerald-200">
+        <div className="relative flex min-w-0 items-stretch">
+          <div className="absolute -left-8 w-6 h-6 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center ring-4 ring-[var(--surface)] shadow-2xs border border-emerald-200">
             <Icon name="check" size={14} />
           </div>
-          <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-3.5 flex-1 shadow-2xs 2xl:pl-5">
+          <div className="bg-[var(--soft)] border border-[var(--line)] rounded-xl p-3.5 flex-1 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-1">
-              <span className="text-xs text-[var(--foreground)] font-bold">
+              <span className="text-xs text-[var(--ink)] font-bold">
                 Giai đoạn 1: Tiếp nhận bàn giao &amp; Khởi tạo dự án
               </span>
-              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+              <span className="font-mono text-[11px] text-[var(--muted)]">
                 {project.handover_date || 'Bàn giao khởi tạo'}
               </span>
             </div>
@@ -84,37 +84,37 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
         </div>
 
         {/* GIAI ĐOẠN 2: Thiết lập & Phê duyệt tim tuyến */}
-        <div className="relative flex min-w-0 items-stretch 2xl:pl-3">
+        <div className="relative flex min-w-0 items-stretch">
           <div
-            className={`absolute -left-6 sm:-left-8 2xl:left-0 2xl:top-3.5 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-[var(--surface-raised)] shadow-2xs border ${
+            className={`absolute -left-8 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-[var(--surface)] shadow-2xs border ${
               isAlignmentDone
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : isClosed
-                ? 'bg-[var(--surface-muted)] text-[var(--text-muted)] border-[var(--border)]'
-                : 'bg-[var(--accent-subtle)] text-[var(--accent-ink)] border-[var(--accent-border)]'
+                ? 'bg-[var(--soft)] text-[var(--muted)] border-[var(--line)]'
+                : 'bg-[var(--tint)] text-[var(--brand)] border-[color-mix(in_srgb,var(--brand)_35%,var(--line))]'
             }`}
           >
             <Icon name={isAlignmentDone ? 'check' : isClosed ? 'remove' : 'play_arrow'} size={14} />
           </div>
           <div
-            className={`border rounded-xl p-3.5 flex-1 shadow-2xs 2xl:pl-5 ${
+            className={`border rounded-xl p-3.5 flex-1 shadow-2xs ${
               isAlignmentDone
-                ? 'bg-[var(--surface-subtle)] border-[var(--border)]'
+                ? 'bg-[var(--soft)] border-[var(--line)]'
                 : isClosed
-                ? 'bg-[var(--surface-subtle)] border-[var(--border)] opacity-80'
-                : 'bg-[var(--accent-subtle)] border-[var(--accent-border)]'
+                ? 'bg-[var(--soft)] border-[var(--line)] opacity-80'
+                : 'bg-[var(--tint)] border-[color-mix(in_srgb,var(--brand)_35%,var(--line))]'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
-              <span className="text-xs text-[var(--foreground)] font-bold">
+              <span className="text-xs text-[var(--ink)] font-bold">
                 Giai đoạn 2: Thiết lập &amp; Phê duyệt tim tuyến (Baseline trắc địa)
               </span>
               <span className={`font-mono text-[11px] font-semibold ${
                 isAlignmentDone
                   ? 'text-emerald-700'
                   : isClosed
-                  ? 'text-[var(--text-muted)]'
-                  : 'text-[var(--accent-ink)]'
+                  ? 'text-[var(--muted)]'
+                  : 'text-[var(--brand)]'
               }`}>
                 {isAlignmentDone
                   ? 'Hình học đã xác nhận từ server'
@@ -123,10 +123,10 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
                   : 'Đang chờ PM nạp tuyến'}
               </span>
             </div>
-            {(geometryStatus || isAlignmentDone || isClosed) && <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+            {(geometryStatus || isAlignmentDone || isClosed) && <p className="text-xs text-[var(--muted)] leading-relaxed">
               {geometryStatus === 'CONFIRMED' ? 'Hồ sơ hình học đã được Giám sát xác nhận từ máy chủ. Phân đoạn do PM quản lý và công bố.' : geometryStatus === 'REJECTED' ? 'Hồ sơ đã từ chối — PM sửa cùng bản nháp và trình lại.' : geometryStatus === 'SUBMITTED' ? 'Hồ sơ đã trình — chờ Giám sát xác nhận hình học. Phân đoạn do PM quản lý và công bố.' : isAlignmentDone ? (
                 <>
-                  Đã chuẩn hóa tim tuyến trục chính dài <strong className="text-[var(--foreground)]">{project.length_km} km</strong>, hệ quy chiếu WGS84 EPSG:4326. Giám sát đã ký duyệt khóa mốc lý trình bất biến.
+                  Đã chuẩn hóa tim tuyến trục chính dài <strong className="text-[var(--ink)]">{project.length_km} km</strong>, hệ quy chiếu WGS84 EPSG:4326. Giám sát đã ký duyệt khóa mốc lý trình bất biến.
                 </>
               ) : isClosed ? (
                 <>
@@ -140,13 +140,13 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate(`${basePath}/projects/${project.id}/alignment`)}
-                    className="px-3.5 py-1.5 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                    className="px-3.5 py-1.5 rounded-lg [background:var(--brand)] hover:[background:var(--cta-hover-bg)] text-[var(--surface)] text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
                   >
                     <Icon name="alt_route" size={14} />
                     <span>Vào thiết lập tim tuyến ngay</span>
                   </button>
                 ) : (
-                  <div className="inline-flex items-center gap-1.5 text-xs text-[var(--accent-ink)] bg-[var(--surface-raised)] border border-[var(--accent-border)] px-3 py-1.5 rounded-lg font-medium">
+                  <div className="inline-flex items-center gap-1.5 text-xs text-[var(--brand)] bg-[var(--surface)] border border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] px-3 py-1.5 rounded-lg font-medium">
                     <Icon name="schedule" size={14} />
                     <span>Trách nhiệm: Chỉ huy trưởng PM đang tiến hành nạp hồ sơ tim tuyến</span>
                   </div>
@@ -157,16 +157,16 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
         </div>
 
         {/* GIAI ĐOẠN 3: Vận hành theo dõi & Khắc phục bảo hành */}
-        <div className="relative flex min-w-0 items-stretch 2xl:pl-3">
+        <div className="relative flex min-w-0 items-stretch">
           <div
-            className={`absolute -left-6 sm:-left-8 2xl:left-0 2xl:top-3.5 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-[var(--surface-raised)] shadow-2xs border ${
+            className={`absolute -left-8 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-[var(--surface)] shadow-2xs border ${
               isClosed
-                ? (isAlignmentDone ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-[var(--surface-muted)] text-[var(--text-muted)] border-[var(--border)]')
+                ? (isAlignmentDone ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-[var(--soft)] text-[var(--muted)] border-[var(--line)]')
                 : isSuspended
                 ? 'rg-badge-warning'
                 : isOperating
-                ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent ring-[var(--accent-subtle)]'
-                : 'bg-[var(--surface-muted)] text-[var(--text-muted)] border-[var(--border)]'
+                ? '[background:var(--brand)] text-[var(--surface)] border-transparent ring-[var(--tint)]'
+                : 'bg-[var(--soft)] text-[var(--muted)] border-[var(--line)]'
             }`}
           >
             {isClosed ? (
@@ -180,16 +180,16 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
             )}
           </div>
           <div
-            className={`border rounded-xl p-3.5 flex-1 shadow-2xs 2xl:pl-5 ${
+            className={`border rounded-xl p-3.5 flex-1 shadow-2xs ${
               isSuspended || isOperating
-                ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)]'
+                ? 'bg-[var(--tint)] border-[color-mix(in_srgb,var(--brand)_35%,var(--line))]'
                 : isClosed
-                ? 'bg-[var(--surface-subtle)] border-[var(--border)]'
-                : 'bg-[var(--surface-subtle)] border-[var(--border)] opacity-75'
+                ? 'bg-[var(--soft)] border-[var(--line)]'
+                : 'bg-[var(--soft)] border-[var(--line)] opacity-75'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
-              <span className="text-xs text-[var(--foreground)] font-bold flex items-center gap-1.5">
+              <span className="text-xs text-[var(--ink)] font-bold flex items-center gap-1.5">
                 <span>Giai đoạn 3: Vận hành theo dõi &amp; Khắc phục hư hỏng</span>
                 {isOperating && (
                   <span className="w-2 h-2 rounded-full bg-[var(--accent)] inline-block" />
@@ -212,7 +212,7 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
                   : warrantyReady ? `Chu trình lặp • Còn ${project.days_remaining} ngày` : 'Chưa cập nhật'}
               </span>
             </div>
-            {(isClosed && !isAlignmentDone || isSuspended) && <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-2.5">
+            {(isClosed && !isAlignmentDone || isSuspended) && <p className="text-xs text-[var(--muted)] leading-relaxed mb-2.5">
               {isClosed && !isAlignmentDone ? (
                 <>Dự án kết thúc sớm và đóng băng hồ sơ lưu trữ trước khi bước vào chu trình theo dõi định kỳ và khảo sát bay Drone.</>
               ) : isSuspended ? (
@@ -224,31 +224,31 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
         </div>
 
         {/* GIAI ĐOẠN 4: Nghiệm thu đóng dự án & Lưu trữ hồ sơ số */}
-        <div className="relative flex min-w-0 items-stretch 2xl:pl-3">
+        <div className="relative flex min-w-0 items-stretch">
           <div
-            className={`absolute -left-6 sm:-left-8 2xl:left-0 2xl:top-3.5 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-[var(--surface-raised)] shadow-2xs border ${
+            className={`absolute -left-8 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-[var(--surface)] shadow-2xs border ${
               isClosed
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-[var(--surface-muted)] text-[var(--text-muted)] border-[var(--border)]'
+                : 'bg-[var(--soft)] text-[var(--muted)] border-[var(--line)]'
             }`}
           >
             <Icon name={isClosed ? 'check' : 'lock'} size={14} />
           </div>
           <div
-            className={`border rounded-xl p-3.5 flex-1 shadow-2xs 2xl:pl-5 ${
-              isClosed ? 'bg-emerald-50 border-emerald-200' : 'bg-[var(--surface-subtle)] border-[var(--border)] opacity-75'
+            className={`border rounded-xl p-3.5 flex-1 shadow-2xs ${
+              isClosed ? 'bg-emerald-50 border-emerald-200' : 'bg-[var(--soft)] border-[var(--line)] opacity-75'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
-              <span className="text-xs text-[var(--foreground)] font-bold">
+              <span className="text-xs text-[var(--ink)] font-bold">
                 Giai đoạn 4: Nghiệm thu đóng dự án &amp; Lưu trữ hồ sơ số
               </span>
-              <span className="font-mono text-[11px] text-[var(--text-muted)] font-semibold">
+              <span className="font-mono text-[11px] text-[var(--muted)] font-semibold">
                 {isClosed ? (isEarlyClosedWithoutAlignment ? 'Đã đóng trước hạn' : 'Đã đóng dự án') : 'Hết hạn bảo hành & Sạch 100% lỗi'}
               </span>
             </div>
             {isClosed && (
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              <p className="text-xs text-[var(--muted)] leading-relaxed">
                   Dự án đã chính thức đóng kết thúc bảo hành vào ngày{' '}
                   <strong>
                     {project.closed_at

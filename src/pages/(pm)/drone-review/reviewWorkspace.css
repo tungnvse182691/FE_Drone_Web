@@ -1,13 +1,5 @@
-.ai-review {
-  container: ai-review / inline-size;
+.ai-review .ai-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(265px, 31%);
+  gap: 16px;
 }
-
-.ai-review-workspace {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@container ai-review (min-width: 54rem) {
-  .ai-review-workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 31%);
-  }
-}
+.ai-review .ai-grid > * { min-width: 0; }

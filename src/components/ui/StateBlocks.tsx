@@ -87,7 +87,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     <div
       role="status"
       data-testid="empty-state"
-      className={`${embedded ? 'py-2' : 'rg-holo-card border-dashed'} ${className}`.trim()}
+      className={`${embedded ? 'py-2' : 'panel border-dashed'} ${className}`.trim()}
     >
       <ArcEmptyState
         title={title}
@@ -164,7 +164,7 @@ export const NoSearchResultsState: React.FC<{
   resetLabel?: string
   className?: string
 }> = ({ query, filterSummary, onReset, resetLabel = 'Xóa bộ lọc & hiện tất cả', className = '' }) => (
-  <div data-testid="no-results-state" className={`rg-holo-card border-dashed ${className}`}>
+  <div data-testid="no-results-state" className={`panel border-dashed ${className}`}>
     <ArcEmptyState
       title="Không tìm thấy kết quả phù hợp"
       description={
@@ -196,7 +196,7 @@ export const SelectProjectState: React.FC<{
   action,
   className = '',
 }) => (
-  <div data-testid="select-project-state" className={`rg-holo-card border-dashed ${className}`}>
+  <div data-testid="select-project-state" className={`panel border-dashed ${className}`}>
     <ArcEmptyState
       title={title}
       description={description}
@@ -212,7 +212,7 @@ export const PrerequisiteMissingState: React.FC<{
   action?: React.ReactNode
   className?: string
 }> = ({ title, description, action, className = '' }) => (
-  <div data-testid="prerequisite-missing-state" className={`rg-holo-card border-dashed ${className}`}>
+  <div data-testid="prerequisite-missing-state" className={`panel border-dashed ${className}`}>
     <ArcEmptyState
       title={title}
       description={description}
@@ -367,7 +367,7 @@ export const ResourceNotFoundState: React.FC<{
   backLabel = 'Quay về trang tổng quan',
   className = '',
 }) => (
-  <div data-testid="resource-not-found-state" className={`rg-holo-card border-dashed ${className}`}>
+  <div data-testid="resource-not-found-state" className={`panel border-dashed ${className}`}>
     <ArcEmptyState
       title={title}
       description={description}
@@ -428,7 +428,7 @@ export const PermissionDeniedState: React.FC<{
           {targetPath ? <code className="font-mono">{targetPath}</code> : 'này'}. Hệ thống đã chặn trước khi nạp dữ liệu ngoài phạm vi.
         </span>
       </ArcAlert>
-      <div className="rg-holo-card border-[var(--rg-border)]">
+      <div className="panel border-[var(--rg-border)]">
         <ArcEmptyState
           title="Truy cập bị giới hạn theo vai trò"
           description="Nhấn nút bên dưới để quay lại đúng dashboard được cấp phép cho vai trò của bạn."
@@ -457,31 +457,31 @@ export const SkeletonLayout: React.FC<{ variant?: SkeletonVariant; className?: s
   className = '',
 }) => (
   <div role="status" aria-label="Đang tải dữ liệu" data-skeleton-variant={variant} className={`space-y-5 ${className}`}>
-    <div className="rg-holo-card p-5">
+    <div className="panel p-5">
       <ArcSkeleton lines={2} label="Đang tải tiêu đề khu vực" />
     </div>
     {variant === 'dashboard' && (
       <>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid gap-4 grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="rg-holo-card p-5">
+            <div key={i} className="panel p-5">
               <ArcSkeleton lines={3} label="Đang tải chỉ số KPI" />
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="rg-holo-card p-5 space-y-4">
+        <div className="grid gap-5 grid-cols-2">
+          <div className="panel p-5 space-y-4">
             <ArcSkeleton lines={2} />
             <SkeletonBlock className="h-36 w-full" />
           </div>
-          <div className="rg-holo-card p-5 space-y-4">
+          <div className="panel p-5 space-y-4">
             <ArcSkeleton lines={4} />
           </div>
         </div>
       </>
     )}
     {variant === 'table' && (
-      <div className="rg-holo-card p-5 space-y-4">
+      <div className="panel p-5 space-y-4">
         <div className="flex flex-wrap gap-2">
           <SkeletonBlock className="h-9 w-64" />
           <SkeletonBlock className="h-9 w-28" />
@@ -497,21 +497,21 @@ export const SkeletonLayout: React.FC<{ variant?: SkeletonVariant; className?: s
       </div>
     )}
     {variant === 'grid' && (
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid gap-4 grid-cols-3">
         {[1, 2, 3, 4, 5, 6].map((c) => (
-          <div key={c} className="rg-holo-card p-5 space-y-3">
+          <div key={c} className="panel p-5 space-y-3">
             <ArcSkeleton avatar lines={3} label={`Đang tải thẻ ${c}`} />
           </div>
         ))}
       </div>
     )}
     {(variant === 'split' || variant === 'detail') && (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 rg-holo-card p-5 space-y-4">
+      <div className="grid gap-5 grid-cols-3">
+        <div className="panel p-5 space-y-4 col-span-2">
           <SkeletonBlock className="h-64 w-full" />
           <ArcSkeleton lines={3} label="Đang tải chi tiết" />
         </div>
-        <div className="rg-holo-card p-5 space-y-4">
+        <div className="panel p-5 space-y-4">
           <ArcSkeleton avatar lines={4} label="Đang tải thanh thông tin" />
         </div>
       </div>
@@ -552,7 +552,7 @@ export const SessionBootstrapSplash: React.FC<{
       data-testid="session-bootstrap-splash"
       className={`min-h-[55vh] flex items-center justify-center px-4 py-10 ${className}`}
     >
-      <div className="rg-holo-card max-w-md w-full px-6 py-7 flex flex-col items-center text-center gap-4">
+      <div className="panel max-w-md w-full px-6 py-7 flex flex-col items-center text-center gap-4">
         <div className="flex items-center gap-3">
           {!logoFailed ? (
             <img
@@ -628,9 +628,9 @@ export const AiProcessingIndicator: React.FC<{
     role="status"
     aria-live="polite"
     data-testid="ai-processing-indicator"
-    className={`rg-holo-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`}
+    className={`panel p-4 flex flex-row items-center justify-between gap-3 ${className}`}
   >
-    <div className="flex items-start sm:items-center gap-3 min-w-0">
+    <div className="flex gap-3 min-w-0 items-center">
       <span
         className="rg-ldrs-wrap w-9 h-9 rounded-xl bg-[var(--rg-brand-soft)] border border-[var(--rg-border-strong)] flex items-center justify-center shrink-0"
         aria-hidden="true"
@@ -642,7 +642,7 @@ export const AiProcessingIndicator: React.FC<{
         )}
       </span>
       <div className="min-w-0 space-y-0.5">
-        <TextShimmer as="p" className="text-xs sm:text-sm font-semibold text-[var(--rg-text)]">
+        <TextShimmer as="p" className="font-semibold text-[var(--rg-text)] text-sm">
           {title}
         </TextShimmer>
         {description && <p className="text-xs text-[var(--rg-text-secondary)] leading-relaxed">{description}</p>}

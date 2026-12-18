@@ -42,7 +42,7 @@ export const RetentionBasisForm: React.FC<{
       {obligations.length > 0 && (
         <div className="space-y-1.5">
           {obligations.map((o) => (
-            <div key={o.id} className={`rg-row rounded-lg border p-2 ${chosen.includes(o.id) ? '!border-[var(--accent)] bg-[var(--accent-subtle)]' : 'border-[var(--border)]'}`}>
+            <div key={o.id} className={`rg-row rounded-lg border p-2 ${chosen.includes(o.id) ? '!border-[var(--accent)] bg-[var(--tint)]' : 'border-[var(--line)]'}`}>
               <RgCheckbox
                 disabled={busy}
                 checked={chosen.includes(o.id)}

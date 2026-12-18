@@ -57,7 +57,7 @@ export const AcceptInvitation: React.FC = () => {
   // Password strength score (0 to 4 vạch)
   const getStrength = () => {
     if (!password) {
-      return { score: 0, label: 'Chưa nhập mật khẩu', color: 'text-slate-400', barColor: 'bg-slate-200' }
+      return { score: 0, label: 'Chưa nhập mật khẩu', color: 'text-stone-400', barColor: 'bg-stone-200' }
     }
     let passed = 0
     if (rules.length) passed++
@@ -117,12 +117,6 @@ export const AcceptInvitation: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[var(--rg-canvas)] text-[var(--rg-text)] flex flex-col justify-between relative selection:bg-[#f97316] selection:text-white">
-      <div className="rg-ambient-stage" aria-hidden="true">
-        <div className="rg-orb rg-orb-1" />
-        <div className="rg-orb rg-orb-2" />
-        <div className="rg-orb rg-orb-3" />
-        <div className="rg-ambient-grid" />
-      </div>
 
       <LoginHeader />
 
@@ -131,9 +125,9 @@ export const AcceptInvitation: React.FC = () => {
         <div className="flex flex-col w-full items-center justify-center relative">
           {/* STATE A: VALID INVITATION CARD */}
           {demoState === 'valid' ? (
-            <div className="w-full max-w-[580px] rg-holo-card overflow-hidden">
+            <div className="w-full max-w-[580px] panel overflow-hidden">
               <div className="h-1.5 w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
-              <div className="p-6 sm:p-8 flex flex-col">
+              <div className="flex flex-col p-8">
                 {previewError && demoState === 'valid' && (
                   <div className="mb-4">
                     <ArcAlert tone="warning" title="Lưu ý mã lời mời">

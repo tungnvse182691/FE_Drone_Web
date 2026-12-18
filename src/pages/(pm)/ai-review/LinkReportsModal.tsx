@@ -71,11 +71,11 @@ export function LinkReportsModal({
       subtitle="Đối chiếu tọa độ GPS từ ảnh hiện trường và gộp vào hồ sơ chính."
       backLabel="Quay lại"
     >
-      <div className="max-w-3xl rg-holo-card p-6 flex flex-col gap-4">
+      <div className="max-w-3xl panel p-6 flex flex-col gap-4">
         <div className="min-h-0 space-y-4 text-xs">
           <label className="block space-y-1">
             <span className="font-semibold">Hồ sơ chính</span>
-            <select value={linkMasterCaseId} disabled={busy || selectedReportIds.length === 1} className="rg-field w-full" onChange={event => {
+            <select value={linkMasterCaseId} disabled={busy || selectedReportIds.length === 1} className="ux-field w-full" onChange={event => {
               setLinkMasterCaseId(event.target.value)
               setSelected([])
               setPhotoChoice('')
@@ -94,7 +94,7 @@ export function LinkReportsModal({
               {photo && master?.project_id && <>
                 <label className="block space-y-1">
                   <span className="font-semibold">Ảnh dùng để tìm phản ánh gần</span>
-                  <select className="rg-field w-full" disabled={busy} value={photo.evidenceId} onChange={event => { setPhotoChoice(event.target.value); setSelected([]) }}>
+                  <select className="ux-field w-full" disabled={busy} value={photo.evidenceId} onChange={event => { setPhotoChoice(event.target.value); setSelected([]) }}>
                     {photos.map(row => <option key={row.evidenceId} value={row.evidenceId}>{row.label}</option>)}
                   </select>
                 </label>
@@ -103,9 +103,9 @@ export function LinkReportsModal({
                   selected={selected} onToggle={toggleReport} disabled={busy} />
               </>}
             </section>
-            <label className="block space-y-1 border-t border-slate-100 pt-3">
+            <label className="block space-y-1 border-t border-stone-100 pt-3">
               <span className="font-semibold">Lý do liên kết</span>
-              <textarea rows={2} maxLength={1000} disabled={busy} value={linkAuditNotes} onChange={event => setLinkAuditNotes(event.target.value)} className="rg-field w-full" />
+              <textarea rows={2} maxLength={1000} disabled={busy} value={linkAuditNotes} onChange={event => setLinkAuditNotes(event.target.value)} className="ux-field w-full" />
             </label>
           </>}
         </div>

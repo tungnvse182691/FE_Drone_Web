@@ -138,7 +138,7 @@ export function SupervisorAcceptanceList({ history = false }: { history?: boolea
         : <section className="repair-panel" aria-label={title}>
             <div className="repair-section-head">
               <h2>{list.isPending || list.error ? 'Gói sửa chữa' : rows.length + ' gói trên trang'}</h2>
-              <div className="repair-filters">
+              <div className="ux-toolbar repair-filters">
                 <label className="grid gap-1 text-sm">Tìm mã gói, hồ sơ hoặc lỗi
                   <input className={control} type="search" value={search} maxLength={255}
                     onChange={e => updateFilters({ search: e.target.value, q: '' })} />
@@ -167,9 +167,9 @@ export function SupervisorAcceptanceList({ history = false }: { history?: boolea
             {list.isPending && <div className="repair-pad"><SkeletonLayout variant="table" /></div>}
             {list.error && <div className="repair-pad"><ErrorState title="Không tải được danh sách gói sửa chữa" message={beErrorText(list.error)} onRetry={retry} /></div>}
             {rows.length > 0 ? (
-                <table className="repair-table" aria-label={title}>
+                <table className="repair-table repairs-table" aria-label={title}>
                   <thead><tr>
-                    <th scope="col" className="repair-stt">STT</th><th scope="col" className="repair-record">Gói sửa chữa</th>
+                    <th scope="col" className="repair-stt pm-stt-col">STT</th><th scope="col" className="repair-record">Gói sửa chữa</th>
                     <th scope="col">Phiên bản</th><th scope="col" className="repair-status">Trạng thái</th>
                     <th scope="col">Tuyến và loại gói</th><th scope="col">Mở</th>
                   </tr></thead>
@@ -186,7 +186,7 @@ export function SupervisorAcceptanceList({ history = false }: { history?: boolea
                       },
                     }
                     return <tr key={row.packageId}>
-                      <td className="repair-stt">{String(cursor.offset + index + 1).padStart(2, '0')}</td>
+                      <td className="repair-stt pm-stt-col">{String(cursor.offset + index + 1).padStart(2, '0')}</td>
                       <th scope="row"><Link id={'acceptance-code-' + row.packageId} className="repair-id" {...target}
                         onClick={rememberRow}>{label}</Link></th>
                       <td className="repair-meta"><span className="min-[841px]:sr-only">Phiên bản · </span>{row.round != null ? 'Vòng ' + row.round : row.revision != null ? 'Bản ' + row.revision : '—'}</td>

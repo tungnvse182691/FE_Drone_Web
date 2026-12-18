@@ -44,15 +44,15 @@ export const RiskExportsTable: React.FC<RiskExportsTableProps> = ({
   return (
     <div className="space-y-4">
       {/* EXPORTS TABLE CARD */}
-      <div className="rg-holo-card rounded-xl overflow-hidden flex flex-col">
+      <div className="panel rounded-xl overflow-hidden flex flex-col">
         {/* Table Header & Controls */}
-        <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10">
+        <div className="p-5 flex justify-between gap-3 border-b border-[var(--line)] flex-row items-center">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-sansation text-lg font-bold">
+              <h2 className="text-lg font-bold">
                 Danh mục hồ sơ giải trình đã kết xuất
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-400 text-xs font-semibold border border-orange-500/30">
+              <span className="px-2.5 py-0.5 rounded-full bg-[var(--tint)] text-[var(--brand)] text-xs font-semibold border border-[var(--line)]">
                 {processedRecords.length} / {exportRecords.length} gói
               </span>
             </div>
@@ -61,7 +61,7 @@ export const RiskExportsTable: React.FC<RiskExportsTableProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
+          <div className="flex items-center gap-2 shrink-0 self-auto">
             <ArcButton
               onClick={handleRefresh}
               type="button"
@@ -69,7 +69,7 @@ export const RiskExportsTable: React.FC<RiskExportsTableProps> = ({
               size="sm"
               className="gap-1.5"
             >
-              <span className={`material-symbols-outlined text-[15px] ${isRefreshing ? 'animate-spin text-orange-400' : ''}`}>
+              <span className={`material-symbols-outlined text-[15px] ${isRefreshing ? 'animate-spin text-[var(--brand)]' : ''}`}>
                 refresh
               </span>
               <span>Làm mới danh sách</span>

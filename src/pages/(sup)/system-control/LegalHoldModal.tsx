@@ -111,20 +111,20 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
       <div className="w-full">
         {/* THÔNG TIN DỰ ÁN */}
         <div className="pb-4">
-          <div className="p-3.5 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)] text-xs flex items-center justify-between gap-3">
+          <div className="p-3.5 bg-[var(--soft)] rounded-xl border border-[var(--line)] text-xs flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <span className="font-bold text-sm block truncate text-[var(--foreground)]">
+              <span className="font-bold text-sm block truncate text-[var(--ink)]">
                 {project.project_name}
               </span>
-              <span className="text-[11px] text-[var(--text-secondary)] font-mono">
+              <span className="text-[11px] text-[var(--muted)] tabular-nums">
                 Hạn bảo hành: {project.warranty_end_date}
               </span>
             </div>
             <span
-              className={`shrink-0 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold border ${
+              className={`shrink-0 px-2.5 py-0.5 rounded-full tabular-nums text-[10px] font-bold border ${
                 project.is_legal_hold
-                  ? 'bg-rose-500/15 text-[var(--danger)] border-rose-500/30'
-                  : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)]'
+                  ? 'bg-[var(--soft)] text-[var(--bad)] border-[var(--line)]'
+                  : 'bg-[var(--surface)] border-[var(--line)] text-[var(--muted)]'
               }`}
             >
               {project.is_legal_hold ? 'ĐANG PHONG TỎA' : 'CHƯA XÁC ĐỊNH'}
@@ -135,7 +135,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
         {/* FORM / BODY */}
         <form onSubmit={handleSubmit} className="space-y-4">
           {pending ? (
-            <p className="rounded-lg bg-amber-500/12 border border-amber-500/30 p-3 text-xs text-[var(--foreground)]">
+            <p className="rounded-lg bg-[var(--soft)] border border-[var(--line)] p-3 text-xs text-[var(--ink)]">
               {pending.hasReceipt
                 ? 'Máy chủ đã nhận yêu cầu. Đọc lại để xác nhận kết quả.'
                 : 'Kết quả yêu cầu trước chưa rõ. Xác nhận để gửi lại đúng yêu cầu đã lưu.'}
@@ -143,8 +143,8 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
           ) : isEnabling ? (
             <>
               {/* CẢNH BÁO PHÁP LÝ */}
-              <div className="p-3 bg-rose-500/10 rounded-lg border border-rose-500/30 text-[11px] text-[var(--foreground)] flex items-start gap-2.5 leading-relaxed">
-                <Icon name="warning" size={17} className="text-[var(--danger)] shrink-0 mt-0.5" />
+              <div className="p-3 bg-[var(--soft)] rounded-lg border border-[var(--line)] text-[11px] text-[var(--ink)] flex items-start gap-2.5 leading-relaxed">
+                <Icon name="warning" size={17} className="text-[var(--bad)] shrink-0 mt-0.5" />
                 <div>
                   Hồ sơ thuộc phạm vi phong tỏa được bảo vệ khỏi việc giải phóng dữ liệu khi lệnh còn hiệu lực.
                 </div>
@@ -162,7 +162,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
               />
 
               {/* CƠ QUAN YÊU CẦU & SỐ HIỆU VĂN BẢN */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid gap-3 grid-cols-2">
                 <RgInput
                   label="Cơ quan có thẩm quyền"
                   value={authority}
@@ -176,15 +176,15 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
                   value={reference}
                   onValueChange={setReference}
                   placeholder="VD: Công văn số 8492/BGTVT-TTr..."
-                  className="font-mono"
+                  className="tabular-nums"
                   disabled={isSubmitting}
                 />
               </div>
             </>
           ) : (
             <>
-              <div className="p-3 bg-amber-500/12 rounded-lg border border-amber-500/30 text-[11px] text-[var(--foreground)] flex items-start gap-2.5 leading-relaxed">
-                <Icon name="info" size={17} className="text-[var(--warning)] shrink-0 mt-0.5" />
+              <div className="p-3 bg-[var(--soft)] rounded-lg border border-[var(--line)] text-[11px] text-[var(--ink)] flex items-start gap-2.5 leading-relaxed">
+                <Icon name="info" size={17} className="text-[var(--warn)] shrink-0 mt-0.5" />
                 <div>
                   Thao tác này chỉ giải tỏa lệnh được chọn. Các lệnh khác vẫn giữ hiệu lực.
                 </div>
@@ -207,7 +207,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
                 />
               )}
               {hold && (
-                <p className="break-words rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] p-3 text-xs text-[var(--foreground)]">
+                <p className="break-words rounded-lg bg-[var(--soft)] border border-[var(--line)] p-3 text-xs text-[var(--ink)]">
                   {hold.reason}
                 </p>
               )}
@@ -227,7 +227,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
             </>
           )}
 
-          {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}
+          {error && <p role="alert" className="text-xs text-[var(--bad)]">{error}</p>}
 
           <StickyFormFooter>
             <ArcButton

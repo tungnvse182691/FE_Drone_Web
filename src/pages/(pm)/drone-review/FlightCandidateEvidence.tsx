@@ -71,14 +71,14 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
   const playbackFrame = mode === 'video' && time !== undefined
     ? [...clipFrames].reverse().find(item => item.trace!.timestampMs! / 1000 <= visibleTime) : row
 
-  return <div className="pm-flight-ai-grid">
-    <section className="rg-panel pm-flight-panel" aria-label="Bằng chứng ứng viên AI">
+  return <div className="ai-grid pm-flight-ai-grid">
+    <section className="panel pm-flight-panel" aria-label="Bằng chứng ứng viên AI">
       <div className="pm-flight-head">
         <dl className="pm-flight-ai-sources text-sm">
           <div><dt className="pm-flight-meta">Chuyến bay</dt><dd>{flightMissionLabel(evidence?.mission.missionCode)}</dd></div>
           {evidence && <div>
             <dt className="pm-flight-meta">{mode === 'photo' ? 'Ảnh khung hình' : 'Đoạn quay'}</dt>
-            <dd className="font-mono">{flightTime(evidence.trace.timestampMs! / 1000)}</dd>
+            <dd className="tabular-nums">{flightTime(evidence.trace.timestampMs! / 1000)}</dd>
           </div>}
         </dl>
         {evidence && <div className="pm-flight-segment" role="group" aria-label="Chế độ xem nguồn AI">
@@ -95,7 +95,7 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
           : !evidence ? <p role="status">Đang đối chiếu khung hình và clip…</p> : <>
           {mode === 'photo' ? (frame.isError ? <ErrorState title="Không đọc được ảnh khung hình" message={flightError(frame.error)}
             onRetry={() => void frame.refetch()} /> : photo
-            ? <div className="pm-flight-player flex justify-center !bg-black"><div className="relative">
+            ? <div className="pm-flight-player flex justify-center"><div className="relative">
               <img className="block max-h-[52vh] max-w-full object-contain" src={photo} alt="Khung hình chứa phát hiện AI" />
               {overlay}
             </div></div> : <p role="status">Đang đọc ảnh khung hình…</p>)
@@ -106,9 +106,9 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
         <div className="pm-flight-tools pm-flight-ai-tools">
           {navigation}
           {evidence && <div className="flex flex-wrap gap-2">
-            <button type="button" className="rg-btn pm-flight-choice" disabled={!region(evidence.trace)} aria-pressed={showRegion}
+            <button type="button" className="btn pm-flight-choice" disabled={!region(evidence.trace)} aria-pressed={showRegion}
               onClick={toggleRegion}><Scan size={16} aria-hidden="true" />Vùng AI</button>
-            {located && <button type="button" className="rg-btn" aria-expanded={mapOpen} aria-controls={mapId}
+            {located && <button type="button" className="btn" aria-expanded={mapOpen} aria-controls={mapId}
               onClick={() => setMapOpen(value => !value)}><Map size={16} aria-hidden="true" />Bản đồ<ChevronDown size={14} aria-hidden="true" /></button>}
           </div>}
         </div>
@@ -129,7 +129,7 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
               <span className="pm-flight-meta">{clipFrames.length} khung đã tải</span>
             </div>
             <div className="pm-flight-filmstrip" role="group" aria-label="Khung hình trong clip hiện hành">
-              {clipFrames.map(item => <button type="button" key={item.candidateId} className="rg-btn pm-flight-choice"
+              {clipFrames.map(item => <button type="button" key={item.candidateId} className="btn pm-flight-choice"
               aria-current={playbackFrame?.candidateId === item.candidateId ? 'true' : undefined}
               aria-pressed={item.candidateId === row.candidateId}
               onClick={() => onSelect(item)}>
@@ -140,9 +140,9 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
           </div>}
         </>}
     </section>
-    <aside className="rg-panel pm-flight-panel" aria-label="Quyết định thẩm định">
-      <div className="border-b border-[var(--border)] pb-3">
-        <p className="pm-flight-meta font-mono">Ứng viên {rows.indexOf(row) + 1}</p>
+    <aside className="panel pm-flight-panel ai-verdict" aria-label="Quyết định thẩm định">
+      <div className="border-b border-[var(--line)] pb-3">
+        <p className="pm-flight-meta tabular-nums">Ứng viên {rows.indexOf(row) + 1}</p>
         <h2 className="text-lg font-semibold">{row.code === 'REPAIR_PATCH' ? 'Vết vá' : row.code || 'Ứng viên AI'}</h2>
       </div>
       {evidence?.tag ? <FlightCandidateDecision key={row.version} row={row} session={session} projectId={projectId}

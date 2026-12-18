@@ -21,31 +21,31 @@ export const SidebarFooterKpis: React.FC<SidebarFooterKpisProps> = ({
   const hasRoute = displayLen > 0
 
   return (
-    <div className="bg-[var(--surface-subtle)] p-3 rounded-xl border border-[var(--border)] flex flex-col gap-2">
+    <div className="bg-[var(--soft)] p-3 rounded-xl border border-[var(--line)] flex flex-col gap-2">
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="flex flex-col">
-          <span className="text-sm font-bold text-[var(--foreground)] font-mono">
+          <span className="text-sm font-bold text-[var(--ink)] font-mono">
             {hasRoute ? displayRouteDistance(displayLen) : 'Chưa có dữ liệu'}
           </span>
-          <span className="text-[10px] text-[var(--text-muted)]">Tổng chiều dài</span>
+          <span className="text-[10px] text-[var(--muted)]">Tổng chiều dài</span>
         </div>
         <div className="flex flex-col">
-          <span className="text-sm font-bold text-[var(--foreground)] font-mono">{segmentCount == null ? segmentCountMessage : `${segmentCount} đoạn`}</span>
-          <span className="text-[10px] text-[var(--text-muted)]">Phân đoạn</span>
+          <span className="text-sm font-bold text-[var(--ink)] font-mono">{segmentCount == null ? segmentCountMessage : `${segmentCount} đoạn`}</span>
+          <span className="text-[10px] text-[var(--muted)]">Phân đoạn</span>
         </div>
         <div className="flex flex-col">
           <span
             className={`text-sm font-bold font-mono ${
               !hasRoute
-                ? 'text-[var(--text-muted)]'
+                ? 'text-[var(--muted)]'
                 : segments.some((s) => s.hasGap)
-                ? 'text-[var(--accent-ink)]'
+                ? 'text-[var(--brand)]'
                 : 'text-emerald-600'
             }`}
           >
             {!hasRoute ? 'Chưa có tuyến' : segments.some((s) => s.hasGap) ? 'Cảnh báo hở' : alignmentStatus === 'CONFIRMED' ? 'Đã xác nhận' : alignmentStatus === 'REJECTED' ? 'Đã từ chối' : alignmentStatus === 'SUBMITTED' ? 'Đã trình' : alignmentStatus === 'PENDING_APPROVAL' ? 'Chờ phê duyệt' : 'Chưa xác nhận'}
           </span>
-          <span className="text-[10px] text-[var(--text-muted)]">
+          <span className="text-[10px] text-[var(--muted)]">
             {!hasRoute ? 'Chưa có dữ liệu' : segments.some((s) => s.hasGap) ? 'Cần khép kín' : alignmentStatus === 'CONFIRMED' ? 'Hình học đã khóa' : alignmentStatus === 'SUBMITTED' ? 'Chờ Giám sát xác nhận' : alignmentStatus === 'PENDING_APPROVAL' ? 'Chờ kiểm tra máy chủ' : 'Chờ kiểm tra máy chủ'}
           </span>
         </div>

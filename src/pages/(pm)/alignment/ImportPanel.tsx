@@ -29,7 +29,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
 }) => {
   return (
     <div className="flex flex-col gap-4">
-      <div className="border-b border-[var(--border-subtle)] pb-3">
+      <div className="border-b border-[var(--line)] pb-3">
         <Tabs value={importTab} onValueChange={(v) => onSetImportTab(v as 'FILE' | 'MANUAL')}>
           <TabsList>
             <TabsTrigger value="FILE">
@@ -51,7 +51,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
       {/* TAB 1: FILE UPLOAD & PRESET */}
       {importTab === 'FILE' && (
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-1">
+          <p className="text-xs text-[var(--muted)] leading-relaxed mb-1">
             Chọn tệp tim tuyến GeoJSON hoặc RoadGuard Draft.
           </p>
 
@@ -72,13 +72,13 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
       {importTab === 'MANUAL' && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[var(--text-secondary)]">
+            <span className="text-xs font-bold text-[var(--muted)]">
               GeoJSON hoặc tọa độ nguồn [X, Y]
             </span>
             <button
               type="button"
               onClick={() => onSetManualCoordsText(activeProject.defaultManualText)}
-              className="text-[11px] text-[var(--accent-ink)] hover:underline flex items-center gap-1 cursor-pointer font-semibold"
+              className="text-[11px] text-[var(--brand)] hover:underline flex items-center gap-1 cursor-pointer font-semibold"
             >
               <Sparkles className="w-3 h-3" />
               <span>Xóa bản nhập</span>

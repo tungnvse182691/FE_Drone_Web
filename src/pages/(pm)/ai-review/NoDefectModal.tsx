@@ -82,7 +82,7 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
       subtitle="Yêu cầu bắt buộc giải trình kỹ thuật và chọn bằng chứng."
       backLabel="Quay lại"
     >
-      <div className="max-w-xl rg-holo-card p-6 space-y-4">
+      <div className="max-w-xl panel p-6 space-y-4">
 
         <div className="space-y-3.5 text-xs">
           <div className="p-3 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)] space-y-1">

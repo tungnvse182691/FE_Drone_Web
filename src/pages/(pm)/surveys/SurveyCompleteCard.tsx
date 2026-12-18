@@ -8,7 +8,7 @@ import { surveyDetailLabel } from './surveyPlanAppearance'
 import { Feedback, Field, KV, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 
-const cls = 'rg-field w-full'
+const cls = 'ux-field w-full'
 const METHOD = 'pm-evidence-review.v1'
 
 /**
@@ -79,7 +79,7 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
   return (
     <PanelShell icon="task_alt" title="Xác nhận hoàn tất nhiệm vụ khảo sát">
       <div className="rg-grid">
-        <Field label="Bản nộp bộ dữ liệu dùng để xác nhận" span="col-span-12 md:col-span-8">
+        <Field label="Bản nộp bộ dữ liệu dùng để xác nhận" span="col-span-8">
           <select aria-label="Bản nộp xác nhận hoàn tất" className={cls} disabled={busy || !loaded} value={datasetId} onChange={(e) => setDatasetId(e.target.value)}>
             <option value="">{loaded ? (datasets.length ? 'Chọn bản nộp' : 'Nhiệm vụ chưa có bản nộp') : 'Đang đọc…'}</option>
             {datasets.map((d) => (<option key={d.id} value={d.id}>{`Bản ${d.versionNo} · ${d.submittedAt ? new Date(d.submittedAt).toLocaleString('vi-VN') : 'chưa rõ giờ nộp'}`}</option>))}

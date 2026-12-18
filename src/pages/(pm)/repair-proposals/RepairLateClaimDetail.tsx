@@ -66,19 +66,19 @@ function LateClaimEvidenceCard({
   return (
     <div
       data-testid="late-claim-evidence-item"
-      className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5 space-y-2 text-xs"
+      className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2.5 space-y-2 text-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
-          <p className="font-mono font-semibold text-[var(--foreground)] break-all">
+          <p className="font-mono font-semibold text-[var(--ink)] break-all">
             Ảnh AFTER · {businessLabel(evidence.fileId, evidence, 'fileId')}
           </p>
-          <p className="text-[11px] text-[var(--text-muted)] break-all">
+          <p className="text-[11px] text-[var(--muted)] break-all">
             SHA-256: <span className="font-mono">{evidence.checksumSha256}</span>
             {evidence.fileVersion ? ` · Pin nguồn tệp (không phải If-Match hồ sơ): ${evidence.fileVersion}` : ''}
           </p>
           {evidence.claimedCapturedAt && (
-            <p className="text-[11px] text-[var(--text-secondary)]">
+            <p className="text-[11px] text-[var(--muted)]">
               Thời điểm chụp Crew khai báo (chưa xác minh): {formatVnTime(evidence.claimedCapturedAt)}
             </p>
           )}
@@ -95,25 +95,25 @@ function LateClaimEvidenceCard({
       </div>
 
       {expanded && (
-        <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2">
+        <div className="space-y-2 border-t border-[var(--line)] pt-2">
           {metaQuery.data && (
-            <p className="text-[11px] text-[var(--text-secondary)]">
+            <p className="text-[11px] text-[var(--muted)]">
               Tệp: <span className="font-mono">{metaQuery.data.originalName || businessLabel(evidence.fileId, evidence, 'fileId')}</span>
               {metaQuery.data.status ? ` · Trạng thái: ${metaQuery.data.status}` : ''}
             </p>
           )}
           {metaQuery.isError && (
-            <p role="alert" className="text-[11px] text-[var(--danger)]">
+            <p role="alert" className="text-[11px] text-[var(--bad)]">
               Không đọc được metadata tệp: {lateClaimErrorText(metaQuery.error)}
             </p>
           )}
           {contentQuery.isFetching && (
-            <p role="status" className="text-[11px] text-[var(--text-muted)]">
+            <p role="status" className="text-[11px] text-[var(--muted)]">
               Đang tải ảnh AFTER riêng tư theo phiên xác thực…
             </p>
           )}
           {contentQuery.isError && (
-            <div role="alert" className="text-[11px] text-[var(--danger)] space-y-1">
+            <div role="alert" className="text-[11px] text-[var(--bad)] space-y-1">
               <p>Không tải được ảnh AFTER: {lateClaimErrorText(contentQuery.error)}</p>
               <button type="button" className="underline" onClick={() => void contentQuery.refetch()}>
                 Thử lại ảnh
@@ -124,7 +124,7 @@ function LateClaimEvidenceCard({
             <img
               src={blobUrl}
               alt={`Ảnh AFTER ${evidence.fileId}`}
-              className="max-h-[45dvh] max-w-full rounded-lg border border-[var(--border)] object-contain bg-slate-950"
+              className="max-h-[45dvh] max-w-full rounded-lg border border-[var(--line)] object-contain bg-stone-950"
             />
           )}
         </div>
@@ -290,23 +290,23 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
       {detail && (
         <>
           {/* Ba vùng trạng thái độc lập theo contract D1 */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3" data-testid="late-claim-three-states">
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-1">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)]">1. Hồ sơ khai báo ngoại lệ</p>
-              <p className="text-sm font-bold text-[var(--foreground)]" data-testid="late-claim-state-label">
+          <div className="grid gap-3 grid-cols-3" data-testid="late-claim-three-states">
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3 space-y-1">
+              <p className="text-[11px] font-semibold text-[var(--muted)]">1. Hồ sơ khai báo ngoại lệ</p>
+              <p className="text-sm font-bold text-[var(--ink)]" data-testid="late-claim-state-label">
                 {LATE_CLAIM_STATE_LABEL[detail.state]}
               </p>
-              <p className="text-[11px] text-[var(--text-secondary)] font-mono">
+              <p className="text-[11px] text-[var(--muted)] font-mono">
                 {detail.state} · Phiên bản r{detail.revision}
               </p>
             </div>
 
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-1">
-              <p className="text-[11px] font-semibold text-[var(--text-muted)]">2. Sửa chữa chính thức</p>
-              <p className="text-sm font-bold text-[var(--foreground)]" data-testid="late-claim-formal-state">
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3 space-y-1">
+              <p className="text-[11px] font-semibold text-[var(--muted)]">2. Sửa chữa chính thức</p>
+              <p className="text-sm font-bold text-[var(--ink)]" data-testid="late-claim-formal-state">
                 {proposalStateLabel(formalRepairState)}
               </p>
-              <p className="text-[11px] text-[var(--text-secondary)]">
+              <p className="text-[11px] text-[var(--muted)]">
                 Độc lập với hồ sơ ngoại lệ; không tự chuyển Confirmed/Resolved.
               </p>
             </div>
@@ -322,13 +322,13 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
           </div>
 
           {/* Tóm tắt bối cảnh */}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-1.5">
-            <h6 className="text-xs font-bold text-[var(--foreground)]">Thông tin hồ sơ & ngữ cảnh</h6>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-              <p>Mã hồ sơ: <span className="font-mono text-[var(--foreground)] break-all">{detail.id}</span></p>
-              <p>Nhiệm vụ: <span className="font-mono text-[var(--foreground)] break-all">{taskCode || businessLabel(detail.taskId, detail, 'taskId')}</span></p>
-              <p>Crew khai báo (actorId): <span className="font-mono text-[var(--foreground)] break-all">{businessLabel(detail.crewId, detail, 'crewId')}</span></p>
-              <p>Bản nộp xét duyệt hiện hành: <span className="font-mono text-[var(--foreground)] break-all">{detail.latestSubmissionId || 'Chưa có submission'}</span></p>
+          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3.5 space-y-1.5">
+            <h6 className="text-xs font-bold text-[var(--ink)]">Thông tin hồ sơ & ngữ cảnh</h6>
+            <div className="grid gap-x-4 gap-y-1 text-[11px] text-[var(--muted)] grid-cols-2">
+              <p>Mã hồ sơ: <span className="font-mono text-[var(--ink)] break-all">{detail.id}</span></p>
+              <p>Nhiệm vụ: <span className="font-mono text-[var(--ink)] break-all">{taskCode || businessLabel(detail.taskId, detail, 'taskId')}</span></p>
+              <p>Crew khai báo (actorId): <span className="font-mono text-[var(--ink)] break-all">{businessLabel(detail.crewId, detail, 'crewId')}</span></p>
+              <p>Bản nộp xét duyệt hiện hành: <span className="font-mono text-[var(--ink)] break-all">{detail.latestSubmissionId || 'Chưa có submission'}</span></p>
               <p>Dự án / Gói / Hạng mục: <span className="font-mono break-all">{businessLabel(detail.projectId, detail, 'projectId')} / {businessLabel(detail.packageId, detail, 'packageId')} / {businessLabel(detail.itemId, detail, 'itemId')}</span></p>
               <p>START Origin ID: <span className="font-mono break-all">{businessLabel(detail.startOriginId, detail, 'startOriginId')}</span></p>
             </div>
@@ -336,31 +336,31 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
 
           {/* Thời gian và nguồn signed readback (D2) */}
           {latestSource && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-2" data-testid="late-claim-times">
-              <h6 className="text-xs font-bold text-[var(--foreground)]">Thời gian & nguồn đối soát đã ký (Signed Readback)</h6>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                <div className="rounded-lg bg-[var(--surface-subtle)] p-2 border border-[var(--border-subtle)]">
-                  <p className="text-[var(--text-muted)]">START do Crew ghi nhận — chưa xác minh</p>
-                  <p className="font-mono font-semibold text-[var(--foreground)]">{formatVnTime(latestSource.claimedStartAt)}</p>
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3.5 space-y-2" data-testid="late-claim-times">
+              <h6 className="text-xs font-bold text-[var(--ink)]">Thời gian & nguồn đối soát đã ký (Signed Readback)</h6>
+              <div className="grid gap-2 text-[11px] grid-cols-2">
+                <div className="rounded-lg bg-[var(--soft)] p-2 border border-[var(--line)]">
+                  <p className="text-[var(--muted)]">START do Crew ghi nhận — chưa xác minh</p>
+                  <p className="font-mono font-semibold text-[var(--ink)]">{formatVnTime(latestSource.claimedStartAt)}</p>
                 </div>
-                <div className="rounded-lg bg-[var(--surface-subtle)] p-2 border border-[var(--border-subtle)]">
-                  <p className="text-[var(--text-muted)]">FINISH do Crew ghi nhận — chưa xác minh</p>
-                  <p className="font-mono font-semibold text-[var(--foreground)]">
+                <div className="rounded-lg bg-[var(--soft)] p-2 border border-[var(--line)]">
+                  <p className="text-[var(--muted)]">FINISH do Crew ghi nhận — chưa xác minh</p>
+                  <p className="font-mono font-semibold text-[var(--ink)]">
                     {formatVnTime(latestSource.claimedFinishAt, 'Chưa đủ nguồn FINISH')}
                   </p>
                 </div>
-                <div className="rounded-lg bg-[var(--surface-subtle)] p-2 border border-[var(--border-subtle)]">
-                  <p className="text-[var(--text-muted)]">Server nhận START lúc</p>
-                  <p className="font-mono text-[var(--foreground)]">{formatVnTime(latestSource.startReceivedAt)}</p>
+                <div className="rounded-lg bg-[var(--soft)] p-2 border border-[var(--line)]">
+                  <p className="text-[var(--muted)]">Server nhận START lúc</p>
+                  <p className="font-mono text-[var(--ink)]">{formatVnTime(latestSource.startReceivedAt)}</p>
                 </div>
-                <div className="rounded-lg bg-[var(--surface-subtle)] p-2 border border-[var(--border-subtle)]">
-                  <p className="text-[var(--text-muted)]">Cửa sổ quyền gốc</p>
-                  <p className="font-mono text-[var(--foreground)]">
+                <div className="rounded-lg bg-[var(--soft)] p-2 border border-[var(--line)]">
+                  <p className="text-[var(--muted)]">Cửa sổ quyền gốc</p>
+                  <p className="font-mono text-[var(--ink)]">
                     {formatVnTime(latestSource.originalWindowStart)} → {formatVnTime(latestSource.originalWindowEnd)}
                   </p>
                 </div>
               </div>
-              <details className="text-[11px] text-[var(--text-muted)]">
+              <details className="text-[11px] text-[var(--muted)]">
                 <summary className="cursor-pointer font-medium">Tham chiếu nguồn đã ký (ID / hash đối soát)</summary>
                 <div className="mt-1.5 space-y-0.5 font-mono break-all">
                   <p>startBindingId: {businessLabel(latestSource.startBindingId, latestSource, 'startBindingId')}</p>
@@ -375,16 +375,16 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
 
           {/* Bản nộp hiện hành & Ảnh AFTER riêng tư (D3 & D4) */}
           {latestSubmission && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-2.5">
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h6 className="text-xs font-bold text-[var(--foreground)]">
+                <h6 className="text-xs font-bold text-[var(--ink)]">
                   Nội dung đang xét ({LATE_CLAIM_ENTRY_LABEL[latestSubmission.kind]})
                 </h6>
-                <span className="text-[11px] text-[var(--text-muted)] font-mono">
+                <span className="text-[11px] text-[var(--muted)] font-mono">
                   Server ghi lúc: {formatVnTime(latestSubmission.recordedAt)}
                 </span>
               </div>
-              <p className="whitespace-pre-wrap break-words text-[var(--foreground)] bg-[var(--surface-subtle)] rounded-lg p-2.5 border border-[var(--border-subtle)]">
+              <p className="whitespace-pre-wrap break-words text-[var(--ink)] bg-[var(--soft)] rounded-lg p-2.5 border border-[var(--line)]">
                 {latestSubmission.reason}
               </p>
 
@@ -404,11 +404,11 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
               )}
 
               <div className="space-y-2">
-                <p className="font-semibold text-[var(--foreground)]">
+                <p className="font-semibold text-[var(--ink)]">
                   Ảnh AFTER riêng tư ({(latestSubmission.evidence ?? []).length})
                 </p>
                 {(latestSubmission.evidence ?? []).length === 0 ? (
-                  <p className="text-[var(--text-muted)]">Bản nộp chưa đính kèm ảnh AFTER.</p>
+                  <p className="text-[var(--muted)]">Bản nộp chưa đính kèm ảnh AFTER.</p>
                 ) : (
                   (latestSubmission.evidence ?? []).map(ev => (
                     <LateClaimEvidenceCard key={ev.fileId} ctx={ctx} evidence={ev} />
@@ -422,9 +422,9 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
           {canDecide && (
             <section
               data-testid="late-claim-decision-form"
-              className="rounded-xl border border-[var(--accent-border)] bg-[var(--surface-subtle)] p-4 space-y-3"
+              className="rounded-xl border border-[var(--accent)] bg-[var(--soft)] p-4 space-y-3"
             >
-              <h6 className="text-xs font-bold text-[var(--foreground)]">Quyết định của Chỉ huy trưởng (PM)</h6>
+              <h6 className="text-xs font-bold text-[var(--ink)]">Quyết định của Chỉ huy trưởng (PM)</h6>
 
               {pending && (
                 <div
@@ -534,12 +534,12 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
               )}
 
               {submitError && (
-                <p role="alert" data-testid="late-claim-decision-error" className="text-xs text-[var(--danger)]">
+                <p role="alert" data-testid="late-claim-decision-error" className="text-xs text-[var(--bad)]">
                   {submitError}
                 </p>
               )}
               {submitNotice && (
-                <p role="status" className="text-xs text-[var(--success)]">
+                <p role="status" className="text-xs text-[var(--good)]">
                   {submitNotice}
                 </p>
               )}
@@ -561,26 +561,26 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
           )}
 
           {/* Timeline toàn bộ lịch sử (D3) */}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-2">
-            <h6 className="text-xs font-bold text-[var(--foreground)]">
+          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3.5 space-y-2">
+            <h6 className="text-xs font-bold text-[var(--ink)]">
               Lịch sử hồ sơ khai báo muộn ({detail.history.length})
             </h6>
             <ol className="space-y-2">
               {detail.history.map(entry => (
                 <li
                   key={entry.id}
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-2.5 space-y-1 text-[11px]"
+                  className="rounded-lg border border-[var(--line)] bg-[var(--soft)] p-2.5 space-y-1 text-[11px]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-[var(--foreground)]">
+                    <span className="font-semibold text-[var(--ink)]">
                       {LATE_CLAIM_ENTRY_LABEL[entry.kind] || entry.kind}
                     </span>
-                    <span className="font-mono text-[var(--text-muted)]">
+                    <span className="font-mono text-[var(--muted)]">
                       Server ghi lúc: {formatVnTime(entry.recordedAt)}
                     </span>
                   </div>
-                  <p className="text-[var(--text-muted)] font-mono break-all">Actor: {businessLabel(entry.actorId, entry, 'actorId')}</p>
-                  {entry.reason && <p className="whitespace-pre-wrap break-words text-[var(--foreground)]">{entry.reason}</p>}
+                  <p className="text-[var(--muted)] font-mono break-all">Actor: {businessLabel(entry.actorId, entry, 'actorId')}</p>
+                  {entry.reason && <p className="whitespace-pre-wrap break-words text-[var(--ink)]">{entry.reason}</p>}
                   {entry.missingReasons.length > 0 && (
                     <p className="text-amber-700">
                       Snapshot thiếu nguồn: {entry.missingReasons.join(', ')}

@@ -146,14 +146,14 @@ export function DetectionFrame({ item, thumbnail = false }: { item: AIDetectionI
   const style = detectionBoxStyle(item.rawBbox)
   return <div ref={container} className={thumbnail ? 'w-32 max-w-full' : 'flex justify-center'}>
     {frame.data && !broken ? (
-      <div className="relative inline-block max-w-full overflow-hidden rounded-lg bg-slate-900">
+      <div className="relative inline-block max-w-full overflow-hidden rounded-lg bg-stone-900">
         <img src={frame.data} alt="Khung hình phát hiện AI"
           className={thumbnail ? 'block h-auto w-full' : 'block h-auto max-h-[65dvh] max-w-full'}
           onError={() => setBrokenUrl(frame.data || '')} />
         {style && <span aria-hidden="true" data-testid="detection-frame-box"
           className="pointer-events-none absolute border-2" style={{ ...style, borderColor: item.bbox.borderColor }} />}
       </div>
-    ) : <p className="grid min-h-20 place-items-center rounded-lg bg-slate-50 p-2 text-center text-xs text-slate-600">
+    ) : <p className="grid min-h-20 place-items-center rounded-lg bg-stone-50 p-2 text-center text-xs text-stone-600">
       {frame.isError || broken ? 'Không tải được ảnh khung hình.' : fileId ? 'Đang tải ảnh khung hình…' : 'Chưa có ảnh khung hình.'}
     </p>}
   </div>

@@ -44,7 +44,7 @@ export const CitizenTriageTable: React.FC<CitizenTriageTableProps> = ({
       {/* Checkbox chọn tất cả cho PM */}
       {!isSupervisor && selectableCases.length > 0 && (
         <div className="flex items-center justify-between pb-1 px-1">
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-700 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={selectableCases.every(item => selectedReportIds.includes(item.id))}
@@ -64,17 +64,17 @@ export const CitizenTriageTable: React.FC<CitizenTriageTableProps> = ({
       {/* CARD GRID: Chuyển toàn bộ danh sách bảng dày đặc sang lưới thẻ hiện đại */}
       {displayCases.length === 0 ? (
         <div className="bg-white border border-[#E2E5E9] rounded-[20px] p-12 text-center flex flex-col items-center justify-center space-y-2">
-          <Icon name="inbox" size={36} className="text-slate-300" />
-          <h4 className="text-sm font-bold text-slate-700">
+          <Icon name="inbox" size={36} className="text-stone-300" />
+          <h4 className="text-sm font-bold text-stone-700">
             {isSupervisor ? 'Không tìm thấy hồ sơ khiếm khuyết nào'
               : cases.length ? 'Không tìm thấy hồ sơ phản ánh của người dân phù hợp' : 'Chưa có hồ sơ phản ánh của người dân'}
           </h4>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-stone-400">
             Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm để xem kết quả khác
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid gap-5 grid-cols-3">
           {displayCases.map((item) => {
             const isChecked = selectedReportIds.includes(item.id)
             const isMaster = Boolean(item.linked_report_ids && item.linked_report_ids.length > 0)

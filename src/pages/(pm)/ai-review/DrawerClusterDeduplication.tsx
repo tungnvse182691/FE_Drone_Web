@@ -38,7 +38,7 @@ export const DrawerClusterDeduplication: React.FC<DrawerClusterDeduplicationProp
             Gợi ý gộp
           </span>
         ) : (
-          <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+          <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-stone-100 text-stone-600 border border-stone-200">
             Chế độ xem
           </span>
         )}
@@ -61,7 +61,7 @@ export const DrawerClusterDeduplication: React.FC<DrawerClusterDeduplicationProp
                 className="mt-1 w-3.5 h-3.5 rounded text-brand-gold focus:ring-brand-gold accent-brand-gold cursor-pointer"
               />
             ) : (
-              <Icon name="location_on" size={16} className="mt-0.5 text-slate-400 shrink-0" />
+              <Icon name="location_on" size={16} className="mt-0.5 text-stone-400 shrink-0" />
             )}
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
@@ -70,7 +70,7 @@ export const DrawerClusterDeduplication: React.FC<DrawerClusterDeduplicationProp
                   Cách: {dup.distance_m}m
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 truncate mt-0.5">
+              <p className="text-[11px] text-stone-500 truncate mt-0.5">
                 {dup.source} • {drawerName(dup.reporter)}
               </p>
             </div>
@@ -88,13 +88,13 @@ export const DrawerClusterDeduplication: React.FC<DrawerClusterDeduplicationProp
             <Icon name="call_merge" size={14} />
             <span>Tự động gộp dữ liệu ảnh &amp; mô tả vào hồ sơ gốc này</span>
           </button>
-          <span className="text-[10px] text-slate-500 bg-white px-2 py-0.5 rounded-full border border-slate-200">
+          <span className="text-[10px] text-stone-500 bg-white px-2 py-0.5 rounded-full border border-stone-200">
             Đã chọn: {selectedCase.cluster_duplicates.filter((d) => d.selected).length}/{selectedCase.cluster_duplicates.length}
           </span>
         </div>
       ) : (
-        <div className="pt-1 text-[11px] text-slate-500 flex items-center gap-1.5">
-          <Icon name="info" size={14} className="text-slate-400 shrink-0" />
+        <div className="pt-1 text-[11px] text-stone-500 flex items-center gap-1.5">
+          <Icon name="info" size={14} className="text-stone-400 shrink-0" />
           <span>Thẩm quyền gộp/tách phản ánh trùng do Chỉ huy trưởng (PM) phụ trách thẩm định.</span>
         </div>
       )}

@@ -65,69 +65,69 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
 
       {/* Workflow Context Banner */}
       {project.status === 'CLOSED' ? (
-        <div className="rg-holo-card p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="panel p-4 flex flex-row items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-secondary)] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--soft)] border border-[var(--line)] text-[var(--muted)] flex items-center justify-center shrink-0">
               <Archive className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-[var(--rg-text)]">
+                <span className="text-sm font-bold text-[var(--ink)]">
                   Hồ sơ công trình đã đóng bảo hành · Chỉ đọc
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] uppercase">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--soft)] border border-[var(--line)] uppercase">
                   LƯU TRỮ HỒ SƠ
                 </span>
               </div>
-              <p className="text-xs text-[var(--rg-text-secondary)] mt-0.5">
+              <p className="text-xs text-[var(--muted)] mt-0.5">
                 Đóng bởi <strong>{project.closed_by || 'Giám sát'}</strong> ngày{' '}
                 {project.closed_at ? new Date(project.closed_at).toLocaleDateString('vi-VN') : '15/01/2026'}.
                 {project.closed_reason && ` Kết luận: "${project.closed_reason}"`}
               </p>
             </div>
           </div>
-          <div className="text-xs text-[var(--rg-text-secondary)] font-mono shrink-0 bg-[var(--rg-surface-subtle)] px-3 py-1.5 rounded-xl border border-[var(--rg-border)]">
+          <div className="text-xs text-[var(--muted)] font-mono shrink-0 bg-[var(--soft)] px-3 py-1.5 rounded-xl border border-[var(--line)]">
             Hạn lưu trữ:{' '}
-            <strong className="text-[var(--rg-text)]">
+            <strong className="text-[var(--ink)]">
               {project.retention_until || 'Tối thiểu 5 năm'}
             </strong>
           </div>
         </div>
       ) : project.status === 'RESTRICTED' ? (
-        <div className="rg-holo-card border-amber-500/40 p-4 flex items-start gap-3">
+        <div className="panel border-amber-500/40 p-4 flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-500 flex items-center justify-center shrink-0">
             <PauseCircle className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-bold text-[var(--rg-text)]">
+              <span className="text-sm font-bold text-[var(--ink)]">
                 Dự án đang tạm dừng vận hành
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/35">
                 TẠM NGƯNG
               </span>
             </div>
-            <p className="text-xs text-[var(--rg-text-secondary)] mt-0.5">
+            <p className="text-xs text-[var(--muted)] mt-0.5">
               Các hoạt động tạo yêu cầu bay Drone và lập đợt sửa chữa tạm thời bị hạn chế theo quyết định điều hành.
             </p>
           </div>
         </div>
       ) : hasPendingProposals ? (
-        <div className="rg-holo-card p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="panel p-4 flex flex-row items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-500 flex items-center justify-center shrink-0">
               <Clock className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-[var(--rg-text)]">
+                <span className="text-sm font-bold text-[var(--ink)]">
                   Đang chờ Giám sát duyệt: {project.repair_packages} đề xuất phương án sửa chữa
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35">
                   SLA CẢNH BÁO
                 </span>
               </div>
-              <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
+              <p className="text-xs text-[var(--muted)] mt-0.5">
                 Trách nhiệm hiện tại: <strong>Giám sát trưởng</strong>.
               </p>
             </div>
@@ -139,16 +139,16 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
           </ArcButton>
         </div>
       ) : !submissionManaged && project.length_km === 0 ? (
-        <div className="rg-holo-card border-amber-500/35 p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="panel border-amber-500/35 p-4 flex flex-row items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-500 flex items-center justify-center shrink-0">
               <GitBranch className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-sm font-bold text-[var(--rg-text)]">
+              <span className="text-sm font-bold text-[var(--ink)]">
                 Bước tiếp theo: Thiết lập tim tuyến &amp; bề rộng mặt đường
               </span>
-              <p className="text-xs text-[var(--rg-text-secondary)] mt-0.5">
+              <p className="text-xs text-[var(--muted)] mt-0.5">
                 Kỹ sư PM <strong>{project.pm_name}</strong> cần nhập chuỗi tọa độ tim tuyến WGS84 để kích hoạt không gian trắc địa.
               </p>
             </div>
@@ -173,21 +173,21 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
         </div>
       ) : !submissionManaged &&
         (project.kml_status === 'Chờ duyệt tim tuyến' || project.status === 'PENDING_ALIGNMENT') ? (
-        <div className="rg-holo-card p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="panel p-4 flex flex-row items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316] flex items-center justify-center shrink-0">
               <Clock className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-[var(--rg-text)]">
+                <span className="text-sm font-bold text-[var(--ink)]">
                   Hồ sơ tim tuyến &amp; phân đoạn lý trình đang chờ thẩm duyệt
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#f97316]/15 text-[#f97316] border border-[#f97316]/35">
                   CHỜ DUYỆT
                 </span>
               </div>
-              <p className="text-xs text-[var(--rg-text-secondary)] mt-0.5">
+              <p className="text-xs text-[var(--muted)] mt-0.5">
                 PM <strong>{project.pm_name}</strong> đã nạp tim tuyến (Tổng L ={' '}
                 {displayKm(project.length_km!)}) và trình duyệt sang Giám sát.
               </p>
@@ -206,7 +206,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
       ) : null}
 
       {submissionManaged && (
-        <div className="rg-holo-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--rg-text-secondary)]">
+        <div className="panel px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--muted)]">
           <p role="status">
             {submissionLoading
               ? 'Đang đọc hồ sơ tuyến từ máy chủ…'

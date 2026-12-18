@@ -186,7 +186,7 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
         </div>
       }
     >
-      <div className="rg-holo-card overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="panel overflow-hidden grid grid-cols-[minmax(0,1fr)_340px]">
         <div className="relative flex items-center justify-center p-4 min-h-[460px] bg-black/85 overflow-hidden">
           {viewMode === 'SPLIT' && secondaryPhotoUrl ? (
             splitDisplayType === 'SLIDER' ? (
@@ -204,7 +204,7 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
                 />
               </div>
             ) : (
-              <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <div className="w-full grid gap-4 items-center grid-cols-2">
                 <div className="flex flex-col items-center justify-center bg-black/50 rounded-xl p-3 border border-white/10 relative overflow-hidden">
                   <span className="mb-2 text-amber-400 text-[11px] font-semibold">
                     {secondaryPhotoLabel}
@@ -259,7 +259,7 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
         {showMetadataPanel && (
           <aside
             aria-label="Thông số kỹ thuật"
-            className="border-t lg:border-t-0 lg:border-l border-[var(--rg-border)] p-5 flex flex-col justify-between gap-4 text-xs"
+            className="border-[var(--rg-border)] p-5 flex flex-col justify-between gap-4 text-xs border-t-0 border-l"
           >
             <div className="space-y-4">
               <div>

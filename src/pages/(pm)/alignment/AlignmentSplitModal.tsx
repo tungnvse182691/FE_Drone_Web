@@ -50,7 +50,7 @@ export const AlignmentSplitModal: React.FC<AlignmentSplitModalProps> = ({
       subtitle={`Từ Km ${segment.startKm.toFixed(3)} đến Km ${segment.endKm.toFixed(3)} (dài ${segment.lengthKm.toFixed(3)} km)`}
       backLabel="Quay lại"
     >
-      <form onSubmit={onSubmit} className="max-w-lg rg-holo-card p-6 space-y-4 text-xs">
+      <form onSubmit={onSubmit} className="max-w-lg panel p-6 space-y-4 text-xs">
         <RgNumberField
           mode="input"
           label="Nhập mốc lý trình cần tách (Km)"
@@ -63,17 +63,17 @@ export const AlignmentSplitModal: React.FC<AlignmentSplitModalProps> = ({
           onValueChange={handleInputChange}
         />
 
-        <div className="p-3.5 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] space-y-1.5">
-          <div className="font-bold text-[var(--accent-ink)] text-[11px] uppercase tracking-wider">
+        <div className="p-3.5 rounded-xl bg-[var(--tint)] border border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] space-y-1.5">
+          <div className="font-bold text-[var(--brand)] text-[11px] uppercase tracking-wider">
             Kết quả sau khi tách
           </div>
-          <div className="flex justify-between text-[var(--foreground)]">
+          <div className="flex justify-between text-[var(--ink)]">
             <span>{segment.code}A:</span>
             <span className="font-mono font-semibold">
               Km {segment.startKm.toFixed(3)} – Km {currentSplitNum.toFixed(3)}
             </span>
           </div>
-          <div className="flex justify-between text-[var(--foreground)]">
+          <div className="flex justify-between text-[var(--ink)]">
             <span>{segment.code}B:</span>
             <span className="font-mono font-semibold">
               Km {currentSplitNum.toFixed(3)} – Km {segment.endKm.toFixed(3)}

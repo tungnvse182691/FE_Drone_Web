@@ -58,7 +58,7 @@ export function CrewFastTrackPolicy() {
   return <div className="pm-crew stack">
     <header className="page-head">
       <h1>{title}</h1>
-      <Link className="rg-btn" to={back}>{back.startsWith('/pm/fast-track?') ? 'Quay lại kết quả' : 'Quay lại công việc'}</Link>
+      <Link className="btn" to={back}>{back.startsWith('/pm/fast-track?') ? 'Quay lại kết quả' : 'Quay lại công việc'}</Link>
     </header>
     <CrewError error={catalog.error} retry={() => void catalog.refetch()} />
     {catalog.isPending && <p role="status">Đang đọc dự án…</p>}
@@ -159,17 +159,17 @@ function ProjectPolicy({ scope, projectId, draftId, revisionId, editing }: Polic
         {shownDraft && <p>Mã bản nháp <span className="mono">{businessLabel(shownDraft.draftId, shownDraft, 'draftId')}</span></p>}
         {status?.editLocked && <p role="status">Đang khóa chỉnh sửa{status.lockReason ? ' · ' + status.lockReason : ''}.</p>}
         {staleDraft && <p role="status">Phiên bản nền đã đổi. Hãy sửa nháp và xác nhận dùng nền mới.</p>}
-        {(isDraft || revisionId || editing) && <Link className="rg-btn" to={open()} state={location.state}>Bản hiện hành</Link>}
+        {(isDraft || revisionId || editing) && <Link className="btn" to={open()} state={location.state}>Bản hiện hành</Link>}
         {!editing && !revisionId && status && editable && !isDraft && <div className="flex flex-wrap gap-2">
-          {status.latestDraftId && <Link className="rg-btn rg-btn-primary" to={open({ draftId: status.latestDraftId })} state={location.state}>Mở bản nháp</Link>}
-          <Link className={status.latestDraftId ? 'rg-btn' : 'rg-btn rg-btn-primary'} to={open({ policyMode: 'edit' })} state={location.state}>
+          {status.latestDraftId && <Link className="btn btn-primary" to={open({ draftId: status.latestDraftId })} state={location.state}>Mở bản nháp</Link>}
+          <Link className={status.latestDraftId ? 'btn' : 'btn btn-primary'} to={open({ policyMode: 'edit' })} state={location.state}>
             {status.headRevisionId ? 'Soạn bản mới' : 'Tạo chính sách'}
           </Link>
         </div>}
-        {!editing && isDraft && shownDraft && editable && <Link className="rg-btn" to={open({ draftId, policyMode: 'edit' })} state={location.state}>Sửa nháp</Link>}
+        {!editing && isDraft && shownDraft && editable && <Link className="btn" to={open({ draftId, policyMode: 'edit' })} state={location.state}>Sửa nháp</Link>}
         {!revisionId && headId && <nav className="policy-history" aria-label="Phiên bản đã phát hành">
           <h3><Clock3 aria-hidden="true" size={14} /> Phiên bản đã phát hành</h3>
-          <div><Link className="rg-btn" to={open({ revisionId: headId })} state={location.state}>
+          <div><Link className="btn" to={open({ revisionId: headId })} state={location.state}>
             {status?.current ? 'V' + status.current.revisionNo : 'Phiên bản gần nhất'}
           </Link></div>
         </nav>}
@@ -285,14 +285,14 @@ function PolicyEditor({ projectId, scope, labels, editorKey, seed, baseRevisionI
     {validation && <p role="alert">{validation}</p>}
     {stale && <div className="space-y-2">
       <p role="status">Phiên bản nền đã thay đổi. Xem bản hiện hành trước khi lưu lại nội dung bên dưới.</p>
-      <button type="button" className="rg-btn" disabled={!canSave || save.busy || !!save.entry}
+      <button type="button" className="btn" disabled={!canSave || save.busy || !!save.entry}
         onClick={() => form.update(previous => ({ ...previous, baseRevisionId: headRevisionId }))}>Dùng phiên bản nền mới</button>
     </div>}
     <fieldset disabled={save.busy || !!save.entry} className="min-w-0 space-y-4">
       {form.value.rules.map(rule => {
         const modes = possibleModes(rule.code)
         const limits = rule.code === 'POTHOLE' ? potholeLimits : [['maxOpeningMmExclusive', 'Độ mở nhỏ hơn (mm)']] as const
-        return <fieldset key={rule.code} className="grid min-w-0 gap-2 rounded-lg border border-[var(--border)] p-3">
+        return <fieldset key={rule.code} className="grid min-w-0 gap-2 rounded-lg border border-[var(--line)] p-3">
           <legend className="px-1 font-semibold">{labels.get(rule.code) ?? rule.code}</legend>
           {modes.length === 1 ? <p>{policyModes[modes[0]]}</p> : <label className="grid gap-1">Cách xử lý
             <select className={crewInput} value={rule.mode}
@@ -301,7 +301,7 @@ function PolicyEditor({ projectId, scope, labels, editorKey, seed, baseRevisionI
               {modes.map(mode => <option key={mode} value={mode}>{policyModes[mode]}</option>)}
             </select>
           </label>}
-          {rule.mode === 'CONDITIONAL' && <div className="grid gap-2 sm:grid-cols-2">
+          {rule.mode === 'CONDITIONAL' && <div className="grid gap-2 grid-cols-2">
             {limits.map(([key, label]) => <label key={key} className="grid min-w-0 gap-1">{label}
               <input className={crewInput} inputMode={key.endsWith('Mm') ? 'numeric' : 'decimal'} value={rule[key]}
                 onChange={event => updateRule(rule.code, { [key]: event.target.value })} />
@@ -317,7 +317,7 @@ function PolicyEditor({ projectId, scope, labels, editorKey, seed, baseRevisionI
       })}
       <fieldset className="min-w-0 space-y-2">
         <legend className="font-semibold">Phương pháp sửa nhanh</legend>
-        {form.value.methods.map((method, index) => <div key={index} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end">
+        {form.value.methods.map((method, index) => <div key={index} className="grid gap-2 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-end">
           <label className="grid min-w-0 gap-1">Mã phương pháp {index + 1}
             <input className={crewInput} value={method.ref} onChange={event => form.update(previous => ({
               ...previous, methods: previous.methods.map((item, i) => i === index ? { ...item, ref: event.target.value } : item),
@@ -328,10 +328,10 @@ function PolicyEditor({ projectId, scope, labels, editorKey, seed, baseRevisionI
               ...previous, methods: previous.methods.map((item, i) => i === index ? { ...item, text: event.target.value } : item),
             }))} />
           </label>
-          <button className="rg-btn" type="button" aria-label={'Xóa phương pháp ' + (index + 1)} onClick={() =>
+          <button className="btn" type="button" aria-label={'Xóa phương pháp ' + (index + 1)} onClick={() =>
             form.update(previous => ({ ...previous, methods: previous.methods.filter((_, i) => i !== index) }))}>Xóa</button>
         </div>)}
-        <button className="rg-btn" type="button" onClick={() => form.update(previous => ({
+        <button className="btn" type="button" onClick={() => form.update(previous => ({
           ...previous, methods: [...previous.methods, { ref: '', text: '' }],
         }))}>Thêm phương pháp</button>
       </fieldset>
@@ -340,7 +340,7 @@ function PolicyEditor({ projectId, scope, labels, editorKey, seed, baseRevisionI
           onChange={event => form.update(previous => ({ ...previous, validUntil: event.target.value }))} />
       </label>
     </fieldset>
-    <button type="submit" className="rg-btn rg-btn-primary" disabled={save.busy || (!save.entry && (!canSave || stale))}>
+    <button type="submit" className="btn btn-primary" disabled={save.busy || (!save.entry && (!canSave || stale))}>
       {save.busy ? 'Đang lưu…' : save.entry ? 'Kiểm tra lại lần lưu nháp' : 'Lưu bản nháp'}
     </button>
   </form>
@@ -381,7 +381,7 @@ function PublishPolicy({ projectId, scope, draftId, client, draft, etag, canPubl
   return <CrewActionDialog title="Phát hành chính sách" primary label={pending ? 'Kiểm tra lại lần phát hành' : undefined}>
     {() => <form className="stack" onSubmit={event => { event.preventDefault(); void submit() }}>
       <CrewError error={publish.error} />
-      {!etag && draft && !pending && <p role="alert">Thiếu ETag của bản nháp. <button className="rg-btn" type="button"
+      {!etag && draft && !pending && <p role="alert">Thiếu ETag của bản nháp. <button className="btn" type="button"
         onClick={() => void onConflict()}>Đọc lại bản nháp</button></p>}
       <label className="grid gap-1">Lý do phát hành
         <textarea className={crewInput} value={pending?.command.body.reason ?? reason.value} required maxLength={2000} disabled={publish.busy || !!pending}
@@ -393,7 +393,7 @@ function PublishPolicy({ projectId, scope, draftId, client, draft, etag, canPubl
         <span>Áp dụng cho công việc giao sau khi phát hành. Công việc đã giao giữ phiên bản đã ghim.</span>
       </label>
       <CrewDialogActions>
-        <button type="submit" className="rg-btn rg-btn-primary" disabled={publish.busy || (!pending && (!canPublish || !etag || !confirmed || !reason.value.trim()))}>
+        <button type="submit" className="btn btn-primary" disabled={publish.busy || (!pending && (!canPublish || !etag || !confirmed || !reason.value.trim()))}>
           {publish.busy ? 'Đang kiểm tra phát hành…' : pending ? 'Kiểm tra lại lần phát hành' : 'Phát hành'}
         </button>
       </CrewDialogActions>

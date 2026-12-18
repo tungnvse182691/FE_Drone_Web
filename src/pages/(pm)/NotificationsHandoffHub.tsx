@@ -454,7 +454,7 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
             ) : undefined
           }
         >
-          <div ref={detailPanel} tabIndex={-1} className="office-support-panel p-4 sm:p-6 space-y-4 text-xs">
+          <div ref={detailPanel} tabIndex={-1} className="office-support-panel space-y-4 text-xs p-6">
             {apiError && <p role="alert" className="text-[var(--danger)]">{apiError}</p>}
             {detailError && <div className="space-y-2">
               <p role="alert" className="text-[var(--danger)]">{detailError}</p>
@@ -540,7 +540,7 @@ const NotificationInbox: React.FC<{ projectFilter: string | null }> = ({ project
                 if (next.period !== period || next.unreadOnly !== unreadOnly) setRevision(n => n + 1)
                 setFilters(next)
               }} />
-              <select className="rg-input max-w-full sm:!w-auto" aria-label="Sắp xếp thông báo" value={sort}
+              <select className="ux-input max-w-full !w-auto" aria-label="Sắp xếp thông báo" value={sort}
                 onChange={event => {
                   setSort(event.target.value === 'oldest' ? 'oldest' : 'newest')
                   setRevision(n => n + 1)

@@ -1,5 +1,4 @@
 import type { ColumnDef, SortingState } from '@tanstack/react-table'
-import { MapPin } from 'lucide-react'
 import { Link, type LinkProps } from 'react-router-dom'
 import { DataTable } from '@/components/v2/DataTable'
 import { reportKey, type InboxRow } from './dispatchInbox'
@@ -31,10 +30,10 @@ export function DispatchInboxTable({ rows, sort, activeKey, getLinkProps }: {
     {
       accessorKey: 'reportCode',
       header: 'Phản ánh',
-      cell: ({ row: { original: report, id } }) => (
-        <Link {...getLinkProps(report)} className="rg-v2-row" data-testid="dispatch-row"
+      cell: ({ row: { original: report, id, index } }) => (
+        <Link {...getLinkProps(report)} className="rg-v2-row sg-list-row" data-testid="dispatch-row"
           data-case-id={report.caseId} data-report-id={report.reportId} aria-current={activeKey === id ? 'true' : undefined}>
-          <span className="rg-v2-row-marker" aria-hidden="true"><MapPin size={17} /></span>
+          <span className="pm-stt" aria-hidden="true">{index + 1}</span>
           <span className="rg-v2-row-title" title={report.reportCode ?? undefined}>{report.reportCode || 'Phản ánh'}</span>
           <span className="rg-v2-row-meta">
             {report.caseCode && <span title={report.caseCode}><span className="sr-only">Hồ sơ </span>{report.caseCode}</span>}

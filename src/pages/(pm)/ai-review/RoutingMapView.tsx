@@ -31,6 +31,23 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate, w
   const role = useAuthStore(s => s.user?.role)
   const queryClient = useQueryClient()
   const box = useRef<HTMLDivElement>(null), mapRef = useRef<maplibregl.Map | null>(null)
+  const mapShell = useRef<HTMLDivElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [fullscreenError, setFullscreenError] = useState(false)
+  useEffect(() => {
+    const sync = () => setExpanded(document.fullscreenElement === mapShell.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  async function toggleFullscreen() {
+    setFullscreenError(false)
+    try {
+      if (expanded) await document.exitFullscreen()
+      else await mapShell.current?.requestFullscreen()
+    } catch {
+      setFullscreenError(true)
+    }
+  }
   const labels = useRef<maplibregl.Marker[]>([]), pin = useRef<maplibregl.Marker | null>(null), fitted = useRef(false)
   const [historical, setHistorical] = useState(false), [reload, setReload] = useState(0)
   const [snap, setSnap] = useState<{ scope: string; data?: RoutingMapSnapshot; error?: string } | null>(null)
@@ -96,7 +113,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate, w
         instance.addLayer({ id: 'routes-casing', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } })
         instance.addLayer({ id: 'routes-line', type: 'line', source: 'routes', filter: ['==', ['get', 'isCurrent'], true], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4 } })
         instance.addLayer({ id: 'routes-hist', type: 'line', source: 'routes', filter: ['==', ['get', 'isCurrent'], false], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [2, 2] } })
-        instance.addLayer({ id: 'routes-hi', type: 'line', source: 'routes', filter: ['==', ['get', 'versionKey'], ''], paint: { 'line-color': '#facc15', 'line-width': 9, 'line-opacity': 0.8 } }, 'routes-line')
+        instance.addLayer({ id: 'routes-hi', type: 'line', source: 'routes', filter: ['==', ['get', 'versionKey'], ''], paint: { 'line-color': '#f97316', 'line-width': 9, 'line-opacity': 0.8 } }, 'routes-line')
         instance.addSource('w07-road-edges', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
         instance.addLayer({ id: 'w07-road-edges', type: 'line', source: 'w07-road-edges',
           paint: { 'line-color': '#9a4106', 'line-width': 1.5 } })
@@ -172,7 +189,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate, w
       el.textContent = f.properties.roadSectionName
       el.setAttribute('data-testid', 'route-label')
       el.setAttribute('data-route-version-id', f.properties.routeVersionId)
-      el.style.cssText = `pointer-events:auto;cursor:pointer;font:600 11px sans-serif;padding:1px 6px;border-radius:9999px;background:#fff;border:1.5px solid ${colorOf(f.properties.projectId)};color:#0f172a;white-space:nowrap`
+      el.style.cssText = `pointer-events:auto;cursor:pointer;font:600 11px "Be Vietnam Pro",sans-serif;padding:1px 6px;border-radius:9999px;background:var(--surface);border:1.5px solid ${colorOf(f.properties.projectId)};color:var(--ink);white-space:nowrap`
       labels.current.push(new maplibregl.Marker({ element: el }).setLngLat([mid[0], mid[1]]).addTo(map))
     }
     if (!gps && !fitted.current && features.length) {
@@ -188,7 +205,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate, w
     pin.current?.remove(); pin.current = null
     if (!gps) return
     const el = document.createElement('div'); el.setAttribute('data-testid', 'gps-pin'); el.title = 'GPS ảnh/bằng chứng đang chọn'
-    el.style.cssText = 'width:16px;height:16px;border-radius:9999px;background:#dc2626;border:3px solid #fff;box-shadow:0 0 0 2px #dc2626'
+    el.style.cssText = 'width:16px;height:16px;border-radius:9999px;background:var(--bad);border:3px solid #fff;box-shadow:0 0 0 2px var(--bad)'
     pin.current = new maplibregl.Marker({ element: el }).setLngLat([gps.lng, gps.lat]).addTo(map)
     map.flyTo({ center: [gps.lng, gps.lat], zoom: 15, duration: 600 }); fitted.current = true
   }, [gps?.lat, gps?.lng, ready, selectionKey])
@@ -263,16 +280,19 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate, w
   const loading = company && (!snap || snap.scope !== scope)
   const renderError = mapError || (baseStatus === 'error' ? 'Không thể tải bản đồ nền. Vui lòng tải lại.' : '')
   return <div className="space-y-2" data-testid="routing-map">
-    <div className="relative">
-      <div ref={box} className="h-64 w-full rounded-lg border border-slate-200 bg-slate-100 lg:h-72" />
+    <div ref={mapShell} className="relative bg-[var(--soft)]">
+      <div ref={box} className={expanded ? 'h-full w-full' : 'h-72 w-full rounded-2xl border border-[var(--line)]'} />
+      {document.fullscreenEnabled && <button type="button" className="btn absolute bottom-6 left-3 z-10 bg-[var(--surface)]"
+        onClick={toggleFullscreen}>{expanded ? 'Thu gọn (Esc)' : 'Toàn màn hình'}</button>}
+      {fullscreenError && <p role="alert" className="absolute bottom-16 left-3 bg-[var(--surface)] text-[var(--bad)]">Không thể đổi chế độ toàn màn hình.</p>}
       {renderError ? (
-        <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%] rounded-lg border border-rose-300 bg-rose-50/95 px-2.5 py-1.5 text-xs font-medium text-rose-800 shadow-sm" role="alert">
+        <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%] rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--bad)] shadow-sm" role="alert">
           {renderError}
         </div>
       ) : (
         baseStatus === 'loading' && (
           <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%]">
-            <MediaLoadingOverlay label="Đang tải bản đồ nền..." className="!px-3 !py-1.5" />
+            <MediaLoadingOverlay label="Đang tải bản đồ nền..." />
           </div>
         )
       )}
@@ -293,12 +313,12 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate, w
             </p>
           </div>
         </details>
-        <button type="button" disabled={loading && !renderError} onClick={reloadMap} className="rg-btn text-xs">
+        <button type="button" disabled={loading && !renderError} onClick={reloadMap} className="btn text-xs">
           Tải lại bản đồ
         </button>
       </div>
     )}
-    {!company && renderError && <button type="button" onClick={reloadMap} className="rg-btn text-xs">Tải lại bản đồ</button>}
+    {!company && renderError && <button type="button" onClick={reloadMap} className="btn text-xs">Tải lại bản đồ</button>}
     {w07 && candidate && !loading && !matched &&
       <p className="case-workspace-meta">Chưa nối được đúng phiên bản đoạn đường trên bản đồ.</p>}
     {matched && geometry.isFetching && <p role="status">Đang đọc bề rộng phiên bản đoạn đường…</p>}
@@ -334,7 +354,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate, w
         )}
         {data.unavailable.length > 0 && (
           <details>
-            <summary className="cursor-pointer text-amber-700">
+            <summary className="cursor-pointer text-[var(--warn)]">
               {data.unavailable.length} tuyến chưa dựng được hình học (không đồng nghĩa ngoài phạm vi)
             </summary>
             <ul className="list-disc pl-4 mt-1 text-[var(--text-muted)]">

@@ -42,7 +42,7 @@ function PlanContents({ project, plan, editable, disabled, draft, change }: {
           const evidence = plan.evidenceRefs.filter(ref => defect?.photoFileIds.includes(ref.fileId))
           return <article key={item.defectId} className="repair-item repair-technical">
             <div className="repair-stack">
-              <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
+              <div className="repair-row-title"><span className="repair-stt pm-stt-col">{String(index + 1).padStart(2, '0')}</span><div>
                 <h3 className="repair-id">{defect?.code || 'Lỗi hiện trạng'}</h3>
                 {defect?.severity && <p className="repair-muted">Mức độ {defect.severity}</p>}
                 {defect?.point && <p className="repair-muted">Vị trí {defect.point.latitude}, {defect.point.longitude}</p>}
@@ -80,7 +80,7 @@ function PlanContents({ project, plan, editable, disabled, draft, change }: {
           const row = plan.fastTrackSummary.find(result => result.resultId === id)
           const defectCode = plan.defects.find(defect => defect.defectId === row?.defectId)?.code
           return <article key={id} className="repair-item space-y-2 text-sm">
-            <h3 className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><span>Kết quả sửa nhanh</span></h3>
+            <h3 className="repair-row-title"><span className="repair-stt pm-stt-col">{String(index + 1).padStart(2, '0')}</span><span>Kết quả sửa nhanh</span></h3>
             <p>{row?.state === 'ACCEPTED' ? 'PM đã duyệt' : row?.state ?? 'Chưa tải được kết quả'}</p>
             {defectCode && <p>Mã lỗi {defectCode}</p>}
             {row?.point && <p>Vị trí {row.point.latitude}, {row.point.longitude}</p>}
@@ -292,9 +292,9 @@ function PackageDetail({ scope, project, id, screen, history, session }: {
           </Link>}
         </div>
       </header>
-      {error && <p role="alert" className="rg-holo-card rounded-2xl p-4 text-sm">{error}</p>}
-      {message && <p role="status" className="rg-holo-card rounded-2xl p-4 text-sm">{message}</p>}
-      {pending && <section className="rg-holo-card space-y-2 rounded-2xl p-4">
+      {error && <p role="alert" className="panel rounded-2xl p-4 text-sm">{error}</p>}
+      {message && <p role="status" className="panel rounded-2xl p-4 text-sm">{message}</p>}
+      {pending && <section className="panel space-y-2 rounded-2xl p-4">
         <p>{pending.received ? 'Đã nhận phản hồi ghi. Cần đọc lại để đối soát.' : 'Cần đối soát lệnh đang chờ bằng khóa đã gửi.'}</p>
         <Button variant="secondary" disabled={busy} onClick={() => void send()}>{pending.received ? 'Đọc lại hồ sơ' : 'Đối soát lệnh'}</Button>
       </section>}

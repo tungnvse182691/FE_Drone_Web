@@ -26,7 +26,7 @@ export const PanelShell: React.FC<PanelShellProps> = ({
 }) => {
   const Tag = as
   return (
-    <Tag className={`rg-panel rg-holo-card ${className}`} {...rest}>
+    <Tag className={`rg-panel panel ${className}`} {...rest}>
       <div className="rg-panel-head">
         <span className="rg-panel-icon"><Icon name={icon} size={18} /></span>
         <div className="min-w-0 flex-1">

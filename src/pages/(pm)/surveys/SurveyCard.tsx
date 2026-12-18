@@ -51,8 +51,8 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
     }
     return {
       accentBar: 'bg-[var(--accent)]',
-      dot: 'bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]',
-      badgeClass: 'bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]',
+      dot: 'bg-[var(--accent)] ring-4 ring-[var(--tint)]',
+      badgeClass: 'bg-[var(--tint)] text-[var(--brand)] border border-[var(--accent-border)]',
       badgeLabel: 'Chờ Thẩm Định AI'
     }
   })()
@@ -71,7 +71,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
           onNavigate(`${basePath}/surveys/${survey.id}/review`)
         }
       }}
-      className={`rg-holo-card rg-holo-interactive rounded-[20px] overflow-hidden flex flex-col justify-between cursor-pointer select-none transition-all duration-200 hover:-translate-y-0.5 ${
+      className={`panel panel rounded-[20px] overflow-hidden flex flex-col justify-between cursor-pointer select-none transition-all duration-200 hover:-translate-y-0.5 ${
         isHighlighted ? 'ring-2 ring-[var(--accent)] border-[var(--accent)]' : ''
       }`}
     >
@@ -84,7 +84,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${styleConfig.dot}`} />
-            <h3 className="text-sm font-bold text-[var(--foreground)] break-words tracking-tight font-sansation">
+            <h3 className="text-sm font-bold text-[var(--ink)] break-words tracking-tight font-sansation">
               {isPlanGroup && survey.survey_type !== 'PERIODIC' ? 'Đợt khảo sát' : survey.title}
             </h3>
             {survey.serverRecordKind && (
@@ -92,7 +92,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
             )}
             {survey.parent_task_id && <span className="text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 border bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200">Bổ sung</span>}
             {survey.survey_type && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 border bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border)]">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 border bg-[var(--soft)] text-[var(--muted)] border-[var(--line)]">
                 {survey.survey_type === 'BASELINE'
                   ? 'Cơ sở'
                   : survey.survey_type === 'AD_HOC'
@@ -107,15 +107,15 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
         </div>
 
         {/* Hàng 2: Meta (Tuyến • Phi công phụ trách • Ngày bay) — Không icon thừa */}
-        <div className="text-xs text-[var(--text-muted)] font-medium flex items-center flex-wrap gap-x-2 gap-y-1">
-          <span className="text-[var(--foreground)] font-semibold">{survey.project_name}</span>
+        <div className="text-xs text-[var(--muted)] font-medium flex items-center flex-wrap gap-x-2 gap-y-1">
+          <span className="text-[var(--ink)] font-semibold">{survey.project_name}</span>
           {survey.serverRecordKind ? <>
             {!isPlanGroup && survey.pilot_name && <span>Operator: {pilotClean}</span>}
             {!isPlanGroup && survey.serverRecordKind === 'PLAN' && !survey.pilot_name && <span>Operator: chưa có nhiệm vụ giao</span>}
             {survey.flight_date && <span>Lịch bay dự kiến: {survey.flight_date}</span>}
             {survey.serverRecordKind === 'TASK' && <span>Hạn hoàn thành: {survey.due_label || 'không đặt'}</span>}
           </> : <><span>•</span>
-          <span className="font-mono text-[var(--text-secondary)]">{survey.start_km} → {survey.end_km}</span>
+          <span className="tabular-nums text-[var(--muted)]">{survey.start_km} → {survey.end_km}</span>
           <span>•</span>
           <span>Phi công thiết bị bay: {pilotClean}</span>
           <span>•</span>
@@ -123,42 +123,42 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
         </div>
 
         {/* Hàng 3: Mô tả ngắn (độ phủ ảnh %, số khiếm khuyết, số ảnh) */}
-        <p role={survey.read_error ? 'alert' : undefined} className="text-xs text-[var(--text-secondary)] leading-relaxed break-words">
+        <p role={survey.read_error ? 'alert' : undefined} className="text-xs text-[var(--muted)] leading-relaxed break-words">
           {survey.serverRecordKind ? survey.read_error || survey.scope_summary : <>Nhiệm vụ bay khảo sát trắc địa mặt đường • {Number.isFinite(survey.ai_defects_count) ? `Ghi nhận ${survey.ai_defects_count} khiếm khuyết AI` : 'Chưa đọc được số khiếm khuyết AI'} • Thiết bị: {survey.drone_model}.</>}
         </p>
-        {missingPlanLink && <p className="text-[11px] text-[var(--text-muted)]">
+        {missingPlanLink && <p className="text-[11px] text-[var(--muted)]">
           {survey.plan_id ? 'Kế hoạch liên kết chưa có trong danh sách đã tải.' : 'Chưa có liên kết kế hoạch trong dữ liệu nhiệm vụ.'}
         </p>}
 
         {isPlanGroup && <div className="space-y-2 text-xs" onClick={event => event.stopPropagation()}>
-          {planTasks.length > 0 && <ul className="divide-y divide-[var(--row-border)] rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]">
+          {planTasks.length > 0 && <ul className="divide-y divide-[var(--row-border)] rounded-xl border border-[var(--line)] bg-[var(--soft)]">
             {planTasks.map(task => <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="font-semibold text-[var(--foreground)]">{task.title}</p>
-                <p className="break-all font-mono text-[var(--text-secondary)]">{flightText(task.code) || taskCodes.get(task.id) || 'Nhiệm vụ'}</p>
-                <p className="text-[var(--text-secondary)]">Người điều khiển: {task.pilot_name}</p>
-                <p className="text-[var(--text-secondary)]">{task.status_label} · Hạn hoàn thành: {task.due_label || 'không đặt'}</p>
-                <p role={task.read_error ? 'alert' : undefined} className="break-words text-[var(--text-secondary)]">{task.read_error || task.scope_summary}</p>
+                <p className="font-semibold text-[var(--ink)]">{task.title}</p>
+                <p className="break-all tabular-nums text-[var(--muted)]">{flightText(task.code) || taskCodes.get(task.id) || 'Nhiệm vụ'}</p>
+                <p className="text-[var(--muted)]">Người điều khiển: {task.pilot_name}</p>
+                <p className="text-[var(--muted)]">{task.status_label} · Hạn hoàn thành: {task.due_label || 'không đặt'}</p>
+                <p role={task.read_error ? 'alert' : undefined} className="break-words text-[var(--muted)]">{task.read_error || task.scope_summary}</p>
               </div>
               <button type="button" onClick={() => onOpenSimulator(task)}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 font-semibold text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors">
+                className="rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 font-semibold text-[var(--ink)] hover:bg-[var(--hover-bg)] transition-colors">
                 Xem nhiệm vụ
               </button>
             </li>)}
           </ul>}
-          {planTasks.length === 0 && <p className="text-[var(--text-muted)]">Chưa có nhiệm vụ liên kết trong kết quả đang xem.</p>}
-          <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[var(--text-secondary)]">
-            <summary className="cursor-pointer font-semibold text-[var(--foreground)]">Chi tiết kế hoạch và tham chiếu</summary>
-            <button type="button" onClick={() => onOpenSimulator(survey)} className="mt-2 font-semibold text-[var(--accent-ink)] underline">Xem chi tiết kế hoạch</button>
+          {planTasks.length === 0 && <p className="text-[var(--muted)]">Chưa có nhiệm vụ liên kết trong kết quả đang xem.</p>}
+          <details className="rounded-xl border border-[var(--line)] bg-[var(--soft)] px-3 py-2 text-[var(--muted)]">
+            <summary className="cursor-pointer font-semibold text-[var(--ink)]">Chi tiết kế hoạch và tham chiếu</summary>
+            <button type="button" onClick={() => onOpenSimulator(survey)} className="mt-2 font-semibold text-[var(--brand)] underline">Xem chi tiết kế hoạch</button>
           </details>
         </div>}
 
         {survey.serverRecordKind && !isPlanGroup && (
-          <div className="text-[11px] text-[var(--text-muted)] flex items-center flex-wrap gap-x-3 gap-y-1">
+          <div className="text-[11px] text-[var(--muted)] flex items-center flex-wrap gap-x-3 gap-y-1">
             <span>Loại khảo sát: {survey.survey_type_label}{survey.parent_task_id ? ' · Bổ sung (theo nhiệm vụ gốc)' : ''}</span>
-            {survey.plan_id && onOpenRelated && <button type="button" onClick={e => { e.stopPropagation(); onOpenRelated(survey.plan_id!) }} className="underline text-[var(--accent-ink)] cursor-pointer">Kế hoạch</button>}
-            {survey.parent_task_id && onOpenRelated && <button type="button" onClick={e => { e.stopPropagation(); onOpenRelated(survey.parent_task_id!) }} className="underline text-[var(--accent-ink)] cursor-pointer">Nhiệm vụ gốc</button>}
-            {survey.supplement_task_id && onOpenRelated && <button type="button" onClick={e => { e.stopPropagation(); onOpenRelated(survey.supplement_task_id!) }} className="underline text-[var(--accent-ink)] cursor-pointer">Nhiệm vụ bổ sung</button>}
+            {survey.plan_id && onOpenRelated && <button type="button" onClick={e => { e.stopPropagation(); onOpenRelated(survey.plan_id!) }} className="underline text-[var(--brand)] cursor-pointer">Kế hoạch</button>}
+            {survey.parent_task_id && onOpenRelated && <button type="button" onClick={e => { e.stopPropagation(); onOpenRelated(survey.parent_task_id!) }} className="underline text-[var(--brand)] cursor-pointer">Nhiệm vụ gốc</button>}
+            {survey.supplement_task_id && onOpenRelated && <button type="button" onClick={e => { e.stopPropagation(); onOpenRelated(survey.supplement_task_id!) }} className="underline text-[var(--brand)] cursor-pointer">Nhiệm vụ bổ sung</button>}
           </div>
         )}
 
@@ -172,7 +172,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : survey.status === 'PENDING_AI_REVIEW'
                 ? 'bg-amber-50 text-amber-800 border-amber-200'
-                : 'bg-[var(--surface-muted)] text-[var(--text-secondary)] border-[var(--border)]'
+                : 'bg-[var(--surface-muted)] text-[var(--muted)] border-[var(--line)]'
             }`}
           >
             {survey.status === 'BASELINE_LOCKED'
@@ -193,7 +193,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
               {survey.ai_defects_count} khiếm khuyết AI
             </span>
           ) : (
-            <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-[var(--surface-muted)] text-[var(--text-muted)] border border-[var(--border)]">
+            <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-[var(--surface-muted)] text-[var(--muted)] border border-[var(--line)]">
               {Number.isFinite(survey.ai_defects_count) ? `${survey.ai_defects_count} phát hiện AI` : 'Chưa cập nhật phát hiện AI'}
             </span>
           )}
@@ -202,7 +202,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
         {/* 3. Đường kẻ phân cách */}
         {!isPlanGroup && <div className="border-t border-[var(--border-subtle)] pt-3 flex items-center justify-between gap-3 mt-auto">
           {/* Mã đợt bay monospace */}
-          <span className="min-w-0 break-all font-mono font-bold text-xs text-[var(--foreground)] tracking-wider">
+          <span className="min-w-0 break-all tabular-nums font-bold text-xs text-[var(--ink)] tracking-wider">
             {flightText(survey.code) || taskCodes.get(survey.id) || survey.title}
           </span>
 

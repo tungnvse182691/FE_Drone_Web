@@ -36,7 +36,7 @@ export function PackageExecutionTimes({ projectId, packageId, packageVersion }: 
   })
   return (
     <details onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer text-xs text-slate-700">Xem các lượt thi công</summary>
+      <summary className="cursor-pointer text-xs text-stone-700">Xem các lượt thi công</summary>
       {open && (execution.isPending ? <p>Đang tải thời gian thi công…</p>
         : execution.isError ? (isAxiosError(execution.error) && execution.error.response?.status === 403
           ? <p role="alert">Không có quyền xem lịch sử thi công.</p>

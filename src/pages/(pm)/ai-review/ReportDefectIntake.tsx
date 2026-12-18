@@ -403,7 +403,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
     </ul>
     {command.scope === scope && command.error && <p role="alert" className="text-[var(--danger)]">{command.error}</p>}
     {commandBusy && <p role="status">Đang liên kết các phản ánh…</p>}
-    {allowed && (groupResult ? groupResult.linked.length < groupResult.total || groupResult.pending : !shouldInspect || !!command.error) && <button type="button" className="rg-btn"
+    {allowed && (groupResult ? groupResult.linked.length < groupResult.total || groupResult.pending : !shouldInspect || !!command.error) && <button type="button" className="btn"
       disabled={commandBusy || matchingBusy} onClick={() => void retryGroup()}>Đối chiếu và tiếp tục liên kết</button>}
   </section>
   const pendingActions = allowed && !isGroupMember && <>
@@ -503,7 +503,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
       <p>Chưa tìm thấy khiếm khuyết trong phạm vi đối chiếu.</p>}
     {kind === 'LINK_EXISTING' && target && selectedCase.project_id && <CandidateComparison
       key={target.defectId} projectId={selectedCase.project_id} match={target} sourcePhoto={sourcePhoto} />}
-    {kind==='KEEP_NEW'&&<div className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
+    {kind==='KEEP_NEW'&&<div className="grid min-w-0 grid-cols-2 items-start gap-2">
       <div className="grid min-w-0 gap-1">
         <span className="font-medium text-[var(--foreground)]">Loại lỗi</span>
         <RgSelect
@@ -549,7 +549,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
       />
       {err('reason')}
     </div>
-    {kind==='KEEP_NEW'&&<div className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
+    {kind==='KEEP_NEW'&&<div className="grid min-w-0 grid-cols-2 items-start gap-2">
       <div className="grid min-w-0 gap-1">
         <span className="font-medium text-[var(--foreground)]">Tuyến của khiếm khuyết</span>
         <RgSelect
@@ -602,7 +602,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
     )}
     {journalError&&<p role="alert" className="text-[var(--danger)]">{journalError}</p>}
     {(roadError||currentPackage?.error)&&<p role="alert" className="text-[var(--danger)]">{roadError||currentPackage?.error}</p>}
-    <button type="button" disabled={!allowed||!report||commandBusy||matchingBusy||!!journalError||!!heldDecision||heldCandidate} onClick={()=>{if(!canSave){changeKind({shown:true});return};void execute()}} className={`rg-btn text-xs font-semibold ${drawerGoldButton}`}>{commandBusy?'Đang ghi nhận…':kind==='REJECT'?'Xác nhận từ chối phản ánh nguồn':kind==='LINK_EXISTING'?'Xác nhận gắn vào khiếm khuyết đã có':'Xác nhận ghi nhận khiếm khuyết'}</button>
+    <button type="button" disabled={!allowed||!report||commandBusy||matchingBusy||!!journalError||!!heldDecision||heldCandidate} onClick={()=>{if(!canSave){changeKind({shown:true});return};void execute()}} className={`btn text-xs font-semibold ${drawerGoldButton}`}>{commandBusy?'Đang ghi nhận…':kind==='REJECT'?'Xác nhận từ chối phản ánh nguồn':kind==='LINK_EXISTING'?'Xác nhận gắn vào khiếm khuyết đã có':'Xác nhận ghi nhận khiếm khuyết'}</button>
     {showErrors&&!canSave&&!Object.keys(fieldErrors).length&&<p role="alert" className="text-[var(--danger)] font-semibold">{current?.error||media?.reportsError||(!current?'Đang kiểm tra phản ánh nguồn; chưa thể gửi.':'Dữ liệu nguồn chưa hợp lệ; đọc lại trước khi gửi.')}</p>}
     {pendingActions}
     {!group && commandError}

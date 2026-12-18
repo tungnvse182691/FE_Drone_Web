@@ -38,8 +38,8 @@ const STATE_BADGE = (state: string) =>
     : state === 'AwaitingApproval'
     ? 'bg-amber-500/15 text-amber-400 border border-amber-500/35'
     : ['Assigned', 'InProgress', 'Submitted', 'Reviewed'].includes(state)
-    ? 'bg-[#f97316]/15 text-[#fb923c] border border-[#f97316]/35'
-    : 'bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]'
+    ? 'bg-[var(--brand)]/15 text-[var(--brand)] border border-[var(--brand)]/35'
+    : 'bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]'
 
 export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   selectedPackageForDetail,
@@ -209,13 +209,13 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   return (
     <article aria-labelledby="repair-package-detail-title" className="space-y-5 text-xs">
       <div className="space-y-5">
-        <header className="rg-holo-card p-5 flex flex-wrap items-start justify-between gap-4">
+        <header className="panel p-5 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
-            <h1 id="repair-package-detail-title" className="font-display text-lg sm:text-xl font-bold text-[var(--rg-text)]">
+            <h1 id="repair-package-detail-title" className="font-display font-bold text-[var(--ink)] text-xl">
               {selectedPackageForDetail.title}
             </h1>
-            <p className="text-xs text-[var(--rg-text-secondary)]">
-              Dự án: <strong className="text-[var(--rg-text)]">{selectedPackageForDetail.route_name}</strong> ·{' '}
+            <p className="text-xs text-[var(--muted)]">
+              Dự án: <strong className="text-[var(--ink)]">{selectedPackageForDetail.route_name}</strong> ·{' '}
               <span className="font-mono">{selectedPackageForDetail.chainage_display}</span>
             </p>
           </div>
@@ -227,7 +227,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                 variant="outline"
               />
             )}
-            <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#f97316]/15 text-[#fb923c] border border-[#f97316]/35">
+            <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full bg-[var(--brand)]/15 text-[var(--brand)] border border-[var(--brand)]/35">
               {items.length
                 ? [
                     ...new Set(
@@ -258,30 +258,30 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
         )}
 
         <div
-          className={`grid grid-cols-1 gap-4 ${
-            selectedPackageForDetail.date_range ? 'md:grid-cols-3' : 'md:grid-cols-2'
+          className={`grid gap-4 ${
+            selectedPackageForDetail.date_range ? 'grid-cols-3' : 'grid-cols-2'
           }`}
         >
-          <div className="rg-holo-card p-4">
-            <span className="text-[11px] text-[var(--rg-text-muted)] font-semibold block">
+          <div className="panel p-4">
+            <span className="text-[11px] text-[var(--muted)] font-semibold block">
               Số lượng khiếm khuyết
             </span>
-            <span className="font-display text-xl font-bold text-[var(--rg-text)] mt-1 block">
+            <span className="font-display text-xl font-bold text-[var(--ink)] mt-1 block">
               {selectedPackageForDetail.defect_count} khiếm khuyết
             </span>
           </div>
-          <div className="rg-holo-card p-4">
-            <span className="text-[11px] text-[var(--rg-text-muted)] font-semibold block">
+          <div className="panel p-4">
+            <span className="text-[11px] text-[var(--muted)] font-semibold block">
               Số lượng hạng mục
             </span>
-            <span className="font-display text-xl font-bold text-[var(--rg-text)] mt-1 block">
+            <span className="font-display text-xl font-bold text-[var(--ink)] mt-1 block">
               {items.length} hạng mục
             </span>
           </div>
           {selectedPackageForDetail.date_range && (
-            <div className="rg-holo-card p-4 border-[#f97316]/40">
-              <span className="text-[11px] text-[#f97316] font-semibold block">Hạn kế hoạch</span>
-              <span className="text-lg font-mono font-bold text-[var(--rg-text)] mt-1 block">
+            <div className="panel p-4 border-[var(--brand)]/40">
+              <span className="text-[11px] text-[var(--brand)] font-semibold block">Hạn kế hoạch</span>
+              <span className="text-lg font-mono font-bold text-[var(--ink)] mt-1 block">
                 {selectedPackageForDetail.date_range}
               </span>
             </div>
@@ -290,13 +290,13 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
 
 
 
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
-          <section aria-label="Hồ sơ và hạng mục sửa chữa" className="xl:col-span-2 space-y-3">
+        <div className="grid gap-5 items-start grid-cols-3">
+          <section aria-label="Hồ sơ và hạng mục sửa chữa" className="space-y-3 col-span-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <h4 className="font-display font-bold text-sm text-[var(--rg-text)]">
+              <h4 className="font-display font-bold text-sm text-[var(--ink)]">
                 Danh sách hạng mục sửa chữa ({items.length})
               </h4>
-              <span className="text-xs font-mono text-[#f97316] font-semibold">
+              <span className="text-xs font-mono text-[var(--brand)] font-semibold">
                 Đã phê duyệt: {decided}/{items.length}
               </span>
             </div>
@@ -304,7 +304,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
             {items.length === 0 ? (
               <EmptyState embedded title="Chưa có hạng mục sửa chữa chi tiết" />
             ) : (
-              <div className="rg-holo-card divide-y divide-[var(--rg-border)] overflow-hidden">
+              <div className="panel divide-y divide-[var(--line)] overflow-hidden">
                 {items.map((item, i) => {
                   const d = detailOf(item.id)
                   const pending = pendingApprovals.get(item.id)
@@ -312,7 +312,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                   return (
                     <div key={item.id} className="p-4 space-y-2.5">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="font-mono font-bold text-sm text-[var(--rg-text)]">
+                        <span className="font-mono font-bold text-sm text-[var(--ink)]">
                           Hạng mục {i + 1}
                         </span>
                         <div className="flex items-center gap-2 flex-wrap">
@@ -345,27 +345,27 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[var(--rg-text-secondary)] md:grid-cols-2">
+                      <div className="grid gap-x-4 gap-y-1.5 text-[var(--muted)] grid-cols-2">
                         <div>
-                          <span className="text-[var(--rg-text-muted)]">Phạm vi: </span>
-                          <span className="font-mono text-[#f97316]">
+                          <span className="text-[var(--muted)]">Phạm vi: </span>
+                          <span className="font-mono text-[var(--brand)]">
                             {selectedPackageForDetail.chainage_display}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[var(--rg-text-muted)]">Danh sách kiểm tra: </span>
+                          <span className="text-[var(--muted)]">Danh sách kiểm tra: </span>
                           {!d ? (
                             <span>Đang đọc chi tiết…</span>
                           ) : d.error ? (
                             <span className="text-rose-500">Không đọc được chi tiết hạng mục</span>
                           ) : (
-                            <strong className="text-[var(--rg-text)]">
+                            <strong className="text-[var(--ink)]">
                               {d.item?.checklistVersion || 'Chưa có'}
                             </strong>
                           )}
                         </div>
-                        <div className="md:col-span-2">
-                          <span className="text-[var(--rg-text-muted)]">Phương án: </span>
+                        <div className="col-span-2">
+                          <span className="text-[var(--muted)]">Phương án: </span>
                           {!d ? (
                             <span>Đang đọc chi tiết…</span>
                           ) : d.error ? (
@@ -373,7 +373,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                               {d.error}
                             </span>
                           ) : (
-                            <span className="text-[var(--rg-text)] whitespace-pre-wrap">
+                            <span className="text-[var(--ink)] whitespace-pre-wrap">
                               {d.item?.repairPlan?.trim() ||
                                 'Chi tiết hạng mục không có nội dung phương án.'}
                             </span>
@@ -383,8 +383,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                           item.mode === 'Normal' &&
                           item.state !== 'AwaitingApproval' && (
                             <div data-testid="approval-readonly">
-                              <span className="text-[var(--rg-text-muted)]">Kết quả: </span>
-                              <strong className="text-[var(--rg-text)]">
+                              <span className="text-[var(--muted)]">Kết quả: </span>
+                              <strong className="text-[var(--ink)]">
                                 {proposalResultLabel(d?.item?.result || item.result)}
                               </strong>
                               {item.effectiveDecisionId && ' · Đã có quyết định hiệu lực'}
@@ -395,7 +395,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                       {approvalError && <ErrorState message={approvalError} />}
                       {pending && (
                         <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-xl bg-amber-500/12 border border-amber-500/35">
-                          <p className="whitespace-pre-wrap text-[var(--rg-text)]">
+                          <p className="whitespace-pre-wrap text-[var(--ink)]">
                             Căn cứ phê duyệt: {pending.body.reason}
                           </p>
                           <ActionButton
@@ -422,12 +422,12 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
 
           <aside aria-label="Xử lý hồ sơ" className="space-y-4">
             {newApprovalItems.length > 0 && (
-              <div className="rg-holo-card p-4 space-y-3">
-                <h4 className="font-display font-bold text-sm text-[var(--rg-text)] flex items-center gap-1.5">
+              <div className="panel p-4 space-y-3">
+                <h4 className="font-display font-bold text-sm text-[var(--ink)] flex items-center gap-1.5">
                   <ClipboardCheck className="w-4 h-4 text-emerald-500" />
                   <span>Phê duyệt hạng mục thông thường</span>
                 </h4>
-                <label className="block space-y-1 text-[var(--rg-text-secondary)]">
+                <label className="block space-y-1 text-[var(--muted)]">
                   <span>Hạng mục thông thường cần duyệt</span>
                   <select
                     aria-label="Hạng mục thông thường cần phê duyệt"
@@ -437,7 +437,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                       setItemId(event.target.value)
                       setReason('')
                     }}
-                    className="rg-field w-full"
+                    className="ux-field w-full"
                   >
                     <option value="">Chọn hạng mục từ hồ sơ</option>
                     {newApprovalItems.map((item) => (
@@ -454,7 +454,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                   disabled={busy}
                   onChange={(event) => setReason(event.target.value)}
                   maxLength={2000}
-                  className="rg-field w-full"
+                  className="ux-field w-full"
                 />
                 <ActionButton
                   label="Phê duyệt hạng mục thông thường"
@@ -464,7 +464,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                     if (selectedApproval) await approve(selectedApproval)
                   }}
                 />
-                <p data-testid="sup-reject-limit" className="text-[11px] text-[var(--rg-text-muted)]">
+                <p data-testid="sup-reject-limit" className="text-[11px] text-[var(--muted)]">
                   Hiện hồ sơ đang chờ Giám sát phê duyệt. Chức năng yêu cầu sửa hoặc từ chối chưa khả dụng cho trạng thái này.
                 </p>
               </div>
@@ -500,7 +500,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                         )
                       }
                     >
-                      <Hammer className="w-3.5 h-3.5 text-[#f97316]" />
+                      <Hammer className="w-3.5 h-3.5 text-[var(--brand)]" />
                       <span>
                         {isPM
                           ? 'Điều phối xử lý nhanh có điều kiện'
@@ -525,8 +525,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
             />
           </aside>
         </div>
-        <footer className="border-t border-[var(--rg-border)] pt-3 text-xs text-[var(--rg-text-muted)]">
-          Người lập: <strong className="text-[var(--rg-text)]">{selectedPackageForDetail.created_by_name}</strong> ·{' '}
+        <footer className="border-t border-[var(--line)] pt-3 text-xs text-[var(--muted)]">
+          Người lập: <strong className="text-[var(--ink)]">{selectedPackageForDetail.created_by_name}</strong> ·{' '}
           {selectedPackageForDetail.created_at}
         </footer>
       </div>

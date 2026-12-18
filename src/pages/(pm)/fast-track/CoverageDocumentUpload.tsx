@@ -38,7 +38,7 @@ export function CoverageDocumentUpload({ projectId, onUploaded }: {
       onFileSelect={(next) => { setFile(next); setMessage(''); setError('') }}
       error={error || undefined}
     />
-    <button type="button" disabled={!file || busy} onClick={() => void upload()} className="rg-btn">
+    <button type="button" disabled={!file || busy} onClick={() => void upload()} className="btn">
       {busy ? 'Đang xác minh tệp…' : 'Tải tệp căn cứ'}
     </button>
     {message && <p role="status" className="text-[var(--text-secondary)]">{message}</p>}

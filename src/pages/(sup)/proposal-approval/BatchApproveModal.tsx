@@ -46,27 +46,27 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
       subtitle={`Gói đề xuất ${packageCode} — PM có thể phát lệnh thi công ngay sau khi duyệt.`}
       backLabel="Quay lại gói đề xuất"
     >
-      <div className="max-w-lg rg-holo-card p-6 space-y-5 text-xs">
+      <div className="max-w-lg panel p-6 space-y-5 text-xs">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0">
             <CheckCheck className="w-5 h-5" />
           </div>
-          <p className="text-[var(--rg-text-secondary)] leading-relaxed">
+          <p className="text-[var(--muted)] leading-relaxed">
             Xác nhận phê duyệt thông qua toàn bộ các hạng mục chưa duyệt trong gói{' '}
-            <strong className="text-[var(--rg-text)] font-mono">{packageCode}</strong>.
+            <strong className="text-[var(--ink)] font-mono">{packageCode}</strong>.
           </p>
         </div>
 
-        <div className="bg-[var(--rg-surface-subtle)] p-4 rounded-xl border border-[var(--rg-border)] space-y-2">
+        <div className="bg-[var(--soft)] p-4 rounded-xl border border-[var(--line)] space-y-2">
           <div className="flex justify-between">
-            <span className="text-[var(--rg-text-muted)]">Số hạng mục sẽ duyệt:</span>
-            <span className="font-mono font-bold text-[var(--rg-text)]">
+            <span className="text-[var(--muted)]">Số hạng mục sẽ duyệt:</span>
+            <span className="font-mono font-bold text-[var(--ink)]">
               {stats.total - stats.approved} mục
             </span>
           </div>
           <div className="flex justify-between">
-            <span className="text-[var(--rg-text-muted)]">Tổng diện tích thi công hoàn tất:</span>
-            <span className="font-mono font-bold text-[#f97316]">{stats.totalProposedArea} m²</span>
+            <span className="text-[var(--muted)]">Tổng diện tích thi công hoàn tất:</span>
+            <span className="font-mono font-bold text-[var(--brand)]">{stats.totalProposedArea} m²</span>
           </div>
         </div>
 

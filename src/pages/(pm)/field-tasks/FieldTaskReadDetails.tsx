@@ -216,35 +216,35 @@ export function FieldTaskReadDetails({projectId,taskId,onReviewed,renderTaskActi
  return <section className="space-y-3 text-xs">
   <div className="flex flex-wrap items-center justify-end gap-2">
    {current && renderTaskAction?.(current.task)}
-   <button type="button" onClick={reloadDetail} className="rg-btn">Đọc lại hồ sơ</button>
+   <button type="button" onClick={reloadDetail} className="btn">Đọc lại hồ sơ</button>
   </div>
   {error&&<p role="alert" className="text-rose-500">{error}</p>}
   {!current?!error&&<p role="status">Đang đọc nhiệm vụ, lịch sử và lần nộp gần nhất…</p>:<>
-   <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+   <div className="grid items-start gap-4 grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
     <div className="space-y-2 min-w-0">
-     <h3 className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">Hình ảnh kỹ thuật đối chứng</h3>
+     <h3 className="text-[11px] font-semibold text-[var(--muted)] uppercase tracking-wider">Hình ảnh kỹ thuật đối chứng</h3>
      <FieldSubmissionPhotos read={current} />
      {children}
     </div>
-    <div className="space-y-3 bg-[#FFFBF7] p-4 rounded-xl border border-brand-border min-w-0">
+    <div className="space-y-3 bg-[var(--soft)] p-4 rounded-xl border border-brand-border min-w-0">
      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
-      <dt className="text-[var(--text-muted)]">Mã nhiệm vụ</dt><dd className="truncate" title={current.task.taskCode || undefined}>{fieldTaskCodeLabel(current.task.taskCode)}</dd>
-      <dt className="text-[var(--text-muted)]">Loại nhiệm vụ</dt><dd>{fieldTaskKindLabel(current.task.mode ?? rb?.mode)}</dd>
-      {rb&&<><dt className="text-[var(--text-muted)]">Hồ sơ sửa chữa</dt><dd>Hạng mục sửa chữa liên quan</dd></>}
-      <dt className="text-[var(--text-muted)]">Trạng thái nhiệm vụ</dt><dd>{fieldTaskStatusLabel(current.task.status)}</dd>
-      <dt className="text-[var(--text-muted)]">Trạng thái khiếm khuyết</dt><dd>{defectStatus||'Đang đọc…'}</dd>
-      {rb&&<><dt className="text-[var(--text-muted)]">Trạng thái hạng mục</dt><dd>{REPAIR_ITEM_STATE_LABEL[rb.state]||'Chưa xác định'}</dd></>}
-      <dt className="text-[var(--text-muted)]">Loại đo yêu cầu</dt><dd>{fieldMeasurementName(current.task.requiredMeasurementType)}</dd>
-      <dt className="text-[var(--text-muted)]">Crew phụ trách</dt><dd>{currentAssignee?assigneeName(currentAssignee):'Chưa phân công'}</dd>
-      <dt className="text-[var(--text-muted)]">Hạn xử lý</dt><dd>{fieldTime(current.task.dueAt)}</dd>
+      <dt className="text-[var(--muted)]">Mã nhiệm vụ</dt><dd className="truncate" title={current.task.taskCode || undefined}>{fieldTaskCodeLabel(current.task.taskCode)}</dd>
+      <dt className="text-[var(--muted)]">Loại nhiệm vụ</dt><dd>{fieldTaskKindLabel(current.task.mode ?? rb?.mode)}</dd>
+      {rb&&<><dt className="text-[var(--muted)]">Hồ sơ sửa chữa</dt><dd>Hạng mục sửa chữa liên quan</dd></>}
+      <dt className="text-[var(--muted)]">Trạng thái nhiệm vụ</dt><dd>{fieldTaskStatusLabel(current.task.status)}</dd>
+      <dt className="text-[var(--muted)]">Trạng thái khiếm khuyết</dt><dd>{defectStatus||'Đang đọc…'}</dd>
+      {rb&&<><dt className="text-[var(--muted)]">Trạng thái hạng mục</dt><dd>{REPAIR_ITEM_STATE_LABEL[rb.state]||'Chưa xác định'}</dd></>}
+      <dt className="text-[var(--muted)]">Loại đo yêu cầu</dt><dd>{fieldMeasurementName(current.task.requiredMeasurementType)}</dd>
+      <dt className="text-[var(--muted)]">Crew phụ trách</dt><dd>{currentAssignee?assigneeName(currentAssignee):'Chưa phân công'}</dd>
+      <dt className="text-[var(--muted)]">Hạn xử lý</dt><dd>{fieldTime(current.task.dueAt)}</dd>
       {(current.task as { fieldDiscoveryId?: string | null }).fieldDiscoveryId && (
        <>
-        <dt className="text-[var(--text-muted)]">Hồ sơ lỗi phát sinh nguồn</dt>
+        <dt className="text-[var(--muted)]">Hồ sơ lỗi phát sinh nguồn</dt>
         <dd>
          <Link
           to={`/pm/ai-inbox?tab=field-observations&projectId=${encodeURIComponent(projectId)}&observationId=${encodeURIComponent((current.task as { fieldDiscoveryId?: string }).fieldDiscoveryId!)}`}
           data-testid="field-discovery-backlink"
-          className="font-semibold underline text-[var(--accent-ink)]"
+          className="font-semibold underline text-[var(--brand)]"
          >
           Xem hồ sơ lỗi phát sinh nguồn
          </Link>
@@ -261,10 +261,10 @@ export function FieldTaskReadDetails({projectId,taskId,onReviewed,renderTaskActi
     </div>
    </div>
    <FieldSubmissionSummary submission={current.submission} phase={fieldMeasurementPhase(current.task.purpose)} />
-   <details className="group/history rounded-lg border border-[var(--border)] p-3 space-y-2">
+   <details className="group/history rounded-lg border border-[var(--line)] p-3 space-y-2">
     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
      <span>Chỉ dẫn và lịch sử xử lý</span>
-     <span className="flex items-center gap-1 text-[var(--text-muted)]">
+     <span className="flex items-center gap-1 text-[var(--muted)]">
       <span className="group-open/history:hidden">Xem thêm</span>
       <span className="hidden group-open/history:inline">Thu gọn</span>
       <Icon name="expand_more" size={16} className="group-open/history:rotate-180" />
@@ -292,46 +292,46 @@ export function FieldTaskReadDetails({projectId,taskId,onReviewed,renderTaskActi
     :!rb?<p role="alert" className="text-amber-800">Chưa tìm thấy liên kết hạng mục sửa chữa của nhiệm vụ để thẩm định.</p>
     :rb.state!=='Submitted'?null
     :rb.submissionId!==current.submission?.id||!current.submission?<p role="alert" className="text-amber-800">Bản nộp không còn khớp liên kết sửa chữa. Hãy đọc lại hồ sơ.</p>
-    :openAction!=='review'?<button type="button" disabled={actBusy} className="rg-btn" onClick={()=>setOpenAction('review')}>Thẩm định bản nộp sửa chữa</button>
+    :openAction!=='review'?<button type="button" disabled={actBusy} className="btn" onClick={()=>setOpenAction('review')}>Thẩm định bản nộp sửa chữa</button>
     :<div ref={reviewSection} tabIndex={-1} className="border-t pt-3 space-y-2 max-w-3xl">
    <p className="font-semibold">PM thẩm định bản nộp sửa chữa hiện hành</p>
-   <select aria-label="Quyết định review sửa chữa" disabled={rBusy} value={rDecision} onChange={e=>setRDecision(e.target.value as 'ACCEPT'|'SUPPLEMENT')} className="rg-field w-full"><option value="">Chọn quyết định</option><option value="ACCEPT">Chấp nhận hồ sơ và trình Giám sát</option><option value="SUPPLEMENT">Yêu cầu bổ sung</option></select>
-   <textarea aria-label="Ghi chú review sửa chữa" rows={2} maxLength={2000} disabled={rBusy} value={rReason} onChange={e=>setRReason(e.target.value)} placeholder="Ghi chú/lý do (bắt buộc khi yêu cầu bổ sung)" className="rg-field w-full" />
+   <select aria-label="Quyết định review sửa chữa" disabled={rBusy} value={rDecision} onChange={e=>setRDecision(e.target.value as 'ACCEPT'|'SUPPLEMENT')} className="ux-field w-full"><option value="">Chọn quyết định</option><option value="ACCEPT">Chấp nhận hồ sơ và trình Giám sát</option><option value="SUPPLEMENT">Yêu cầu bổ sung</option></select>
+   <textarea aria-label="Ghi chú review sửa chữa" rows={2} maxLength={2000} disabled={rBusy} value={rReason} onChange={e=>setRReason(e.target.value)} placeholder="Ghi chú/lý do (bắt buộc khi yêu cầu bổ sung)" className="ux-field w-full" />
    {rError&&<p role="alert" className="text-rose-500">{rError}</p>}
-   <div className="flex flex-wrap gap-2"><button type="button" disabled={rBusy} onClick={()=>setOpenAction(null)} className="rg-btn">Thu gọn</button><button type="button" disabled={rBusy||!rDecision||(rDecision==='SUPPLEMENT'&&!rReason.trim())} onClick={()=>{void repairReview()}} className="rg-btn">{rBusy?'Đang gửi…':'Xác nhận thẩm định sửa chữa'}</button></div>
+   <div className="flex flex-wrap gap-2"><button type="button" disabled={rBusy} onClick={()=>setOpenAction(null)} className="btn">Thu gọn</button><button type="button" disabled={rBusy||!rDecision||(rDecision==='SUPPLEMENT'&&!rReason.trim())} onClick={()=>{void repairReview()}} className="btn">{rBusy?'Đang gửi…':'Xác nhận thẩm định sửa chữa'}</button></div>
    <p>Xác nhận cuối thực hiện riêng tại màn Nghiệm thu.</p>
   </div>)}
   {rDone&&<p role="status" className="text-emerald-800">{rDone}</p>}
   {role==='PROJECT_MANAGER'&&current&&!isRepairTask&&(current.task.status?.toUpperCase()==='SUBMITTED'||held)&&(openAction!=='review'?
-   <button type="button" disabled={actBusy} className="rg-btn" onClick={()=>setOpenAction('review')}>{held?'Mở yêu cầu thẩm định đang chờ':'Thẩm định kết quả đo'}</button>
+   <button type="button" disabled={actBusy} className="btn" onClick={()=>setOpenAction('review')}>{held?'Mở yêu cầu thẩm định đang chờ':'Thẩm định kết quả đo'}</button>
    :<div ref={reviewSection} tabIndex={-1} className="border-t pt-3 space-y-2 max-w-3xl">
    <p className="font-semibold">PM thẩm định lần nộp hiện tại</p>
-   <select aria-label="Quyết định review FIELD" disabled={reviewing||!!held} value={held?.body.decision||decision} onChange={e=>setDecision(e.target.value as FieldReviewInput['decision'])} className="rg-field w-full"><option value="">Chọn quyết định</option><option value="CONFIRM">Xác nhận kết quả đo</option><option value="NO_DEFECT">Kết quả FIELD không có lỗi</option><option value="SUPPLEMENT">Yêu cầu bổ sung</option></select>
-   <textarea aria-label="Lý do review FIELD" rows={2} maxLength={2000} disabled={reviewing||!!held} value={held?.body.reason||reason} onChange={e=>setReason(e.target.value)} className="rg-field w-full" />
+   <select aria-label="Quyết định review FIELD" disabled={reviewing||!!held} value={held?.body.decision||decision} onChange={e=>setDecision(e.target.value as FieldReviewInput['decision'])} className="ux-field w-full"><option value="">Chọn quyết định</option><option value="CONFIRM">Xác nhận kết quả đo</option><option value="NO_DEFECT">Kết quả FIELD không có lỗi</option><option value="SUPPLEMENT">Yêu cầu bổ sung</option></select>
+   <textarea aria-label="Lý do review FIELD" rows={2} maxLength={2000} disabled={reviewing||!!held} value={held?.body.reason||reason} onChange={e=>setReason(e.target.value)} className="ux-field w-full" />
    {(reviewError||journalError)&&<p role="alert" className="text-rose-500">{reviewError||journalError}</p>}
-   <div className="flex flex-wrap gap-2"><button type="button" disabled={reviewing} onClick={()=>setOpenAction(null)} className="rg-btn">Thu gọn</button><button type="button" disabled={reviewing||!!journalError||!!held?.rejected||!held&&(!decision||!reason.trim())} onClick={()=>{void review()}} className="rg-btn">{held?.received?'Đọc lại kết quả thẩm định':held?'Đối chiếu đúng yêu cầu đang chờ':'Xác nhận thẩm định kết quả đo'}</button></div>
+   <div className="flex flex-wrap gap-2"><button type="button" disabled={reviewing} onClick={()=>setOpenAction(null)} className="btn">Thu gọn</button><button type="button" disabled={reviewing||!!journalError||!!held?.rejected||!held&&(!decision||!reason.trim())} onClick={()=>{void review()}} className="btn">{held?.received?'Đọc lại kết quả thẩm định':held?'Đối chiếu đúng yêu cầu đang chờ':'Xác nhận thẩm định kết quả đo'}</button></div>
   </div>)}
   {hasPendingAction&&<div className="space-y-2">
-   <button type="button" disabled={actBusy} className="rg-btn" onClick={()=>void doAct(true)}>Đối soát yêu cầu đang chờ</button>
+   <button type="button" disabled={actBusy} className="btn" onClick={()=>void doAct(true)}>Đối soát yêu cầu đang chờ</button>
    {actError&&<p role="alert" className="text-rose-500">{actError}</p>}
   </div>}
   {role==='PROJECT_MANAGER'&&!hasPendingAction&&current&&taskOpen&&current.task.mode&&current.task.mode!=='MEASURE_ONLY'&&<p className="border-t pt-3">Nhiệm vụ sửa chữa gắn với hạng mục: giao/giao lại ở màn Giao đội thi công hoặc Điều phối nhanh, không thao tác ở đây.</p>}
   {current&&(canAssign||canCancel)&&(openAction!=='manage'?
-   <button type="button" disabled={reviewing||rBusy} className="rg-btn" onClick={()=>setOpenAction('manage')}>Giao việc hoặc hủy nhiệm vụ đo</button>
+   <button type="button" disabled={reviewing||rBusy} className="btn" onClick={()=>setOpenAction('manage')}>Giao việc hoặc hủy nhiệm vụ đo</button>
    :<div className="border-t pt-3 space-y-2 max-w-3xl">
    <p className="font-semibold">PM giao lại hoặc hủy nhiệm vụ đo</p>
    {awaitingSupplement&&<p>Đang chờ đội hiện trường được phân công bổ sung bản nộp.</p>}
-   <select aria-label="Thao tác nhiệm vụ" disabled={actBusy} value={selectedAction} onChange={e=>setAct(e.target.value ? e.target.value as 'reassign'|'cancel' : null)} className="rg-field w-full">{awaitingSupplement&&<option value="">Chọn thao tác nếu cần</option>}{canAssign&&<option value="reassign">{reassign?'Giao lại nhiệm vụ':'Giao nhiệm vụ'}</option>}{canCancel&&<option value="cancel">Hủy nhiệm vụ</option>}</select>
-   {selectedAction==='reassign'&&<select aria-label="Crew nhận việc" disabled={actBusy||noOtherCrew} value={actCrew} onChange={e=>setActCrew(e.target.value)} className="rg-field w-full"><option value="">{crewQuery.isError?'Không tải được đội thi công':!crewsLoaded?'Đang tải Crew của dự án…':noOtherCrew?'Chưa có Crew đủ điều kiện':'Chọn Crew nhận việc'}</option>{eligibleCrews.map(c=><option key={c.id} value={c.id}>{taskAssigneeDisplayName(c.name)}</option>)}</select>}
+   <select aria-label="Thao tác nhiệm vụ" disabled={actBusy} value={selectedAction} onChange={e=>setAct(e.target.value ? e.target.value as 'reassign'|'cancel' : null)} className="ux-field w-full">{awaitingSupplement&&<option value="">Chọn thao tác nếu cần</option>}{canAssign&&<option value="reassign">{reassign?'Giao lại nhiệm vụ':'Giao nhiệm vụ'}</option>}{canCancel&&<option value="cancel">Hủy nhiệm vụ</option>}</select>
+   {selectedAction==='reassign'&&<select aria-label="Crew nhận việc" disabled={actBusy||noOtherCrew} value={actCrew} onChange={e=>setActCrew(e.target.value)} className="ux-field w-full"><option value="">{crewQuery.isError?'Không tải được đội thi công':!crewsLoaded?'Đang tải Crew của dự án…':noOtherCrew?'Chưa có Crew đủ điều kiện':'Chọn Crew nhận việc'}</option>{eligibleCrews.map(c=><option key={c.id} value={c.id}>{taskAssigneeDisplayName(c.name)}</option>)}</select>}
    {selectedAction==='reassign'&&crewQuery.isError&&<p role="alert" className="text-rose-500">Không tải được danh sách đội thi công. <button type="button" className="underline" onClick={()=>void crewQuery.refetch()}>Thử lại</button></p>}
    {noOtherCrew&&<p role="alert" className="text-amber-700 bg-amber-500/12 border border-amber-500/25 rounded-lg p-2">Chưa có Crew đủ điều kiện nhận nhiệm vụ này.</p>}
-   {selectedAction&&<>{current.task.firstStartOriginId&&<><select aria-label="Phần việc đã thực hiện" disabled={actBusy} value={actPortion} onChange={e=>setActPortion(e.target.value as typeof actPortion)} className="rg-field w-full"><option value="NONE">Chưa làm gì</option><option value="PARTIAL">Đã làm một phần</option><option value="CAPTURED_INTAKE">Đã ghi nhận số liệu/nộp</option><option value="UNKNOWN">Không rõ</option></select>
-   <textarea aria-label="Tóm tắt bàn giao" rows={2} maxLength={2000} disabled={actBusy} value={actSummary} onChange={e=>setActSummary(e.target.value)} placeholder="Tóm tắt phần việc đã làm để bàn giao" className="rg-field w-full" /></>}
-   <textarea aria-label="Lý do thao tác nhiệm vụ" rows={2} maxLength={2000} disabled={actBusy} value={actReason} onChange={e=>setActReason(e.target.value)} placeholder="Lý do" className="rg-field w-full" />
+   {selectedAction&&<>{current.task.firstStartOriginId&&<><select aria-label="Phần việc đã thực hiện" disabled={actBusy} value={actPortion} onChange={e=>setActPortion(e.target.value as typeof actPortion)} className="ux-field w-full"><option value="NONE">Chưa làm gì</option><option value="PARTIAL">Đã làm một phần</option><option value="CAPTURED_INTAKE">Đã ghi nhận số liệu/nộp</option><option value="UNKNOWN">Không rõ</option></select>
+   <textarea aria-label="Tóm tắt bàn giao" rows={2} maxLength={2000} disabled={actBusy} value={actSummary} onChange={e=>setActSummary(e.target.value)} placeholder="Tóm tắt phần việc đã làm để bàn giao" className="ux-field w-full" /></>}
+   <textarea aria-label="Lý do thao tác nhiệm vụ" rows={2} maxLength={2000} disabled={actBusy} value={actReason} onChange={e=>setActReason(e.target.value)} placeholder="Lý do" className="ux-field w-full" />
    </>}
    <div className="flex flex-wrap gap-2">
-    <button type="button" disabled={actBusy} onClick={()=>setOpenAction(null)} className="rg-btn">Thu gọn</button>
-    {selectedAction&&<button type="button" disabled={actBusy||!actReason.trim()||(selectedAction==='reassign'&&(!crewsLoaded||!eligibleCrews.some(c=>c.id===actCrew)))} onClick={()=>{void doAct()}} className="rg-btn">{actBusy?'Đang gửi…':selectedAction==='cancel'?'Xác nhận hủy nhiệm vụ':'Xác nhận giao việc'}</button>}
+    <button type="button" disabled={actBusy} onClick={()=>setOpenAction(null)} className="btn">Thu gọn</button>
+    {selectedAction&&<button type="button" disabled={actBusy||!actReason.trim()||(selectedAction==='reassign'&&(!crewsLoaded||!eligibleCrews.some(c=>c.id===actCrew)))} onClick={()=>{void doAct()}} className="btn">{actBusy?'Đang gửi…':selectedAction==='cancel'?'Xác nhận hủy nhiệm vụ':'Xác nhận giao việc'}</button>}
    </div>
    {actError&&<p role="alert" className="text-rose-500">{actError}</p>}
   </div>)}
@@ -345,8 +345,8 @@ export function FieldTaskReadDetails({projectId,taskId,onReviewed,renderTaskActi
    />
   )}
   {current && isRepairTask && rb && (
-   <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-3" data-testid="field-task-late-claims-section">
-    <summary className="cursor-pointer font-semibold text-xs text-[var(--foreground)]">
+   <details className="rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3 space-y-3" data-testid="field-task-late-claims-section">
+    <summary className="cursor-pointer font-semibold text-xs text-[var(--ink)]">
      Hồ sơ khai báo muộn (Fast Track Late Claims)
     </summary>
     <div className="pt-2">

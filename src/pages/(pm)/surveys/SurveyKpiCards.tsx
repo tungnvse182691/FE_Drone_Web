@@ -20,17 +20,17 @@ export const SurveyKpiCards: React.FC<SurveyKpiCardsProps> = ({ missions = [], s
   const unavailable = serverReadOnly ? readError ? 'Lỗi tải dữ liệu' : loading ? 'Đang tải…' : '' : ''
 
   return (
-    <div className={`grid grid-cols-1 sm:grid-cols-2 ${serverReadOnly ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-4`}>
+    <div className={`grid office-metrics survey-metrics ${serverReadOnly ? 'grid-cols-3' : 'grid-cols-4'}`}>
       {/* KPI 1: Tổng đợt bay */}
-      <div className="rg-holo-card p-4 flex items-center gap-3.5">
-        <div className="w-11 h-11 rounded-xl bg-[var(--accent-subtle)] flex items-center justify-center text-[var(--accent-ink)] shrink-0 border border-[var(--accent-border)]">
+      <div className="p-4 flex items-center gap-3.5">
+        <div className="w-11 h-11 rounded-xl bg-[var(--tint)] flex items-center justify-center text-[var(--brand)] shrink-0 border border-[var(--accent-border)]">
           <Icon name="flight_takeoff" size={22} />
         </div>
         <div className="flex flex-col min-w-0">
-          <span className={`text-xs text-[var(--text-muted)]${projectScoped ? '' : ' truncate'}`}>{projectScoped ? 'Hồ sơ kế hoạch và nhiệm vụ' : serverReadOnly ? 'Tổng hồ sơ khảo sát' : 'Tổng đợt bay'}</span>
-          <span className="text-lg font-bold text-[var(--foreground)] font-mono">
+          <span className={`text-xs text-[var(--muted)]${projectScoped ? '' : ' truncate'}`}>{projectScoped ? 'Hồ sơ kế hoạch và nhiệm vụ' : serverReadOnly ? 'Tổng hồ sơ khảo sát' : 'Tổng đợt bay'}</span>
+          <span className="text-lg font-bold text-[var(--ink)] tabular-nums">
             {unavailable || String(totalMissions).padStart(2, '0')}{' '}
-            {!unavailable && <span className="text-xs font-normal text-[var(--text-muted)] font-sans">{serverReadOnly ? 'hồ sơ' : 'nhiệm vụ'}</span>}
+            {!unavailable && <span className="text-xs font-normal text-[var(--muted)] font-sans">{serverReadOnly ? 'hồ sơ' : 'nhiệm vụ'}</span>}
           </span>
           {!projectScoped && <div className="text-[11px] text-emerald-700 font-medium flex items-center gap-1 mt-0.5">
             <Icon name="check_circle" size={13} />
@@ -40,15 +40,15 @@ export const SurveyKpiCards: React.FC<SurveyKpiCardsProps> = ({ missions = [], s
       </div>
 
       {/* KPI 2: Cần thẩm định AI */}
-      <div className="rg-holo-card p-4 flex items-center gap-3.5">
-        <div className="w-11 h-11 rounded-xl bg-[var(--surface-subtle)] flex items-center justify-center text-[var(--text-secondary)] shrink-0 border border-[var(--border)]">
+      <div className="p-4 flex items-center gap-3.5">
+        <div className="w-11 h-11 rounded-xl bg-[var(--soft)] flex items-center justify-center text-[var(--muted)] shrink-0 border border-[var(--line)]">
           <Icon name="auto_awesome" size={22} />
         </div>
         <div className="flex flex-col min-w-0">
-          <span className="text-xs text-[var(--text-muted)] truncate">{serverReadOnly ? 'Kế hoạch khảo sát' : 'Cần thẩm định AI ngay'}</span>
-          <span className="text-lg font-bold text-[var(--foreground)] font-mono">
+          <span className="text-xs text-[var(--muted)] truncate">{serverReadOnly ? 'Kế hoạch khảo sát' : 'Cần thẩm định AI ngay'}</span>
+          <span className="text-lg font-bold text-[var(--ink)] tabular-nums">
             {unavailable || (serverReadOnly ? String(missions.filter(m=>m.serverRecordKind==='PLAN').length) : String(pendingReviewMissions.length).padStart(2, '0'))}{' '}
-            {!unavailable && <span className="text-xs font-semibold text-[var(--text-secondary)] font-sans">{serverReadOnly ? 'kế hoạch' : 'đợt bay'}</span>}
+            {!unavailable && <span className="text-xs font-semibold text-[var(--muted)] font-sans">{serverReadOnly ? 'kế hoạch' : 'đợt bay'}</span>}
           </span>
           {!serverReadOnly && <div className="text-[11px] text-rose-700 font-medium flex items-center gap-1 mt-0.5">
             <Icon name="warning" size={13} />
@@ -58,17 +58,17 @@ export const SurveyKpiCards: React.FC<SurveyKpiCardsProps> = ({ missions = [], s
       </div>
 
       {/* KPI 3: Kế hoạch chờ bay */}
-      <div className="rg-holo-card p-4 flex items-center gap-3.5">
-        <div className="w-11 h-11 rounded-xl bg-[var(--surface-subtle)] flex items-center justify-center text-[var(--text-secondary)] shrink-0 border border-[var(--border)]">
+      <div className="p-4 flex items-center gap-3.5">
+        <div className="w-11 h-11 rounded-xl bg-[var(--soft)] flex items-center justify-center text-[var(--muted)] shrink-0 border border-[var(--line)]">
           <Icon name="schedule" size={22} />
         </div>
         <div className="flex flex-col min-w-0">
-          <span className="text-xs text-[var(--text-muted)] truncate">{serverReadOnly ? 'Nhiệm vụ khảo sát' : 'Kế hoạch lên lịch'}</span>
-          <span className="text-lg font-bold text-[var(--foreground)] font-mono">
+          <span className="text-xs text-[var(--muted)] truncate">{serverReadOnly ? 'Nhiệm vụ khảo sát' : 'Kế hoạch lên lịch'}</span>
+          <span className="text-lg font-bold text-[var(--ink)] tabular-nums">
             {unavailable || (serverReadOnly ? String(missions.filter(m=>m.serverRecordKind==='TASK').length) : String(scheduledMissions.length).padStart(2, '0'))}{' '}
-            {!unavailable && <span className="text-xs font-normal text-[var(--text-muted)] font-sans">{serverReadOnly ? 'nhiệm vụ' : 'đợt bay'}</span>}
+            {!unavailable && <span className="text-xs font-normal text-[var(--muted)] font-sans">{serverReadOnly ? 'nhiệm vụ' : 'đợt bay'}</span>}
           </span>
-          {!serverReadOnly && <div className="text-[11px] text-[var(--text-muted)] font-medium flex items-center gap-1 mt-0.5">
+          {!serverReadOnly && <div className="text-[11px] text-[var(--muted)] font-medium flex items-center gap-1 mt-0.5">
             <Icon name="flight_takeoff" size={13} />
             <span className="truncate">Sẵn sàng cất cánh khảo sát</span>
           </div>}
@@ -76,15 +76,15 @@ export const SurveyKpiCards: React.FC<SurveyKpiCardsProps> = ({ missions = [], s
       </div>
 
       {/* KPI 4: Đã khóa Baseline */}
-      {!serverReadOnly && <div className="rg-holo-card p-4 flex items-center gap-3.5">
-        <div className="w-11 h-11 rounded-xl bg-[var(--surface-subtle)] flex items-center justify-center text-[var(--text-secondary)] shrink-0 border border-[var(--border)]">
+      {!serverReadOnly && <div className="p-4 flex items-center gap-3.5">
+        <div className="w-11 h-11 rounded-xl bg-[var(--soft)] flex items-center justify-center text-[var(--muted)] shrink-0 border border-[var(--line)]">
           <Icon name="verified" size={22} />
         </div>
         <div className="flex flex-col min-w-0">
-          <span className="text-xs text-[var(--text-muted)] truncate">Đã khóa Baseline</span>
-          <span className="text-lg font-bold text-[var(--foreground)] font-mono">
+          <span className="text-xs text-[var(--muted)] truncate">Đã khóa Baseline</span>
+          <span className="text-lg font-bold text-[var(--ink)] tabular-nums">
             {String(lockedCount).padStart(2, '0')}{' '}
-            <span className="text-xs font-normal text-[var(--text-muted)] font-sans">đợt bay</span>
+            <span className="text-xs font-normal text-[var(--muted)] font-sans">đợt bay</span>
           </span>
           <div className="text-[11px] text-emerald-700 font-medium flex items-center gap-1 mt-0.5">
             <Icon name="check_circle" size={13} />

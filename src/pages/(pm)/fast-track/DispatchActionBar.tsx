@@ -24,18 +24,18 @@ export const DispatchActionBar: React.FC<DispatchActionBarProps> = ({
   eligibilityMap
 }) => {
   return (
-    <div className="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="bg-stone-50 rounded-2xl border border-stone-200 flex justify-between gap-4 p-5 flex-row items-center">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] flex items-center justify-center text-[var(--accent-ink)] shadow-2xs">
           <Icon name="checklist" size={20} />
         </div>
         <div>
-          <h4 className="text-sm font-bold text-slate-900">
+          <h4 className="text-sm font-bold text-stone-900">
             {isSupervisor
               ? 'Chế độ Giám sát: Theo dõi điều phối'
               : `Thao tác xử lý nhanh (${selectedDefectIds.length} hạng mục đã chọn)`}
           </h4>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-stone-500">
             {isSupervisor
               ? 'Theo dõi tiến độ, kiểm tra điều kiện kỹ thuật và ghi nhận phạm vi xử lý'
               : 'Giao nhiệm vụ có điều kiện; Đội hiện trường phải đánh giá quyền thi công trước khi bắt đầu'}
@@ -45,8 +45,8 @@ export const DispatchActionBar: React.FC<DispatchActionBarProps> = ({
 
       <div className="flex items-center gap-2.5 flex-wrap">
         {isSupervisor ? (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-200/70 text-slate-700 text-xs font-semibold">
-            <Icon name="info" size={14} className="text-slate-500" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-200/70 text-stone-700 text-xs font-semibold">
+            <Icon name="info" size={14} className="text-stone-500" />
             <span>Vai trò Giám sát: Không có quyền phát lệnh (Chỉ xem)</span>
           </span>
         ) : (
@@ -55,7 +55,7 @@ export const DispatchActionBar: React.FC<DispatchActionBarProps> = ({
               onClick={() => setSelectedDefectIds([])}
               disabled={selectedDefectIds.length === 0}
               type="button"
-              className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="px-3 py-2 text-xs font-semibold text-stone-600 hover:text-stone-900 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
             >
               Bỏ chọn
             </button>

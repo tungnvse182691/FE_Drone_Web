@@ -28,16 +28,17 @@ export function ReportOverview({ metrics, hasPeriod }: { metrics: Metric[]; hasP
   const incompleteDefects = defectStatuses.find(row => row.availability !== 'AVAILABLE')
 
   return <>
-    <dl className="office-report-cards" aria-label="Chỉ số chính">
+    <dl className="panel office-report-cards" aria-label="Chỉ số chính">
       {cards.map(({ title, scope, value, suffix, detail, metric }) => (
         <div key={title} className="min-w-0">
-          <dt className="text-sm font-semibold text-[var(--text-secondary)]">{title}</dt>
-          <dd className={value == null ? 'mt-2 text-sm font-semibold text-[var(--text-muted)]' : 'mt-1 font-sansation text-3xl font-bold tabular-nums text-[var(--foreground)]'}
-            title={detail || (metric?.reasonCodes.length ? explainReasons(metric.reasonCodes) : undefined)}>
+          <dt className="text-sm font-semibold text-[var(--muted)]">{title}</dt>
+          <dd className={value == null ? 'mt-2 text-sm font-semibold text-[var(--muted)]' : 'mt-1 text-3xl font-bold tabular-nums text-[var(--ink)]'}>
             {formatQuantity(metric?.availability === 'UNAVAILABLE' ? null : value)}{value != null && suffix}
           </dd>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">{scope}</p>
-          {metric?.availability === 'PARTIAL' && <p className="mt-1 text-xs text-amber-500">{availabilityLabel(metric.availability)}</p>}
+          <p className="mt-1 text-xs text-[var(--muted)]">{scope}</p>
+          {detail && <p className="mt-1 text-xs text-[var(--muted)]">{detail}</p>}
+          {!!metric?.reasonCodes.length && <p className="mt-1 text-xs text-[var(--warn)]">{explainReasons(metric.reasonCodes)}</p>}
+          {metric?.availability === 'PARTIAL' && <p className="mt-1 text-xs text-[var(--warn)]">{availabilityLabel(metric.availability)}</p>}
         </div>
       ))}
     </dl>
@@ -48,24 +49,24 @@ export function ReportOverview({ metrics, hasPeriod }: { metrics: Metric[]; hasP
           {bars.length ? <ul className="mt-3 space-y-3">
             {bars.map((row, index) => <li key={index}>
               <div className="mb-1 flex justify-between gap-2 text-sm">
-                <span className="text-[var(--text-secondary)]">{label(row.dimensions.status)}</span>
-                <span className="font-semibold tabular-nums text-[var(--foreground)]">{formatQuantity(row.value)}</span>
+                <span className="text-[var(--muted)]">{label(row.dimensions.status)}</span>
+                <span className="font-semibold tabular-nums text-[var(--ink)]">{formatQuantity(row.value)}</span>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]" aria-hidden="true">
-                <div className="h-full rounded-full bg-[#f97316]" style={{ width: `${(row.value ?? 0) / maxCount * 100}%` }} />
+              <div className="h-2 overflow-hidden rounded-full bg-[var(--soft)]" aria-hidden="true">
+                <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${(row.value ?? 0) / maxCount * 100}%` }} />
               </div>
             </li>)}
-          </ul> : <p className="mt-2 text-sm text-[var(--text-secondary)]">{hasEmptyInventory ? 'Chưa có khiếm khuyết trong phạm vi này.' : 'Chưa có dữ liệu theo trạng thái.'}</p>}
-          {incompleteDefects && <p className="mt-2 text-xs text-amber-500">{explainReasons(incompleteDefects.reasonCodes) || availabilityLabel(incompleteDefects.availability)}</p>}
+          </ul> : <p className="mt-2 text-sm text-[var(--muted)]">{hasEmptyInventory ? 'Chưa có khiếm khuyết trong phạm vi này.' : 'Chưa có dữ liệu theo trạng thái.'}</p>}
+          {incompleteDefects && <p className="mt-2 text-xs text-[var(--warn)]">{explainReasons(incompleteDefects.reasonCodes) || availabilityLabel(incompleteDefects.availability)}</p>}
         </div>
       </section>
       <section className="office-reporting-panel">
         <header className="office-reporting-section-head"><h2>Tiến độ nghiệm thu</h2></header>
         <div className="p-4">
           {rate != null ? <>
-            <p className="mt-2 text-xs text-[var(--text-secondary)]">{period}</p>
-            <progress className="mt-2 h-2 w-full accent-[#f97316]" aria-label="Tỷ lệ nghiệm thu" max={100} value={rate} />
-          </> : <p className="mt-2 text-sm text-[var(--text-secondary)]">{acceptance?.reasonCodes.length ? explainReasons(acceptance.reasonCodes) : 'Chưa có dữ liệu nghiệm thu.'}</p>}
+            <p className="mt-2 text-xs text-[var(--muted)]">{period}</p>
+            <progress className="mt-2 h-2 w-full accent-[var(--accent)]" aria-label="Tỷ lệ nghiệm thu" max={100} value={rate} />
+          </> : <p className="mt-2 text-sm text-[var(--muted)]">{acceptance?.reasonCodes.length ? explainReasons(acceptance.reasonCodes) : 'Chưa có dữ liệu nghiệm thu.'}</p>}
         </div>
       </section>
     </div>

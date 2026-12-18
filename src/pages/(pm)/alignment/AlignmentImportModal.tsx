@@ -67,7 +67,7 @@ export const AlignmentImportModal: React.FC<AlignmentImportModalProps> = ({
         </ArcButton>
       }
     >
-      <div className="max-w-2xl rg-holo-card p-6 space-y-4">
+      <div className="max-w-2xl panel p-6 space-y-4">
         <fieldset disabled={importDisabled} className="border-0 p-0 m-0 min-w-0">
           <ImportPanel
             importTab={importTab}

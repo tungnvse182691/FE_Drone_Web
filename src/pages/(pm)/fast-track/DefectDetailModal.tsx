@@ -149,7 +149,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
       backLabel="Quay lại xử lý nhanh"
     >
       {detailDefect && (
-      <div className="rg-holo-card p-6 space-y-4">
+      <div className="panel p-6 space-y-4">
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="p-3 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
@@ -210,7 +210,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
           {!pending && <p className="text-xs text-[var(--text-secondary)]" role="status">{chainage.bounds
             ? `Phạm vi lý trình hợp lệ: ${chainage.bounds.min} – ${chainage.bounds.max} m`
             : chainage.status}</p>}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid gap-3 grid-cols-2">
             {preparationFieldKeys.map(key=>{
               const station = key==='fromMeters' || key==='toMeters'
               const numeric = station || key==='offsetFromMeters' || key==='offsetToMeters'

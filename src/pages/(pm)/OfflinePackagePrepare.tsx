@@ -53,7 +53,7 @@ export function OfflinePackagePrepare({ projectId, onPrepared }: {
           ? <p className="text-xs text-[var(--text-secondary)]">Máy chủ đã nhận yêu cầu. Đọc lại để xác nhận kết quả.</p>
           : <Field label={pending ? 'Chọn lại tệp ban đầu' : 'Tệp gói mã hóa đã ký'}>
               <input key={message} type="file" accept=".json,application/json" aria-label="Tệp gói mã hóa đã ký"
-                disabled={busy} className="rg-field w-full" onChange={event => { setFile(event.target.files?.[0] ?? null); setError('') }} />
+                disabled={busy} className="ux-field w-full" onChange={event => { setFile(event.target.files?.[0] ?? null); setError('') }} />
             </Field>}
         <Feedback error={error} message={message} />
         <div>

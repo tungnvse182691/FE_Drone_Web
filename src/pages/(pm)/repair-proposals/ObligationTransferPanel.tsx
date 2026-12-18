@@ -13,7 +13,7 @@ import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 
 const service = createObligationTransferService(apiClient)
-const secondary = 'rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer transition-colors'
+const secondary = 'rounded-lg border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--soft)] text-[var(--ink)] px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer transition-colors'
 type Project = { id: string; name: string; code: string }
 type Pending = { attempt: TransferAttempt; receipt?: Awaited<ReturnType<typeof service.post>> }
 /** Thông tin đối chiếu của nghĩa vụ chuyển được: gói/hạng mục (lifecycle.responsibilities) + Defect (GET item, GET source-defect). */
@@ -35,7 +35,7 @@ function TransferWorkspace({ projects, initialProjectId, actorId, supervisor }: 
   const projectId = projects.some(project => project.id === chosenProject) ? chosenProject : ''
   const [locked, setLocked] = useState(false)
   return (
-    <div className="space-y-3 text-[var(--foreground)]">
+    <div className="space-y-3 text-[var(--ink)]">
       <div className="max-w-lg space-y-1 text-sm">
         <RgSelect
           label="Dự án tra cứu"
@@ -49,7 +49,7 @@ function TransferWorkspace({ projects, initialProjectId, actorId, supervisor }: 
           ]}
         />
       </div>
-      {!supervisor && <p className="text-sm text-[var(--text-secondary)]">Chỉ Giám sát được phát hành và tiếp nhận chuyển giao. PM có thể tra cứu dự án được phân quyền.</p>}
+      {!supervisor && <p className="text-sm text-[var(--muted)]">Chỉ Giám sát được phát hành và tiếp nhận chuyển giao. PM có thể tra cứu dự án được phân quyền.</p>}
       {projectId && <TransferProject key={projectId} projectId={projectId} actorId={actorId}
         supervisor={supervisor} projects={projects} onLock={setLocked} />}
     </div>
@@ -190,7 +190,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
       {notice && <p role="status" className="break-all rounded-lg bg-emerald-500/10 border border-emerald-500/25 p-2 text-sm text-emerald-700">{notice}</p>}
       {view && supervisor && (
         <form onSubmit={submit} className="max-w-2xl space-y-3">
-          <fieldset disabled={busy || !!pending} className="grid gap-3 sm:grid-cols-2 border-0 p-0 m-0 min-w-0">
+          <fieldset disabled={busy || !!pending} className="grid gap-3 border-0 p-0 m-0 min-w-0 grid-cols-2">
             <RgSelect
               label="Thao tác"
               value={mode}
@@ -229,7 +229,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
                 ]}
               />
             )}
-            <div className="sm:col-span-2">
+            <div className="col-span-2">
               <RgTextarea
                 label="Lý do"
                 required
@@ -241,7 +241,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
           </fieldset>
           {reviewing && !pending && (() => {
             const row = scopes.find(r => r.id === selected), d = details[selected], rcv = targets.find(p => p.id === receiver), offer = offers.find(o => o.id === selected)
-            return <div data-testid="transfer-review" className="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-[var(--foreground)]">
+            return <div data-testid="transfer-review" className="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-[var(--ink)]">
               <p className="font-bold">Đối chiếu trước khi gửi — kiểm tra đúng nghĩa vụ</p>
               {mode === 'issue' && row ? <>
                 <p>Gói: <strong>{d?.packageId ? 'Gói sửa chữa' : 'chưa đọc được'}</strong> · Hạng mục: <strong>{d?.itemId ? 'Hạng mục sửa chữa' : '—'}</strong> ({d?.mode || '—'} · {d?.itemState || '—'})</p>
@@ -249,7 +249,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
                 <p>Loại nghĩa vụ: <strong>{row.kind}</strong> · {row.routeLabel} · {row.from}–{row.to} m</p>
                 <p>Dự án nhận: <strong>{rcv ? `${rcv.code} — ${rcv.name}` : '—'}</strong></p>
                 <p className="break-all">Mã nghĩa vụ: {row.id}</p>
-                {d?.state === 'error' && <p role="alert" className="text-[var(--danger)]">Không đọc được đủ thông tin gói/Defect ({d.error}). Kiểm tra kỹ trước khi gửi.</p>}
+                {d?.state === 'error' && <p role="alert" className="text-[var(--bad)]">Không đọc được đủ thông tin gói/Defect ({d.error}). Kiểm tra kỹ trước khi gửi.</p>}
               </> : offer ? <>
                 <p>Đề nghị từ dự án: <strong>{projects.find(p => p.id === offer.projectId)?.name ?? offer.projectId}</strong></p>
                 <p className="break-all">Nghĩa vụ: {businessLabel(offer.obligationId, offer, 'obligationId')} · Đề nghị: {offer.id}</p>
@@ -266,7 +266,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
         <summary className="cursor-pointer font-medium">Hành động chuyển giao đã ghi nhận</summary>
         <ul className="mt-2 max-h-56 space-y-2 overflow-auto">
           {view.actions.filter(row => row.kind === 'IssueTransfer' || row.kind === 'AcceptTransfer').slice().reverse().map(row => (
-            <li key={row.id} className="break-all rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] p-2 text-xs">
+            <li key={row.id} className="break-all rounded-lg bg-[var(--soft)] border border-[var(--line)] p-2 text-xs">
               <strong>{row.kind === 'IssueTransfer' ? 'Phát hành' : 'Tiếp nhận'}</strong> · {row.at} · Nghĩa vụ: {businessLabel(row.obligationId, row, 'obligationId')} · Mã: {row.id}
               {row.sourceActionId && ` · Đề nghị nguồn: ${row.sourceActionId}`}
               {row.kind === 'IssueTransfer' && ` · Dự án nhận: ${projects.find(project => project.id === row.receivingProjectId)?.name ?? row.receivingProjectId}`}

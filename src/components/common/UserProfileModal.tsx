@@ -203,7 +203,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       }
       backLabel="Đóng hồ sơ"
     >
-      <div className="rg-holo-card max-w-2xl w-full flex flex-col overflow-hidden">
+      <div className="panel max-w-2xl w-full flex flex-col overflow-hidden">
         {/* Tab chuyển đổi: Hồ sơ & Bảo mật */}
         <div className="border-b border-[var(--border-subtle)] px-6 py-3">
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profile' | 'security')}>
@@ -252,8 +252,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 title="Thông tin nhân sự & Phân quyền"
                 subtitle="Hồ sơ được đồng bộ trực tiếp với CSDL Backend."
               >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="sm:col-span-2">
+                <div className="grid gap-3.5 grid-cols-2">
+                  <div className="col-span-2">
                     <RgInput
                       label="Họ và tên hiển thị trong hệ thống"
                       required
@@ -308,7 +308,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     value="Công ty TNHH Xây dựng Bê tông Hoàng Hải"
                   />
 
-                  <div className="sm:col-span-2 space-y-1.5">
+                  <div className="space-y-1.5 col-span-2">
                     <span className="block text-xs font-medium text-[var(--foreground)]">
                       Trạng thái tài khoản
                     </span>
@@ -387,7 +387,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 placeholder="Nhập mật khẩu đang sử dụng..."
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid gap-3.5 grid-cols-2">
                 <RgPasswordField
                   label="Mật khẩu mới"
                   required

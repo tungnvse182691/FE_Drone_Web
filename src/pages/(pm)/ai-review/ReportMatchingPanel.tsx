@@ -100,21 +100,21 @@ export function ReportMatchingPanel({ projectId, disabled, onConfirming, onChang
 
   const progress = result?.sources ?? pendingGroup
   const ready = rows.every(row => !!reads[row.report.reportId]) && rows.some(row => !!row.source.input)
-  return <div className="rounded-lg border border-slate-200 bg-white p-2 space-y-2" data-testid="matching-panel">
-    <p className="font-semibold text-slate-800">Vị trí phản ánh dùng để đối chiếu</p>
+  return <div className="rounded-lg border border-stone-200 bg-white p-2 space-y-2" data-testid="matching-panel">
+    <p className="font-semibold text-stone-800">Vị trí phản ánh dùng để đối chiếu</p>
     {reports.length > 1 && !pendingGroup && <label className="grid gap-1">Phạm vi xác nhận GPS
-      <select className="rg-field w-full" value={single ? 'single' : 'group'} disabled={disabled || busy} onChange={event => setSingle(event.target.value === 'single')}>
+      <select className="ux-field w-full" value={single ? 'single' : 'group'} disabled={disabled || busy} onChange={event => setSingle(event.target.value === 'single')}>
         <option value="group">Nhóm phản ánh ({reports.length})</option>
         <option value="single">Phản ánh đang xem</option>
       </select>
     </label>}
     <ul className="space-y-2">
-      {rows.map(({ report, data, gpsPhotos, target, pending, source }) => <li key={report.reportId} className="min-w-0 space-y-1 border-b border-slate-100 pb-2">
+      {rows.map(({ report, data, gpsPhotos, target, pending, source }) => <li key={report.reportId} className="min-w-0 space-y-1 border-b border-stone-100 pb-2">
         <p className="font-medium">{drawerReportLabel(reports, report.reportId)}</p>
-        {data && <p data-testid="matching-status" className="text-slate-600">{STATUS_LABEL[data.status] || 'Chưa xác nhận vị trí'}</p>}
+        {data && <p data-testid="matching-status" className="text-stone-600">{STATUS_LABEL[data.status] || 'Chưa xác nhận vị trí'}</p>}
         {!!gpsPhotos.length && <div className="flex flex-wrap items-end gap-2">
           <label className="grid min-w-0 grow gap-1">Ảnh dùng để xác nhận
-            <select className="rg-field w-full min-w-0" value={target?.photo.evidenceId ?? ''} disabled={disabled || busy || !!pending || !!pendingGroup}
+            <select className="ux-field w-full min-w-0" value={target?.photo.evidenceId ?? ''} disabled={disabled || busy || !!pending || !!pendingGroup}
               onChange={event => {
                 const selected = gpsPhotos.find(row => row.photo.evidenceId === event.target.value)
                 if (!selected) return
@@ -129,7 +129,7 @@ export function ReportMatchingPanel({ projectId, disabled, onConfirming, onChang
           </label>
           {target && <button type="button" disabled={busy || disabled} className="underline" onClick={() => media.select(report.reportId, target.photo)}>Xem ảnh</button>}
         </div>}
-        {source.error && <p className="text-slate-600">{source.error}</p>}
+        {source.error && <p className="text-stone-600">{source.error}</p>}
         {pending && !pendingGroup && <button type="button" className="underline" disabled={disabled || busy} onClick={() => {
           if (pending.rejected) { reportMatchingService.discardRejected(projectId, report.reportId); setReload(n => n + 1) }
           else void submit([{ reportId: report.reportId, input: pending.body }])
@@ -147,11 +147,11 @@ export function ReportMatchingPanel({ projectId, disabled, onConfirming, onChang
         {drawerReportLabel(reports, source.reportId)} · {result?.errors[source.reportId] || source.error}
       </p>)}
     </div>}
-    {pendingGroup ? <button type="button" disabled={disabled || busy || !!journalError} onClick={() => void submit()} className="rg-btn text-xs">Đối chiếu và tiếp tục xác nhận GPS</button>
+    {pendingGroup ? <button type="button" disabled={disabled || busy || !!journalError} onClick={() => void submit()} className="btn text-xs">Đối chiếu và tiếp tục xác nhận GPS</button>
       : rows.some(row => row.source.input) && <div className="space-y-1">
-        <input aria-label="Lý do xác nhận vị trí" value={reason} maxLength={2000} disabled={busy} onChange={event => setReason(event.target.value)} placeholder="Lý do xác nhận vị trí" className="rg-field w-full" />
+        <input aria-label="Lý do xác nhận vị trí" value={reason} maxLength={2000} disabled={busy} onChange={event => setReason(event.target.value)} placeholder="Lý do xác nhận vị trí" className="ux-field w-full" />
         <button type="button" disabled={disabled || busy || !ready || !reason.trim() || !!journalError}
-          onClick={() => void submit(rows.map(row => row.source))} className="rg-btn text-xs">{busy ? 'Đang gửi…' : 'Xác nhận GPS'}</button>
+          onClick={() => void submit(rows.map(row => row.source))} className="btn text-xs">{busy ? 'Đang gửi…' : 'Xác nhận GPS'}</button>
       </div>}
     {(journalError || error) && <p role="alert" className="text-rose-700">{journalError || error}</p>}
   </div>

@@ -13,7 +13,6 @@ import { DispatchShell } from './DispatchShell'
 import { DispatchInboxTable } from './dispatchInboxTable'
 import { dispatchRoute, hrefWithSearch, inboxInput, inboxPath, inboxRows, reportHref, reportKey } from './dispatchInbox'
 import './dispatch.css'
-import './dispatchCompact.css'
 
 export function DispatchPage() {
   const { caseId } = useParams()
@@ -142,7 +141,7 @@ function DispatchInbox({ caseId, reportId, filters }: {
               {hasDetail && <button type="button" className="rg-v2-fold" aria-label="Thu gọn hàng chờ" title="Thu gọn hàng chờ"
                 aria-expanded="true" aria-controls="dispatch-inbox" onClick={toggleQueue}><PanelLeftClose size={17} /></button>}
             </div>
-            <div className="rg-v2-filters">
+            <div className="rg-v2-filters ux-toolbar">
               <div className="rg-v2-search">
                 <label className="sr-only" htmlFor="dispatch-search">Mã hồ sơ hoặc phản ánh</label>
                 <div className="rg-v2-search-field">

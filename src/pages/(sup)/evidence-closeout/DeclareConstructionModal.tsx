@@ -63,19 +63,19 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
   const canConfirm = checked && !busy && (!noteRequired || notes.trim().length > 0)
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={TITLE[variant]} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs">
-      <div className="rg-holo-card bg-[var(--rg-surface-strong)] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[var(--rg-border)] space-y-4 relative overflow-hidden max-h-[92vh] overflow-y-auto text-[var(--rg-text)]">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#f97316] via-amber-500 to-orange-400" />
+    <div role="dialog" aria-modal="true" aria-label={TITLE[variant]} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/65 backdrop-blur-xs">
+      <div className="panel bg-[var(--surface)] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[var(--line)] space-y-4 relative overflow-hidden max-h-[92vh] overflow-y-auto text-[var(--ink)]">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-[var(--accent)]" />
 
         {/* Modal Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--rg-border)]">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#f97316]/12 border border-[#f97316]/30 flex items-center justify-center text-[#f97316]">
+            <div className="w-9 h-9 rounded-xl bg-[var(--brand)]/12 border border-[var(--brand)]/30 flex items-center justify-center text-[var(--brand)]">
               <span className="material-symbols-outlined text-[20px]">assignment_turned_in</span>
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[var(--rg-text)]">{TITLE[variant]}</h3>
-              <p className="text-[11px] text-[var(--rg-text-muted)]">{SUBTITLE[variant]}</p>
+              <h3 className="text-sm font-bold text-[var(--ink)]">{TITLE[variant]}</h3>
+              <p className="text-[11px] text-[var(--muted)]">{SUBTITLE[variant]}</p>
             </div>
           </div>
           <button
@@ -83,24 +83,24 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
             onClick={onClose}
             disabled={busy}
             aria-label="Đóng"
-            className="p-1.5 text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] rounded-lg cursor-pointer transition-colors disabled:opacity-50"
+            className="p-1.5 text-[var(--muted)] hover:text-[var(--ink)] rounded-lg cursor-pointer transition-colors disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
 
         {/* Thông tin gói, hạng mục, bản nộp hiện hành */}
-        <div className="bg-[var(--rg-surface-subtle)] p-3.5 rounded-xl border border-[var(--rg-border)] text-xs space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-1 text-[var(--rg-text-secondary)] font-medium">
-            {currentPackage?.code?.trim() && currentPackage.code !== NO_DATA && <span>Gói: <strong className="text-[var(--rg-text)] font-mono">{currentPackage.code}</strong></span>}
-            <span>Hạng mục: <strong className="text-[#f97316] font-mono">{currentItem.title}</strong></span>
+        <div className="bg-[var(--soft)] p-3.5 rounded-xl border border-[var(--line)] text-xs space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-[var(--muted)] font-medium">
+            {currentPackage?.code?.trim() && currentPackage.code !== NO_DATA && <span>Gói: <strong className="text-[var(--ink)] font-mono">{currentPackage.code}</strong></span>}
+            <span>Hạng mục: <strong className="text-[var(--brand)] font-mono">{currentItem.title}</strong></span>
           </div>
-          <div className="pt-1.5 border-t border-[var(--rg-border)] text-[11px] text-[var(--rg-text-secondary)] space-y-1">
-            <div>Trạng thái hiện tại (BE): <strong className="text-[var(--rg-text)]">{repairStateLabel(currentItem.be_state)}</strong></div>
+          <div className="pt-1.5 border-t border-[var(--line)] text-[11px] text-[var(--muted)] space-y-1">
+            <div>Trạng thái hiện tại (BE): <strong className="text-[var(--ink)]">{repairStateLabel(currentItem.be_state)}</strong></div>
             <div>
-              Bản nộp hiện hành: <strong className="text-[var(--rg-text)]">#{currentItem.submission_revision ?? '—'}</strong>{' '}
+              Bản nộp hiện hành: <strong className="text-[var(--ink)]">#{currentItem.submission_revision ?? '—'}</strong>{' '}
             </div>
-            <div>Đội hiện trường nộp lúc: <strong className="text-[var(--rg-text)]">{fmtTime(currentItem.submitted_at)}</strong> • Kết thúc thi công: <strong className="text-[var(--rg-text)]">{fmtTime(currentItem.construction_end)}</strong></div>
+            <div>Đội hiện trường nộp lúc: <strong className="text-[var(--ink)]">{fmtTime(currentItem.submitted_at)}</strong> • Kết thúc thi công: <strong className="text-[var(--ink)]">{fmtTime(currentItem.construction_end)}</strong></div>
             {!!warnings?.length && (
               <div className="text-amber-500">Cảnh báo lúc tiếp nhận: {warnings.map(missingReasonText).join('; ')}</div>
             )}
@@ -117,14 +117,14 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
         <div className="space-y-1.5 text-xs">
           <label className="rg-label block">Bằng chứng của bản nộp hiện hành ({refs.length})</label>
           {refs.length === 0 ? (
-            <p className="text-[var(--rg-text-muted)] bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] rounded-xl px-3 py-2">{NO_DATA}: bản nộp chưa có ảnh/bằng chứng.</p>
+            <p className="text-[var(--muted)] bg-[var(--soft)] border border-[var(--line)] rounded-xl px-3 py-2">{NO_DATA}: bản nộp chưa có ảnh/bằng chứng.</p>
           ) : (
             <ul className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
               {refs.map((r) => (
-                <li key={`${r.source}:${r.fileId}`} className="p-2.5 rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] text-[11px] flex flex-wrap items-center justify-between gap-1">
-                  <span className="font-semibold text-[var(--rg-text)]">{r.source === 'DEFECT_SOURCE' ? 'Ảnh nguồn khiếm khuyết' : r.purpose || 'Ảnh'}</span>
-                  <span className="font-mono text-[#f97316] text-[10px]">{businessLabel(r.fileId, r, 'fileId')}{r.checksum ? ` · ${r.checksum.slice(0, 10)}…` : ''}</span>
-                  <span className="text-[var(--rg-text-muted)] basis-full">Chụp: {fmtTime(r.capturedAt)}</span>
+                <li key={`${r.source}:${r.fileId}`} className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--soft)] text-[11px] flex flex-wrap items-center justify-between gap-1">
+                  <span className="font-semibold text-[var(--ink)]">{r.source === 'DEFECT_SOURCE' ? 'Ảnh nguồn khiếm khuyết' : r.purpose || 'Ảnh'}</span>
+                  <span className="font-mono text-[var(--brand)] text-[10px]">{businessLabel(r.fileId, r, 'fileId')}{r.checksum ? ` · ${r.checksum.slice(0, 10)}…` : ''}</span>
+                  <span className="text-[var(--muted)] basis-full">Chụp: {fmtTime(r.capturedAt)}</span>
                 </li>
               ))}
             </ul>
@@ -143,19 +143,19 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
             rows={3}
             maxLength={2000}
             disabled={busy}
-            className="rg-field w-full"
+            className="ux-field w-full"
             placeholder="Nhập nội dung do bạn tự đánh giá…"
           />
         </div>
 
         {/* Xác nhận của người thao tác (không tích sẵn) */}
-        <label className="flex items-start gap-2.5 text-xs text-[var(--rg-text-secondary)] cursor-pointer pt-1">
+        <label className="flex items-start gap-2.5 text-xs text-[var(--muted)] cursor-pointer pt-1">
           <input
             type="checkbox"
             checked={checked}
             disabled={busy}
             onChange={(e) => setChecked(e.target.checked)}
-            className="mt-0.5 accent-[#f97316]"
+            className="mt-0.5 accent-[var(--brand)]"
           />
           <span className="leading-relaxed">{CHECK_TEXT[variant]}</span>
         </label>
@@ -165,12 +165,12 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
         )}
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--rg-border)]">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--line)]">
           <button
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text)] hover:border-[#f97316]/60 cursor-pointer transition-colors disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--soft)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/60 cursor-pointer transition-colors disabled:opacity-50"
           >
             Hủy bỏ
           </button>
@@ -178,7 +178,7 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
             type="button"
             disabled={!canConfirm}
             onClick={() => onConfirmDeclaration(notes)}
-            className="px-4 py-2 bg-[#f97316] hover:bg-[#ea580c] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5 shadow-xs transition-colors"
+            className="px-4 py-2 bg-[var(--brand)] hover:bg-[var(--brand)] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5 shadow-xs transition-colors"
           >
             <span className="material-symbols-outlined text-[16px]">send</span>
             <span>{busy ? 'Đang gửi…' : variant === 'normal' ? 'Chấp nhận và trình Giám sát' : variant === 'fast-track' ? 'Chấp nhận và đóng Fast Track' : 'Xác nhận nghiệm thu'}</span>

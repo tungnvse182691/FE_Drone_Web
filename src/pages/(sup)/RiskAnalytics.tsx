@@ -177,13 +177,13 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
                 <h2 id="report-exports-title">
                   Danh mục hồ sơ giải trình đã kết xuất
                 </h2>
-                <span className="px-3 py-0.5 rounded-full bg-orange-500/15 text-orange-400 text-xs font-bold border border-orange-500/30">
+                <span className="px-3 py-0.5 rounded-full bg-[var(--tint)] text-[var(--brand)] text-xs font-bold border border-[var(--line)]">
                   {processedRecords.length} / {exportRecords.length} gói
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
+            <div className="flex items-center gap-2 shrink-0 self-auto">
               <ArcButton
                 onClick={handleRefresh}
                 type="button"
@@ -191,7 +191,7 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
                 size="sm"
                 className="gap-1.5"
               >
-                <span className={`material-symbols-outlined text-[15px] ${isRefreshing ? 'animate-spin text-orange-400' : ''}`}>
+                <span className={`material-symbols-outlined text-[15px] ${isRefreshing ? 'animate-spin text-[var(--brand)]' : ''}`}>
                   refresh
                 </span>
                 <span>Làm mới danh sách</span>

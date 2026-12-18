@@ -96,7 +96,7 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
           const defect = plan.defects.find(row => row.defectId === item.defectId)
           return <article key={item.defectId} className="repair-item repair-technical">
             <div className="repair-stack">
-              <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
+              <div className="repair-row-title"><span className="repair-stt pm-stt">{String(index + 1).padStart(2, '0')}</span><div>
                 <h3 className="repair-id">{defect?.code || 'Lỗi hiện trạng'}</h3>
                 {defect?.point && <p className="repair-muted">{defect.point.latitude}, {defect.point.longitude}</p>}
               </div></div>
@@ -112,7 +112,7 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
           <span className="repair-muted">{plan.fastTrackSummary.length} kết quả</span></div>
         <div className="repair-sequence">STT</div>
         {plan.fastTrackSummary.map((result, index) => <article key={result.resultId} className="repair-item repair-stack">
-          <h3 className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span>
+          <h3 className="repair-row-title"><span className="repair-stt pm-stt">{String(index + 1).padStart(2, '0')}</span>
             <span>Kết quả sửa nhanh</span></h3>
           <Evidence {...scope} label="Bằng chứng sửa nhanh" refs={result.evidenceRefs ?? []} />
         </article>)}
@@ -132,7 +132,7 @@ export function PmRepairDetail({ session, project, id, onBack, onChange, taskId,
         {taskId && <TaskLink task={taskId} project={project} />}
       </section>
       <section className={panel}><h2 className="font-semibold">Lịch sử kế hoạch</h2>
-        {plan.comments.map(comment => <div className="border-l border-[var(--border)] pl-3"
+        {plan.comments.map(comment => <div className="border-l border-[var(--line)] pl-3"
           key={comment.planRevisionId + comment.defectId}>
           <p className={mono}>{businessLabel(comment.defectId, comment, 'defectId')}</p><p className="break-words">{comment.reason}</p>
           <p className={mono}>{businessLabel(comment.planRevisionId, comment, 'planRevisionId')}</p>
@@ -188,7 +188,7 @@ function ExecutionView({ session, project, plan, execution, onReview }: RepairSc
   ])].sort((a, b) => b - a)
   const defectLabel = (row: ExecutionRow) => plan.defects.find(defect => defect.defectId === row.defectId)?.code ?? 'Hạng mục'
   const details = (row: ExecutionRow) => <>
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 grid-cols-2">
       <Evidence {...scope} label="Trước sửa" refs={row.evidenceRefs ?? []} files={row.beforeFileIds ?? []} />
       <Evidence {...scope} label="Sau sửa" refs={row.evidenceRefs ?? []} files={row.afterFileIds ?? []} />
     </div>
@@ -217,7 +217,7 @@ function ExecutionView({ session, project, plan, execution, onReview }: RepairSc
       </section>
       {execution.rows.map((row, index) => <article className="repair-panel" key={row.attemptId ?? row.defectId}>
         <div className="repair-section-head">
-          <div className="repair-row-title"><span className="repair-stt">{String(index + 1).padStart(2, '0')}</span><div>
+          <div className="repair-row-title"><span className="repair-stt pm-stt">{String(index + 1).padStart(2, '0')}</span><div>
             <h3>{defectLabel(row)}</h3>
           </div></div>
           {row.state === 'SUBMITTED' ? <span className={muted}>Đã nộp bằng chứng</span> : <Status value={row.state} />}

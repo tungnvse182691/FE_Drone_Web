@@ -19,7 +19,7 @@ export const DefectPublicationPanel: React.FC<{ projectId: string; defectId: str
     try { const p = await fn(); setPublication(p); setPublicId(p.publicId); setMessage(done) } catch (e) { setError(exportError(e)) } finally { setBusy(''); guard.release() }
   }
 
-  const cls = 'rg-field'
+  const cls = 'ux-field'
 
   return (
     <PanelShell icon="public" title="Xuất bản công khai" className="!rounded-[16px]" data-testid="defect-publication-panel"

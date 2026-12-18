@@ -206,7 +206,7 @@ export const AlignmentSegments: React.FC = () => {
         title="Lý do cập nhật"
         backLabel="Quay lại tim tuyến"
       >
-        <form onSubmit={event => { event.preventDefault(); void (draftWorkflow.pending ? draftWorkflow.retryCommand() : draftWorkflow.save(true)) }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+        <form onSubmit={event => { event.preventDefault(); void (draftWorkflow.pending ? draftWorkflow.retryCommand() : draftWorkflow.save(true)) }} className="panel max-w-lg w-full p-6 flex flex-col gap-4">
           <RgTextarea
             autoFocus
             label="Lý do cập nhật"
@@ -236,9 +236,9 @@ export const AlignmentSegments: React.FC = () => {
         title="Xác nhận tim tuyến"
         backLabel="Quay lại tim tuyến"
       >
-        <form onSubmit={event => { event.preventDefault(); void draftWorkflow.confirm() }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+        <form onSubmit={event => { event.preventDefault(); void draftWorkflow.confirm() }} className="panel max-w-lg w-full p-6 flex flex-col gap-4">
           <FormField label="Ngày giờ hiệu lực" hint="Múi giờ Asia/Ho_Chi_Minh (+07:00)">
-            <input autoFocus type="datetime-local" disabled={draftWorkflow.busy || !!draftWorkflow.pending} value={draftWorkflow.effectiveFrom} onChange={event => { draftWorkflow.setEffectiveFrom(event.target.value); draftWorkflow.setConfirmInputError('') }} className="rg-input w-full rounded-lg p-2.5" />
+            <input autoFocus type="datetime-local" disabled={draftWorkflow.busy || !!draftWorkflow.pending} value={draftWorkflow.effectiveFrom} onChange={event => { draftWorkflow.setEffectiveFrom(event.target.value); draftWorkflow.setConfirmInputError('') }} className="ux-input w-full rounded-lg p-2.5" />
           </FormField>
           <RgTextarea
             label="Lý do xác nhận"
@@ -267,7 +267,7 @@ export const AlignmentSegments: React.FC = () => {
         title="Công bố bộ phân đoạn"
         backLabel="Quay lại tim tuyến"
       >
-        <form onSubmit={event => { event.preventDefault(); void segmentWorkflow.publish() }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+        <form onSubmit={event => { event.preventDefault(); void segmentWorkflow.publish() }} className="panel max-w-lg w-full p-6 flex flex-col gap-4">
           <RgTextarea
             autoFocus
             label="Lý do publish"
@@ -294,7 +294,7 @@ export const AlignmentSegments: React.FC = () => {
         title="Từ chối hồ sơ tuyến"
         backLabel="Quay lại tim tuyến"
       >
-        <form onSubmit={event => { event.preventDefault(); void submissionWorkflow.reject() }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+        <form onSubmit={event => { event.preventDefault(); void submissionWorkflow.reject() }} className="panel max-w-lg w-full p-6 flex flex-col gap-4">
           <RgTextarea
             label="Lý do từ chối (tối đa 2.000 ký tự)"
             required
@@ -365,7 +365,7 @@ export const AlignmentSegments: React.FC = () => {
           {assignedProjects.length === 1 && <p className="text-sm text-[var(--text-secondary)]">{assignedProjects[0].name}</p>}
         </div>
         <div className="office-line">
-          {mapHref && <Link className="rg-btn" to={mapHref}><Map size={16} aria-hidden="true" /> Bản đồ</Link>}
+          {mapHref && <Link className="btn" to={mapHref}><Map size={16} aria-hidden="true" /> Bản đồ</Link>}
           {assignedProjects.length > 1 && <RgSelect hideLabel label="Chọn dự án phụ trách"
             value={selectedProjectId} onValueChange={handleSwitchProject}
             options={assignedProjects.map(project => ({
@@ -543,7 +543,7 @@ export const AlignmentSegments: React.FC = () => {
         </aside>
       </section>
       {selectedProjectId && (
-        <details className="rg-holo-card min-w-0 rounded-xl" onToggle={event => setOperationsMapOpen(event.currentTarget.open)}>
+        <details className="panel min-w-0 rounded-xl" onToggle={event => setOperationsMapOpen(event.currentTarget.open)}>
           <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Xem tuyến bảo hành và khiếm khuyết</summary>
           {operationsMapOpen && <ProjectMapPreviewCard projectId={urlProjectId || selectedProjectId} />}
         </details>

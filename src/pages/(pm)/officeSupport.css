@@ -4,14 +4,14 @@
   gap: 18px;
   padding-bottom: 48px;
   overflow-wrap: anywhere;
-  container: office-support / inline-size;
 }
 
 .office-support-panel {
+  box-shadow: var(--shadow);
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: var(--surface-raised);
+  background: var(--surface);
 }
 
 .office-support-head,
@@ -20,8 +20,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 14px;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--border);
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
 }
 
 .office-support-head {
@@ -30,7 +30,7 @@
 
 .office-support-head h2,
 .office-profile-identity h2 {
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.35;
   font-weight: 650;
   letter-spacing: -.025em;
@@ -46,8 +46,8 @@
   grid-template-columns: 30px minmax(0, 1fr) auto;
   align-items: start;
   gap: 7px 10px;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--border);
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
 }
 
 .office-support-row:last-child {
@@ -55,19 +55,19 @@
 }
 
 .office-support-row:where(a):hover {
-  background: var(--surface-subtle);
+  background: var(--soft);
 }
 
 .office-support-columns {
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
+  background: var(--soft);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
 }
 
 .office-support-number {
   position: relative;
-  color: var(--text-secondary);
+  color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -79,7 +79,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent-ink);
+  background: var(--brand);
   content: "";
 }
 
@@ -94,12 +94,12 @@
   align-items: baseline;
   gap: 2px 8px;
   margin-top: 4px;
-  color: var(--text-secondary);
+  color: var(--muted);
   font-size: 12px;
 }
 
 .office-support-code {
-  color: var(--accent-ink);
+  color: var(--brand);
   font-size: 11px;
   font-weight: 650;
   letter-spacing: .025em;
@@ -116,7 +116,7 @@
 
 .office-support-empty {
   padding: 36px 18px;
-  color: var(--text-secondary);
+  color: var(--muted);
   text-align: center;
 }
 
@@ -140,8 +140,8 @@
   height: 57px;
   place-items: center;
   border-radius: 16px;
-  background: var(--accent-subtle);
-  color: var(--accent-ink);
+  background: var(--tint);
+  color: var(--brand);
   font-size: 20px;
   font-weight: 700;
 }
@@ -150,7 +150,7 @@
   display: grid;
   gap: 9px;
   padding-block: 11px;
-  border-block: 1px solid var(--border);
+  border-block: 1px solid var(--line);
   font-size: 13px;
 }
 
@@ -161,7 +161,7 @@
 }
 
 .office-profile-facts dt {
-  color: var(--text-secondary);
+  color: var(--muted);
 }
 
 .office-profile-facts dd {
@@ -169,33 +169,23 @@
   font-weight: 600;
 }
 
-@container office-support (max-width: 760px) {
-  .office-profile-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-}
 
 .office-support-link {
   display: inline-flex;
   align-items: center;
   min-height: 36px;
   padding: 6px 11px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  color: var(--accent-ink);
+  color: var(--brand);
   font-size: 13px;
   font-weight: 620;
 }
 
 .office-support-link:hover {
-  background: var(--surface-subtle);
+  background: var(--soft);
 }
 
-.office-support :is(a, button, summary, select):focus-visible {
-  outline: 2px solid var(--text-secondary);
-  outline-offset: 2px;
-}
 
 .office-control-dialog {
   position: fixed;
@@ -205,10 +195,10 @@
   margin: auto;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--border);
-  border-radius: 21px;
-  background: var(--surface-raised);
-  color: var(--foreground);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .office-control-dialog-wide {
@@ -223,12 +213,12 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--surface-raised);
+  background: var(--surface);
 }
 
 .office-control-dialog-context {
   padding: 12px 16px 0;
-  color: var(--text-secondary);
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -237,7 +227,7 @@
 }
 
 .office-archive-entry {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 
 .office-archive-entry:last-child {
@@ -265,41 +255,16 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 18px 12px 58px;
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
+  background: var(--soft);
+  color: var(--muted);
   font-size: 13px;
 }
 
-@container office-support (max-width: 640px) {
-  .office-archive-entry > div {
-    padding-inline: 48px 12px;
-  }
-
-  .office-support-head,
-  .office-support-tools {
-    padding-inline: 12px;
-  }
-
-  .office-support-row {
-    grid-template-columns: 26px minmax(0, 1fr);
-    padding-inline: 12px;
-  }
-
-  .office-support-row > .office-support-actions {
-    grid-column: 2;
-    justify-content: flex-start;
-  }
-
-  .office-support-row > .office-support-arrow,
-  .office-support-columns > :nth-child(3) {
-    display: none;
-  }
-}
 
 .office-support-link[aria-current="page"] {
-  background: var(--surface-subtle);
-  border-color: var(--accent-ink);
-  color: var(--accent-ink);
+  background: var(--soft);
+  border-color: var(--brand);
+  color: var(--brand);
 }
 
 .office-support-filter-form {
@@ -313,7 +278,7 @@
 }
 
 .office-support :is(a, button, input, select, summary):focus-visible {
-  outline: 2px solid var(--text-secondary);
+  outline: 2px solid var(--muted);
   outline-offset: 2px;
 }
 
@@ -325,8 +290,7 @@
   max-height: 360px;
   overflow: auto;
   scroll-padding-top: 40px;
-  border-radius: 10px;
-  border-color: #e4e4e7;
+  border-radius: 16px;
 }
 .rg-v2-office [data-testid="offline-coordination"] .office-support-row {
   grid-template-columns: 36px minmax(0,1fr) 220px;
@@ -338,11 +302,21 @@
   top: 0;
   z-index: 1;
   white-space: nowrap;
-  color: #475569;
-  background: #f8fafc;
+  color: var(--muted);
+  background: var(--soft);
 }
 .rg-v2-office [data-testid="offline-coordination"] :is(summary:hover,details[open] > summary) {
-  background: #fff1e9;
-  box-shadow: inset 3px 0 #ea580c;
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--brand);
 }
-.rg-v2-office [data-testid="offline-coordination"] summary:focus-visible { outline: 2px solid #ea580c; outline-offset: -3px; }
+.rg-v2-office [data-testid="offline-coordination"] summary:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; }
+
+.office-support-filter-form .office-support-actions {
+  position: sticky;
+  bottom: 0;
+  max-width: none;
+  padding: 14px 20px;
+  margin: 0 -16px -16px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}

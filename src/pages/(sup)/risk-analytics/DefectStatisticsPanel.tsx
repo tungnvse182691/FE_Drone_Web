@@ -37,11 +37,11 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
       setMessage('Đã xác nhận thống kê khiếm khuyết.'); setReason(''); await load()
     } catch (e) { setError(exportError(e)) } finally { setBusy(false); guard.release() }
   }
-  const cls = 'rg-field'
+  const cls = 'ux-field'
   const myMeasurements = view?.measurements.filter((m) => m.defectId === scope?.defectId) || []
 
   return (
-    <PanelShell icon="query_stats" title="Xác nhận thống kê khiếm khuyết" className="!p-5 !rounded-[16px]" data-testid="defect-statistics-panel"
+    <PanelShell icon="query_stats" title="Xác nhận thống kê khiếm khuyết" className="p-5 rounded-[16px]" data-testid="defect-statistics-panel"
       actions={<PanelButton disabled={loading} loading={loading} onClick={() => { void load() }}>{loading ? 'Đang tải…' : 'Tải lại'}</PanelButton>}>
       <Feedback error={error} message={message} />
       {!view && loading && <Loading />}
@@ -72,12 +72,12 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
                   }))}
                 />
               </Field>
-              <div className="grid lg:grid-cols-2 gap-3">
+              <div className="grid gap-3 grid-cols-2">
                 <div className="space-y-2">
                   <SectionTitle icon="segment">Phân đoạn</SectionTitle>
                   <div className="flex flex-wrap gap-2">
                     {view.segments.filter((s) => s.routeVersionId === scope.routeVersionId).map((s) => (
-                      <div key={s.id} className={`inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors ${segments.includes(s.id) ? 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)]'}`}>
+                      <div key={s.id} className={`inline-flex items-center rounded-full border px-2.5 py-1 tabular-nums text-[11px] transition-colors ${segments.includes(s.id) ? 'border-[var(--accent)] bg-[var(--tint)] text-[var(--brand)]' : 'border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--soft)]'}`}>
                         <RgCheckbox
                           disabled={busy}
                           checked={segments.includes(s.id)}
@@ -93,7 +93,7 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
                   {myMeasurements.length === 0 && <Empty icon="straighten">Khiếm khuyết chưa có phép đo.</Empty>}
                   <div className="flex flex-wrap gap-2">
                     {myMeasurements.map((m) => (
-                      <div key={m.id} className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] transition-colors ${measurements.includes(m.id) ? 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)]'}`}>
+                      <div key={m.id} className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] transition-colors ${measurements.includes(m.id) ? 'border-[var(--accent)] bg-[var(--tint)] text-[var(--brand)]' : 'border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--soft)]'}`}>
                         <RgCheckbox
                           disabled={busy}
                           checked={measurements.includes(m.id)}
@@ -106,8 +106,8 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
                 </div>
               </div>
               <div className="rg-grid">
-                <Field label="Mã shared part" span="col-span-12 md:col-span-8"><RgInput hideLabel label="Mã shared part" value={sharedPartId} disabled={busy} onChange={(e) => setSharedPartId(e.target.value)} placeholder="sharedPartId (GUID)" className="font-mono" /></Field>
-                <Field label="Nguồn thống kê" span="col-span-12 md:col-span-4">
+                <Field label="Mã shared part" span="col-span-8"><RgInput hideLabel label="Mã shared part" value={sharedPartId} disabled={busy} onChange={(e) => setSharedPartId(e.target.value)} placeholder="sharedPartId (GUID)" className="tabular-nums" /></Field>
+                <Field label="Nguồn thống kê" span="col-span-4">
                   <RgSelect
                     hideLabel
                     label="Nguồn thống kê"
@@ -121,7 +121,7 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
                   />
                 </Field>
               </div>
-              {view.history.length > 0 && <p className="text-[var(--text-muted)]">Shared part đã xác nhận: <span className="font-mono">{Array.from(new Set(view.history.map((h) => h.sharedPartId))).map((id) => id.slice(0, 8)).join(', ')}</span> (nhập lại mã đầy đủ để dùng tiếp)</p>}
+              {view.history.length > 0 && <p className="text-[var(--muted)]">Shared part đã xác nhận: <span className="tabular-nums">{Array.from(new Set(view.history.map((h) => h.sharedPartId))).map((id) => id.slice(0, 8)).join(', ')}</span> (nhập lại mã đầy đủ để dùng tiếp)</p>}
               <Field label="Lý do xác nhận thống kê"><RgTextarea hideLabel label="Lý do xác nhận thống kê" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" /></Field>
               <div className="rg-footer">
                 <PanelButton variant="primary" loading={busy} disabled={busy || !reason.trim() || !sharedPartId.trim() || segments.length === 0} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận thống kê'}</PanelButton>
@@ -131,7 +131,7 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
           <div data-testid="defect-statistics-history" className="space-y-2">
             <SectionTitle icon="history">Lịch sử xác nhận ({view.history.length})</SectionTitle>
             {view.history.length === 0 && <Empty icon="history_toggle_off">Chưa có xác nhận nào trong CSDL.</Empty>}
-            {view.history.map((h) => (<p key={h.id} className="rg-row !py-2"><Pill tone={h.provenance === 'REAL_SOURCE' ? 'ok' : 'warn'}>{h.provenance}</Pill> · shared part <span className="font-mono">#{businessLabel(h.sharedPartId, h, 'sharedPartId')}</span> · khiếm khuyết <span className="font-mono">#{businessLabel(h.defectId, h, 'defectId')}</span> · {h.confirmedAtUtc ? new Date(h.confirmedAtUtc).toLocaleString('vi-VN') : '—'} — {h.reason}</p>))}
+            {view.history.map((h) => (<p key={h.id} className="rg-row py-2"><Pill tone={h.provenance === 'REAL_SOURCE' ? 'ok' : 'warn'}>{h.provenance}</Pill> · shared part <span className="tabular-nums">#{businessLabel(h.sharedPartId, h, 'sharedPartId')}</span> · khiếm khuyết <span className="tabular-nums">#{businessLabel(h.defectId, h, 'defectId')}</span> · {h.confirmedAtUtc ? new Date(h.confirmedAtUtc).toLocaleString('vi-VN') : '—'} — {h.reason}</p>))}
           </div>
         </>
       )}

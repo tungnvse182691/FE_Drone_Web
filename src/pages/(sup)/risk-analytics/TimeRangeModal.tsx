@@ -26,9 +26,9 @@ export const TimeRangeModal: React.FC<TimeRangeModalProps> = ({
       subtitle="Bộ lọc kỳ trên màn hình lọc theo thời gian tạo hồ sơ kết xuất"
       backLabel="Quay lại báo cáo KPI"
     >
-      <div className="rg-holo-card p-6 space-y-4">
+      <div className="panel p-6 space-y-4">
         <div className="space-y-3 text-xs">
-          <p className="text-[var(--text-secondary)]">Chưa có nguồn chỉ số KPI theo khung tùy chỉnh. Bộ lọc kỳ trên màn hình chỉ lọc thời gian tạo hồ sơ xuất.</p>
+          <p className="text-[var(--muted)]">Chưa có nguồn chỉ số KPI theo khung tùy chỉnh. Bộ lọc kỳ trên màn hình chỉ lọc thời gian tạo hồ sơ xuất.</p>
           <RgDatePicker label="Từ ngày" disabled />
           <RgDatePicker label="Đến ngày" disabled />
           <RgSelect

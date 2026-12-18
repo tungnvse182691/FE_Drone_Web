@@ -102,7 +102,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
 
   return (
     <section data-testid="field-observations-tab" className="space-y-4">
-      <div className="rg-holo-surface rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-3 items-end">
+      <div className="panel rounded-xl p-4 grid gap-3 items-end grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
         <RgSelect
           label="Dự án bảo hành"
           aria-label="Dự án bảo hành lỗi phát sinh"
@@ -177,12 +177,12 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
 
       {accumulated.length > 0 && (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="grid gap-4 grid-cols-3">
             {accumulated.map(item => (
               <article
                 key={item.id}
                 data-testid="field-observation-card"
-                className="rg-holo-card rounded-2xl p-4 flex flex-col justify-between gap-3 text-xs"
+                className="panel rounded-2xl p-4 flex flex-col justify-between gap-3 text-xs"
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">

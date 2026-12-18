@@ -110,34 +110,34 @@ const DefectCard: React.FC<{
               style={{ backgroundColor: cfg.dot, boxShadow: `0 0 0 4px ${cfg.halo}` }}
             />
             <div>
-              <span className="text-sm font-bold text-slate-800">
+              <span className="text-sm font-bold text-stone-800">
                 {defect.defectTypeCode ? fastTrackTypeName(defect.defectTypeCode, typeNames) : 'Chưa có thông tin'}
               </span>
             </div>
           </div>
 
-          {isSupervisor && <span className="w-6 h-6 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 text-[11px] font-bold flex items-center justify-center">
+          {isSupervisor && <span className="w-6 h-6 rounded-lg bg-stone-100 border border-stone-200 text-stone-500 text-[11px] font-bold flex items-center justify-center">
             #{index + 1}
           </span>}
         </div>
 
         {/* Thông tin kỹ thuật từ CSDL */}
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="bg-slate-50 p-2 rounded-lg border border-slate-200/80">
-            <span className="text-[10px] text-slate-400 block font-medium">Mức độ nghiêm trọng</span>
+          <div className="bg-stone-50 p-2 rounded-lg border border-stone-200/80">
+            <span className="text-[10px] text-stone-400 block font-medium">Mức độ nghiêm trọng</span>
             <span className={`font-bold ${
-              defect.severity === 'CRITICAL' ? 'text-rose-700' : defect.severity === 'HIGH' ? 'text-orange-700' : 'text-slate-800'
+              defect.severity === 'CRITICAL' ? 'text-rose-700' : defect.severity === 'HIGH' ? 'text-orange-700' : 'text-stone-800'
             }`}>
               {defectSeverity(defect.severity)}
             </span>
           </div>
-          <div className="bg-slate-50 p-2 rounded-lg border border-slate-200/80">
-            <span className="text-[10px] text-slate-400 block font-medium">Trạng thái</span>
-            <span className="font-bold text-slate-800">{defectStatus(defect.status)}</span>
+          <div className="bg-stone-50 p-2 rounded-lg border border-stone-200/80">
+            <span className="text-[10px] text-stone-400 block font-medium">Trạng thái</span>
+            <span className="font-bold text-stone-800">{defectStatus(defect.status)}</span>
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] text-slate-700">
+        <div className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-2 text-[11px] text-stone-700">
           <DefectRepairProfiles projectId={defect.projectId} profiles={defect.repairProfiles}
             isSupervisor={isSupervisor} incomplete={defect.repairProfilesIncomplete} hideCodes />
         </div>
@@ -219,7 +219,7 @@ export const DispatchTable: React.FC<DispatchTableProps> = ({
           icon="inbox"
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid gap-4 grid-cols-3">
           {filteredDefects.map((defect, index) => {
             const action = isSupervisor || loading ? undefined : rowAction(defect, dispatchPolicies, policyError)
             return (

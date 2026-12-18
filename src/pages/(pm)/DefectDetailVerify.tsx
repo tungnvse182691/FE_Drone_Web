@@ -855,7 +855,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       )}
 
       {detectionItem?.decisionRestricted && (
-        <div role="status" data-testid="ai-decision-restricted" className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs">
+        <div role="status" data-testid="ai-decision-restricted" className="p-4 rounded-xl bg-stone-50 border border-stone-200 text-stone-800 text-xs">
           <div className="font-bold">Quyết định của PM: không thuộc phạm vi Giám sát được đọc</div>
           <div className="mt-0.5">Máy chủ cho biết ứng viên {detectionItem.code} đã có quyết định, nhưng Giám sát chỉ được xem dữ kiện ứng viên. Nội dung/lý do/kết quả quyết định của PM không hiển thị ở đây (đây không phải "chưa có dữ liệu" và Giám sát không có quyền quyết định thay).</div>
         </div>

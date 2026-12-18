@@ -87,7 +87,7 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
 
       <div className="min-w-0">
         {selectedCase.case_status === 'LINKED' ? <>
-          {selectedCase.master_case_id && <button type="button" className="rg-btn mb-3" onClick={() => setSelectedCaseId(selectedCase.master_case_id!)}>Xem hồ sơ chính</button>}
+          {selectedCase.master_case_id && <button type="button" className="btn mb-3" onClick={() => setSelectedCaseId(selectedCase.master_case_id!)}>Xem hồ sơ chính</button>}
           <DrawerReportDetails key={selectedCase.id} caseId={selectedCase.id} caseStatus={selectedCase.case_status} />
         </> : <div className="space-y-3">
             <DrawerReporterInfo
@@ -108,7 +108,7 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
 
             <ReportRoutingPanel key={selectedCase.id} caseId={selectedCase.id} caseVersion={selectedCase.etag || selectedCase.version} caseStatus={selectedCase.case_status} routingDisposition={selectedCase.routingDisposition} onCaseChanged={onCaseChanged} onNotify={onDefectRecorded}>
               {(map, routingDecision) => <>
-                <div className="grid gap-3 lg:grid-cols-2 items-start">
+                <div className="grid gap-3 items-start grid-cols-2">
                   <DrawerMediaViewer
                     sourceLabel={sourceLabel}
                     selectedCase={selectedCase}
@@ -131,7 +131,7 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
                   onUnlinkReport={onUnlinkReport}
                 />
 
-                <div className={routingDecision ? 'grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}>
+                <div className={routingDecision ? 'grid items-start gap-3 grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}>
                   {routingDecision}
                   <div className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/70 p-3">
                     <DrawerDecisionForm

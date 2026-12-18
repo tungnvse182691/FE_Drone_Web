@@ -283,7 +283,7 @@ export function DroneRegistry() {
               }}
             />
           )}
-          <div className="drone-registry-tools">
+          <div className="ux-toolbar drone-registry-tools">
             <h2 id="drone-registry-heading" tabIndex={-1}>Danh sách thiết bị</h2>
             <div className="flex flex-wrap items-end gap-2">
               <ControlFilterDialog<{ search: string; status: DroneStatus | ''; sort: DroneRegistrySort | '' }> id="drones" title="Bộ lọc thiết bị Drone"
@@ -324,7 +324,7 @@ export function DroneRegistry() {
               <BackgroundRefreshPill label="Đang đồng bộ danh sách Drone..." />
             )}
           </div>
-          {(search || filter || sort) && <div className="drone-registry-filters" aria-live="polite">
+          {(search || filter || sort) && <div className="ux-chips drone-registry-filters" aria-live="polite">
             {search && <span>Số sê-ri · {search}</span>}
             {filter && <span>{droneStatusLabels[filter]}</span>}
             {sort && <span>{{ serialNoAsc: 'Số sê-ri A–Z', serialNoDesc: 'Số sê-ri Z–A', modelAsc: 'Model A–Z', modelDesc: 'Model Z–A' }[sort]}</span>}
@@ -342,11 +342,11 @@ export function DroneRegistry() {
                   <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>
                 ))}</tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
+              <tbody className="divide-y divide-[var(--line)]">
                 {rows.map((row, index) => (
-                  <tr key={row.id}>
-                    <td className="office-stt font-mono">{index + 1}</td>
-                    <th scope="row" className="px-4 py-3 font-medium font-mono">{row.serialNo}</th>
+                  <tr className="sg-list-row" key={row.id}>
+                    <td className="office-stt pm-stt">{index + 1}</td>
+                    <th scope="row" className="px-4 py-3 font-medium tabular-nums">{row.serialNo}</th>
                     <td className="px-4 py-3 break-words">{row.model ?? '—'}</td>
                     <td className="px-4 py-3 whitespace-nowrap"><Pill tone={statusTone[row.status]}>{droneStatusLabels[row.status]}</Pill></td>
                     <td className="px-4 py-3 break-all">{row.checklistVersion ?? '—'}</td>

@@ -177,12 +177,12 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     setJob((await surveyDatasetService.job(jobId)).job); notify('Đã yêu cầu xử lý lại.')
   })
 
-  const cls = 'rg-field w-full'
+  const cls = 'ux-field w-full'
   const dt = (v?: string | null) => (v ? new Date(v).toLocaleString('vi-VN') : '—')
   return (
     <PanelShell icon="dataset" title="Bộ dữ liệu khảo sát của nhiệm vụ" className="mt-4" data-testid="survey-dataset-panel"
       actions={<PanelButton disabled={!!busy} loading={busy === 'wp'} onClick={() => { void run('wp', async () => { const w = await surveyDatasetService.workPackage(record.id); setWorkInfo(`Gói công việc: hạn ${w.dueAt ? new Date(w.dueAt).toLocaleString('vi-VN') : '—'} · ${w.geometryRefs?.length ?? 0} tham chiếu hình học (${(w.geometryRefs || []).reduce((n, g) => n + g.segmentIds.length, 0)} phân đoạn)`) }) }}>{busy === 'wp' ? 'Đang đọc…' : 'Xem gói công việc'}</PanelButton>}>
-      {workInfo && <div className="rg-alert bg-brand-surfaceAlt border-brand-border text-slate-700"><Icon name="inventory_2" size={16} className="text-brand-navy" /><span data-testid="work-package-info" className="min-w-0 break-words">{workInfo}</span></div>}
+      {workInfo && <div className="rg-alert bg-brand-surfaceAlt border-brand-border text-stone-700"><Icon name="inventory_2" size={16} className="text-brand-navy" /><span data-testid="work-package-info" className="min-w-0 break-words">{workInfo}</span></div>}
       <div className="space-y-2" data-testid="dataset-list">
         {dsList === null && <Loading>Đang tải danh sách bản nộp…</Loading>}
         {dsList && dsList.length === 0 && !error && <Empty icon="folder_off">Chưa có bộ dữ liệu cho nhiệm vụ này.</Empty>}
@@ -229,12 +229,12 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
             <SectionTitle icon="donut_large">Độ phủ</SectionTitle>
             <div className="space-y-1.5">
               {coverage?.items.map((c, i) => (
-                <div key={i} className="grid grid-cols-12 items-center gap-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] px-3 py-2">
-                  <span className="col-span-12 sm:col-span-3 font-semibold text-[var(--foreground)]">{BAND_LABEL[c.scope.targetBand] || c.scope.targetBand}:</span>
-                  <span className="col-span-4 sm:col-span-3">vị trí <b className="font-mono">{surveyDetailLabel(c.positionCoverage)}</b></span>
-                  <span className="col-span-4 sm:col-span-3">chất lượng <b className="font-mono">{surveyDetailLabel(c.qualityCoverage)}</b></span>
-                  <span className="col-span-4 sm:col-span-3">tổng <b className="font-mono">{surveyDetailLabel(c.overallCoverage)}</b></span>
-                  {c.reasons?.length ? <span className="col-span-12 text-[var(--text-secondary)]">{c.reasons.map(surveyDetailLabel).join(' · ')}</span> : null}
+                <div key={i} className="grid grid-cols-12 items-center gap-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] px-3 py-2">
+                  <span className="col-span-3 font-semibold text-[var(--ink)]">{BAND_LABEL[c.scope.targetBand] || c.scope.targetBand}:</span>
+                  <span className="col-span-3">vị trí <b className="tabular-nums">{surveyDetailLabel(c.positionCoverage)}</b></span>
+                  <span className="col-span-3">chất lượng <b className="tabular-nums">{surveyDetailLabel(c.qualityCoverage)}</b></span>
+                  <span className="col-span-3">tổng <b className="tabular-nums">{surveyDetailLabel(c.overallCoverage)}</b></span>
+                  {c.reasons?.length ? <span className="col-span-12 text-[var(--muted)]">{c.reasons.map(surveyDetailLabel).join(' · ')}</span> : null}
                 </div>
               ))}
             </div>
@@ -251,7 +251,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
             <div className="rg-subcard" data-testid="dataset-assessment">
               <SectionTitle icon="fact_check">Đánh giá bộ dữ liệu · {assessment.reviewedAt ? new Date(assessment.reviewedAt).toLocaleString('vi-VN') : ''}</SectionTitle>
               {notLatest && <div className="rg-alert rg-alert-warn"><Icon name="warning" size={16} /><p role="note" className="min-w-0" data-testid="not-latest-warning">Bạn đang chọn bản nộp không phải bản mới nhất (bản mới nhất: {dsList![0].versionNo}). BE vẫn cho khóa baseline từ bản này nếu đoạn/dải đủ điều kiện; bản mới không tự thay baseline đang áp dụng.</p></div>}
-              <p className="font-semibold text-[var(--text-secondary)]">Chọn đoạn/dải để khóa baseline (chỉ đoạn/dải có đủ vị trí, chất lượng, độ phủ = Đạt)</p>
+              <p className="font-semibold text-[var(--muted)]">Chọn đoạn/dải để khóa baseline (chỉ đoạn/dải có đủ vị trí, chất lượng, độ phủ = Đạt)</p>
               <div className="space-y-1.5">
                 {assessment.items.map((a, i) => { const el = eligibility(a); const cur = current[key(a)]; return (
                   <div key={i} className="rg-row flex flex-wrap items-start gap-2" data-testid="baseline-candidate">
@@ -280,23 +280,23 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
               <div className="rg-footer">
                 <PanelButton variant="primary" disabled={!!busy || !baselineReason.trim() || pickedItems.length === 0} loading={busy === 'lock'} onClick={() => { void lock() }}>{busy === 'lock' ? 'Đang gửi…' : `Khóa baseline (${pickedItems.length} đoạn/dải)`}</PanelButton>
               </div>
-              <div className="flex items-end gap-2 border-t border-[var(--border)] pt-3">
-                <div className="flex-1"><span className="rg-label">Mã lần khóa baseline</span><input aria-label="Mã lần khóa baseline" disabled={!!busy} value={baselineId} onChange={(e) => setBaselineId(e.target.value)} placeholder="Mã lần khóa baseline (GUID)" className={`${cls} font-mono`} /></div>
+              <div className="flex items-end gap-2 border-t border-[var(--line)] pt-3">
+                <div className="flex-1"><span className="rg-label">Mã lần khóa baseline</span><input aria-label="Mã lần khóa baseline" disabled={!!busy} value={baselineId} onChange={(e) => setBaselineId(e.target.value)} placeholder="Mã lần khóa baseline (GUID)" className={`${cls} tabular-nums`} /></div>
                 <PanelButton className="whitespace-nowrap" disabled={!!busy || !baselineId.trim()} onClick={() => { void readBaseline() }}>Xem lần khóa</PanelButton>
               </div>
-              {baselineInfo && <p data-testid="baseline-view" className="rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] px-3 py-2 break-words">{baselineInfo}</p>}
+              {baselineInfo && <p data-testid="baseline-view" className="rounded-lg bg-[var(--surface)] border border-[var(--line)] px-3 py-2 break-words">{baselineInfo}</p>}
             </div>
           ) : (
             <div className="rg-subcard" data-testid="dataset-assessment-form">
               <SectionTitle icon="rule">Tạo đánh giá bộ dữ liệu</SectionTitle>
-              <div className="hidden sm:grid grid-cols-12 gap-2 px-2 rg-label !mb-0">
+              <div className="grid grid-cols-12 gap-2 px-2 rg-label mb-0">
                 <span className="col-span-3">Phân đoạn</span><span className="col-span-3">Vị trí</span><span className="col-span-3">Chất lượng</span><span className="col-span-3">Độ phủ</span>
               </div>
               {rows.map((r, i) => (
-                <div key={i} className="grid grid-cols-12 gap-2 items-center rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] px-2 py-1.5 transition-colors hover:bg-[var(--surface-muted)]">
-                  <span className="col-span-12 sm:col-span-3 min-w-0 break-words font-semibold text-[var(--foreground)]">{surveySegmentLabel(description, r)} · {BAND_LABEL[r.targetBand] || r.targetBand}</span>
+                <div key={i} className="grid grid-cols-12 gap-2 items-center rounded-lg bg-[var(--surface)] border border-[var(--line)] px-2 py-1.5 transition-colors hover:bg-[var(--surface-muted)]">
+                  <span className="col-span-3 min-w-0 break-words font-semibold text-[var(--ink)]">{surveySegmentLabel(description, r)} · {BAND_LABEL[r.targetBand] || r.targetBand}</span>
                   {(['positionStatus', 'qualityStatus', 'coverageStatus'] as const).map((k) => (
-                    <div key={k} className="col-span-4 sm:col-span-3">
+                    <div key={k} className="col-span-3">
                       <RgSelect
                         hideLabel
                         aria-label={`${k === 'positionStatus' ? 'Vị trí' : k === 'qualityStatus' ? 'Chất lượng' : 'Độ phủ'} · ${surveySegmentLabel(description, r)} · ${BAND_LABEL[r.targetBand] || r.targetBand}`}
@@ -310,7 +310,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
                 </div>
               ))}
               <div className="rg-grid">
-                <Field label="Tệp bằng chứng" span="col-span-12 md:col-span-6">
+                <Field label="Tệp bằng chứng" span="col-span-6">
                   <RgSelect
                     hideLabel
                     aria-label="Tệp bằng chứng"
@@ -324,8 +324,8 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
                     }))}
                   />
                 </Field>
-                <Field label="Từ mili-giây" span="col-span-6 md:col-span-3"><input aria-label="Từ mili-giây" inputMode="numeric" disabled={!!busy} value={fromMs} onChange={(e) => setFromMs(e.target.value)} className={`${cls} font-mono`} /></Field>
-                <Field label="Đến mili-giây" span="col-span-6 md:col-span-3"><input aria-label="Đến mili-giây" inputMode="numeric" disabled={!!busy} value={toMs} onChange={(e) => setToMs(e.target.value)} className={`${cls} font-mono`} /></Field>
+                <Field label="Từ mili-giây" span="col-span-3"><input aria-label="Từ mili-giây" inputMode="numeric" disabled={!!busy} value={fromMs} onChange={(e) => setFromMs(e.target.value)} className={`${cls} tabular-nums`} /></Field>
+                <Field label="Đến mili-giây" span="col-span-3"><input aria-label="Đến mili-giây" inputMode="numeric" disabled={!!busy} value={toMs} onChange={(e) => setToMs(e.target.value)} className={`${cls} tabular-nums`} /></Field>
                 <Field label="Lý do đánh giá"><textarea aria-label="Lý do đánh giá" rows={2} maxLength={2000} disabled={!!busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do đánh giá" className={cls} /></Field>
               </div>
               <div className="rg-footer">
@@ -336,17 +336,17 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
           {Boolean(false) && <><div className="rg-subcard" data-testid="processing-job-create">
             <SectionTitle icon="memory">Tạo job xử lý AI</SectionTitle>
             <div className="rg-grid">
-              <Field label="Phạm vi xử lý" span="col-span-12 md:col-span-6">
+              <Field label="Phạm vi xử lý" span="col-span-6">
                 <select aria-label="Phạm vi xử lý" disabled={!!busy} value={scopeIndex} onChange={(e) => { setScopeIndex(Number(e.target.value)); setAiGeometry('') }} className={cls}>
                   {dataset.scope.map((s, i) => (<option key={i} value={i}>{BAND_LABEL[s.targetBand] || s.targetBand} · {s.segmentIds.length} phân đoạn</option>))}
                 </select>
               </Field>
-              <Field label="Chế độ xử lý" span="col-span-12 md:col-span-6">
+              <Field label="Chế độ xử lý" span="col-span-6">
                 <select aria-label="Chế độ xử lý" disabled={!!busy} value={mode} onChange={(e) => setMode(e.target.value as 'MOCK' | 'REAL')} className={cls}><option value="MOCK">MOCK</option><option value="REAL">REAL</option></select>
               </Field>
-              <Field label="Mã phiên bản mô hình"><input aria-label="Mã phiên bản mô hình" disabled={!!busy} value={modelVersionId} onChange={(e) => setModelVersionId(e.target.value)} placeholder="modelVersionId (GUID)" className={`${cls} font-mono`} /></Field>
-              <Field label="Phiên bản tiền xử lý" span="col-span-12 md:col-span-6"><input aria-label="Phiên bản tiền xử lý" disabled={!!busy} value={pre} onChange={(e) => setPre(e.target.value)} placeholder="preprocessingVersion" className={cls} /></Field>
-              <Field label="Phiên bản cấu hình" span="col-span-12 md:col-span-6"><input aria-label="Phiên bản cấu hình" disabled={!!busy} value={cfg} onChange={(e) => setCfg(e.target.value)} placeholder="configVersion" className={cls} /></Field>
+              <Field label="Mã phiên bản mô hình"><input aria-label="Mã phiên bản mô hình" disabled={!!busy} value={modelVersionId} onChange={(e) => setModelVersionId(e.target.value)} placeholder="modelVersionId (GUID)" className={`${cls} tabular-nums`} /></Field>
+              <Field label="Phiên bản tiền xử lý" span="col-span-6"><input aria-label="Phiên bản tiền xử lý" disabled={!!busy} value={pre} onChange={(e) => setPre(e.target.value)} placeholder="preprocessingVersion" className={cls} /></Field>
+              <Field label="Phiên bản cấu hình" span="col-span-6"><input aria-label="Phiên bản cấu hình" disabled={!!busy} value={cfg} onChange={(e) => setCfg(e.target.value)} placeholder="configVersion" className={cls} /></Field>
             </div>
             <div className="rg-footer">
               <PanelButton variant="primary" disabled={!!busy || !pre.trim() || !cfg.trim() || !modelVersionId.trim()} loading={busy === 'create-job'} onClick={() => { void createJob() }}>{busy === 'create-job' ? 'Đang gửi…' : 'Tạo job xử lý'}</PanelButton>
@@ -354,11 +354,11 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
           </div>
           <div className="rg-subcard" data-testid="ai-run-create">
             <SectionTitle icon="smart_toy">Chạy AI mock trên bộ dữ liệu</SectionTitle>
-            <p className="text-slate-500">Dùng phạm vi, mô hình, phiên bản tiền xử lý và cấu hình đã nhập ở khung trên.</p>
+            <p className="text-[var(--muted)]">Dùng phạm vi, mô hình, phiên bản tiền xử lý và cấu hình đã nhập ở khung trên.</p>
             <div className="rg-grid">
-              <Field label="Giai đoạn AI" span="col-span-12 md:col-span-4"><select aria-label="Giai đoạn AI" disabled={!!busy} value={aiStage} onChange={(e) => setAiStage(e.target.value as 'VIDEO_ANALYSIS' | 'DUPLICATE_MATCHING')} className={cls}><option value="VIDEO_ANALYSIS">VIDEO_ANALYSIS</option><option value="DUPLICATE_MATCHING">DUPLICATE_MATCHING</option></select></Field>
-              <Field label="Phiên bản fixture" span="col-span-12 md:col-span-4"><input aria-label="Phiên bản fixture" list="ai-fixtures" disabled={!!busy} value={aiFixture} onChange={(e) => setAiFixture(e.target.value)} placeholder="fixtureVersion" className={cls} /></Field>
-              <Field label="Phiên bản hình học kỳ vọng" span="col-span-12 md:col-span-4"><input aria-label="Phiên bản hình học kỳ vọng" readOnly value={aiGeometry} placeholder="Đọc từ BE theo phạm vi đã chọn" className={cls} /></Field>
+              <Field label="Giai đoạn AI" span="col-span-4"><select aria-label="Giai đoạn AI" disabled={!!busy} value={aiStage} onChange={(e) => setAiStage(e.target.value as 'VIDEO_ANALYSIS' | 'DUPLICATE_MATCHING')} className={cls}><option value="VIDEO_ANALYSIS">VIDEO_ANALYSIS</option><option value="DUPLICATE_MATCHING">DUPLICATE_MATCHING</option></select></Field>
+              <Field label="Phiên bản fixture" span="col-span-4"><input aria-label="Phiên bản fixture" list="ai-fixtures" disabled={!!busy} value={aiFixture} onChange={(e) => setAiFixture(e.target.value)} placeholder="fixtureVersion" className={cls} /></Field>
+              <Field label="Phiên bản hình học kỳ vọng" span="col-span-4"><input aria-label="Phiên bản hình học kỳ vọng" readOnly value={aiGeometry} placeholder="Đọc từ BE theo phạm vi đã chọn" className={cls} /></Field>
             </div>
             {aiError && <p role="alert" data-testid="ai-run-create-error" className="rg-alert rg-alert-error text-xs break-words">{aiError}</p>}
             <datalist id="ai-fixtures">{aiFixtures.map((f) => (<option key={f} value={f} />))}</datalist>
@@ -376,17 +376,17 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
         <div className="flex flex-wrap items-center gap-2">
           <PanelButton disabled={!!busy} loading={busy === 'jobs'} onClick={() => { void listJobs() }}>{busy === 'jobs' ? 'Đang tải…' : 'Danh sách xử lý của dự án'}</PanelButton>
         </div>
-        {jobList.length > 0 && <div data-testid="job-list" className="space-y-1">{jobList.map((j) => (<button key={j.id} type="button" onClick={() => setJobId(j.id)} className={`rg-row block w-full text-left font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-brand-gold ${jobId === j.id ? '!border-brand-navy' : ''}`}>{surveyDetailLabel(j.jobType)} · {surveyDetailLabel(j.status)} · lần {j.attemptNumber ?? '—'}</button>))}</div>}
+        {jobList.length > 0 && <div data-testid="job-list" className="space-y-1">{jobList.map((j) => (<button key={j.id} type="button" onClick={() => setJobId(j.id)} className={`rg-row block w-full text-left tabular-nums text-[11px] focus:outline-none focus:ring-2 focus:ring-brand-gold ${jobId === j.id ? '!border-brand-navy' : ''}`}>{surveyDetailLabel(j.jobType)} · {surveyDetailLabel(j.status)} · lần {j.attemptNumber ?? '—'}</button>))}</div>}
         <details className="text-xs">
-          <summary className="cursor-pointer font-semibold text-slate-600">Nâng cao: tra cứu mã xử lý thủ công</summary>
+          <summary className="cursor-pointer font-semibold text-stone-600">Nâng cao: tra cứu mã xử lý thủ công</summary>
           <div className="flex items-end gap-2 mt-2">
-            <div className="flex-1"><span className="rg-label">Mã xử lý</span><input aria-label="Mã job xử lý" disabled={!!busy} value={jobId} onChange={(e) => setJobId(e.target.value)} placeholder="Mã job (GUID)" className={`${cls} font-mono`} /></div>
+            <div className="flex-1"><span className="rg-label">Mã xử lý</span><input aria-label="Mã job xử lý" disabled={!!busy} value={jobId} onChange={(e) => setJobId(e.target.value)} placeholder="Mã job (GUID)" className={`${cls} tabular-nums`} /></div>
             <PanelButton className="whitespace-nowrap" disabled={!!busy || !jobId.trim()} loading={busy === 'job'} onClick={() => { void readJob() }}>{busy === 'job' ? 'Đang đọc…' : 'Đọc thông tin xử lý'}</PanelButton>
           </div>
         </details>
         {jobId && !job && <PanelButton disabled={!!busy} loading={busy === 'job'} onClick={() => { void readJob() }}>Đọc thông tin xử lý đang chọn</PanelButton>}
         {job && (
-          <div className="space-y-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] p-3">
+          <div className="space-y-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] p-3">
             <KV items={[
               { k: 'Trạng thái', v: <Pill tone={/FAIL|ERROR/i.test(String(job.status)) ? 'bad' : /SUCCE|DONE|COMPLET/i.test(String(job.status)) ? 'ok' : 'info'}>{surveyDetailLabel(job.status)}</Pill> },
               { k: 'Loại', v: surveyDetailLabel(job.jobType) },

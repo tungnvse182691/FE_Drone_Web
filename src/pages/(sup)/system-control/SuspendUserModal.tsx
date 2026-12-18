@@ -51,32 +51,32 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
       backLabel="Quay lại danh sách nhân sự"
     >
       {userToSuspend && (
-      <div className="rg-holo-card p-6 flex flex-col gap-4">
-        <div className="flex items-center gap-2 text-rose-400 font-bold text-sm">
+      <div className="panel p-6 flex flex-col gap-4">
+        <div className="flex items-center gap-2 text-[var(--bad)] font-bold text-sm">
           <AlertOctagon className="w-5 h-5" />
           <span>{titleText}</span>
         </div>
 
         <div className="text-xs space-y-3">
-          <p role="status" className="text-amber-300">{error || blockedReason}</p>
+          <p role="status" className="text-[var(--warn)]">{error || blockedReason}</p>
           <p className="opacity-85">
             Bạn đang chuẩn bị {action === 'ACTIVE' ? 'khôi phục' : 'đình chỉ'} quyền truy cập của{' '}
             <strong>{userToSuspend.full_name}</strong> ({userToSuspend.email}).
           </p>
 
-          <div className="p-3 bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl flex items-center justify-between text-xs">
-            <span className="text-[var(--text-secondary)]">Vai trò tài khoản:</span>
-            <span className="font-bold px-2.5 py-0.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-md text-[var(--foreground)]">
+          <div className="p-3 bg-[var(--soft)] border border-[var(--line)] rounded-xl flex items-center justify-between text-xs">
+            <span className="text-[var(--muted)]">Vai trò tài khoản:</span>
+            <span className="font-bold px-2.5 py-0.5 bg-[var(--surface)] border border-[var(--line)] rounded-md text-[var(--ink)]">
               {userToSuspend.role}
             </span>
           </div>
 
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-[var(--danger)] space-y-1">
+          <div className="p-3 bg-[var(--soft)] border border-[var(--line)] rounded-xl text-[var(--bad)] space-y-1">
             <div className="font-bold flex items-center gap-1.5">
               <Lock className="w-4 h-4" />
               {action === 'ACTIVE' ? 'Khôi phục trạng thái tài khoản (API-239):' : 'Quy trình thu hồi token trên CSDL Backend (API-239):'}
             </div>
-            <p className="text-[11px] leading-relaxed text-[var(--foreground)]">
+            <p className="text-[11px] leading-relaxed text-[var(--ink)]">
               {action === 'ACTIVE' ? 'Trạng thái sẽ chuyển thành ACTIVE. Tài khoản cần đăng nhập lại; lịch sử và phân công dự án được giữ nguyên.' : 'Trạng thái sẽ chuyển thành SUSPENDED trên Backend. Các phiên làm việc bị thu hồi; lịch sử thao tác và phân công được giữ nguyên.'}
             </p>
           </div>

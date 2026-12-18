@@ -39,21 +39,21 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
       onClick={onSelect}
       className={`p-3 rounded-xl border transition-all flex flex-col gap-2 cursor-pointer ${
         isSelected
-          ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] ring-2 ring-[var(--accent-border)] shadow-xs'
+          ? 'bg-[var(--tint)] border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] ring-2 ring-[color-mix(in_srgb,var(--brand)_35%,var(--line))] shadow-xs'
           : segment.hasGap
-          ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)]'
-          : 'bg-[var(--surface-raised)] border-[var(--border)] hover:border-[var(--border-strong)]'
+          ? 'bg-[var(--tint)] border-[color-mix(in_srgb,var(--brand)_35%,var(--line))]'
+          : 'bg-[var(--surface)] border-[var(--line)] hover:border-[var(--control-line)]'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           <span
             style={{ backgroundColor: segment.color }}
-            className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-[var(--surface-raised)]"
+            className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-[var(--surface)]"
           />
           <div className="flex flex-col">
-            <span title={segment.id} className="text-xs font-bold text-[var(--foreground)]">{segment.code}</span>
-            <span className="font-mono text-xs font-bold text-[var(--accent-ink)]">
+            <span title={segment.id} className="text-xs font-bold text-[var(--ink)]">{segment.code}</span>
+            <span className="font-mono text-xs font-bold text-[var(--brand)]">
               Km {segment.startKm.toFixed(3)} - Km {segment.endKm.toFixed(3)}
             </span>
           </div>
@@ -71,8 +71,8 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 text-slate-500 text-[11px]">
-        <span className="bg-slate-100 px-2 py-0.5 rounded-full font-mono font-semibold text-slate-700">
+      <div className="flex flex-wrap items-center gap-1.5 text-stone-500 text-[11px]">
+        <span className="bg-stone-100 px-2 py-0.5 rounded-full font-mono font-semibold text-stone-700">
           Dài: {displayRouteDistance(segment.lengthKm)}
         </span>
         <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-full font-mono font-bold">
@@ -106,7 +106,7 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
         </div>
       )}
 
-      <div className="flex items-center justify-between pt-1 text-slate-500 text-xs border-t border-slate-100 mt-0.5">
+      <div className="flex items-center justify-between pt-1 text-stone-500 text-xs border-t border-stone-100 mt-0.5">
         {segment.hasGap ? (
           <span className="flex items-center gap-1 text-[11px] text-amber-700 font-medium">
             <AlertTriangle className="w-3 h-3 text-amber-600" />
@@ -126,7 +126,7 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
                 e.stopPropagation()
                 onEdit()
               }}
-              className="p-1.5 hover:bg-amber-100/60 rounded-md text-slate-500 hover:text-[#8F7212] transition-colors cursor-pointer"
+              className="p-1.5 hover:bg-amber-100/60 rounded-md text-stone-500 hover:text-[#8F7212] transition-colors cursor-pointer"
               title="Chỉnh sửa lý trình & thông số"
             >
               <Edit2 className="w-3.5 h-3.5" />
@@ -138,7 +138,7 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
                 e.stopPropagation()
                 onOpenSplit()
               }}
-              className="p-1.5 hover:bg-sky-100/60 rounded-md text-slate-500 hover:text-sky-700 transition-colors cursor-pointer"
+              className="p-1.5 hover:bg-sky-100/60 rounded-md text-stone-500 hover:text-sky-700 transition-colors cursor-pointer"
               title="Tách phân đoạn này tại mốc Km"
             >
               <SplitSquareVertical className="w-3.5 h-3.5" />
@@ -150,7 +150,7 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
                 e.stopPropagation()
                 onDelete()
               }}
-              className="p-1.5 hover:bg-rose-100/60 rounded-md text-slate-500 hover:text-rose-700 transition-colors cursor-pointer"
+              className="p-1.5 hover:bg-rose-100/60 rounded-md text-stone-500 hover:text-rose-700 transition-colors cursor-pointer"
               title="Xóa phân đoạn"
             >
               <Trash2 className="w-3.5 h-3.5" />

@@ -58,8 +58,8 @@ function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
   const defect = detail.data
   const gps = defectGpsPoint(defect?.geometry)
   return (
-    <div className="rg-holo-card p-5 space-y-4 text-sm border border-orange-500/30">
-      <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+    <div className="panel p-5 space-y-4 text-sm border border-orange-500/30">
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
         <h4 className="text-base font-semibold">Chi tiết khiếm khuyết · {option.code}</h4>
         <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
           Đóng
@@ -68,7 +68,7 @@ function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
       {detail.isPending && <SkeletonLayout variant="detail" />}
       {detail.isError && <Feedback error={`Không tải được chi tiết khiếm khuyết · ${fieldReadError(detail.error)}`} />}
       {defect && (
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-4 [&_.rg-kv]:grid-cols-2 [&_.rg-kv]:gap-y-4 [&_.rg-kv-k]:text-xs [&_.rg-kv-v]:mt-1 [&_.rg-kv-v]:text-sm">
+        <div className="rounded-lg border border-[var(--line)] bg-[var(--soft)] p-4 [&_.rg-kv]:grid-cols-2 [&_.rg-kv]:gap-y-4 [&_.rg-kv-k]:text-xs [&_.rg-kv-v]:mt-1 [&_.rg-kv-v]:text-sm">
           <KV items={[
             { k: 'Mã khiếm khuyết', v: option.code, mono: true },
             { k: 'Loại lỗi', v: fastTrackTypeName(defect.defectTypeCode, names) },
@@ -78,7 +78,7 @@ function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
           ]} />
         </div>
       )}
-      <div className="border-t border-[var(--border)] pt-4">
+      <div className="border-t border-[var(--line)] pt-4">
         <DefectSourcesPanel projectId={option.project_id} defectId={option.id} />
       </div>
       <div className="border-t border-white/10 pt-4">{repairProfiles}</div>
@@ -349,25 +349,25 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
   return (
     <>
-      {!detailOpen && <div className="rg-holo-card rounded-xl overflow-hidden">
-      {selectedProjectId!=='ALL' && onOpenFastTrack && <div className="flex flex-wrap items-center gap-3 p-3 border-b border-[var(--border)] text-xs"><button type="button" className="rg-btn" onClick={()=>onOpenFastTrack(selectedDefect?.id || availableDefects.find(d=>d.id===linkedDefectId)?.id)}>Mở phương án &amp; Điều phối nhanh</button></div>}
+      {!detailOpen && <div className="panel rounded-xl overflow-hidden">
+      {selectedProjectId!=='ALL' && onOpenFastTrack && <div className="flex flex-wrap items-center gap-3 p-3 border-b border-[var(--line)] text-xs"><button type="button" className="btn" onClick={()=>onOpenFastTrack(selectedDefect?.id || availableDefects.find(d=>d.id===linkedDefectId)?.id)}>Mở phương án &amp; Điều phối nhanh</button></div>}
       {/* Banner thông báo khi được chuyển tiếp từ Triage */}
       {highlightCode && (
-        <div className="p-3 bg-[var(--accent-subtle)] border-b border-[var(--accent-border)] flex items-center justify-between gap-3 text-[var(--foreground)] text-xs">
+        <div className="p-3 bg-[var(--tint)] border-b border-[var(--accent)] flex items-center justify-between gap-3 text-[var(--ink)] text-xs">
           <div className="flex items-center gap-2">
-            <Icon name="bolt" size={16} className="text-[var(--accent-ink)]" />
+            <Icon name="bolt" size={16} className="text-[var(--brand)]" />
             <span>
-              Đang lọc theo hồ sơ Triage: <strong className="font-mono text-[var(--foreground)]">{highlightCode}</strong>
+              Đang lọc theo hồ sơ Triage: <strong className="font-mono text-[var(--ink)]">{highlightCode}</strong>
             </span>
           </div>
-          <span className="text-[11px] font-medium text-[var(--text-muted)]">Đã đồng bộ từ Hộp thư lỗi</span>
+          <span className="text-[11px] font-medium text-[var(--muted)]">Đã đồng bộ từ Hộp thư lỗi</span>
         </div>
       )}
 
       {/* TOOLBAR: FILTER TABS & ACTIONS */}
-      <div className="p-3.5 border-b border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="p-3.5 border-b border-[var(--line)] bg-[var(--soft)] flex justify-between gap-3 flex-row items-center">
         <div className="flex min-w-0 items-center gap-2 text-xs">
-          <span className="font-medium text-[var(--foreground)] shrink-0">Trạng thái</span>
+          <span className="font-medium text-[var(--ink)] shrink-0">Trạng thái</span>
           <div className="min-w-[11rem]">
             <RgSelect
               hideLabel
@@ -389,7 +389,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
             placeholder="Tìm theo mã nhiệm vụ"
             value={searchTerm}
             onValueChange={onSearchTerm}
-            className="w-48 sm:w-56"
+            className="w-56"
           />
 
           {!isSupervisor && (
@@ -498,11 +498,11 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     <td className="text-xs whitespace-nowrap" data-testid="field-task-assigned-at">
                       {assignedFmt ? (
                         <div className="leading-snug">
-                          <span className="block font-mono font-semibold text-[var(--foreground)]">{assignedFmt.datePart}</span>
-                          <span className="block font-mono text-[11px] text-[var(--text-muted)]">{assignedFmt.timePart} (UTC+7)</span>
+                          <span className="block font-mono font-semibold text-[var(--ink)]">{assignedFmt.datePart}</span>
+                          <span className="block font-mono text-[11px] text-[var(--muted)]">{assignedFmt.timePart} (UTC+7)</span>
                         </div>
                       ) : (
-                        <span className="text-[var(--text-muted)]">
+                        <span className="text-[var(--muted)]">
                           {task.assigned_to_user_id ? 'Chưa có ngày giao' : 'Chưa giao'}
                         </span>
                       )}
@@ -513,7 +513,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                       {dueFmt ? (
                         <div className="leading-snug">
                           <div className="flex items-center gap-1.5">
-                            <span className={`font-mono font-semibold ${isOverdue ? 'text-rose-600' : 'text-[var(--foreground)]'}`}>
+                            <span className={`font-mono font-semibold ${isOverdue ? 'text-rose-600' : 'text-[var(--ink)]'}`}>
                               {dueFmt.datePart}
                             </span>
                             {isOverdue && (
@@ -522,10 +522,10 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                               </span>
                             )}
                           </div>
-                          <span className="block font-mono text-[11px] text-[var(--text-muted)]">{dueFmt.timePart} (UTC+7)</span>
+                          <span className="block font-mono text-[11px] text-[var(--muted)]">{dueFmt.timePart} (UTC+7)</span>
                         </div>
                       ) : (
-                        <span className="text-[var(--text-muted)]">Chưa có hạn</span>
+                        <span className="text-[var(--muted)]">Chưa có hạn</span>
                       )}
                     </td>
 
@@ -551,9 +551,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     </td>
 
                     {/* Thao tác */}
-                    <td className={`sticky right-0 z-10 py-3.5 px-3 text-right whitespace-nowrap border-l border-[var(--border-subtle)] transition-colors ${isHighlighted ? 'bg-[var(--accent-subtle)]' : 'bg-[var(--surface-raised)] group-hover:bg-[var(--row-hover)]'}`}>
+                    <td className={`sticky right-0 z-10 py-3.5 px-3 text-right whitespace-nowrap border-l border-[var(--line)] transition-colors ${isHighlighted ? 'bg-[var(--tint)]' : 'bg-[var(--surface)] group-hover:bg-[var(--soft)]'}`}>
                       {isProcessing ? (
-                        <span className="text-[11px] text-[var(--text-muted)] flex items-center justify-end gap-1">
+                        <span className="text-[11px] text-[var(--muted)] flex items-center justify-end gap-1">
                           <Icon name="sync" size={13} className="animate-spin" />
                           <span>Đang lưu...</span>
                         </span>
@@ -593,10 +593,10 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenTask(task)}
-                            className="px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg border border-[var(--line)] hover:bg-[var(--soft)] text-[var(--ink)] text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1"
                             title="Xem chi tiết phiếu đo & ảnh phóng to"
                           >
-                            <Icon name="visibility" size={13} className="text-[var(--text-muted)]" />
+                            <Icon name="visibility" size={13} className="text-[var(--muted)]" />
                             <span>Chi tiết & Ảnh</span>
                           </button>
 
@@ -641,7 +641,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
         subtitle="Chọn khiếm khuyết, phạm vi hình học và phân công kỹ sư thực địa"
         backLabel="Quay lại danh sách nhiệm vụ"
       >
-        <div className="rg-holo-card p-5 sm:p-6">
+        <div className="panel p-6">
           <form onSubmit={handleCreateTask} className="flex min-h-0 min-w-0 flex-col text-xs space-y-4">
             <div className="min-h-0 space-y-3.5">
               {heldCreate&&<p role="status" className="break-all">Có yêu cầu tạo nhiệm vụ đang chờ đối chiếu.</p>}
@@ -653,13 +653,13 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               }}>Thử lại</button>}
               <fieldset disabled={isSubmittingCreate||!!heldCreate} className="border-0 p-0 m-0 space-y-3.5 min-w-0">
               {/* Chọn khiếm khuyết nguồn từ đợt bay Drone / khảo sát */}
-              <div className="flex flex-col bg-[var(--surface-subtle)] p-3.5 rounded-xl border border-[var(--border)]">
+              <div className="flex flex-col bg-[var(--soft)] p-3.5 rounded-xl border border-[var(--line)]">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="font-semibold text-[var(--foreground)] flex items-center gap-1.5">
-                    <Icon name="search_insights" size={15} className="text-[var(--accent-ink)]" />
+                  <span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
+                    <Icon name="search_insights" size={15} className="text-[var(--brand)]" />
                     <span>Chọn khiếm khuyết cần đo đạc</span>
                   </span>
-                  <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                  <span className="text-[11px] font-medium text-[var(--muted)]">
                     {catalogPending || defectsLoading ? 'Đang tải khiếm khuyết…' : catalogError ? '' : `${availableDefects.length} hồ sơ trong dự án`}
                   </span>
                 </div>
@@ -705,11 +705,11 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 />
 
                 {!catalogPending && selectedDefect && (
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs shadow-2xs">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-xs shadow-2xs">
                     <div className="min-w-0 space-y-1">
-                      <p className="break-words font-semibold text-[var(--foreground)]">{selectedDefect.code} · {fastTrackTypeName(selectedDefect.defect_type, defectNames)}</p>
-                      <p className="text-[var(--text-secondary)]">Mức độ: {severityLabel(selectedDefect.severity)} · Trạng thái: {drawerStatus(selectedDefect.status)}</p>
-                      <div className="text-[11px] text-[var(--text-secondary)]">{repairProfiles}</div>
+                      <p className="break-words font-semibold text-[var(--ink)]">{selectedDefect.code} · {fastTrackTypeName(selectedDefect.defect_type, defectNames)}</p>
+                      <p className="text-[var(--muted)]">Mức độ: {severityLabel(selectedDefect.severity)} · Trạng thái: {drawerStatus(selectedDefect.status)}</p>
+                      <div className="text-[11px] text-[var(--muted)]">{repairProfiles}</div>
                     </div>
                     <PanelButton onClick={() => setIsDefectDetailOpen(true)}>Xem chi tiết khiếm khuyết</PanelButton>
                   </div>
@@ -725,9 +725,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
               
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 grid-cols-2">
               <div className="flex min-w-0 flex-col space-y-1">
-                <span className="font-medium text-[var(--foreground)]">Kỹ sư / Tổ đo đạc thực hiện <span className="text-rose-500">*</span></span>
+                <span className="font-medium text-[var(--ink)]">Kỹ sư / Tổ đo đạc thực hiện <span className="text-rose-500">*</span></span>
                 <RgSelect
                   hideLabel
                   label="Chọn đội hiện trường"
@@ -746,7 +746,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               </div>
 
               <div className="grid gap-1">
-                <span className="font-medium text-[var(--foreground)]">Chỉ số cần đo</span>
+                <span className="font-medium text-[var(--ink)]">Chỉ số cần đo</span>
                 <RgSelect
                   hideLabel
                   label="Chỉ số cần đo"
@@ -760,11 +760,11 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 />
               </div>
               <label className="grid min-w-0 gap-1">Hạn xử lý <span className="sr-only">(bắt buộc)</span>
-                <input aria-label="Hạn xử lý nhiệm vụ đo đạc (UTC+07:00)" type="datetime-local" value={newDueAt} required disabled={!!heldCreate || isSubmittingCreate} onChange={e=>setNewDueAt(e.target.value)} className="rg-field w-full min-w-0" />
-                {!heldCreate && newDueAt && fieldDueError(newDueAt) && <span role="alert" className="text-[var(--danger)]">{fieldDueError(newDueAt)}</span>}
+                <input aria-label="Hạn xử lý nhiệm vụ đo đạc (UTC+07:00)" type="datetime-local" value={newDueAt} required disabled={!!heldCreate || isSubmittingCreate} onChange={e=>setNewDueAt(e.target.value)} className="ux-field w-full min-w-0" />
+                {!heldCreate && newDueAt && fieldDueError(newDueAt) && <span role="alert" className="text-[var(--bad)]">{fieldDueError(newDueAt)}</span>}
               </label>
               <div className="flex flex-col space-y-1">
-                <span className="font-medium text-[var(--foreground)]">Ghi chú chỉ dẫn</span>
+                <span className="font-medium text-[var(--ink)]">Ghi chú chỉ dẫn</span>
                 <RgInput
                   hideLabel
                   label="Ghi chú chỉ dẫn"
@@ -780,7 +780,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               {/* Thông báo lỗi trực tiếp bên trong Modal nếu Backend trả về lỗi */}
               {createModalError && (
                 <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 flex items-start gap-2.5 text-xs animate-in fade-in duration-200">
-                  <Icon name="error" size={16} className="text-[var(--danger)] shrink-0 mt-0.5" />
+                  <Icon name="error" size={16} className="text-[var(--bad)] shrink-0 mt-0.5" />
                   <div className="flex-1">
                     <div className="font-bold">{createModalError.kind==='input'?'Thông tin nhập chưa hợp lệ:':createModalError.kind==='server'?'Máy chủ từ chối yêu cầu:':'Đối chiếu dữ liệu trước khi gửi chưa đạt:'}</div>
                     <div className="mt-0.5 leading-relaxed font-medium">{createModalError.message}</div>
@@ -788,7 +788,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   <button
                     type="button"
                     onClick={() => setCreateModalError(null)}
-                    className="text-[var(--danger)] hover:opacity-80 cursor-pointer p-0.5"
+                    className="text-[var(--bad)] hover:opacity-80 cursor-pointer p-0.5"
                   >
                     <Icon name="close" size={14} />
                   </button>
@@ -838,9 +838,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
         backLabel="Quay lại danh sách nhiệm vụ"
       >
         {selectedTaskToSubmit && (
-          <div className="rg-holo-card p-6 space-y-4">
+          <div className="panel p-6 space-y-4">
             <form onSubmit={handleConfirmSubmitValue} className="space-y-3.5 text-xs">
-              <div className="p-3 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
+              <div className="p-3 bg-[var(--soft)] rounded-xl border border-[var(--line)]">
                 <div className="font-semibold text-sm">{selectedTaskToSubmit.measurement_type}</div>
                 <div className="text-[11px] opacity-75 mt-0.5">
                   Người đo: <strong>{selectedTaskToSubmit.technician_name}</strong>
@@ -883,13 +883,13 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       </div>}
 
       {detailOpen && (
-        <section aria-labelledby="field-task-detail-title" className="rg-holo-card p-5 sm:p-6 space-y-4 min-w-0">
-          <header className="space-y-2 border-b border-[var(--border)] pb-3">
+        <section aria-labelledby="field-task-detail-title" className="panel space-y-4 min-w-0 p-6">
+          <header className="space-y-2 border-b border-[var(--line)] pb-3">
             <ArcButton type="button" variant="secondary" size="sm" onClick={onCloseTask}>
               <Icon name="arrow_back" size={16} />
               <span>Quay lại danh sách nhiệm vụ</span>
             </ArcButton>
-            <h1 id="field-task-detail-title" className="text-xl font-bold text-[var(--foreground)]">
+            <h1 id="field-task-detail-title" className="text-xl font-bold text-[var(--ink)]">
               Hồ sơ nhiệm vụ hiện trường
             </h1>
           </header>
@@ -921,33 +921,33 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               }}
             >
               {listedTask && (listedTask.evidence_photo_url || listedTask.defect_photo_url || listedTask.reused_evidence) && (
-                <details className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-2">
-                  <summary className="cursor-pointer font-semibold text-[var(--foreground)]">Ảnh đối chứng bổ sung</summary>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <details className="rounded-lg border border-[var(--line)] bg-[var(--soft)] p-3 space-y-2">
+                  <summary className="cursor-pointer font-semibold text-[var(--ink)]">Ảnh đối chứng bổ sung</summary>
+                  <div className="grid gap-2 grid-cols-2">
                     {listedTask.evidence_photo_url && (
                       <button type="button" className="text-left space-y-1 cursor-pointer" onClick={() => { setLightboxTask(listedTask); setLightboxInitialMode('PRIMARY') }}>
-                        <img loading="lazy" className="w-full h-28 rounded object-contain bg-slate-900" src={listedTask.evidence_photo_url} alt="Ảnh thước đo" />
-                        <span className="text-xs text-[var(--text-secondary)]">Ảnh thước đo</span>
+                        <img loading="lazy" className="w-full h-28 rounded object-contain bg-stone-900" src={listedTask.evidence_photo_url} alt="Ảnh thước đo" />
+                        <span className="text-xs text-[var(--muted)]">Ảnh thước đo</span>
                       </button>
                     )}
                     {listedTask.defect_photo_url && (
                       <button type="button" className="text-left space-y-1 cursor-pointer" onClick={() => { setLightboxTask(listedTask); setLightboxInitialMode('SECONDARY') }}>
-                        <img loading="lazy" className="w-full h-28 rounded object-contain bg-slate-900" src={listedTask.defect_photo_url} alt="Ảnh khảo sát Drone" />
-                        <span className="text-xs text-[var(--text-secondary)]">Ảnh khảo sát Drone</span>
+                        <img loading="lazy" className="w-full h-28 rounded object-contain bg-stone-900" src={listedTask.defect_photo_url} alt="Ảnh khảo sát Drone" />
+                        <span className="text-xs text-[var(--muted)]">Ảnh khảo sát Drone</span>
                       </button>
                     )}
                   </div>
                   {listedTask.evidence_photo_url && listedTask.defect_photo_url && (
-                    <button type="button" className="underline text-xs text-[var(--accent-ink)] cursor-pointer" onClick={() => { setLightboxTask(listedTask); setLightboxInitialMode('SPLIT') }}>
+                    <button type="button" className="underline text-xs text-[var(--brand)] cursor-pointer" onClick={() => { setLightboxTask(listedTask); setLightboxInitialMode('SPLIT') }}>
                       Đối chiếu ảnh Drone và ảnh thước đo
                     </button>
                   )}
-                  {listedTask.reused_evidence?.reason && <p className="text-xs text-[var(--text-secondary)]">{listedTask.reused_evidence.reason}</p>}
+                  {listedTask.reused_evidence?.reason && <p className="text-xs text-[var(--muted)]">{listedTask.reused_evidence.reason}</p>}
                 </details>
               )}
             </FieldTaskReadDetails>
           ) : (
-            <p role="alert" className="text-sm text-[var(--danger)]">
+            <p role="alert" className="text-sm text-[var(--bad)]">
               Liên kết nhiệm vụ thiếu thông tin dự án hoặc nhiệm vụ hợp lệ.
             </p>
           )}
@@ -976,7 +976,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
         backLabel="Quay lại danh sách nhiệm vụ"
       >
         {taskForReuse && (
-          <div className="rg-holo-card p-6 space-y-4">
+          <div className="panel p-6 space-y-4">
             {reuseLoading&&<p role="status">Đang đọc bằng chứng nguồn…</p>}
             {(reuseError||reuseJournalError)&&<p role="alert" data-testid="reuse-error" className="text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2 text-xs break-words">{reuseError||reuseJournalError}</p>}
             {reuseHeld&&<p role="status" className="text-xs break-all">Giữ yêu cầu {reuseHeld.key} cho file {businessLabel(reuseHeld.body.fileId, reuseHeld.body, 'fileId')}; không thay body/key/version.</p>}
@@ -999,11 +999,11 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
             />
             {!reuseLoading&&!reuseError&&!reuseSources.length&&<p className="text-xs">Khiếm khuyết này chưa có ảnh phản ánh liên kết đủ điều kiện tái sử dụng.</p>}
             {/* Modal Body */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="grid gap-4 text-xs grid-cols-2">
               {/* Cột trái: Ảnh phản ánh & Metadata GPS/EXIF */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-[var(--foreground)] uppercase tracking-wide">
+                  <span className="text-[11px] font-semibold text-[var(--ink)] uppercase tracking-wide">
                     Ảnh phản ánh hiện trường
                   </span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-700 border border-emerald-500/25 font-medium">
@@ -1011,41 +1011,41 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   </span>
                 </div>
 
-                <div className="relative rounded-xl overflow-hidden border border-[var(--border)] bg-slate-900 w-full h-56 sm:h-64 group shadow-inner">
-                  {reusePhoto?<img src={reusePhoto.url} alt="Ảnh bằng chứng Report được phép đọc" className="w-full h-full object-cover block" />:<p className="text-slate-200 p-4">{reuseSource?'Đang đọc ảnh gốc…':'Chọn bằng chứng để xem ảnh gốc.'}</p>}
-                  <div className="absolute top-2 left-2 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] px-2 py-1 rounded flex items-center gap-1 font-semibold">
+                <div className="relative rounded-xl overflow-hidden border border-[var(--line)] bg-stone-900 w-full group shadow-inner h-64">
+                  {reusePhoto?<img src={reusePhoto.url} alt="Ảnh bằng chứng Report được phép đọc" className="w-full h-full object-cover block" />:<p className="text-stone-200 p-4">{reuseSource?'Đang đọc ảnh gốc…':'Chọn bằng chứng để xem ảnh gốc.'}</p>}
+                  <div className="absolute top-2 left-2 bg-stone-900/80 backdrop-blur-xs text-white text-[10px] px-2 py-1 rounded flex items-center gap-1 font-semibold">
                     <Icon name="location_on" size={12} className="text-amber-400" />
                     <span>{taskForReuse.chainage_km!=null?`Km ${taskForReuse.chainage_km}`:'Chưa có lý trình'}</span>
                   </div>
                 </div>
 
                 {/* Box Metadata Kỹ thuật */}
-                <div className="p-3 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] space-y-1.5 text-[11px]">
-                  <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                <div className="p-3 bg-[var(--soft)] rounded-xl border border-[var(--line)] space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between text-[var(--muted)]">
                     <span>Tọa độ GPS:</span>
-                    <span className="font-mono font-medium text-[var(--foreground)]">
+                    <span className="font-mono font-medium text-[var(--ink)]">
                       {reuseSource?.evidence.location?`${reuseSource.evidence.location.latitude ?? '—'}, ${reuseSource.evidence.location.longitude ?? '—'}`:'Chưa có tọa độ nguồn'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                  <div className="flex items-center justify-between text-[var(--muted)]">
                     <span>Độ lệch vị trí:</span>
                     <span className="text-emerald-700 font-semibold">{reuseSource?.evidence.location?.accuracyMeters!=null?`${reuseSource.evidence.location.accuracyMeters} mét`:'Chưa có độ chính xác vị trí'}</span>
                   </div>
-                  <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                  <div className="flex items-center justify-between text-[var(--muted)]">
                     <span>Thiết bị ghi nhận:</span>
-                    <span className="text-[var(--foreground)]">
+                    <span className="text-[var(--ink)]">
                       Chưa có dữ liệu thiết bị
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                  <div className="flex items-center justify-between text-[var(--muted)]">
                     <span>Thời gian chụp:</span>
-                    <span className="text-[var(--foreground)]">
+                    <span className="text-[var(--ink)]">
                       {reuseSource?.evidence.capturedAt||'Chưa có thời gian chụp'}
                     </span>
                   </div>
-                  <div className="pt-1 border-t border-[var(--border-subtle)]">
-                    <span className="text-[var(--text-muted)] block text-[10px]">Mã băm an toàn SHA-256:</span>
-                    <span className="font-mono text-[9px] text-[var(--text-secondary)] block truncate">
+                  <div className="pt-1 border-t border-[var(--line)]">
+                    <span className="text-[var(--muted)] block text-[10px]">Mã băm an toàn SHA-256:</span>
+                    <span className="font-mono text-[9px] text-[var(--muted)] block truncate">
                       {reusePhoto?.checksum||'Chưa đọc nội dung ảnh'}
                     </span>
                   </div>
@@ -1058,23 +1058,23 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 <div className="p-3 bg-amber-500/10 rounded-xl border border-amber-500/25 space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-amber-700 font-medium">Nhiệm vụ:</span>
-                    <span className="font-mono font-bold text-[var(--foreground)]">{fieldTaskKindLabel(taskForReuse.task_mode)}</span>
+                    <span className="font-mono font-bold text-[var(--ink)]">{fieldTaskKindLabel(taskForReuse.task_mode)}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-amber-700 font-medium">Khiếm khuyết:</span>
-                    <span className="font-mono font-semibold text-[var(--foreground)]">Khiếm khuyết liên quan</span>
+                    <span className="font-mono font-semibold text-[var(--ink)]">Khiếm khuyết liên quan</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-amber-700 font-medium">Vị trí:</span>
-                    <span className="text-[var(--foreground)] font-medium">
+                    <span className="text-[var(--ink)] font-medium">
                       {taskForReuse.chainage_km!=null?`Km ${taskForReuse.chainage_km}`:'Chưa có lý trình'} • {taskForReuse.lane || 'Chưa có làn'}
                     </span>
                   </div>
                 </div>
 
                 {/* Hồ sơ nguồn gốc tin báo (Source Provenance) */}
-                <div className="p-3 bg-[var(--surface-raised)] rounded-xl border border-amber-500/30 shadow-2xs space-y-2">
-                  <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-subtle)]">
+                <div className="p-3 bg-[var(--surface)] rounded-xl border border-amber-500/30 shadow-2xs space-y-2">
+                  <div className="flex items-center justify-between pb-1.5 border-b border-[var(--line)]">
                     <span className="text-[11px] font-bold text-amber-800 flex items-center gap-1.5">
                       <Icon name="assignment" size={14} className="text-amber-600" />
                       <span>Hồ sơ phản ánh tiếp nhận gốc:</span>
@@ -1084,27 +1084,27 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     </span>
                   </div>
 
-                  <div className="space-y-1.5 text-[11px] text-[var(--text-secondary)]">
+                  <div className="space-y-1.5 text-[11px] text-[var(--muted)]">
                     <div className="flex items-center justify-between">
-                      <span className="text-[var(--text-muted)]">Người dân phản ánh:</span>
-                      <span className="font-semibold text-[var(--foreground)]">
+                      <span className="text-[var(--muted)]">Người dân phản ánh:</span>
+                      <span className="font-semibold text-[var(--ink)]">
                         {reuseSource?.report.reporterDisplayName||'Chưa có thông tin nguồn'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[var(--text-muted)]">Kênh tiếp nhận:</span>
-                      <span className="text-[var(--foreground)] font-medium flex items-center gap-1">
+                      <span className="text-[var(--muted)]">Kênh tiếp nhận:</span>
+                      <span className="text-[var(--ink)] font-medium flex items-center gap-1">
                         <Icon name="smartphone" size={13} className="text-emerald-600" />
                         <span>Report được phép đọc</span>
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[var(--text-muted)]">Thời gian tiếp nhận:</span>
-                      <span className="font-mono text-[var(--foreground)]">{reuseSource?.report.receivedAt||'Chưa có thời gian tiếp nhận'}</span>
+                      <span className="text-[var(--muted)]">Thời gian tiếp nhận:</span>
+                      <span className="font-mono text-[var(--ink)]">{reuseSource?.report.receivedAt||'Chưa có thời gian tiếp nhận'}</span>
                     </div>
                     <div className="pt-1">
-                      <span className="text-[var(--text-muted)] block text-[10px]">Nội dung phản ánh:</span>
-                      <p className="italic text-[var(--foreground)] bg-[var(--surface-subtle)] p-2.5 rounded border border-[var(--border)] text-[11px] mt-0.5">
+                      <span className="text-[var(--muted)] block text-[10px]">Nội dung phản ánh:</span>
+                      <p className="italic text-[var(--ink)] bg-[var(--soft)] p-2.5 rounded border border-[var(--line)] text-[11px] mt-0.5">
                         "{reuseSource?.report.description||'Chưa có nội dung nguồn'}"
                       </p>
                     </div>
@@ -1129,7 +1129,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 </>)}
             <StickyFormFooter
               left={
-                <span className="text-[11px] text-[var(--text-muted)] font-medium">
+                <span className="text-[11px] text-[var(--muted)] font-medium">
                   Người thực hiện: Chỉ huy trưởng dự án
                 </span>
               }
@@ -1164,7 +1164,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   </span>
                 </ArcButton>
               ) : (
-                <span className="text-[11px] text-[var(--text-muted)] italic px-2 py-1">
+                <span className="text-[11px] text-[var(--muted)] italic px-2 py-1">
                   (Giám sát xem bằng chứng đối soát • Quyền duyệt: Chỉ huy trưởng)
                 </span>
               )}
@@ -1189,7 +1189,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
           notes={lightboxTask.notes}
           statusBadge={
             lightboxTask.status === 'NewAssigned' || lightboxTask.status === 'Accepted' ? (
-              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-700 text-slate-200">
+              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-stone-700 text-stone-200">
                 CẦN THỰC HIỆN
               </span>
             ) : lightboxTask.status === 'InProgress' ? (

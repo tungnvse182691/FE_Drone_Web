@@ -274,7 +274,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
           <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label="Dự án"
-              className="rg-input max-w-full sm:!w-auto"
+              className="ux-input max-w-full !w-auto"
               value={projectId}
               onChange={(event) => {
                 const next = new URLSearchParams(params)
@@ -390,7 +390,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
                   <div className="rg-subcard space-y-3">
                     <input
                       aria-label="Lý do thu hồi"
-                      className="rg-input w-full"
+                      className="ux-input w-full"
                       placeholder="Lý do thu hồi"
                       maxLength={1000}
                       value={reason}
@@ -440,7 +440,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
             <RgSearchField label="Tìm gói ngoại tuyến" placeholder="ID gói, lô hoặc người tạo"
               value={packageSearch} maxLength={255}
               onValueChange={value => { setPackageSearch(value); setPackageRevision(n => n + 1) }} />
-            <select className="rg-input max-w-full sm:!w-auto" value={packageSort}
+            <select className="ux-input max-w-full !w-auto" value={packageSort}
               aria-label="Sắp xếp gói ngoại tuyến"
               onChange={event => setPackageSort(event.target.value as typeof packageSort)}>
               <option value="">Thứ tự mặc định</option>

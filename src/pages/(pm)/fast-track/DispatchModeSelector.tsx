@@ -8,17 +8,17 @@ export const DispatchModeSelector: React.FC = () => {
       <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-3">
         Phân loại luồng xử lý hiện trường
       </label>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid gap-5 grid-cols-3">
         {/* Tab 1: Gom lô đo đạc (MEASURE_ONLY) */}
         <div
           aria-disabled="true"
-          className={`rg-holo-card relative flex flex-col justify-between rounded-[20px] overflow-hidden transition-all duration-300 hover:-translate-y-0.5 ${
+          className={`panel relative flex flex-col justify-between rounded-[20px] overflow-hidden transition-all duration-300 hover:-translate-y-0.5 ${
             workMode === 'MEASURE_ONLY' ? 'ring-2 ring-[var(--accent)] -translate-y-0.5' : ''
           }`}
         >
           <div className="h-[3px] w-full bg-[var(--accent)]" />
 
-          <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3">
+          <div className="flex flex-col justify-between flex-1 gap-3 p-5">
             <div>
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2.5">
@@ -49,13 +49,13 @@ export const DispatchModeSelector: React.FC = () => {
         {/* Tab 2: Đo và Sửa ngay (INSPECT_AND_REPAIR) */}
         <div
           aria-disabled="true"
-          className={`rg-holo-card relative flex flex-col justify-between rounded-[20px] overflow-hidden transition-all duration-300 hover:-translate-y-0.5 ${
+          className={`panel relative flex flex-col justify-between rounded-[20px] overflow-hidden transition-all duration-300 hover:-translate-y-0.5 ${
             workMode === 'INSPECT_AND_REPAIR' ? 'ring-2 ring-emerald-600 -translate-y-0.5' : ''
           }`}
         >
           <div className="h-[3px] w-full bg-emerald-600" />
 
-          <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3">
+          <div className="flex flex-col justify-between flex-1 gap-3 p-5">
             <div>
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2.5">
@@ -86,13 +86,13 @@ export const DispatchModeSelector: React.FC = () => {
         {/* Tab 3: Xử lý khẩn cấp (EMERGENCY) */}
         <div
           aria-disabled="true"
-          className={`rg-holo-card relative flex flex-col justify-between rounded-[20px] overflow-hidden transition-all duration-300 hover:-translate-y-0.5 ${
+          className={`panel relative flex flex-col justify-between rounded-[20px] overflow-hidden transition-all duration-300 hover:-translate-y-0.5 ${
             workMode === 'EMERGENCY' ? 'ring-2 ring-rose-600 -translate-y-0.5' : ''
           }`}
         >
           <div className="h-[3px] w-full bg-rose-600" />
 
-          <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3">
+          <div className="flex flex-col justify-between flex-1 gap-3 p-5">
             <div>
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2.5">
@@ -120,7 +120,7 @@ export const DispatchModeSelector: React.FC = () => {
           </div>
         </div>
       </div>
-      <p className="text-xs text-slate-500 mt-3">Chưa hỗ trợ chọn chế độ nghiệp vụ từ các thẻ này.</p>
+      <p className="text-xs text-stone-500 mt-3">Chưa hỗ trợ chọn chế độ nghiệp vụ từ các thẻ này.</p>
     </div>
   )
 }

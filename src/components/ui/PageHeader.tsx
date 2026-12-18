@@ -60,7 +60,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   )
 
   return (
-    <header className={`relative pb-4 sm:pb-5 border-b border-[var(--border)] space-y-3.5 ${className}`}>
+    <header className={`relative pb-5 border-b border-[var(--border)] space-y-3.5 ${className}`}>
       {((showHeaderBreadcrumbs && arcBreadcrumbs?.length) || onBack) && (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {showHeaderBreadcrumbs && arcBreadcrumbs && arcBreadcrumbs.length > 0 ? (
@@ -80,10 +80,10 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         </div>
       )}
 
-      <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-end justify-between gap-4">
+      <div className="flex justify-between gap-4 flex-row flex-wrap items-end">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-[var(--foreground)] leading-[1.18]">
+            <h1 className="font-bold tracking-[-0.025em] text-[var(--foreground)] text-[28px]">
               {title}
             </h1>
             {badge}
@@ -103,7 +103,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       </div>
 
       {filters && (
-        <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3 sm:p-3.5">
+        <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
           {filters}
         </div>
       )}

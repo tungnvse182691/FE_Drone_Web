@@ -73,6 +73,8 @@ export function OfficeProjectPicker({ projects, selectedId, effectiveDay, loadin
     <div className="rg-office-project-scope">
       <Popover.Root open={open} onOpenChange={changeOpen}>
         <Popover.Trigger
+          id="picker"
+          aria-controls={open ? "choices" : undefined}
           type="button"
           className="rg-office-project-trigger"
           aria-label={`Chọn dự án – ${label}`}
@@ -98,6 +100,7 @@ export function OfficeProjectPicker({ projects, selectedId, effectiveDay, loadin
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
+            id="choices"
             align="start"
             sideOffset={9}
             collisionPadding={12}

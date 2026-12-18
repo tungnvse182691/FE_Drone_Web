@@ -15,13 +15,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({ currentItem }) => {
       <span
         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border ${
           currentItem.track_type === 'APPROVAL_TRACK'
-            ? 'bg-[var(--surface-muted)] text-[var(--foreground)] border-[var(--border)]'
+            ? 'bg-[var(--soft)] text-[var(--ink)] border-[var(--line)]'
             : currentItem.track_type === 'FAST_TRACK'
             ? 'bg-amber-500/12 text-amber-700 border-amber-500/25'
             : 'bg-rose-500/12 text-rose-700 border-rose-500/25'
         }`}
       >
-        <span className="material-symbols-outlined text-[14px] text-[var(--text-secondary)]">
+        <span className="material-symbols-outlined text-[14px] text-[var(--muted)]">
           {currentItem.track_type === 'FAST_TRACK' ? 'bolt' : 'route'}
         </span>
         <span>
@@ -55,7 +55,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({ currentItem }) => {
         </span>
       )}
       {currentItem.status === 'CANCELLED' && (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--surface-muted)] text-[var(--text-secondary)] border border-[var(--border)]">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]">
           <span className="material-symbols-outlined text-[15px] leading-none">cancel</span>
           <span>{currentItem.status_label}</span>
         </span>
@@ -63,18 +63,18 @@ export const StatusBar: React.FC<StatusBarProps> = ({ currentItem }) => {
 
       {/* Trạng thái gốc của BE (RepairItemState) */}
       {currentItem.be_state && currentItem.be_state !== 'Confirmed' && (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--surface-raised)] text-[var(--text-secondary)] border border-[var(--border)]" title={`RepairItemState: ${currentItem.be_state}`}>
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--surface)] text-[var(--muted)] border border-[var(--line)]" title={`RepairItemState: ${currentItem.be_state}`}>
           <span>{repairStateLabel(currentItem.be_state)}</span>
         </span>
       )}
 
       {/* Số lần thi công và số bản nộp (hai bộ đếm khác nhau, lấy từ BE) */}
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--surface-muted)] text-[var(--text-secondary)] border border-[var(--border)]" title="Số lần thi công (attempt) của hạng mục theo lịch sử BE">
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]" title="Số lần thi công (attempt) của hạng mục theo lịch sử BE">
         <span className="material-symbols-outlined text-[14px]">history</span>
         <span>Lần thi công #{currentItem.attempts_count ?? currentItem.attempt_number}</span>
       </span>
       {currentItem.submission_revision != null && (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--surface-muted)] text-[var(--text-secondary)] border border-[var(--border)]" title="Bản nộp hiện hành của đội hiện trường">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]" title="Bản nộp hiện hành của đội hiện trường">
           <span className="material-symbols-outlined text-[14px]">description</span>
           <span>Bản nộp #{currentItem.submission_revision}</span>
         </span>

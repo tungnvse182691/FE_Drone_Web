@@ -46,7 +46,7 @@ export const SafetyResolutionPanel: React.FC<{ projects: ProjectChoice[]; initia
       {state === 'error' && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">Không đọc được vòng đời dự án: {error}</p><PanelButton onClick={() => { void load() }}>Thử lại</PanelButton></div>}
       {state === 'ready' && !rows.length && <Empty icon="shield">Dự án này hiện không có biện pháp an toàn tạm thời nào mang ngữ cảnh (safetyContext) để kết thúc.</Empty>}
       {state === 'ready' && rows.length > 0 && (
-        <select aria-label="Biện pháp an toàn cần kết thúc" className="rg-field w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
+        <select aria-label="Biện pháp an toàn cần kết thúc" className="ux-field w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
           <option value="">Chọn biện pháp an toàn</option>
           {rows.map((r) => <option key={r.obligationId} value={r.obligationId}>Biện pháp #{short(r.safetyContext.measureId)} · hạng mục {short(r.safetyContext.itemId)}{r.originProjectId && r.originProjectId !== projectId ? ` · nguồn dự án ${short(r.originProjectId)}` : ''}</option>)}
         </select>

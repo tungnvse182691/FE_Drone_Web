@@ -121,7 +121,7 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
       {rows.status === 'error' && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">Không đọc được vòng đời dự án: {rows.error}</p><PanelButton onClick={() => { void loadRows() }}>Thử lại</PanelButton></div>}
       {projectId && rows.status === 'ready' && !rows.data?.length && <Empty icon="inbox">Dự án này chưa nhận nghĩa vụ chuyển từ dự án khác.</Empty>}
       {rows.status === 'ready' && !!rows.data?.length && (
-        <select aria-label="Nghĩa vụ nhận chuyển" className="rg-field w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
+        <select aria-label="Nghĩa vụ nhận chuyển" className="ux-field w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
           <option value="">Chọn nghĩa vụ nhận chuyển</option>
           {rows.data.map((r) => <option key={r.obligationId} value={r.obligationId}>Nghĩa vụ sửa chữa · nguồn dự án {proj(r.originProjectId)}</option>)}
         </select>

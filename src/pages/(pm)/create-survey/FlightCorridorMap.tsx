@@ -221,80 +221,80 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
     <Card>
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
-            <Icon name="flight_takeoff" size={16} className="text-[var(--accent-ink)]" />
+          <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+            <Icon name="flight_takeoff" size={16} className="text-[var(--brand)]" />
             <span>Hành Lang Bay Trắc Dọc (MapLibre GIS)</span>
           </span>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--text-secondary)] font-semibold flex items-center gap-1">
-            <Icon name="satellite_alt" size={12} className="text-[var(--accent-ink)]" />
+          <span className="text-[10px] tabular-nums px-2 py-0.5 rounded-full bg-[var(--soft)] border border-[var(--line)] text-[var(--muted)] font-semibold flex items-center gap-1">
+            <Icon name="satellite_alt" size={12} className="text-[var(--brand)]" />
             <span>Vệ Tinh MapLibre</span>
           </span>
         </div>
 
         {/* Map Canvas */}
         {!hasGeometry ? (
-          <div className="w-full h-80 lg:h-[clamp(21rem,49vh,34rem)] rounded-xl overflow-hidden relative shadow-inner border border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col items-center justify-center p-6 text-center space-y-2.5">
-            <div className="w-12 h-12 rounded-full bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)]">
+          <div className="w-full h-80 rounded-xl overflow-hidden relative shadow-inner border border-[var(--line)] bg-[var(--soft)] flex flex-col items-center justify-center p-6 text-center space-y-2.5">
+            <div className="w-12 h-12 rounded-full bg-[var(--tint)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--brand)]">
               <Icon name="wrong_location" size={24} />
             </div>
-            <p className="text-sm font-bold text-[var(--foreground)]">
+            <p className="text-sm font-bold text-[var(--ink)]">
               {currentProject?.hasAlignment ? 'Đã có tuyến và bộ phân đoạn; chưa có tọa độ hiển thị được hỗ trợ' : `Dự án [${currentProject?.code}] chưa có bộ phân đoạn công bố phù hợp`}
             </p>
-            <p className="text-xs text-[var(--text-muted)] max-w-xs leading-relaxed">
+            <p className="text-xs text-[var(--muted)] max-w-xs leading-relaxed">
               {currentProject?.hasAlignment ? 'Chưa đủ dữ liệu hoặc adapter CRS để vẽ bản đồ; không suy rằng tuyến chưa được thiết lập.' : 'Đọc lại tuyến đã xác nhận và bộ phân đoạn PUBLISHED của dự án để chọn phạm vi khảo sát.'}
             </p>
           </div>
         ) : (
-          <div className="w-full h-80 lg:h-[clamp(21rem,49vh,34rem)] rounded-xl overflow-hidden relative shadow-inner border border-[var(--border)]">
+          <div className="w-full h-80 rounded-xl overflow-hidden relative shadow-inner border border-[var(--line)]">
             <div ref={mapContainerRef} className="w-full h-full" />
 
             {/* Overlay Badge - Chi tiết tuyến dự án */}
-            <div className="absolute top-2.5 left-2.5 bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-md text-[var(--foreground)] px-2.5 py-1.5 rounded-lg text-[10px] font-mono pointer-events-none z-10 border border-[var(--border)] shadow-lg flex flex-col gap-0.5 max-w-[calc(100%-1.25rem)]">
-              <div className="text-[var(--accent-ink)] font-bold uppercase tracking-wider flex items-center gap-1">
+            <div className="absolute top-2.5 left-2.5 bg-[color-mix(in_oklab,var(--surface)_94%,transparent)] backdrop-blur-md text-[var(--ink)] px-2.5 py-1.5 rounded-lg text-[10px] tabular-nums pointer-events-none z-10 border border-[var(--line)] shadow-lg flex flex-col gap-0.5 max-w-[calc(100%-1.25rem)]">
+              <div className="text-[var(--brand)] font-bold uppercase tracking-wider flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-[var(--accent)]"></span>
                 <span>Tuyến Khảo Sát:</span>
               </div>
-              <div className="text-[11px] text-[var(--text-secondary)] font-sans font-semibold truncate">
+              <div className="text-[11px] text-[var(--muted)] font-sans font-semibold truncate">
                 [{currentProject?.code}] {currentProject?.name}
               </div>
-              <div className="text-[var(--foreground)] font-bold text-xs break-words">
+              <div className="text-[var(--ink)] font-bold text-xs break-words">
                 {Number.isFinite(sKm) && Number.isFinite(eKm) ? `Km ${sKm} → Km ${eKm} (${flightDistanceKm} km)` : 'Chưa chọn phạm vi segment'}
               </div>
             </div>
 
             {/* Map Legend */}
-            <div className="absolute bottom-2.5 left-2.5 bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-sm text-[var(--foreground)] px-2 py-1.5 rounded-md text-[9px] pointer-events-none z-10 border border-[var(--border)] flex items-center gap-3">
+            <div className="absolute bottom-2.5 left-2.5 bg-[color-mix(in_oklab,var(--surface)_94%,transparent)] backdrop-blur-sm text-[var(--ink)] px-2 py-1.5 rounded-md text-[9px] pointer-events-none z-10 border border-[var(--line)] flex items-center gap-3">
               <div className="flex items-center gap-1">
-                <span className="w-3 h-1 bg-[var(--text-muted)] border border-[var(--border)]"></span>
+                <span className="w-3 h-1 bg-[var(--muted)] border border-[var(--line)]"></span>
                 <span>Toàn tuyến dự án</span>
               </div>
               <div className="flex items-center gap-1">
                 <span className="w-3 h-1.5 bg-[#f97316] rounded-xs shadow-xs"></span>
-                <span className="text-[var(--accent-ink)] font-bold">Đoạn chọn bay</span>
+                <span className="text-[var(--brand)] font-bold">Đoạn chọn bay</span>
               </div>
             </div>
           </div>
         )}
 
-        <p role="status" className="text-[11px] text-[var(--text-secondary)] break-words">{band.message}</p>
+        <p role="status" className="text-[11px] text-[var(--muted)] break-words">{band.message}</p>
         {/* Telemetry Summary Cards: Chuẩn theo thông số trắc địa Backend Candidate3 */}
         <div className="grid grid-cols-2 gap-2 text-center text-xs pt-1">
-          <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-lg p-2.5">
-            <div className="text-[10px] text-[var(--text-muted)] flex items-center justify-center gap-1">
-              <Icon name="straighten" size={13} className="text-[var(--accent-ink)]" />
+          <div className="bg-[var(--soft)] border border-[var(--line)] rounded-lg p-2.5">
+            <div className="text-[10px] text-[var(--muted)] flex items-center justify-center gap-1">
+              <Icon name="straighten" size={13} className="text-[var(--brand)]" />
               <span>Cự ly khảo sát</span>
             </div>
-            <div className="font-bold text-[var(--foreground)] text-sm mt-0.5 font-mono">
+            <div className="font-bold text-[var(--ink)] text-sm mt-0.5 tabular-nums">
               {Number.isFinite(sKm) && Number.isFinite(eKm) ? `${flightDistanceKm.toFixed(3)} km` : 'Chưa chọn phạm vi'}
             </div>
           </div>
 
-          <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-lg p-2.5">
-            <div className="text-[10px] text-[var(--text-muted)] flex items-center justify-center gap-1">
+          <div className="bg-[var(--soft)] border border-[var(--line)] rounded-lg p-2.5">
+            <div className="text-[10px] text-[var(--muted)] flex items-center justify-center gap-1">
               <Icon name="alt_route" size={13} className="text-sky-600" />
               <span>Đoạn lý trình</span>
             </div>
-            <div className="font-bold text-[var(--foreground)] text-xs mt-0.5 font-mono truncate" title={Number.isFinite(sKm) && Number.isFinite(eKm) ? `Km ${sKm} → Km ${eKm}` : undefined}>
+            <div className="font-bold text-[var(--ink)] text-xs mt-0.5 tabular-nums truncate" title={Number.isFinite(sKm) && Number.isFinite(eKm) ? `Km ${sKm} → Km ${eKm}` : undefined}>
               {Number.isFinite(sKm) && Number.isFinite(eKm) ? `${sKm} → ${eKm}` : 'Chưa chọn phạm vi'}
             </div>
           </div>

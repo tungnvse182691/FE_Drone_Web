@@ -42,9 +42,9 @@ export function DefectClosurePanel({ projectId, packageId, itemId }: Props) {
     } finally { guard.release(); setBusy(false) }
   }
 
-  return <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm space-y-2">
+  return <section className="rounded-xl border border-stone-200 bg-white p-4 text-sm space-y-2">
     <h2 className="font-bold">Đóng khiếm khuyết</h2>
-    {view && <p className="text-slate-600">Khiếm khuyết #{businessLabel(view.defectId, view, 'defectId')} · Tách biệt với nghiệm thu hạng mục.</p>}
+    {view && <p className="text-stone-600">Khiếm khuyết #{businessLabel(view.defectId, view, 'defectId')} · Tách biệt với nghiệm thu hạng mục.</p>}
     {view?.closed && <p role="status">Khiếm khuyết đã đóng.{view.closure?.at && ` Ngày ghi nhận: ${new Date(view.closure.at).toLocaleString('vi-VN')}.`}</p>}
     {view?.blocker && <p role="status">{view.blocker}</p>}
     {!view && !loadError && <p role="status">Đang đối chiếu hồ sơ vòng đời…</p>}
@@ -53,10 +53,10 @@ export function DefectClosurePanel({ projectId, packageId, itemId }: Props) {
     {(loadError || view?.blocker || writeError) && <button type="button" disabled={busy} className="underline" onClick={() => setReload(n => n + 1)}>Đọc lại hồ sơ</button>}
     {(pending || view?.canClose) && !journalError && <form className="space-y-2" onSubmit={submit}>
       <label className="grid gap-1">Lý do đóng khiếm khuyết
-        <textarea className="rg-field" maxLength={2000} required disabled={busy || !!pending} value={pending?.body.reason ?? reason} onChange={e => setReason(e.target.value)} />
+        <textarea className="ux-field" maxLength={2000} required disabled={busy || !!pending} value={pending?.body.reason ?? reason} onChange={e => setReason(e.target.value)} />
       </label>
       {pending && <p role="status">{pending.received ? 'Đã nhận phản hồi ghi; chỉ đối chiếu lại, không gửi lệnh mới.' : 'Kết quả lần gửi trước chưa rõ; thử lại đúng yêu cầu đã lưu.'}</p>}
-      <button type="submit" disabled={!canSubmit} className="rounded-lg bg-slate-800 px-3 py-2 text-white disabled:opacity-50">
+      <button type="submit" disabled={!canSubmit} className="rounded-lg bg-stone-800 px-3 py-2 text-white disabled:opacity-50">
         {busy ? 'Đang xử lý…' : pending?.received ? 'Đối chiếu biên nhận' : pending ? 'Thử lại yêu cầu đang chờ' : 'Xác nhận đóng khiếm khuyết'}
       </button>
     </form>}

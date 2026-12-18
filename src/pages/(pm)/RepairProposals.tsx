@@ -54,7 +54,7 @@ function RepairTransferSection({ projects, initialProjectId }: { projects: Proje
       {open ? 'Thu gọn' : 'Mở rộng'}
     </PanelButton>}>
     <div id={sectionId} hidden={!open}>
-      <div role="tablist" aria-label="Chuyển giao nghĩa vụ sửa chữa" className="mb-3 flex flex-wrap gap-x-5 border-b border-[var(--border)]"
+      <div role="tablist" aria-label="Chuyển giao nghĩa vụ sửa chữa" className="mb-3 flex flex-wrap gap-x-5 border-b border-[var(--line)]"
         onKeyDown={event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
           event.preventDefault()
@@ -64,7 +64,7 @@ function RepairTransferSection({ projects, initialProjectId }: { projects: Proje
         }}>
         {transferTabs.map(({ id, label }) => <button key={id} type="button" role="tab" id={`${sectionId}-${id}-tab`}
           data-transfer-tab={id} aria-controls={`${sectionId}-${id}`} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1}
-          onClick={() => setTab(id)} className={`border-b-2 px-1 py-2 text-sm font-semibold transition-colors cursor-pointer ${tab === id ? 'border-[#f97316] text-[var(--foreground)]' : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--foreground)]'}`}>
+          onClick={() => setTab(id)} className={`border-b-2 px-1 py-2 text-sm font-semibold transition-colors cursor-pointer ${tab === id ? 'border-[var(--brand)] text-[var(--ink)]' : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'}`}>
           {label}
         </button>)}
       </div>
@@ -207,11 +207,11 @@ function RepairProposalsContent() {
 
       {/* 2. STATS SUMMARY CARDS (reserve exact height during initial load to prevent CLS) */}
       {loading && !apiError ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-hidden="true">
+        <div className="grid gap-4 grid-cols-4" aria-hidden="true">
           {[0, 1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="h-[136px] rounded-[18px] border border-[var(--border)] bg-[var(--surface-subtle)] animate-pulse"
+              className="h-[136px] rounded-[18px] border border-[var(--line)] bg-[var(--soft)] animate-pulse"
             />
           ))}
         </div>

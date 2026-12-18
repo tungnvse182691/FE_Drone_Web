@@ -32,13 +32,13 @@ export function DefectRecurrenceForm({ projectId, busy, onSubmit }: { projectId:
     {!options && !error && <p role="status" className="text-xs">Đang đọc hạng mục đã xác nhận và bằng chứng dự án…</p>}
     {options && <div className="rg-grid">
       <Field label="Quyết định sửa chữa trước">
-        <select className="rg-field w-full" value={sourceId} disabled={busy} onChange={e => setSourceId(e.target.value)}>
+        <select className="ux-field w-full" value={sourceId} disabled={busy} onChange={e => setSourceId(e.target.value)}>
           <option value="">{options.sources.length ? 'Chọn hạng mục đã xác nhận' : 'Không có hạng mục đã xác nhận trong dự án'}</option>
           {options.sources.map(row => <option key={row.priorRepairDecisionId} value={row.priorRepairDecisionId}>Khiếm khuyết #{businessLabel(row.previousDefectId, row, 'previousDefectId')} · Hạng mục #{businessLabel(row.itemId, row, 'itemId')} · Quyết định #{businessLabel(row.priorRepairDecisionId, row, 'priorRepairDecisionId')}</option>)}
         </select>
       </Field>
       <Field label="Tệp bằng chứng đã xác minh của dự án">
-        <select className="rg-field w-full" value={fileId} disabled={busy} onChange={e => setFileId(e.target.value)}>
+        <select className="ux-field w-full" value={fileId} disabled={busy} onChange={e => setFileId(e.target.value)}>
           <option value="">{options.files.length ? 'Chọn tệp làm căn cứ tái phát' : 'Chưa có tệp bằng chứng phù hợp từ máy chủ'}</option>
           {options.files.map(row => <option key={row.id} value={row.id}>{row.kind === 'HANDOVER' ? 'Biên bản bàn giao' : 'Căn cứ bảo trì'} · #{row.id.slice(0, 8)}</option>)}
         </select>

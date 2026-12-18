@@ -269,10 +269,10 @@ const LegacyDroneMissionAIReview: React.FC = () => {
     return (
       <div
         data-testid="ai-review-loading"
-        className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-12 flex flex-col items-center justify-center space-y-3 min-h-[400px]"
+        className="bg-[var(--surface)] border border-[var(--line)] rounded-xl p-12 flex flex-col items-center justify-center space-y-3 min-h-[400px]"
       >
-        <Icon name="sync" size={32} className="text-[var(--accent-ink)] animate-spin" />
-        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải hồ sơ đợt bay và dữ liệu thẩm định AI từ máy chủ...</p>
+        <Icon name="sync" size={32} className="text-[var(--brand)] animate-spin" />
+        <p className="text-xs text-[var(--muted)] font-medium">Đang tải hồ sơ đợt bay và dữ liệu thẩm định AI từ máy chủ...</p>
       </div>
     )
   }
@@ -307,73 +307,73 @@ const LegacyDroneMissionAIReview: React.FC = () => {
     return (
       <div className="space-y-4">
         {/* Breadcrumb */}
-        <div className="bg-[var(--surface-raised)] rounded-xl px-5 py-3.5 shadow-2xs border border-[var(--border)] flex items-center justify-between">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] font-medium">
-            <Link to={`${basePath}/dashboard`} className="hover:text-[var(--accent-ink)] transition-colors flex items-center gap-1">
+        <div className="bg-[var(--surface)] rounded-xl px-5 py-3.5 shadow-2xs border border-[var(--line)] flex items-center justify-between">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--muted)] font-medium">
+            <Link to={`${basePath}/dashboard`} className="hover:text-[var(--brand)] transition-colors flex items-center gap-1">
               <Icon name="home" size={14} />
               <span>Trang chủ</span>
             </Link>
-            <Icon name="chevron_right" size={14} className="text-[var(--text-muted)]" />
-            <Link to={listHref} state={listState} className="hover:text-[var(--accent-ink)] transition-colors">
+            <Icon name="chevron_right" size={14} className="text-[var(--muted)]" />
+            <Link to={listHref} state={listState} className="hover:text-[var(--brand)] transition-colors">
               Khảo sát & Đợt bay Drone
             </Link>
-            <Icon name="chevron_right" size={14} className="text-[var(--text-muted)]" />
-            <span className="text-[var(--foreground)] font-semibold truncate">{currentSurvey.code}</span>
+            <Icon name="chevron_right" size={14} className="text-[var(--muted)]" />
+            <span className="text-[var(--ink)] font-semibold truncate">{currentSurvey.code}</span>
           </nav>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]">
-            <Icon name="schedule" size={14} className="text-[var(--accent-ink)]" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--tint)] text-[var(--brand)] border border-[var(--accent-border)]">
+            <Icon name="schedule" size={14} className="text-[var(--brand)]" />
             Trạng thái: Lên lịch bay
           </span>
         </div>
 
         {/* Thông báo chưa bay & Thẻ thông tin */}
-        <div className="bg-[var(--surface-raised)] rounded-xl p-6 shadow-2xs border border-[var(--border)] space-y-6">
-          <div className="border-b border-[var(--border)] pb-4">
-            <div className="flex items-center gap-2 text-[var(--foreground)]">
-              <Icon name="flight_takeoff" size={24} className="text-[var(--accent-ink)]" />
+        <div className="bg-[var(--surface)] rounded-xl p-6 shadow-2xs border border-[var(--line)] space-y-6">
+          <div className="border-b border-[var(--line)] pb-4">
+            <div className="flex items-center gap-2 text-[var(--ink)]">
+              <Icon name="flight_takeoff" size={24} className="text-[var(--brand)]" />
               <h1 className="text-lg font-bold">{currentSurvey.title}</h1>
             </div>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Mã nhiệm vụ: <strong className="font-mono text-[var(--foreground)]">{currentSurvey.code}</strong> • Dự án: {currentSurvey.project_name}
+            <p className="text-xs text-[var(--muted)] mt-1">
+              Mã nhiệm vụ: <strong className="tabular-nums text-[var(--ink)]">{currentSurvey.code}</strong> • Dự án: {currentSurvey.project_name}
             </p>
           </div>
 
           <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-4 flex items-start gap-3">
             <Icon name="info" size={20} className="text-amber-600 shrink-0 mt-0.5" />
-            <div className="text-xs text-[var(--foreground)] leading-relaxed">
+            <div className="text-xs text-[var(--ink)] leading-relaxed">
               <p className="font-bold mb-1">Chuyến bay đang ở trạng thái Chuẩn bị / Lên lịch bay:</p>
-              <p className="text-[var(--text-secondary)]">
+              <p className="text-[var(--muted)]">
                 Máy chủ chưa có lần chạy AI nào gắn với nhiệm vụ của đợt này (nhiệm vụ chưa nộp bản dữ liệu, hoặc chưa tạo lần chạy AI). Phát hiện AI chỉ xuất hiện sau khi có bản nộp bộ dữ liệu và PM tạo lần chạy AI ở chi tiết nhiệm vụ khảo sát.
               </p>
             </div>
           </div>
 
           {/* Grid thông số nhiệm vụ bay */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-            <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
-              <span className="text-[var(--text-muted)] block text-[11px]">Đoạn lý trình:</span>
-              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{currentSurvey.start_km} → {currentSurvey.end_km}</span>
+          <div className="grid grid-cols-4 gap-4 text-xs">
+            <div className="p-3.5 bg-[var(--soft)] rounded-xl border border-[var(--line)]">
+              <span className="text-[var(--muted)] block text-[11px]">Đoạn lý trình:</span>
+              <span className="font-bold text-[var(--ink)] text-sm mt-0.5 block">{currentSurvey.start_km} → {currentSurvey.end_km}</span>
             </div>
-            <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
-              <span className="text-[var(--text-muted)] block text-[11px]">Phi công chỉ định:</span>
-              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{currentSurvey.pilot_name}</span>
+            <div className="p-3.5 bg-[var(--soft)] rounded-xl border border-[var(--line)]">
+              <span className="text-[var(--muted)] block text-[11px]">Phi công chỉ định:</span>
+              <span className="font-bold text-[var(--ink)] text-sm mt-0.5 block">{currentSurvey.pilot_name}</span>
             </div>
-            <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
-              <span className="text-[var(--text-muted)] block text-[11px]">Thiết bị Drone:</span>
-              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{currentSurvey.drone_model}</span>
+            <div className="p-3.5 bg-[var(--soft)] rounded-xl border border-[var(--line)]">
+              <span className="text-[var(--muted)] block text-[11px]">Thiết bị Drone:</span>
+              <span className="font-bold text-[var(--ink)] text-sm mt-0.5 block">{currentSurvey.drone_model}</span>
             </div>
-            <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
-              <span className="text-[var(--text-muted)] block text-[11px]">Ngày bay dự kiến:</span>
-              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{currentSurvey.flight_date}</span>
+            <div className="p-3.5 bg-[var(--soft)] rounded-xl border border-[var(--line)]">
+              <span className="text-[var(--muted)] block text-[11px]">Ngày bay dự kiến:</span>
+              <span className="font-bold text-[var(--ink)] text-sm mt-0.5 block">{currentSurvey.flight_date}</span>
             </div>
           </div>
 
           {/* Nút hành động */}
-          <div className="flex items-center justify-between pt-4 border-t border-[var(--border)]">
+          <div className="flex items-center justify-between pt-4 border-t border-[var(--line)]">
             <button
               type="button"
               onClick={() => navigate(listHref, { state: listState })}
-              className="px-4 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold rounded-lg border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <Icon name="arrow_back" size={16} />
               <span>Quay lại danh sách khảo sát</span>
@@ -397,8 +397,8 @@ const LegacyDroneMissionAIReview: React.FC = () => {
     <div className="ai-review space-y-3">
       {!id && <div role="alert" className="rg-alert rg-alert-warn"><p className="flex-1 min-w-0">Chưa chọn đợt khảo sát: đường dẫn thiếu mã nhiệm vụ. Mở từ danh sách khảo sát để xem phát hiện AI của đúng đợt.</p></div>}
       {(runId || workId) && (
-        <div role="note" data-testid="ai-run-scope-banner" className="rg-alert bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--foreground)]">
-          <Icon name="smart_toy" size={16} className="text-[var(--accent-ink)] shrink-0" />
+        <div role="note" data-testid="ai-run-scope-banner" className="rg-alert bg-[var(--soft)] border-[var(--line)] text-[var(--ink)]">
+          <Icon name="smart_toy" size={16} className="text-[var(--brand)] shrink-0" />
           <p className="flex-1 min-w-0 text-xs">
             {datasetId ? 'Kết quả nhận diện từ bản nộp khảo sát' : 'Kết quả nhận diện khảo sát'}{workId ? ' · AI thực' : ''}.
           </p>
@@ -406,10 +406,10 @@ const LegacyDroneMissionAIReview: React.FC = () => {
       )}
       {detectionsError && <div role="alert" className="rg-alert rg-alert-error">
         <p className="flex-1 min-w-0">{detectionsError}</p>
-        <button type="button" className="rg-btn" onClick={reloadDetections}>Thử lại trang phát hiện lỗi</button>
+        <button type="button" className="btn" onClick={reloadDetections}>Thử lại trang phát hiện lỗi</button>
       </div>}
       {selectionError && <div role="alert" data-testid="ai-detection-not-found" className="rg-alert rg-alert-error"><p className="flex-1 min-w-0">{selectionError}</p></div>}
-      {videoError && <div role="alert" className="rg-alert rg-alert-error"><p>{videoError}</p><button type="button" className="rg-btn" onClick={retryVideo}>Thử lại nguồn video</button></div>}
+      {videoError && <div role="alert" className="rg-alert rg-alert-error"><p>{videoError}</p><button type="button" className="btn" onClick={retryVideo}>Thử lại nguồn video</button></div>}
       {/* Breadcrumb, Topbar, Data Quality Assessment, AI Job Progress */}
       <MissionHeader
         basePath={basePath}
@@ -458,7 +458,7 @@ const LegacyDroneMissionAIReview: React.FC = () => {
         />
       </details>
 
-      <div className="ai-review-workspace grid items-start gap-3">
+      <div className="ai-review-workspace ai-grid grid items-start gap-3">
         {/* Main review canvas */}
         <MissionViewer
           previousItem={selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined}
@@ -508,16 +508,16 @@ const LegacyDroneMissionAIReview: React.FC = () => {
               workspace={{ item: selectedItem, update: updateDetection, gps: droneGps?.(selectedItem), retryGps: reloadDroneGps,
                 baselineLocked: isBaselineLocked || currentSurvey?.status === 'BASELINE_LOCKED', onDraftChange, onBusyChange }} />
           ) : (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-sm space-y-2.5" role="status" data-testid="ai-review-detail-placeholder">
-              <h2 className="font-bold text-[var(--foreground)]">Quyết định thẩm định</h2>
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 text-sm space-y-2.5" role="status" data-testid="ai-review-detail-placeholder">
+              <h2 className="font-bold text-[var(--ink)]">Quyết định thẩm định</h2>
               {selectedItem?.detailState === 'error' ? (
                 <>
-                  <p className="text-xs text-[var(--danger)]">
+                  <p className="text-xs text-[var(--bad)]">
                     Không tải được chi tiết phát hiện{selectedItem.stateError ? `: ${selectedItem.stateError}` : '.'}
                   </p>
                   <button
                     type="button"
-                    className="text-xs font-semibold underline text-[var(--accent-ink)] cursor-pointer"
+                    className="text-xs font-semibold underline text-[var(--brand)] cursor-pointer"
                     onClick={() => retryDetection(selectedItem)}
                   >
                     Thử lại chi tiết phát hiện
@@ -525,18 +525,18 @@ const LegacyDroneMissionAIReview: React.FC = () => {
                 </>
               ) : isLoadingDetections ? (
                 <div className="space-y-2 animate-pulse">
-                  <p className="text-xs text-[var(--text-secondary)]">Đang tải danh sách phát hiện AI từ máy chủ…</p>
+                  <p className="text-xs text-[var(--muted)]">Đang tải danh sách phát hiện AI từ máy chủ…</p>
                   <div className="h-3 w-3/4 rounded bg-[var(--surface-muted)]" />
                   <div className="h-3 w-1/2 rounded bg-[var(--surface-muted)]" />
                 </div>
               ) : selectedDetectionId ? (
                 <div className="space-y-2 animate-pulse">
-                  <p className="text-xs text-[var(--text-secondary)]">Đang đọc chi tiết &amp; trạng thái phát hiện đang chọn…</p>
+                  <p className="text-xs text-[var(--muted)]">Đang đọc chi tiết &amp; trạng thái phát hiện đang chọn…</p>
                   <div className="h-3 w-4/5 rounded bg-[var(--surface-muted)]" />
                   <div className="h-3 w-2/3 rounded bg-[var(--surface-muted)]" />
                 </div>
               ) : (
-                <p className="text-xs text-[var(--text-secondary)]">Chọn một phát hiện trong danh sách để xem chi tiết và thẩm định.</p>
+                <p className="text-xs text-[var(--muted)]">Chọn một phát hiện trong danh sách để xem chi tiết và thẩm định.</p>
               )}
             </div>
           )}
@@ -559,7 +559,7 @@ const LegacyDroneMissionAIReview: React.FC = () => {
                   })
                 }
               }}
-              className="inline-block px-2 text-xs text-[var(--accent-ink)] underline"
+              className="inline-block px-2 text-xs text-[var(--brand)] underline"
             >
               Mở chi tiết và ảnh đa kỳ
             </Link>

@@ -73,8 +73,8 @@ function TableSection({ title, columns, sortControl, emptyText, offset, loading,
         <div className="flex flex-wrap items-end gap-2">
           {sortControl}
           {(offset > 0 || hasNext) && <div role="group" aria-label={`Phân trang · ${title}`} className="flex flex-wrap gap-2">
-            <button type="button" className="rg-btn" disabled={offset === 0 || loading} onClick={onPrevious}>Trang trước</button>
-            <button type="button" className="rg-btn" disabled={!hasNext} onClick={onNext}>Trang sau</button>
+            <button type="button" className="btn" disabled={offset === 0 || loading} onClick={onPrevious}>Trang trước</button>
+            <button type="button" className="btn" disabled={!hasNext} onClick={onNext}>Trang sau</button>
           </div>}
         </div>
       </div>
@@ -208,7 +208,7 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
     <TableSection title="Lần kiểm định"
       columns={['Mã đợt', 'Phiên bản mô hình', 'Tập mẫu', 'Đại lượng', 'Đơn vị', 'Trạng thái']}
       sortControl={<label className="office-report-sort">Thứ tự tập mẫu
-        <select className="rg-field" value={runSort ?? ''} onChange={event => {
+        <select className="ux-field" value={runSort ?? ''} onChange={event => {
           const value = event.target.value as NonNullable<ValidationCatalogRequest['runSort']> | ''
           changeRunPage({ runOffset: 0, runSort: value || undefined })
         }}>
@@ -224,7 +224,7 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
       {runRows.map((run, index) => (
         <tr key={run.runId} className={activeRun === run ? 'bg-[var(--surface-subtle)]' : undefined}>
           <td className="text-center tabular-nums">{runPage.runOffset + index + 1}</td>
-          <td><button type="button" className="rg-btn font-mono" aria-pressed={activeRun === run}
+          <td><button type="button" className="btn font-mono" aria-pressed={activeRun === run}
             onClick={() => setSelectedRunId(run.runId)}>{businessLabel(run.runId, run, 'runId')}</button></td>
           <td className="font-mono">{businessLabel(run.modelVersionId, run, 'modelVersionId')}</td>
           <td>{businessLabel(run.datasetSplitId, run, 'datasetSplitId')}</td>
@@ -244,7 +244,7 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
     <TableSection title="Cặp đối chiếu thực địa và AI"
       columns={['Mẫu', 'Phiên bản đoạn đường', 'Đại lượng', 'Đơn vị thực địa', 'Đơn vị AI']}
       sortControl={<label className="office-report-sort">Thứ tự mã mẫu
-        <select className="rg-field" value={pairSort ?? ''} onChange={event => {
+        <select className="ux-field" value={pairSort ?? ''} onChange={event => {
           const value = event.target.value as NonNullable<ValidationCatalogRequest['pairSort']> | ''
           changePairPage({ pairOffset: 0, pairSort: value || undefined })
         }}>
@@ -262,7 +262,7 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
         return (
           <tr key={key} className={activePair === pair ? 'bg-[var(--surface-subtle)]' : undefined}>
             <td className="text-center tabular-nums">{pairPage.pairOffset + index + 1}</td>
-            <td><button type="button" className="rg-btn text-left" aria-pressed={activePair === pair}
+            <td><button type="button" className="btn text-left" aria-pressed={activePair === pair}
               aria-label={'Chọn cặp mẫu ' + pair.sampleId + ', dòng ' + (pairPage.pairOffset + index + 1)}
               onClick={() => setSelectedPairKey(key)}>{businessLabel(pair.sampleId, pair, 'sampleId')}</button></td>
             <td className="font-mono">{businessLabel(pair.roadSectionVersionId, pair, 'roadSectionVersionId')}</td>
@@ -275,7 +275,7 @@ function ProjectValidation({ projectId, scope }: { projectId: string; scope: Ses
     </TableSection>
     {activePair && <section aria-label="Cặp mẫu đã chọn" className="office-reporting-panel p-4 text-sm [overflow-wrap:anywhere]">
       <h2 className="office-reporting-subtitle">{businessLabel(activePair.sampleId, activePair, 'sampleId')} · {measurementLabel(activePair.measurementType)}</h2>
-      <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+      <dl className="mt-3 grid gap-3 grid-cols-2">
         <div><dt className="text-[var(--text-muted)]">Phiên bản đoạn đường</dt><dd>{businessLabel(activePair.roadSectionVersionId, activePair, 'roadSectionVersionId')}</dd></div>
         <div><dt className="text-[var(--text-muted)]">Thực địa ({activePair.unit})</dt><dd>{businessLabel(activePair.groundTruthId, activePair, 'groundTruthId')}</dd></div>
         <div><dt className="text-[var(--text-muted)]">Trích xuất AI ({activePair.derivedUnit})</dt><dd>{businessLabel(activePair.derivedMeasurementId, activePair, 'derivedMeasurementId')}</dd></div>
@@ -304,7 +304,7 @@ export function ResearchValidation() {
 
   return (
     <div className="rg-records text-[var(--foreground)]">
-      {allowed && isPM && <Link className="rg-btn" to={{
+      {allowed && isPM && <Link className="btn" to={{
         pathname: '/pm/research-validation',
         search: selectedProject ? reportScopeSearch(params, selectedProject.id).toString() : '',
       }}>

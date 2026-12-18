@@ -115,7 +115,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
       subtitle="Thiết lập ngưỡng diện tích, độ sâu và quy tắc dừng áp dụng theo loại khiếm khuyết"
       backLabel="Quay lại xử lý nhanh"
     >
-      <div className="rg-holo-card p-6 space-y-5">
+      <div className="panel p-6 space-y-5">
         <div className="space-y-4 text-xs">
           {policyEditor.mode === 'draft' && <p role="status" className="opacity-80">Đang tiếp tục dự thảo: {record?.checklistVersion}</p>}
           {viewing && record && !available.some(p => p.id === reference && p.id === record.id && p.state === record.state && p.checklistVersion === record.checklistVersion) && (
@@ -156,7 +156,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid gap-3 grid-cols-2">
             <div className="space-y-1.5">
               <RgCheckbox
                 aria-label="Áp dụng quy tắc diện tích"

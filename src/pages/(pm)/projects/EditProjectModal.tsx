@@ -129,9 +129,9 @@ export function EditProjectModal({
       {loading && !base ? (
         <SkeletonLayout variant="detail" />
       ) : (
-        <form onSubmit={submit} className="max-w-2xl rg-holo-card p-6 space-y-4 text-xs">
+        <form onSubmit={submit} className="max-w-2xl panel p-6 space-y-4 text-xs">
           {loading && (
-            <p role="status" className="text-[var(--rg-text-muted)]">
+            <p role="status" className="text-[var(--muted)]">
               Đang đọc hồ sơ dự án…
             </p>
           )}
@@ -182,7 +182,7 @@ export function EditProjectModal({
             </p>
           )}
           {reload > 0 && base && !held && (
-            <p role="status" className="text-[var(--rg-text-secondary)] break-words">
+            <p role="status" className="text-[var(--muted)] break-words">
               Máy chủ hiện tại: {base.name} · {base.description ?? 'Chưa có địa bàn'}.
             </p>
           )}

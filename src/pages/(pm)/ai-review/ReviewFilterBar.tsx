@@ -44,7 +44,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
   showToast,
 }) => {
   return (
-    <div className="rg-holo-surface rounded-xl p-4 space-y-3.5">
+    <div className="panel rounded-xl p-4 space-y-3.5">
       {/* 1. Horizontal Status Tabs */}
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -113,7 +113,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
       </div>
 
       {/* 2. Filter Selectors Grid */}
-      <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
+      <div className="grid gap-2 border-t border-[var(--border-subtle)] pt-3 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
         <RgSelect
           label="Phạm vi tuyến"
           aria-label="Phạm vi tuyến"

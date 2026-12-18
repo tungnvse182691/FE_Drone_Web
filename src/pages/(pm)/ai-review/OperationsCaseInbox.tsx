@@ -49,7 +49,7 @@ function dayStart(value: string | null) {
 }
 
 function Code({ value, title }: { value?: string | null; title: string }) {
-  return <span className="block break-all font-mono text-xs">{value?.trim() ? `${title} ${value}` : title}</span>
+  return <span className="block break-all text-xs">{value?.trim() ? `${title} ${value}` : title}</span>
 }
 
 const advancedFields = ['routeFilter', 'from', 'to', 'history', 'status'] as const
@@ -58,14 +58,23 @@ type AdvancedFilters = Partial<Record<(typeof advancedFields)[number], string>>
 function VerificationFilters({ params, apply }: { params: URLSearchParams; apply: (filters: AdvancedFilters) => void }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<AdvancedFilters>({})
-  const count = advancedFields.filter(name => params.get(name)).length
+  const labels = { routeFilter: 'Mã tuyến', from: 'Từ ngày', to: 'Trước ngày', history: 'Phạm vi', status: 'Trạng thái' }
+  const chips = advancedFields.flatMap(name => {
+    const value = params.get(name)
+    if (!value) return []
+    const options = name === 'history' ? historyOptions : name === 'status' ? statusOptions : []
+    const display = options.find(option => option.value === value)?.label ?? value
+    return [<span key={name}>{labels[name]} · {display}</span>]
+  })
+  const count = chips.length
   const edit = (name: keyof AdvancedFilters, value: string) => setDraft(current => ({ ...current, [name]: value }))
   return <Dialog open={open} onOpenChange={next => {
     if (next) setDraft(Object.fromEntries(advancedFields.map(name => [name, params.get(name) ?? ''])))
     setOpen(next)
   }}>
-    <DialogTrigger asChild><button className="rg-btn" type="button">Bộ lọc{count ? ` (${count})` : ''}</button></DialogTrigger>
-    <DialogContent title="Lọc hàng chờ xác minh">
+    <DialogTrigger asChild><button className="btn" type="button">Bộ lọc{count ? ` (${count})` : ''}</button></DialogTrigger>
+    {count > 0 && <div className="ux-chips">{chips}</div>}
+    <DialogContent className="case-dialog ux-filter" title="Lọc hàng chờ xác minh">
       <form className="space-y-3" onSubmit={event => {
         event.preventDefault()
         apply(draft)
@@ -85,9 +94,9 @@ function VerificationFilters({ params, apply }: { params: URLSearchParams; apply
         <RgSelect label="Trạng thái hồ sơ" value={draft.status || 'ALL'} options={statusOptions}
           onValueChange={value => edit('status', value === 'ALL' ? '' : value)} />
         <div className="flex flex-wrap justify-end gap-2">
-          <button className="rg-btn" type="button" onClick={() => setDraft({})}>Xóa bộ lọc</button>
-          <DialogClose asChild><button className="rg-btn" type="button">Hủy</button></DialogClose>
-          <button className="rg-btn rg-btn-primary" type="submit">Áp dụng</button>
+          <button className="btn" type="button" onClick={() => setDraft({})}>Xóa bộ lọc</button>
+          <DialogClose asChild><button className="btn" type="button">Hủy</button></DialogClose>
+          <button className="btn btn-primary" type="submit">Áp dụng</button>
         </div>
       </form>
     </DialogContent>
@@ -257,7 +266,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
       {pm && !isCaseId(projectId) ? <p>Chọn dự án trong bộ chọn ở đầu trang để xem hàng chờ.</p> :
         <div className={showPriority ? 'case-split' : undefined}>
         <div className="case-panel case-list">
-          <div className="case-list-tools space-y-3">
+          <div className="case-list-tools ux-toolbar">
             <PmListToolbar search={{ value: search, onValueChange: value => changeFilter('q', value),
               label: 'Tìm mã hồ sơ hoặc phản ánh', placeholder: 'Mã đầy đủ hoặc UUID' }}
               sort={{ value: sort, options: inboxSortOptions, onValueChange: value => changeFilter('sort', value) }} />
@@ -276,7 +285,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
               }}>{invalidCursor ? 'Về trang đầu' : 'Thử lại'}</Button>
             </div> : <>
               {pm && typeof distinctCaseCount === 'number' && Number.isInteger(distinctCaseCount) && distinctCaseCount >= 0 &&
-                <p className="case-list-message" role="status">{distinctCaseCount} hồ sơ theo bộ lọc</p>}
+                <p className="case-list-count" role="status">{distinctCaseCount} hồ sơ theo bộ lọc</p>}
               {!rows.length && <p className="case-list-message">{queue.data?.nextCursor ? 'Trang này chưa có mục. Chuyển trang để xem tiếp.' : 'Không có mục phù hợp trong hàng chờ.'}</p>}
               {!!rows.length && <table className={supervisor ? 'case-list-table routing-list-table' : 'case-list-table verification-list-table'}>
                 <caption className="sr-only">{listTitle}</caption>
@@ -290,7 +299,7 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
                 </thead>
                 <tbody>
                   {rows.map((row, index) => <tr key={`${row.caseId}:${row.reportId}:${row.pointId ?? ''}:${!!row.isHistorical}`}>
-                    <td className="case-list-stt">{cursor.offset + index + 1}</td>
+                    <td className="case-list-stt pm-stt">{cursor.offset + index + 1}</td>
                     <td>
                       <Link to={rowUrl(row, false)} state={{ fromOperationsInbox: true }} onClick={rememberListScroll}
                         className={supervisor ? 'case-routing-link' : 'case-record-link'}>
@@ -332,8 +341,8 @@ export function OperationsCaseInbox({ workspaceLinks }: { workspaceLinks?: React
             <h2 id="case-priority-heading">Điểm cần xử lý</h2>
             <p className="case-workspace-meta">{pendingPoints.length} điểm trên trang</p>
             <ol className="case-priority-list">
-              {pendingPoints.map((point, index) => <li key={`${point.caseId}:${point.reportId}:${point.pointId}`}>
-                <span className="case-list-stt">{index + 1}</span>
+              {pendingPoints.map((point, index) => <li className="work-row" key={`${point.caseId}:${point.reportId}:${point.pointId}`}>
+                <span className="case-list-stt pm-stt">{index + 1}</span>
                 <Link to={rowUrl(point)} state={{ fromOperationsInbox: true }} onClick={rememberListScroll} className="rg-row-title block py-2">
                   <Code value={point.reportCode} title="Phản ánh" />
                   <Code value={point.pointId} title="Điểm" />

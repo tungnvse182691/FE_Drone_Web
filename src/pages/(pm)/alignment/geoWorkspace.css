@@ -21,8 +21,8 @@
 .rg-geo-panel {
   min-width: 0;
   padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
   background: var(--surface);
 }
 
@@ -46,7 +46,7 @@
 
 .rg-geo-panel-head > span,
 .rg-geo-point small {
-  color: var(--text-secondary);
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -55,8 +55,8 @@
   isolation: isolate;
   overflow: hidden;
   min-width: 0;
-  border-radius: 14px;
-  background: var(--surface-subtle);
+  border-radius: 16px;
+  background: var(--soft);
 }
 
 .rg-geo-map-panel .rg-geo-map-shell > .h-80 {
@@ -90,10 +90,10 @@
 }
 
 .rg-geo-map-tools button[aria-pressed="true"],
-.rg-geo-widths button[aria-pressed="true"] {
-  color: var(--accent-ink);
-  border-color: var(--accent-border);
-  background: var(--accent-subtle);
+.road-parts button[aria-pressed="true"] {
+  color: var(--brand);
+  border-color: color-mix(in srgb,var(--brand) 35%,var(--line));
+  background: var(--tint);
 }
 
 .rg-geo-map-shell .rg-geo-pin[hidden] {
@@ -111,7 +111,9 @@
   pointer-events: none;
 }
 
-.rg-geo-widths {
+.road-widths { display: grid; gap: 10px; min-width: 0; }
+
+.road-parts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
   gap: 7px;
@@ -119,13 +121,13 @@
   overflow: auto;
 }
 
-.rg-geo-widths button {
+.road-parts button {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 3px;
   padding: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 12px;
   text-align: start;
   font-size: 13px;
@@ -133,13 +135,16 @@
   overflow-wrap: anywhere;
 }
 
-.rg-geo-widths button:hover,
+.road-parts button:hover { background: var(--tint); color: var(--brand); }
+.road-parts button[aria-pressed="true"] { font-weight: 700; }
+
+
 .rg-geo-point:hover,
 .rg-geo-point[aria-pressed="true"] {
-  background: var(--surface-subtle);
+  background: var(--soft);
 }
 
-.rg-geo-widths small,
+.road-parts small,
 .rg-geo-width-scale {
   grid-column: 1 / -1;
 }
@@ -149,7 +154,7 @@
   place-items: center;
   width: min(100%, 96px);
   margin: 4px auto;
-  color: var(--info, #0284c7);
+  color: var(--info);
 }
 
 .rg-geo-width-scale i {
@@ -170,7 +175,7 @@
   align-items: center;
   gap: 9px;
   padding: 11px 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   text-align: start;
   font-size: 13px;
   overflow-wrap: anywhere;
@@ -186,8 +191,8 @@
   place-items: center;
   min-height: 26px;
   border-radius: 50%;
-  background: var(--accent-subtle);
-  color: var(--accent-ink);
+  background: var(--tint);
+  color: var(--brand);
   font-weight: 700;
 }
 
@@ -227,7 +232,7 @@
 
 .rg-geo-list-heading {
   padding-inline: 8px;
-  color: var(--text-secondary);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 650;
 }

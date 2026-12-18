@@ -97,12 +97,12 @@ export function CrewFieldTasks() {
   return <div className="pm-crew"><CrewListPosition detail={!!taskId} key={scope + ':' + projectId}>
     {!taskId && <header className="page-head">
       <h1>{creating ? 'Tạo việc hiện trường' : 'Phân công đội'}</h1>
-      {creating ? <button type="button" className="rg-btn" onClick={() => returnFromCreate ? navigate(fromResult) : showTask('')}>Quay lại</button>
+      {creating ? <button type="button" className="btn" onClick={() => returnFromCreate ? navigate(fromResult) : showTask('')}>Quay lại</button>
         : <nav className="line" aria-label="Công việc hiện trường">
-          <Link className="rg-btn" to={'/pm/dashboard?' + new URLSearchParams({ ...(allowed && { projectId }) }) + '#work-calendar'}>
+          <Link className="btn" to={'/pm/dashboard?' + new URLSearchParams({ ...(allowed && { projectId }) }) + '#work-calendar'}>
             <CalendarDays aria-hidden="true" /> Lịch công việc
           </Link>
-          {allowed ? <button type="button" className="rg-btn rg-btn-primary" onClick={begin}><Plus aria-hidden="true" /> Tạo công việc</button>
+          {allowed ? <button type="button" className="btn btn-primary" onClick={begin}><Plus aria-hidden="true" /> Tạo công việc</button>
             : projects.length > 0 && <CrewActionDialog title="Chọn dự án" label="Tạo công việc" primary>
               {close => <form className="stack" onSubmit={event => {
                 event.preventDefault()
@@ -111,7 +111,7 @@ export function CrewFieldTasks() {
                 setParams({ projectId: targetProject, view: 'create' })
               }}>
                 <CrewProjectSelect projectId={targetProject} projects={projects} onChange={setTargetProject} />
-                <CrewDialogActions><button type="submit" className="rg-btn rg-btn-primary" disabled={!targetProject}>Tiếp tục</button></CrewDialogActions>
+                <CrewDialogActions><button type="submit" className="btn btn-primary" disabled={!targetProject}>Tiếp tục</button></CrewDialogActions>
               </form>}
             </CrewActionDialog>}
         </nav>}
@@ -181,7 +181,7 @@ export function CrewFieldTasks() {
               {!row.locked ? <span className="pill good">Còn trống</span> : <div className="line">
                 <span className="pill warn">Tuyến đang bận</span>
                 {routeHolders(row).map(({ taskId, taskCode }) =>
-                  <Link key={taskId} className="rg-btn crew-record-id" to={crewTaskUrl(projectId, taskId)}>
+                  <Link key={taskId} className="btn crew-record-id" to={crewTaskUrl(projectId, taskId)}>
                     {taskCode ? <>Việc <span className="mono">{taskCode}</span></> : 'Xem công việc'}
                   </Link>)}
               </div>}
@@ -190,7 +190,7 @@ export function CrewFieldTasks() {
           <section className={crewPanel}>
             <h2>Giao gói sửa chữa</h2>
             <p>Giao cả gói sau khi Giám sát phê duyệt phương án.</p>
-            <div><Link className="rg-btn" to={'/pm/repair-batches/assign?' + new URLSearchParams({ projectId })}>Mở gói sửa chữa</Link></div>
+            <div><Link className="btn" to={'/pm/repair-batches/assign?' + new URLSearchParams({ projectId })}>Mở gói sửa chữa</Link></div>
           </section>
         </aside>
       </div>
@@ -199,8 +199,8 @@ export function CrewFieldTasks() {
         routeNames={new Map(routeQuery.data?.map(row => [row.routeId, routeName(row)]))} />
       <nav className="line" aria-label="Hồ sơ liên quan">
         <CrewPolicyLink projectId={projectId}>Chính sách sửa nhanh</CrewPolicyLink>
-        <Link className="rg-btn" to={'/pm/fast-track?' + new URLSearchParams({ projectId, view: 'results' })}>Kết quả hiện trường</Link>
-        <Link className="rg-btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId, view: 'legacy' })}>Phiếu đo trước đây</Link>
+        <Link className="btn" to={'/pm/fast-track?' + new URLSearchParams({ projectId, view: 'results' })}>Kết quả hiện trường</Link>
+        <Link className="btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId, view: 'legacy' })}>Phiếu đo trước đây</Link>
       </nav>
     </>)}
   </CrewListPosition></div>
@@ -245,7 +245,7 @@ export function CrewTaskList({ projectId, scope, routeNames, basePath = '/pm' }:
         <form role="search" onSubmit={event => { event.preventDefault(); update('search', text.trim()) }}>
           <input type="search" aria-label="Tìm mã công việc, đội hoặc tuyến" placeholder="Tìm mã, đội, tuyến"
             className={crewInput} maxLength={255} value={text} onChange={event => setText(event.target.value)} />
-          <button className="rg-btn" type="submit">Tìm</button>
+          <button className="btn" type="submit">Tìm</button>
         </form>
         <CrewActionDialog title="Bộ lọc công việc" label="Bộ lọc">
           {close => <div className="stack">
@@ -273,7 +273,7 @@ export function CrewTaskList({ projectId, scope, routeNames, basePath = '/pm' }:
                 {Object.entries(taskSorts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
             </label>
-            <div className="actions"><button type="button" className="rg-btn" onClick={close}>Xong</button></div>
+            <div className="actions"><button type="button" className="btn" onClick={close}>Xong</button></div>
           </div>}
         </CrewActionDialog>
       </div>
@@ -282,7 +282,7 @@ export function CrewTaskList({ projectId, scope, routeNames, basePath = '/pm' }:
     {list.isPending && <p className="empty" role="status">Đang đọc công việc…</p>}
     {list.isSuccess && !rows.length && <div className="empty stack">
       <p>{kind || search || state || routeId ? 'Không có công việc phù hợp với bộ lọc.' : 'Chưa có công việc trong dự án.'}</p>
-      {(kind || search || state || routeId) && <div><button type="button" className="rg-btn" onClick={() => {
+      {(kind || search || state || routeId) && <div><button type="button" className="btn" onClick={() => {
         const next = new URLSearchParams(params)
         for (const key of ['kind', 'search', 'state', 'taskRoute', 'cursor']) next.delete(key)
         setText('')
@@ -325,14 +325,14 @@ export function CrewTaskList({ projectId, scope, routeNames, basePath = '/pm' }:
             </div></div>
           ) },
           { id: 'detail', header: 'Chi tiết', cell: ({ row: { original: row } }) => (
-            <Link id={'crew-task-open-' + row.taskId} data-crew-record className="rg-btn"
+            <Link id={'crew-task-open-' + row.taskId} data-crew-record className="btn"
               to={openUrl(row.taskId)} state={{ crewListSearch: params.toString() }} aria-label={row.taskCode ? 'Mở ' + row.taskCode : 'Mở công việc'}>Mở</Link>
           ) },
         ]} />
     </div>}
     {(cursor || nextCursor) && <nav className="line crew-page-links" aria-label="Trang công việc">
-      {cursor && <button className="rg-btn" type="button" onClick={() => update('cursor')}>Trang đầu</button>}
-      {nextCursor && nextCursor !== cursor && <button className="rg-btn" type="button" onClick={() => update('cursor', nextCursor)}>Trang tiếp</button>}
+      {cursor && <button className="btn" type="button" onClick={() => update('cursor')}>Trang đầu</button>}
+      {nextCursor && nextCursor !== cursor && <button className="btn" type="button" onClick={() => update('cursor', nextCursor)}>Trang tiếp</button>}
     </nav>}
   </section>
 }

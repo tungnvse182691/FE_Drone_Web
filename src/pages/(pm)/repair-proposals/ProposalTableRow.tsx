@@ -75,7 +75,7 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
 
       {/* Hạng mục lỗi */}
       <td className="align-top">
-        <div className="font-semibold text-xs text-[var(--rg-text)]">{pkg.defect_count} điểm lỗi</div>
+        <div className="font-semibold text-xs text-[var(--ink)]">{pkg.defect_count} điểm lỗi</div>
       </td>
 
       {/* Thời gian thi công */}
@@ -86,14 +86,14 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
       {/* Người lập / Ngày trình */}
       <td className="align-top">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-full bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316] flex items-center justify-center font-bold text-[10px] shrink-0">
+          <div className="w-7 h-7 rounded-full bg-[var(--brand)]/15 border border-[var(--brand)]/35 text-[var(--brand)] flex items-center justify-center font-bold text-[10px] shrink-0">
             {pkg.created_by_initials}
           </div>
           <div className="min-w-0">
-            <div className="font-medium text-[var(--rg-text)] text-xs break-words">
+            <div className="font-medium text-[var(--ink)] text-xs break-words">
               {pkg.created_by_name}
             </div>
-            <div className="text-[11px] text-[var(--rg-text-muted)] font-mono">
+            <div className="text-[11px] text-[var(--muted)] font-mono">
               {pkg.created_at}
             </div>
           </div>
@@ -115,14 +115,14 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
           </span>
         )}
         {pkg.status === 'DISPATCHED' && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#f97316]/15 text-[#fb923c] border border-[#f97316]/35">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[var(--brand)]/15 text-[var(--brand)] border border-[var(--brand)]/35">
             <Truck className="w-3 h-3" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
         {['READY_TO_ASSIGN', 'UNPROPOSED', 'DRAFT'].includes(pkg.status) && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--rg-text-muted)]" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--muted)]" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
@@ -132,16 +132,16 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
       <td>
         <div className="flex flex-col gap-1.5 min-w-[130px]">
           <div className="flex items-center justify-between text-xs gap-2">
-            <span className="font-mono font-semibold text-[var(--rg-text)]">
+            <span className="font-mono font-semibold text-[var(--ink)]">
               {pkg.approved_items}/{pkg.total_items} đã duyệt
             </span>
-            <span className="font-mono text-[11px] text-[#f97316] font-bold">
+            <span className="font-mono text-[11px] text-[var(--brand)] font-bold">
               {Math.round(approvalRatio)}%
             </span>
           </div>
-          <div className="w-full h-1.5 bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-[var(--soft)] border border-[var(--line)] rounded-full overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#f97316] to-[#fb923c] rg-bar-fill"
+              className="h-full rounded-full bg-[var(--brand)] rg-bar-fill"
               style={{ width: `${approvalRatio}%` }}
             />
           </div>
@@ -214,7 +214,7 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
                 )
               }
             >
-              <Send className="w-3.5 h-3.5 text-[#f97316]" />
+              <Send className="w-3.5 h-3.5 text-[var(--brand)]" />
               <span>Giao việc</span>
             </ArcButton>
           )}

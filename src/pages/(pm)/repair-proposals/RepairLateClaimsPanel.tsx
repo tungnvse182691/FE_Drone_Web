@@ -101,7 +101,7 @@ export const RepairLateClaimsPanel: React.FC<RepairLateClaimsPanelProps> = ({
   return (
     <div data-testid="repair-late-claims-panel" className="space-y-3 text-xs">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div className="w-full sm:w-64">
+        <div className="w-64">
           <RgSelect
             label="Lọc trạng thái hồ sơ khai báo muộn"
             value={stateFilter}
@@ -150,10 +150,10 @@ export const RepairLateClaimsPanel: React.FC<RepairLateClaimsPanelProps> = ({
 
       {accumulated.length > 0 && (
         <div className="space-y-2">
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="text-[11px] text-[var(--muted)]">
             Hiển thị {accumulated.length} hồ sơ (thứ tự ID tăng theo máy chủ, không tự suy diễn mới nhất trước).
           </p>
-          <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]">
+          <div className="divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface)]">
             {accumulated.map(item => (
               <div
                 key={item.id}
@@ -162,15 +162,15 @@ export const RepairLateClaimsPanel: React.FC<RepairLateClaimsPanelProps> = ({
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-bold text-[var(--foreground)]">
+                    <span className="font-mono font-bold text-[var(--ink)]">
                       {taskCode || item.taskId.slice(0, 8).toUpperCase()}
                     </span>
-                    <span className="rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--foreground)]">
+                    <span className="rounded-full border border-[var(--line)] bg-[var(--soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ink)]">
                       {LATE_CLAIM_STATE_LABEL[item.state]}
                     </span>
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">r{item.revision}</span>
+                    <span className="font-mono text-[10px] text-[var(--muted)]">r{item.revision}</span>
                   </div>
-                  <p className="text-[11px] text-[var(--text-secondary)] break-all">
+                  <p className="text-[11px] text-[var(--muted)] break-all">
                     Crew (actorId): <span className="font-mono">{businessLabel(item.crewId, item, 'crewId')}</span> · Tạo lúc: {formatCreatedAt(item.createdAt)}
                   </p>
                 </div>

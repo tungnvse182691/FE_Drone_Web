@@ -55,13 +55,13 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
   )
 
   return (
-    <div className="rg-holo-card p-5 overflow-hidden flex flex-col gap-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--rg-border)]">
+    <div className="panel p-5 overflow-hidden flex flex-col gap-4">
+      <div className="flex flex-row items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-[#f97316]/12 border border-[#f97316]/30 text-[#f97316] flex items-center justify-center">
             <GitBranch className="w-4 h-4" />
           </div>
-          <h2 className="text-sm font-bold text-[var(--rg-text)] font-display">
+          <h2 className="text-sm font-bold text-[var(--ink)] font-display">
             Hình học tuyến &amp; Phân đoạn công trình
           </h2>
         </div>
@@ -96,7 +96,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
             }
           />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-[var(--rg-border)]">
+          <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
             <table className="rg-table text-left">
               <thead>
                 <tr>
@@ -114,10 +114,10 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                     <td>
                       <TableCellTitle title={row.label} meta={row.stationing} />
                     </td>
-                    <td className="font-mono font-semibold text-xs text-[var(--rg-text)]">
+                    <td className="font-mono font-semibold text-xs text-[var(--ink)]">
                       {displayKm(row.length_km)}
                     </td>
-                    <td className="text-xs text-[var(--rg-text-secondary)]">
+                    <td className="text-xs text-[var(--muted)]">
                       {row.routeKind === 'MAIN'
                         ? 'Tuyến chính'
                         : row.routeKind === 'BRANCH'
@@ -199,7 +199,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                   }
                 />
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-[var(--rg-border)]">
+                <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
                   <table className="rg-table text-left">
                     <thead>
                       <tr>
@@ -218,7 +218,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                           <td>
                             <TableCellTitle title={seg.code} meta={seg.stationing} />
                           </td>
-                          <td className="font-mono font-semibold text-xs text-[var(--rg-text)]">
+                          <td className="font-mono font-semibold text-xs text-[var(--ink)]">
                             {Number.isFinite(seg.length_km) ? displayKm(seg.length_km) : '—'}
                           </td>
                           <td>
@@ -230,7 +230,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                                   ? 'bg-rose-500/15 text-rose-500 border-rose-500/35'
                                   : seg.status_type === 'REPAIRING'
                                   ? 'bg-amber-500/15 text-amber-500 border-amber-500/35'
-                                  : 'bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border-[var(--rg-border)]'
+                                  : 'bg-[var(--soft)] text-[var(--muted)] border-[var(--line)]'
                               }`}
                             >
                               {seg.status_label}
@@ -242,7 +242,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                                 {seg.open_defects}
                               </span>
                             ) : (
-                              <span className="text-[var(--rg-text-muted)] font-mono text-xs">
+                              <span className="text-[var(--muted)] font-mono text-xs">
                                 0 điểm
                               </span>
                             )}
@@ -285,7 +285,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                   }
                 />
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-[var(--rg-border)]">
+                <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
                   <table className="rg-table text-left">
                     <thead>
                       <tr>
@@ -318,29 +318,29 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                             <td>
                               <TableCellTitle title={b.name} meta={b.code} />
                             </td>
-                            <td className="font-mono text-xs text-[var(--rg-text-secondary)]">
+                            <td className="font-mono text-xs text-[var(--muted)]">
                               <span>{divergeKmText}</span>
-                              <span className="ml-1 text-[11px] text-[var(--rg-text-muted)]">
+                              <span className="ml-1 text-[11px] text-[var(--muted)]">
                                 ({sideText})
                               </span>
                             </td>
-                            <td className="font-mono font-bold text-xs text-[var(--rg-text)]">
+                            <td className="font-mono font-bold text-xs text-[var(--ink)]">
                               {Number.isFinite(bLen)
                                 ? bLen >= 1
                                   ? displayKm(bLen)
                                   : `${formatQuantity(bLen * 1000)} m`
                                 : '—'}
                             </td>
-                            <td className="text-xs text-[var(--rg-text-secondary)]">
-                              <div className="font-semibold text-[var(--rg-text)]">
+                            <td className="text-xs text-[var(--muted)]">
+                              <div className="font-semibold text-[var(--ink)]">
                                 Rộng {Number.isFinite(b.roadWidthM) ? `${b.roadWidthM} m` : '—'} ·{' '}
                                 {Number.isFinite(b.laneCount) ? `${b.laneCount} làn` : '—'}
                               </div>
-                              <div className="text-[11px] text-[var(--rg-text-muted)] font-mono">
+                              <div className="text-[11px] text-[var(--muted)] font-mono">
                                 {b.surfaceMaterial || 'Chưa có vật liệu'}
                               </div>
                             </td>
-                            <td className="text-center font-mono font-semibold text-xs text-[var(--rg-text)]">
+                            <td className="text-center font-mono font-semibold text-xs text-[var(--ink)]">
                               {b.segments && b.segments.length > 0 ? `${b.segments.length} đoạn` : '—'}
                             </td>
                             <td className="text-right">

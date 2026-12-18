@@ -52,7 +52,7 @@ export const SafeImage: React.FC<{
 
   return (
     <div
-      className={`w-full h-full bg-linear-to-br from-slate-800 to-slate-900 flex flex-col items-center justify-center p-3 text-center border border-slate-700/60 select-none relative overflow-hidden ${className}`}
+      className={`w-full h-full bg-linear-to-br from-stone-800 to-stone-900 flex flex-col items-center justify-center p-3 text-center border border-stone-700/60 select-none relative overflow-hidden ${className}`}
     >
       <div
         className="absolute inset-0 opacity-15 pointer-events-none"
@@ -69,7 +69,7 @@ export const SafeImage: React.FC<{
       <span className="text-[11px] font-bold text-white font-sansation z-10 tracking-wide uppercase">
         {fallbackLabel}
       </span>
-      <span className="text-[9px] font-mono text-slate-300/80 z-10 mt-0.5">
+      <span className="text-[9px] font-mono text-stone-300/80 z-10 mt-0.5">
         HOÀNG HẢI ROADGUARD • CHỨNG CỨ SỐ
       </span>
     </div>

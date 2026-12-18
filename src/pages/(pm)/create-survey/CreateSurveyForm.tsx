@@ -127,7 +127,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
         >
         {/* 1.1 DỰ ÁN & TUYẾN ĐƯỜNG KHẢO SÁT (TẢI 100% TỪ CSDL BACKEND) */}
         <div className="relative" ref={dropdownRef}>
-          <label className="block text-xs font-medium text-[var(--foreground)] mb-1.5">
+          <label className="block text-xs font-medium text-[var(--ink)] mb-1.5">
             Dự án / Tuyến đường khảo sát
           </label>
 
@@ -135,24 +135,24 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           <button
             type="button"
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm bg-[var(--surface-raised)] border border-[var(--border)] rounded-[10px] hover:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] transition-all cursor-pointer text-left shadow-2xs"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm bg-[var(--surface)] border border-[var(--line)] rounded-[10px] hover:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] transition-all cursor-pointer text-left shadow-2xs"
           >
             <div className="flex items-center gap-2 truncate">
-              <Icon name="route" size={18} className="shrink-0 text-[var(--accent-ink)]" />
-              <span className="font-semibold text-[var(--foreground)] truncate">
+              <Icon name="route" size={18} className="shrink-0 text-[var(--brand)]" />
+              <span className="font-semibold text-[var(--ink)] truncate">
                 [{currentProject.code}] {currentProject.name}
               </span>
             </div>
             <Icon
               name={isDropdownOpen ? 'expand_less' : 'expand_more'}
               size={20}
-              className="text-[var(--text-muted)] shrink-0 transition-transform"
+              className="text-[var(--muted)] shrink-0 transition-transform"
             />
           </button>
 
           {/* Menu danh sách dự án thật từ CSDL */}
           {isDropdownOpen && (
-            <div className="absolute top-full left-0 right-0 mt-1.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl shadow-2xl z-50 max-h-60 overflow-y-auto p-1.5 space-y-1 animate-in fade-in duration-150 ring-1 ring-black/5">
+            <div className="absolute top-full left-0 right-0 mt-1.5 bg-[var(--surface)] border border-[var(--line)] rounded-xl shadow-2xl z-50 max-h-60 overflow-y-auto p-1.5 space-y-1 animate-in fade-in duration-150 ring-1 ring-black/5">
               {projects.map((p) => {
                 const isSelected = p.id === projectId
                 return (
@@ -165,31 +165,31 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition-all cursor-pointer text-left ${
                       isSelected
-                        ? 'bg-[var(--selected-bg)] text-[var(--foreground)] font-bold border-l-4 border-[var(--accent)] shadow-2xs'
-                        : 'text-[var(--foreground)] hover:bg-[var(--hover-bg)] font-medium'
+                        ? 'bg-[var(--selected-bg)] text-[var(--ink)] font-bold border-l-4 border-[var(--accent)] shadow-2xs'
+                        : 'text-[var(--ink)] hover:bg-[var(--hover-bg)] font-medium'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 truncate">
                       <Icon
                         name="route"
                         size={16}
-                        className={isSelected ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'}
+                        className={isSelected ? 'text-[var(--brand)]' : 'text-[var(--muted)]'}
                       />
                       <div className="truncate">
-                        <span className="font-bold text-[var(--foreground)]">[{p.code}]</span> {p.name}
+                        <span className="font-bold text-[var(--ink)]">[{p.code}]</span> {p.name}
                         {p.hasAlignment ? (
-                          <span className="text-[11px] text-[var(--text-muted)] ml-2 font-mono">
+                          <span className="text-[11px] text-[var(--muted)] ml-2 tabular-nums">
                             (Km {p.startKm} → Km {p.endKm})
                           </span>
                         ) : (
-                          <span className="text-[10px] bg-[var(--accent-subtle)] text-[var(--accent-ink)] px-2 py-0.5 rounded-md ml-2 font-semibold">
+                          <span className="text-[10px] bg-[var(--tint)] text-[var(--brand)] px-2 py-0.5 rounded-md ml-2 font-semibold">
                             Chưa có tim tuyến
                           </span>
                         )}
                       </div>
                     </div>
                     {isSelected && (
-                      <Icon name="check" size={16} className="text-[var(--accent-ink)] shrink-0" />
+                      <Icon name="check" size={16} className="text-[var(--brand)] shrink-0" />
                     )}
                   </button>
                 )
@@ -213,10 +213,10 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
               />
             </div>
           )}
-          {scopeSummary && <p role="status" className="text-xs text-[var(--text-secondary)] break-all mt-1.5">{scopeSummary}</p>}
+          {scopeSummary && <p role="status" className="text-xs text-[var(--muted)] break-all mt-1.5">{scopeSummary}</p>}
           {/* Banner cảnh báo nếu dự án chưa có tim tuyến */}
           {!currentProject.hasAlignment && (
-            <div className="mt-3 p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-xs text-[var(--foreground)] flex items-start gap-2.5 leading-relaxed">
+            <div className="mt-3 p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-xs text-[var(--ink)] flex items-start gap-2.5 leading-relaxed">
               <Icon name="warning" size={16} className="text-amber-500 shrink-0 mt-0.5" />
               <div>
                 <strong className="font-bold">Dự án chưa có tim tuyến kỹ thuật:</strong> Dự án này chưa được Chỉ huy trưởng (PM) lập tim tuyến hoặc chưa được Giám sát (Supervisor) phê duyệt. Bạn cần vào màn hình <strong>Dự án bảo hành → Thiết lập tim tuyến</strong> để hoàn thiện tim tuyến trước khi ban hành lệnh bay khảo sát.
@@ -226,10 +226,10 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
         </div>
 
         {scopeError && (targetBand && startKm && endKm
-          ? <p role="alert" className="text-xs text-[var(--danger)]">{scopeError}</p>
+          ? <p role="alert" className="text-xs text-[var(--bad)]">{scopeError}</p>
           : <p className="text-xs text-[var(--muted-foreground)]">{scopeError}</p>)}
         {/* 1.2 LÝ TRÌNH BẮT ĐẦU & KẾT THÚC */}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 grid-cols-2">
           <RgSelect
             label="Lý trình bắt đầu (Km)"
             required
@@ -265,7 +265,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
       </fieldset>
       <div className="pm-flight-inspect min-w-0">
       <FormSection title="Lịch bay và phân công">
-        <fieldset disabled={commandBusy || !!recoveryLabel} className="m-0 grid min-w-0 items-start gap-4 border-0 p-0 sm:grid-cols-2">
+        <fieldset disabled={commandBusy || !!recoveryLabel} className="m-0 grid min-w-0 items-start gap-4 border-0 p-0 grid-cols-2">
           <RgSelect
             label="Loại hình khảo sát"
             required
@@ -307,7 +307,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
               value={date}
               onChange={(e) => setDate(e.target.value)}
               required
-              className="rg-input w-full h-10 px-3 text-sm"
+              className="ux-input w-full h-10 px-3 text-sm"
             />
           </FormField>
 
@@ -328,14 +328,14 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
               ]}
             />
             {operatorError && (
-              <span className="text-[11px] text-[var(--text-muted)] block">
+              <span className="text-[11px] text-[var(--muted)] block">
                 {operatorError}
                 <button
                   type="button"
                   aria-label="Operator hiệu lực"
                   disabled={operatorLoading}
                   onClick={onRetryOperators}
-                  className="ml-2 underline text-[var(--accent-ink)] cursor-pointer"
+                  className="ml-2 underline text-[var(--brand)] cursor-pointer"
                 >
                   Đọc lại Operator
                 </button>
@@ -345,7 +345,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           {scheduleControls}
           <FormField
             label="Hạn hoàn thành nhiệm vụ (tùy chọn)"
-            span="sm:col-span-2"
+            span="col-span-2"
             hint={
               warranty.status === 'loading' || warranty.status === 'unknown'
                 ? warrantyHint({ ...warranty, note: undefined })
@@ -365,7 +365,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
               aria-describedby={scheduleField === 'dueAt' ? 'survey-create-due-error' : undefined}
               max={usesSelectedWarranty ? undefined : warrantyMaxDateTime(warranty)}
               onChange={(e) => setDueAt?.(e.target.value)}
-              className="rg-input w-full h-10 px-3 text-sm"
+              className="ux-input w-full h-10 px-3 text-sm"
             />
           </FormField>
         </fieldset>
@@ -375,10 +375,10 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
       </div>
 
       <div className="space-y-3">
-        {!recoveryLabel && conflictReason && <p role="alert" className="text-xs text-[var(--danger)]">{conflictReason}</p>}
-        {errorMessage && <p role="alert" className="text-xs text-[var(--danger)]">{errorMessage}</p>}
+        {!recoveryLabel && conflictReason && <p role="alert" className="text-xs text-[var(--bad)]">{conflictReason}</p>}
+        {errorMessage && <p role="alert" className="text-xs text-[var(--bad)]">{errorMessage}</p>}
         {errorMessage && errorActions}
-        {commandBlockedReason && <p role="alert" className="text-xs text-[var(--danger)]">{commandBlockedReason}</p>}
+        {commandBlockedReason && <p role="alert" className="text-xs text-[var(--bad)]">{commandBlockedReason}</p>}
         <StickyFormFooter>
           <Button type="button" variant="outline" onClick={onCancel}>
             Hủy bỏ

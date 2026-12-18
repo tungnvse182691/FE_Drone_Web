@@ -109,8 +109,8 @@ export function Sidebar({ collapsed, dispatch = false }: SidebarProps) {
 
   return <>
     <SidebarTooltip label={collapsed ? "Tổng quan Hoàng Hải" : undefined}>
-      <Link className="rg-v2-brand" to={scopePath(`${basePath}/dashboard`)} aria-label="Hoàng Hải — Tổng quan" {...linkEvents(`${basePath}/dashboard`)}>
-        <img src={brandLogoUrl} width="36" height="36" alt="" />
+      <Link id="brand" className="rg-v2-brand" to={scopePath(`${basePath}/dashboard`)} aria-label="Hoàng Hải — Tổng quan" {...linkEvents(`${basePath}/dashboard`)}>
+        <img src={brandLogoUrl} width="40" height="40" alt="" />
         <span>Hoàng Hải<small>Hệ thống bảo trì bảo hành</small></span>
       </Link>
     </SidebarTooltip>
@@ -122,12 +122,13 @@ export function Sidebar({ collapsed, dispatch = false }: SidebarProps) {
           <div className="rg-v2-nav-group" key={id} data-active={activeGroupId === id || undefined}>
             <Dropdown.Root modal={false} open={openFlyoutId === id} onOpenChange={next => setOpenFlyoutId(next ? id : null)}>
               <SidebarTooltip label={label}>
-                <Dropdown.Trigger className="rg-v2-nav-parent" aria-label={label}>
+                <Dropdown.Trigger aria-controls={openFlyoutId === id ? "flyout" : undefined} className="rg-v2-nav-parent" aria-label={label}>
                   <Icon aria-hidden="true" />
                 </Dropdown.Trigger>
               </SidebarTooltip>
               <Dropdown.Portal>
-                <Dropdown.Content className="rg-v2 rg-v2-nav-popover" side="right" align="start" sideOffset={9} collisionPadding={12} loop>
+                <Dropdown.Content id="flyout" className="rg-v2 rg-v2-nav-popover" side="right" align="start" sideOffset={17} collisionPadding={12} loop>
+                  <Dropdown.Label className="rg-v2-nav-title">{label}</Dropdown.Label>
                   {items.map(item => (
                     <Dropdown.Item key={item.id} asChild>
                       <Link to={scopePath(item.path)} {...linkEvents(item.path)} aria-current={activeItem === item ? 'page' : undefined}>

@@ -101,7 +101,7 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
         ref={containerRef}
         onMouseDown={handleMouseDown}
         onTouchStart={handleTouchStart}
-        className={`relative w-full ${aspectRatioClass} rounded-xl overflow-hidden border border-slate-700/60 bg-slate-950 cursor-ew-resize shadow-lg group`}
+        className={`relative w-full ${aspectRatioClass} rounded-xl overflow-hidden border border-stone-700/60 bg-stone-950 cursor-ew-resize shadow-lg group`}
       >
         {/* LỚP 1: ẢNH BÊN TRÁI (Nằm dưới cùng) */}
         <div className="absolute inset-0 w-full h-full">
@@ -117,10 +117,10 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
 
         {/* Nhãn Ảnh Trái (Kỳ trước / Drone) */}
         <div className="absolute top-3 left-3 z-10 pointer-events-none">
-          <div className="bg-slate-900/85 backdrop-blur-md text-white border border-slate-700/80 px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-1.5 shadow-md">
+          <div className="bg-stone-900/85 backdrop-blur-md text-white border border-stone-700/80 px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-1.5 shadow-md">
             <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span className="font-semibold text-emerald-300">{leftLabel}</span>
-            {leftSubLabel && <span className="text-slate-300 text-[10px]">({leftSubLabel})</span>}
+            {leftSubLabel && <span className="text-stone-300 text-[10px]">({leftSubLabel})</span>}
           </div>
         </div>
 
@@ -143,10 +143,10 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
 
         {/* Nhãn Ảnh Phải (Kỳ này / Thước đo) */}
         <div className="absolute top-3 right-3 z-10 pointer-events-none">
-          <div className="bg-slate-900/85 backdrop-blur-md text-white border border-slate-700/80 px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-1.5 shadow-md">
+          <div className="bg-stone-900/85 backdrop-blur-md text-white border border-stone-700/80 px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-1.5 shadow-md">
             <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
             <span className="font-semibold text-amber-300">{rightLabel}</span>
-            {rightSubLabel && <span className="text-slate-300 text-[10px]">({rightSubLabel})</span>}
+            {rightSubLabel && <span className="text-stone-300 text-[10px]">({rightSubLabel})</span>}
           </div>
         </div>
 
@@ -166,13 +166,13 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
           </div>
 
           {/* Vạch chỉ số % trên thanh trượt */}
-          <div className="absolute bottom-2 -translate-x-1/2 bg-slate-900/90 text-orange-300 border border-[#F97316]/45 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold tracking-tight shadow-md whitespace-nowrap pointer-events-none">
+          <div className="absolute bottom-2 -translate-x-1/2 bg-stone-900/90 text-orange-300 border border-[#F97316]/45 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold tracking-tight shadow-md whitespace-nowrap pointer-events-none">
             {sliderPos}%
           </div>
         </div>
 
         {/* Hướng dẫn thao tác kéo trượt ở đáy khung */}
-        <div className="absolute bottom-2 left-3 bg-slate-950/80 backdrop-blur-xs text-slate-300 border border-slate-800 px-2 py-0.5 rounded text-[10px] pointer-events-none z-10 flex items-center gap-1">
+        <div className="absolute bottom-2 left-3 bg-stone-950/80 backdrop-blur-xs text-stone-300 border border-stone-800 px-2 py-0.5 rounded text-[10px] pointer-events-none z-10 flex items-center gap-1">
           <Icon name="swipe" size={12} className="text-[#F97316]" />
           <span>Kéo thanh trượt để so sánh vết nứt</span>
         </div>

@@ -80,7 +80,7 @@ function CandidateQueue({ session, projectId, missionId, listBack }: {
     .filter(row => flightId(row.candidateId) && flightId(row.missionId) && (!missionId || row.missionId === missionId))
     .map(row => [row.candidateId, row])).values()]
   const select = (name: string, label: string, value: string, labels: Record<string, string>) => <label className="grid gap-1 text-sm">
-    {label}<select className="rg-input" value={value} onChange={event => change(name, event.target.value)}>
+    {label}<select className="ux-input" value={value} onChange={event => change(name, event.target.value)}>
       <option value="">Tất cả</option>
       {Object.entries(labels).map(([id, caption]) => <option key={id} value={id}>{caption}</option>)}
     </select>
@@ -97,9 +97,9 @@ function CandidateQueue({ session, projectId, missionId, listBack }: {
         <ArrowLeft size={16} aria-hidden="true" />Chi tiết chuyến bay
       </Link> : listBack}
     </div>
-    <div className="rg-panel pm-flight-toolbar pm-flight-filters">
+    <div className="panel pm-flight-toolbar ux-toolbar pm-flight-filters">
       <label className="grid gap-1 text-sm">Mã ứng viên, nguồn hoặc loại lỗi
-        <input type="search" className="rg-input" value={search} maxLength={80} onChange={event => change('candidateSearch', event.target.value)} />
+        <input type="search" className="ux-input" value={search} maxLength={80} onChange={event => change('candidateSearch', event.target.value)} />
       </label>
       {select('candidateSource', 'Trạng thái nguồn', sourceStatus, candidateSourceLabels)}
       {select('candidateDecision', 'Quyết định', decision, decisionLabels)}
@@ -110,7 +110,7 @@ function CandidateQueue({ session, projectId, missionId, listBack }: {
       !query.isError && rows.length ? <CandidateSelection key={JSON.stringify(options.queryKey)} rows={rows} projectId={projectId}
         session={session} onRetry={retryQueue} />
         : !query.isError && <p className="rg-empty">Không có ứng viên phù hợp.</p>}
-    {query.hasNextPage && !query.isError && <button type="button" className="rg-btn" disabled={query.isFetching}
+    {query.hasNextPage && !query.isError && <button type="button" className="btn" disabled={query.isFetching}
       onClick={() => void query.fetchNextPage()}>Tải thêm ứng viên</button>}
   </section>
 }
@@ -145,17 +145,17 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
     return () => window.removeEventListener('keydown', step)
   }, [current, row, rows, sourceError, queueOpen])
   const navigation = <div className="pm-flight-ai-nav" role="group" aria-label="Chuyển ứng viên">
-    <button type="button" className="rg-btn" aria-label="Ứng viên trước" aria-keyshortcuts="ArrowLeft"
+    <button type="button" className="btn" aria-label="Ứng viên trước" aria-keyshortcuts="ArrowLeft"
       disabled={current <= 0} onClick={() => setSelected(rows[current - 1].candidateId)}><ChevronLeft size={16} aria-hidden="true" />Trước</button>
     <span className="pm-flight-meta" aria-live="polite">{row ? current + 1 + ' / ' : ''}{rows.length} đã tải</span>
-    <button type="button" className="rg-btn" aria-label="Ứng viên sau" aria-keyshortcuts="ArrowRight"
+    <button type="button" className="btn" aria-label="Ứng viên sau" aria-keyshortcuts="ArrowRight"
       disabled={current + 1 >= rows.length} onClick={() => setSelected(rows[current + 1].candidateId)}>Tiếp<ChevronRight size={16} aria-hidden="true" /></button>
   </div>
   if (sourceError) return <ErrorState title="Chưa có nguồn ứng viên AI" message={flightError(sourceError)} onRetry={onRetry} />
   return <>
     <Dialog open={queueOpen} onOpenChange={setQueueOpen}>
       <DialogTrigger asChild>
-        <button ref={queueTrigger} type="button" className="rg-btn justify-self-end">
+        <button ref={queueTrigger} type="button" className="btn justify-self-end">
           <List size={16} aria-hidden="true" />Hàng chờ
         </button>
       </DialogTrigger>
@@ -174,7 +174,7 @@ function CandidateSelection({ rows, projectId, session, onRetry }: {
                 <button type="button" aria-pressed={item === row}
                   onClick={() => { setSelected(item.candidateId); setQueueOpen(false) }}
                   className="pm-flight-queue-row">
-                  <span className="pm-flight-meta">{index + 1}</span>
+                  <span className="pm-stt">{index + 1}</span>
                   <span>
                     <strong>{candidateLabel(item)}</strong>
                     {item.trace?.timestampMs != null && <span className="block text-xs">{(item.trace.timestampMs / 1000).toFixed(2)} giây</span>}

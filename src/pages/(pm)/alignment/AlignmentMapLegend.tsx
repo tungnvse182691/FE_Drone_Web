@@ -5,11 +5,11 @@ export const AlignmentMapLegend: React.FC = () => {
   const [isMinimized, setIsMinimized] = useState<boolean>(true)
 
   return (
-    <div className="pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-lg flex flex-col gap-1.5 min-w-[11.5rem] max-w-[14.5rem] border border-[var(--border)] text-xs transition-all">
-      <div className={`flex items-center justify-between gap-2 ${!isMinimized ? 'border-b border-[var(--border-subtle)] pb-1.5' : ''}`}>
+    <div className="pointer-events-auto bg-[color-mix(in_oklab,var(--surface)_94%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--ink)] shadow-lg flex flex-col gap-1.5 min-w-[11.5rem] max-w-[14.5rem] border border-[var(--line)] text-xs transition-all">
+      <div className={`flex items-center justify-between gap-2 ${!isMinimized ? 'border-b border-[var(--line)] pb-1.5' : ''}`}>
         <div className="flex items-center gap-1.5">
-          <MapPin className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
-          <span className="text-[10px] text-[var(--text-secondary)] uppercase tracking-wider font-semibold whitespace-nowrap">
+          <MapPin className="w-3.5 h-3.5 text-[var(--brand)] shrink-0" />
+          <span className="text-[10px] text-[var(--muted)] uppercase tracking-wider font-semibold whitespace-nowrap">
             Chú giải bản đồ GIS
           </span>
         </div>
@@ -17,11 +17,11 @@ export const AlignmentMapLegend: React.FC = () => {
           type="button"
           onClick={() => setIsMinimized(!isMinimized)}
           aria-expanded={!isMinimized}
-          className="w-5 h-5 rounded hover:bg-[var(--hover-bg)] text-[var(--text-muted)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer"
+          className="w-5 h-5 rounded hover:bg-[var(--soft)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-colors cursor-pointer"
           title={isMinimized ? 'Mở rộng chú giải' : 'Thu nhỏ chú giải'}
         >
           {isMinimized ? (
-            <ChevronUp className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            <ChevronUp className="w-3.5 h-3.5 text-[var(--brand)]" />
           ) : (
             <ChevronDown className="w-3.5 h-3.5" />
           )}
@@ -32,7 +32,7 @@ export const AlignmentMapLegend: React.FC = () => {
         <div className="flex flex-col gap-1.5 pt-0.5">
           <div className="flex items-center gap-2">
             <span className="w-4 h-1 border-b-2 border-dashed border-[#f97316]"></span>
-            <span className="text-[var(--text-secondary)] text-[11px]">Tim tuyến chính</span>
+            <span className="text-[var(--muted)] text-[11px]">Tim tuyến chính</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-4 h-1 rounded bg-cyan-500 inline-block"></span>
@@ -43,8 +43,8 @@ export const AlignmentMapLegend: React.FC = () => {
             <span className="text-rose-700 text-[11px] font-medium">Mép phải (W/2)</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-3.5 h-3 rounded border border-[var(--border-strong)] bg-[var(--surface-muted)] inline-block"></span>
-            <span className="text-[var(--text-secondary)] text-[11px]">Tấm BTXM</span>
+            <span className="w-3.5 h-3 rounded border border-[var(--control-line)] bg-[var(--soft)] inline-block"></span>
+            <span className="text-[var(--muted)] text-[11px]">Tấm BTXM</span>
           </div>
         </div>
       )}

@@ -59,9 +59,9 @@ function PackageQueue({ metric, projectId, session }: { metric: Metric; projectI
         {[...rows].map(([id, row], index) => {
           const section = acceptance || row.kind === 'FAST_TRACK_ONLY' ? 'acceptance' : 'proposals'
           return <li key={id}>
-            <Link className="operations-row operations-counter-row"
+            <Link className="operations-row sg-list-row operations-counter-row"
               to={officePath('sup', section + '/' + encodeURIComponent(id), new URLSearchParams({ projectId, source: 'r4' }))}>
-              <span className="operations-row-number">{String(index + 1).padStart(2, '0')}</span>
+              <span className="operations-row-number pm-stt">{String(index + 1).padStart(2, '0')}</span>
               <span className="operations-row-copy">
                 <strong>{displayCode(row.packageCode) ?? 'Gói sửa chữa'}</strong>
                 {isCount(row.revision) && <small>Bản {row.revision}</small>}
@@ -72,7 +72,7 @@ function PackageQueue({ metric, projectId, session }: { metric: Metric; projectI
         })}
       </ol>
     </>}
-    {queue.hasNextPage && !queue.isError && <button type="button" className="rg-btn" disabled={queue.isFetching}
+    {queue.hasNextPage && !queue.isError && <button type="button" className="btn" disabled={queue.isFetching}
       onClick={() => void queue.fetchNextPage()}>
       {queue.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm'}
     </button>}
@@ -114,7 +114,7 @@ export function DashboardTopMetrics({ counts, projectId, session, progress }: {
   progress?: boolean
 }) {
   const fields: Metric[] = progress ? ['pendingApproval', 'pendingAcceptance'] : Object.keys(metrics) as Metric[]
-  return <div className={progress ? undefined : 'operations-metrics'} role="group" aria-label="Tình hình sửa chữa">
+  return <div className={progress ? undefined : 'operations-metrics sg-metrics'} role="group" aria-label="Tình hình sửa chữa">
     {fields.map(metric =>
       <MetricQueue key={metric} {...{ metric, projectId, session, progress }} value={counts?.[metric]} />)}
   </div>

@@ -130,7 +130,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
 
   return (
     <>
-      <div className={compact ? 'min-w-0 rg-holo-card rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3' : 'rounded-[20px] rg-holo-card p-5 overflow-hidden relative'}>
+      <div className={compact ? 'min-w-0 panel rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3' : 'rounded-[20px] panel p-5 overflow-hidden relative'}>
         {!compact && <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />}
         <div className="flex items-center gap-2.5 pb-3 mb-3 border-b border-[var(--border)]">
           <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] shrink-0">
@@ -565,7 +565,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
 
         if (compact) {
           return modalMode === 'LINK_EXISTING' && canDecideCandidate ? (
-            <div className="min-w-0 rg-holo-card rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-3">
+            <div className="min-w-0 panel rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-3">
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                 <span className="text-xs font-bold text-[var(--foreground)]">Gom vào khiếm khuyết hiện hữu</span>
                 <button
@@ -595,7 +595,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
             subtitle={`Liên kết ứng viên AI ${defect.code} vào hồ sơ khiếm khuyết đã có trong dự án`}
             backLabel="Quay lại hồ sơ thẩm định"
           >
-            <div className="rg-holo-card p-5 space-y-4">
+            <div className="panel p-5 space-y-4">
               {linkFormBody}
             </div>
           </PageModalSlot>

@@ -106,20 +106,20 @@ export const SafetyResolveForm: React.FC<{ projectId: string; packageId: string;
           </div>
         </div>
       )}
-      {resolved && !m.resolution && <p className="text-xs text-slate-600">Nghĩa vụ đã resolved nhưng BE không trả chi tiết kết thúc cho biện pháp này (dữ liệu cũ).</p>}
+      {resolved && !m.resolution && <p className="text-xs text-stone-600">Nghĩa vụ đã resolved nhưng BE không trả chi tiết kết thúc cho biện pháp này (dữ liệu cũ).</p>}
       {!resolved && blocker && <div className="rg-alert rg-alert-warn" data-testid="safety-resolve-lock"><Icon name="warning" size={16} className="mt-px" /><p className="min-w-0 break-words">{blocker}</p></div>}
       {!resolved && !blocker && (
         <div className="space-y-3">
           <div className="rg-grid">
             <Field label="Kết quả kết thúc" hint="REMOVED xác nhận điều kiện gỡ bỏ; REPLACED xác nhận điều kiện thay thế đã lưu trên biện pháp.">
-              <select aria-label="Kết quả kết thúc biện pháp" className="rg-field w-full" disabled={busy || unknown} value={outcome} onChange={(e) => { setOutcome(e.target.value as '' | 'REMOVED' | 'REPLACED'); setConfirming(false) }}>
+              <select aria-label="Kết quả kết thúc biện pháp" className="ux-field w-full" disabled={busy || unknown} value={outcome} onChange={(e) => { setOutcome(e.target.value as '' | 'REMOVED' | 'REPLACED'); setConfirming(false) }}>
                 <option value="">Chọn kết quả</option>
                 <option value="REMOVED">Đã tháo dỡ</option>
                 <option value="REPLACED">Đã thay thế</option>
               </select>
             </Field>
-            <Field label="Checklist xác nhận của PM"><textarea aria-label="Checklist xác nhận kết thúc biện pháp" rows={2} maxLength={2000} className="rg-field w-full" disabled={busy || unknown} value={checklist} onChange={(e) => { setChecklist(e.target.value); setConfirming(false) }} placeholder="Đã đối chiếu điều kiện đã lưu và xác nhận hiện trường an toàn" /></Field>
-            <Field label="Lý do"><textarea aria-label="Lý do kết thúc biện pháp an toàn" rows={2} maxLength={2000} className="rg-field w-full" disabled={busy || unknown} value={reason} onChange={(e) => { setReason(e.target.value); setConfirming(false) }} /></Field>
+            <Field label="Checklist xác nhận của PM"><textarea aria-label="Checklist xác nhận kết thúc biện pháp" rows={2} maxLength={2000} className="ux-field w-full" disabled={busy || unknown} value={checklist} onChange={(e) => { setChecklist(e.target.value); setConfirming(false) }} placeholder="Đã đối chiếu điều kiện đã lưu và xác nhận hiện trường an toàn" /></Field>
+            <Field label="Lý do"><textarea aria-label="Lý do kết thúc biện pháp an toàn" rows={2} maxLength={2000} className="ux-field w-full" disabled={busy || unknown} value={reason} onChange={(e) => { setReason(e.target.value); setConfirming(false) }} /></Field>
           </div>
           <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" disabled={busy || unknown} checked={condition} onChange={(e) => { setCondition(e.target.checked); setConfirming(false) }} />Tôi xác nhận điều kiện tháo dỡ/thay thế đã lưu trên biện pháp đã được đáp ứng (BE lưu xác nhận của PM, không tự suy hiện trường đã an toàn).</label>
           <div>

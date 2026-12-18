@@ -47,7 +47,7 @@ export const SupSourceVideo: React.FC<{ record: SurveyRecord }> = ({ record }) =
       {error && <Feedback error={error} />}
       {list && (list.length > 0 || linkedDatasetId) && (
         <div className="space-y-3">
-          <select aria-label="Bản nộp bộ dữ liệu" value={datasetId} onChange={(e) => setDatasetId(e.target.value)} className="rg-field">
+          <select aria-label="Bản nộp bộ dữ liệu" value={datasetId} onChange={(e) => setDatasetId(e.target.value)} className="ux-field">
             {linkedDatasetId && !list.some(row => row.id === linkedDatasetId) && <option value={linkedDatasetId}>Bản nộp từ thông báo</option>}
             {list.map((d) => <option key={d.id} value={d.id}>Bản {d.versionNo} · {d.submittedAt ? new Date(d.submittedAt).toLocaleString('vi-VN') : '—'} · {surveyDetailLabel(d.integrityStatus)}</option>)}
           </select>

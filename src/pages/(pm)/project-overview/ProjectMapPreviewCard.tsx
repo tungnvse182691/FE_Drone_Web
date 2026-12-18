@@ -26,7 +26,7 @@ const DefectSourcesPanel = lazy(() =>
 const emptyGeometry: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] }
 const emptyLine: MapPosition[] = []
 const quantity = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
-const inputClass = 'min-w-0 rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-1.5 text-sm'
+const inputClass = 'min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-sm'
 const severityLabels: Record<string, string> = {
   CRITICAL: 'Nghiêm trọng', HIGH: 'Cao', MEDIUM: 'Trung bình', LOW: 'Thấp', UNKNOWN: 'Chưa xác định',
 }
@@ -140,7 +140,7 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, layout = 'm
 
 
   return (
-    <section className="rg-geo-workspace rg-holo-card min-w-0 rounded-xl p-4 space-y-4" aria-labelledby={titleId}>
+    <section className="rg-geo-workspace panel min-w-0 rounded-xl p-4 space-y-4" aria-labelledby={titleId}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={titleId} className="text-lg font-bold font-display">{title ?? 'Bản đồ tuyến và khiếm khuyết'}</h2>
         {onOpenAlignment && <MapToolButton onClick={onOpenAlignment}>Hình học và phân đoạn</MapToolButton>}
@@ -171,7 +171,7 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, layout = 'm
         Không tải được hình học tuyến.
         <MapToolButton onClick={() => { void routesRead.refetch(); void routeRead.refetch() }}>Tải lại tuyến</MapToolButton>
       </p>}
-      {geometry?.sourceCurrent === false && <p role="status" className="text-sm text-[var(--accent-ink)]">Nguồn hình học đã thay đổi. Bản đồ đang hiển thị phiên bản tuyến đã lưu.</p>}
+      {geometry?.sourceCurrent === false && <p role="status" className="text-sm text-[var(--brand)]">Nguồn hình học đã thay đổi. Bản đồ đang hiển thị phiên bản tuyến đã lưu.</p>}
         </>}
         selection={selection}
         onSelectionChange={onSelectionChange}
@@ -345,8 +345,8 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
             <p>{tags}</p>
           </div>
           <div className="rg-defect-card-actions">
-            {detail && <Link id={itemAnchor} className="rg-btn" {...detail}>Chi tiết <ArrowUpRight size={15} aria-hidden="true" /></Link>}
-            {isMapPosition(item.coordinates) && <Link className="rg-btn"
+            {detail && <Link id={itemAnchor} className="btn" {...detail}>Chi tiết <ArrowUpRight size={15} aria-hidden="true" /></Link>}
+            {isMapPosition(item.coordinates) && <Link className="btn"
               to={(isPm ? '/pm' : '/sup') + '/map?' + new URLSearchParams({ projectId, defectId: item.defectId })}>
               <MapPin size={15} aria-hidden="true" /> Vị trí
             </Link>}
@@ -362,7 +362,7 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
               <small>{tags}{!isMapPosition(item.coordinates) && (tags ? ' · Thiếu GPS' : 'Thiếu GPS')}</small>
             </span>
           </button>
-          {detail && <Link id={itemAnchor} className="rg-btn" aria-label={`Chi tiết ${item.defectCode || title}`} {...detail}>
+          {detail && <Link id={itemAnchor} className="btn" aria-label={`Chi tiết ${item.defectCode || title}`} {...detail}>
             <ChevronRight size={16} aria-hidden="true" />
           </Link>}
         </li>
@@ -404,12 +404,12 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
   return (
     <>
       <MapInspector active={tab} onChange={setTab} collapsed={collapsed} onCollapse={setCollapsed}
-        routes={<>{routeList}{!denied && widthRows.length > 0 && <details className="map-widths"><summary>Bề rộng mặt đường</summary>
+        routes={<>{routeList}{!denied && widthRows.length > 0 && <details className="map-widths road-widths"><summary>Bề rộng mặt đường</summary>
           <div className="grid gap-2">
             <div className="rg-geo-panel-head">
               <span>Cùng tỷ lệ, chọn đoạn để xem gần</span>
             </div>
-            <div className="rg-geo-widths">
+            <div className="road-parts">
               {widthRows.map((row, index) => <button key={row.fromM} type="button" aria-pressed={widthIndex === index}
                 onClick={() => { selectDefect(''); if (geometry) setWidthSelection({ version: geometry.geometryVersion, index }) }}>
                 <span>Đoạn {index + 1}</span><strong>{quantity.format(row.widthM)} m</strong>
@@ -486,11 +486,11 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
               <MapToolButton onClick={() => void read.refetch()}>Thử lại</MapToolButton>
             </p>}
             {(filteredMode ? filteredDensity.isSuccess : read.isSuccess) && !records.length && <p role="status" className="text-sm">Không có khiếm khuyết phù hợp.</p>}
-            {selected && <div key={selected.defectId} className="rounded-lg border border-[var(--border)] p-2 text-xs break-words" aria-live="polite">
+            {selected && <div key={selected.defectId} className="rounded-lg border border-[var(--line)] p-2 text-xs break-words" aria-live="polite">
               <p className="font-bold">{selected.typeName || selected.typeCode || 'Khiếm khuyết'}</p>
               {selected.defectCode && <p>{selected.defectCode}</p>}
               <p>{isMapPosition(selected.coordinates) ? selected.coordinates.join(', ') : 'Chưa có tọa độ hiển thị'}</p>
-              {selectedDetails && <Link className="rg-btn" {...selectedDetails}>Chi tiết</Link>}
+              {selectedDetails && <Link className="btn" {...selectedDetails}>Chi tiết</Link>}
               {isPm && <div className="mt-1 space-y-1">
                 <MapToolButton aria-expanded={evidenceOpen === selected.defectId}
                   onClick={() => setEvidenceOpen(openId => openId === selectedId ? '' : selectedId)}>
@@ -560,7 +560,7 @@ function OperationsDefects({ projectId, session, route, geometry, showViewportRo
             <label className="grid gap-1 text-xs">Đến trước ngày
               <input className={inputClass} type="date" value={to} onChange={event => setTo(event.target.value)} />
             </label>
-            <div role="status" className="text-xs text-[var(--text-secondary)]">
+            <div role="status" className="text-xs text-[var(--muted)]">
               {from && to ? from >= to ? 'Ngày kết thúc phải sau ngày bắt đầu.'
                 : activeDensity.isLoading ? 'Đang tải mật độ…'
                 : activeDensity.data && !activeDensity.isError && !denied

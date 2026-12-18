@@ -25,7 +25,7 @@ export function ReportEvidence({ reportId, evidence }: { caseId: string; reportI
         type="button"
         disabled={media?.reportSelectionLocked && media.activeReportId !== reportId}
         onClick={() => media?.select(reportId, evidence)}
-        className="rg-btn ml-auto text-[var(--accent-ink)]"
+        className="btn ml-auto text-[var(--accent-ink)]"
       >
         {selected ? 'Đang xem ảnh' : 'Xem ảnh'}
       </button>
@@ -94,7 +94,7 @@ export function DrawerReportDetails({
         <h3 className="text-xs font-bold text-[var(--foreground)]">
           Phản ánh trong hồ sơ{!loading && !readError && ` (${reports.length})`}
         </h3>
-        <button type="button" disabled={loading || splitting} onClick={() => media?.retry()} className="rg-btn text-xs">
+        <button type="button" disabled={loading || splitting} onClick={() => media?.retry()} className="btn text-xs">
           Tải lại phản ánh
         </button>
       </header>
@@ -147,7 +147,7 @@ export function DrawerReportDetails({
               )
             })}
             {role === 'PROJECT_MANAGER' && onSplit && reports.length > 1 && (
-              <button type="button" disabled={splitting} onClick={() => setSelectedReport(report.reportId)} className="rg-btn">
+              <button type="button" disabled={splitting} onClick={() => setSelectedReport(report.reportId)} className="btn">
                 Tách phản ánh này
               </button>
             )}
@@ -174,7 +174,7 @@ export function DrawerReportDetails({
             >
               Xác nhận tách phản ánh
             </button>
-            <button type="button" disabled={splitting} onClick={() => setSelectedReport('')} className="rg-btn">
+            <button type="button" disabled={splitting} onClick={() => setSelectedReport('')} className="btn">
               Hủy
             </button>
           </div>

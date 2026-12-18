@@ -67,8 +67,8 @@ export const ProjectLocalityCard: React.FC<{ projectId: string; onSaved?: () => 
       <Feedback error={error} message={message} />
       {loaded && (
         <div className="space-y-3">
-          <Field label="Địa bàn (tối đa 500 ký tự)" span=""><input aria-label="Địa bàn dự án" className="rg-field" maxLength={500} value={locality} disabled={busy} onChange={(e) => setLocality(e.target.value)} /></Field>
-          <Field label="Lý do" span=""><input aria-label="Lý do cập nhật địa bàn" className="rg-field" maxLength={1000} value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Field label="Địa bàn (tối đa 500 ký tự)" span=""><input aria-label="Địa bàn dự án" className="ux-field" maxLength={500} value={locality} disabled={busy} onChange={(e) => setLocality(e.target.value)} /></Field>
+          <Field label="Lý do" span=""><input aria-label="Lý do cập nhật địa bàn" className="ux-field" maxLength={1000} value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)} /></Field>
           <PanelButton variant="primary" loading={busy} disabled={busy || !reason.trim() || (locality.trim() === (loaded.locality ?? ''))} onClick={() => { void save() }}>{busy ? 'Đang gửi…' : 'Lưu địa bàn'}</PanelButton>
         </div>
       )}

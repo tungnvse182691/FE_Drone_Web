@@ -19,6 +19,7 @@ export function Header({ projectPicker, onOpenCommandPalette }: HeaderProps) {
       <div className="rg-office-tools">
         <button
           type="button"
+          id="find"
           onClick={onOpenCommandPalette}
           aria-label="Tìm nhanh"
           title="Tìm nhanh (Ctrl+K)"

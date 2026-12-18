@@ -54,9 +54,9 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="relative w-full md:w-96">
-          <Search className="w-4 h-4 text-[var(--rg-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <div className="flex justify-between gap-3 flex-row items-center">
+        <div className="relative w-96">
+          <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchTerm}
@@ -66,7 +66,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
             }}
             placeholder="Tìm theo mã gói, tên công việc hoặc lý trình..."
             aria-label="Tìm kiếm gói đề xuất"
-            className="rg-field w-full !pl-9"
+            className="ux-field w-full pl-9"
           />
         </div>
 
@@ -80,8 +80,8 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
                 onClick={() => onTabChange(t.key)}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
                   active
-                    ? 'bg-[#f97316] text-white border-[#ea580c] shadow-xs'
-                    : 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)] hover:border-[#f97316]/50'
+                    ? 'bg-[var(--brand)] text-white border-[var(--brand)] shadow-xs'
+                    : 'bg-[var(--soft)] border-[var(--line)] text-[var(--muted)] hover:border-[var(--brand)]/50'
                 }`}
               >
                 {t.label}{t.count !== undefined && ` (${t.count})`}
@@ -92,8 +92,8 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
       </div>
 
       <div className="flex items-center gap-2.5 flex-wrap text-xs">
-        <span className="text-[var(--rg-text-muted)] font-bold text-[11px] uppercase tracking-wider flex items-center gap-1.5">
-          <Filter className="w-3.5 h-3.5 text-[#f97316]" />
+        <span className="text-[var(--muted)] font-bold text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+          <Filter className="w-3.5 h-3.5 text-[var(--brand)]" />
           <span>Dự án:</span>
         </span>
 
@@ -104,7 +104,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
             onRouteFilterChange(e.target.value)
             onSetPage(1)
           }}
-          className="rg-field min-w-[200px]"
+          className="ux-field min-w-[200px]"
         >
           <option value="ALL">Tất cả dự án</option>
           {projects?.map((p) => (

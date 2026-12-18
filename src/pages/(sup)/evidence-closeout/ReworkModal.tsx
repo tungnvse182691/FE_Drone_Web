@@ -80,7 +80,7 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
       subtitle={`${currentItem.title} · Lý trình ${currentItem.chainage}`}
       backLabel="Quay lại hồ sơ"
     >
-      <div className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
+      <div className="max-w-xl panel p-6 space-y-4 text-xs">
         <div className="space-y-2">
           <label className="rg-label">
             Nội dung cần đội hiện trường bổ sung (chọn hoặc ghi ở ô bên dưới)
@@ -89,7 +89,7 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
             {checklistOptions.map((opt) => (
               <div
                 key={opt.key}
-                className="p-2.5 bg-[var(--rg-surface-subtle)] hover:border-[#f97316]/45 rounded-xl border border-[var(--rg-border)] transition-colors"
+                className="p-2.5 bg-[var(--soft)] hover:border-[var(--brand)]/45 rounded-xl border border-[var(--line)] transition-colors"
               >
                 <RgCheckbox
                   checked={reworkChecklist[opt.key]}

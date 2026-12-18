@@ -3,7 +3,7 @@
   gap: 18px;
   min-width: 0;
   color: var(--rg-text);
-  --operations-padding: 16px;
+  --operations-padding: 20px;
   --operations-stt: 28px;
 }
 
@@ -18,8 +18,9 @@
 }
 
 .operations-heading h1 {
-  font-size: clamp(1.5rem, 2.5vw, 1.875rem);
-  font-weight: 650;
+  font-size: 26px;
+  font-weight: 730;
+  letter-spacing: -.04em;
   line-height: 1.25;
 }
 
@@ -54,24 +55,29 @@
 .operations-panel {
   min-width: 0;
   border: 1px solid var(--rg-border);
-  border-radius: 12px;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
   background: var(--surface);
 }
 
 .operations-panel-head {
-  min-height: 56px;
-  padding: 10px var(--operations-padding);
+  min-height: 58px;
+  padding: 12px var(--operations-padding);
   border-bottom: 1px solid var(--rg-border);
 }
 
 .operations-panel-head h2 {
-  font-size: 1.0625rem;
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -.025em;
   font-weight: 650;
 }
 
 .operations-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: inherit;
 }
 
 .operations-metrics:has(> button:nth-child(2):last-child) {
@@ -83,9 +89,8 @@
   align-items: center;
   gap: 7px;
   min-width: 0;
-  min-height: 62px;
-  padding: 10px;
-  font-size: .875rem;
+  padding: 14px 10px;
+  font-size: 15px;
   font-weight: 550;
   overflow-wrap: anywhere;
 }
@@ -112,7 +117,7 @@
 }
 
 .operations-portfolio-canvas .h-80 {
-  height: clamp(220px, 35vh, 320px);
+  height: var(--pm-map-height);
 }
 
 .operations-counter-detail {
@@ -165,8 +170,8 @@
 }
 
 .operations-metrics strong {
-  font-size: 1.5rem;
-  line-height: 1.25;
+  font-size: 26px;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   font-weight: 650;
 }
@@ -174,10 +179,10 @@
 .operations-metric-icon {
   display: grid;
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   place-items: center;
-  border-radius: 7px;
+  border-radius: 50%;
   background: var(--accent-subtle);
   color: var(--accent-ink);
 }
@@ -203,15 +208,18 @@
 }
 
 .operations-filter {
-  min-height: 36px;
+  min-height: 40px;
   max-width: 100%;
-  padding: 5px 8px;
-  border: 1px solid var(--rg-border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--rg-text);
-  font-size: .8125rem;
+  padding: 10px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
 }
+
+select.operations-filter { padding-right: 32px; }
+.operations-filter:hover { border-color: var(--brand); }
 
 .operations-column-label {
   padding: 8px var(--operations-padding);
@@ -245,6 +253,8 @@
 }
 
 .operations-row-number {
+  font-weight: 550;
+  min-inline-size: 2ch;
   color: var(--rg-text-muted);
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -284,7 +294,7 @@
 .operations-metrics > a:hover,
 .operations-row:is(a, button):hover,
 .operations-days button:hover {
-  background: var(--surface-sunken);
+  background: var(--soft);
 }
 
 .operations-dashboard :is(a, button, select):focus-visible {

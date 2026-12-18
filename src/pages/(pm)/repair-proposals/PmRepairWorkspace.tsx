@@ -117,7 +117,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
           <section className="repair-panel">
             {project && <div className="repair-section-head">
               <h2>{list.data && !list.error && !malformed ? records.length + ' gói trên trang' : 'Gói sửa chữa'}</h2>
-              <div className="repair-filters">
+              <div className="ux-toolbar repair-filters">
                 <label className="block"><span className="sr-only">Tìm mã gói, hồ sơ hoặc lỗi</span><input placeholder="Tìm mã gói, hồ sơ hoặc lỗi" className={control} type="search" maxLength={255} value={search}
                   onChange={event => { change({ search: event.target.value }, true) }} /></label>
                 <CrewActionDialog title="Bộ lọc gói sửa chữa" label="Bộ lọc">
@@ -131,7 +131,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
                         {Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                       </select></label>
                       <PackageSortSelect value={sort} onChange={value => change({ sort: value }, true)} />
-                    <div className="actions"><button type="button" className="rg-btn" onClick={closeFilters}>Xong</button></div>
+                    <div className="actions"><button type="button" className="btn" onClick={closeFilters}>Xong</button></div>
                   </div>}
                 </CrewActionDialog>
               </div>
@@ -147,12 +147,12 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
               : <>
                 {records.length ? <table className="repair-table" aria-label="Bảng gói sửa chữa">
                     <thead><tr>
-                      <th scope="col" className="repair-stt">STT</th><th scope="col" className="repair-record">Gói sửa chữa</th>
+                      <th scope="col" className="repair-stt pm-stt">STT</th><th scope="col" className="repair-record">Gói sửa chữa</th>
                       <th scope="col">Phiên bản</th><th scope="col" className="repair-status">Trạng thái</th>
                       <th scope="col">Ngày trình</th><th scope="col">Mở</th>
                     </tr></thead>
                     <tbody>{records.map((row, index) => <tr key={row.packageId}>
-                      <td className="repair-stt">{String(cursor.offset + index + 1).padStart(2, '0')}</td>
+                      <td className="repair-stt pm-stt">{String(cursor.offset + index + 1).padStart(2, '0')}</td>
                       <th scope="row">
                         <button type="button" id={'repair-code-' + row.packageId} className="repair-id text-left"
                           onClick={event => open(row.packageId!, event.currentTarget)}>{displayCode(row.packageCode) ?? 'Gói sửa chữa'}</button>
@@ -186,7 +186,7 @@ export function PmRepairWorkspace({ session }: { session: Pm12Session }) {
                 {followUp.map((row, index) => <button
                   key={row.packageId} id={'repair-watch-' + row.packageId} type="button" className="repair-watch"
                   onClick={event => open(row.packageId!, event.currentTarget)}>
-                  <span className="repair-stt">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="repair-stt pm-stt">{String(index + 1).padStart(2, '0')}</span>
                   <span><strong className="repair-id">{displayCode(row.packageCode) ?? 'Gói sửa chữa'}</strong>
                     <span className="repair-muted block">Chờ Quản lý dự án</span></span>
                   <span aria-hidden="true">›</span>

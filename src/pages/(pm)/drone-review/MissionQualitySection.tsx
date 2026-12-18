@@ -21,10 +21,10 @@ export const MissionQualitySection: React.FC<MissionQualitySectionProps> = ({
   statisticsComplete = true,
   baseline,
 }) => (
-  <div className="w-full min-w-0 space-y-1.5 text-xs sm:max-w-80">
+  <div className="w-full min-w-0 space-y-1.5 text-xs max-w-80">
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <span className="font-semibold text-[var(--foreground)]">Đã rà soát</span>
-      <span className="tabular-nums font-mono font-bold text-[var(--foreground)]">
+      <span className="font-semibold text-[var(--ink)]">Đã rà soát</span>
+      <span className="tabular-nums font-bold text-[var(--ink)]">
         {reviewedCount}{Number.isFinite(totalCount) ? ` / ${totalCount}` : ''}
       </span>
     </div>
@@ -38,10 +38,10 @@ export const MissionQualitySection: React.FC<MissionQualitySectionProps> = ({
     ) : !statisticsComplete && (
       <p role="status" className="text-[var(--warning)] font-medium">Thống kê chưa đầy đủ</p>
     )}
-    <details className="text-[var(--text-secondary)]">
-      <summary className="cursor-pointer hover:text-[var(--foreground)] transition-colors">Chi tiết tiến độ</summary>
+    <details className="text-[var(--muted)]">
+      <summary className="cursor-pointer hover:text-[var(--ink)] transition-colors">Chi tiết tiến độ</summary>
       <p className="mt-1">Hợp lệ {approvedCount} · Báo sai {rejectedCount} · Chờ duyệt {pendingCount}</p>
-      {baseline && <p className="mt-0.5 font-mono text-[var(--accent-ink)]">Mốc tham chiếu · {baseline}</p>}
+      {baseline && <p className="mt-0.5 tabular-nums text-[var(--brand)]">Mốc tham chiếu · {baseline}</p>}
     </details>
   </div>
 )

@@ -27,13 +27,13 @@ export function ProjectGridView({
       <div className="section-head">
         <h2 id="office-catalog-heading">{isSupervisor ? 'Dự án' : 'Dự án đã bàn giao'}</h2>
       </div>
-      <div className="office-column-label office-card-heading" aria-hidden="true"><span className="office-stt">STT</span></div>
+      <div className="office-column-label office-card-heading" aria-hidden="true"><span className="office-stt pm-stt">STT</span></div>
       <div className="office-catalog-records" role="list">
         {filteredProjects.map((project, index) => {
           const closeAction = isSupervisor && onOpenCloseModal && projectClosureAction(project)
           if (isSupervisor) return <article className="office-project-entry office-catalog-supervisor-row" key={project.id} role="listitem">
             <Link className="office-catalog-supervisor-link" to={projectPath(project.id)} state={{ catalogReturn }}>
-              <span className="office-stt" aria-label={'STT ' + (index + 1)}>{String(index + 1).padStart(2, '0')}</span>
+              <span className="office-stt pm-stt" aria-label={'STT ' + (index + 1)}>{String(index + 1).padStart(2, '0')}</span>
               <span className="office-catalog-supervisor-copy">
                 <strong>{project.name}</strong>
                 <small>{[project.code, project.stationing_text].filter(Boolean).join(' · ')}</small>
@@ -53,13 +53,13 @@ export function ProjectGridView({
             </div>
           </article>
           return <article className="office-project-entry office-numbered-card" key={project.id} role="listitem">
-            <span className="office-stt font-mono" aria-label={'STT ' + (index + 1)}>{index + 1}</span>
+            <span className="office-stt pm-stt" aria-label={'STT ' + (index + 1)}>{index + 1}</span>
             <div className="min-w-0">
               <ProjectFacts project={project} />
               <div className="office-line">
                 <Button type="button" size="sm" variant="secondary" aria-haspopup="dialog"
                   onClick={event => onOpenDetails(project, event.currentTarget)}>Chi tiết dự án</Button>
-                <Link className="rg-btn office-ghost" to={projectPath(project.id)} state={{ catalogReturn }}>
+                <Link className="btn office-ghost" to={projectPath(project.id)} state={{ catalogReturn }}>
                   {project.status === 'CLOSED' ? 'Tra cứu hồ sơ lưu trữ' : 'Tổng quan'} <ArrowUpRight size={16} aria-hidden="true" />
                 </Link>
                 {project.status === 'PENDING_ALIGNMENT' && <Button type="button" size="sm" variant="ghost"

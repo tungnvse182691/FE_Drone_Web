@@ -12,7 +12,7 @@ export function ProjectListHeader({ isSupervisor, showMap, onOpenCreateModal }: 
     <header className="page-head">
       <h1>Danh mục dự án</h1>
       <div className="office-line">
-        {showMap && <a className="rg-btn" href="#catalog-project-map">
+        {showMap && <a className="btn" href="#catalog-project-map">
           <Map size={16} aria-hidden="true" /> Xem trên bản đồ
         </a>}
         {isSupervisor && <Button type="button" variant="primary" size="sm" onClick={onOpenCreateModal}>

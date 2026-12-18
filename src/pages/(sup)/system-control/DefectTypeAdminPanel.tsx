@@ -67,13 +67,13 @@ export const DefectTypeAdminPanel: React.FC = () => {
         onClose={() => setEditing('')}
       >
         <form className="space-y-3" onSubmit={event => { event.preventDefault(); void save() }}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Mã (bất biến)" span=""><input aria-label="Mã loại hư hỏng" className="rg-field uppercase" value={code} disabled={busy || editing !== '__new'} maxLength={80} onChange={(e) => setCode(e.target.value.toUpperCase())} /></Field>
-            <Field label="Tên" span=""><input aria-label="Tên loại hư hỏng" className="rg-field" value={name} disabled={busy} maxLength={150} onChange={(e) => setName(e.target.value)} /></Field>
+          <div className="grid gap-3 grid-cols-2">
+            <Field label="Mã (bất biến)" span=""><input aria-label="Mã loại hư hỏng" className="ux-field uppercase" value={code} disabled={busy || editing !== '__new'} maxLength={80} onChange={(e) => setCode(e.target.value.toUpperCase())} /></Field>
+            <Field label="Tên" span=""><input aria-label="Tên loại hư hỏng" className="ux-field" value={name} disabled={busy} maxLength={150} onChange={(e) => setName(e.target.value)} /></Field>
           </div>
-          <Field label="Mô tả" span=""><textarea aria-label="Mô tả loại hư hỏng" className="rg-field" rows={2} value={description} disabled={busy} maxLength={2000} onChange={(e) => setDescription(e.target.value)} /></Field>
+          <Field label="Mô tả" span=""><textarea aria-label="Mô tả loại hư hỏng" className="ux-field" rows={2} value={description} disabled={busy} maxLength={2000} onChange={(e) => setDescription(e.target.value)} /></Field>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={isActive} disabled={busy} onChange={(e) => setIsActive(e.target.checked)} />Đang áp dụng (bỏ chọn để ngừng áp dụng; hồ sơ cũ vẫn tham chiếu)</label>
-          <Field label="Lý do" span=""><input aria-label="Lý do thay đổi danh mục" className="rg-field" value={reason} disabled={busy} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Field label="Lý do" span=""><input aria-label="Lý do thay đổi danh mục" className="ux-field" value={reason} disabled={busy} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></Field>
           <Feedback error={error} />
           <div className="office-support-actions">
             <PanelButton disabled={busy} onClick={() => setEditing('')}>Hủy</PanelButton>

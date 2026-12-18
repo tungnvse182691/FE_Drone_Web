@@ -92,7 +92,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
         </ArcButton>
 
         {cancelled && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]">
             <XCircle className="w-3.5 h-3.5" />
             <span>Đã hủy</span>
           </span>

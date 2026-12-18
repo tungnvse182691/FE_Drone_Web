@@ -53,7 +53,7 @@ export const ForcePasswordSection: React.FC<ForcePasswordSectionProps> = ({
     <section className="space-y-5">
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-[var(--rg-text)]">Thiết lập mật khẩu mới</h2>
-        <p className="text-xs sm:text-sm text-[var(--rg-text-secondary)] mt-1 leading-relaxed">
+        <p className="text-[var(--rg-text-secondary)] mt-1 text-sm">
           Bảo vệ tài khoản quản trị trước khi truy cập hệ thống hạ tầng đường bộ
         </p>
       </div>

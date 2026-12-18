@@ -197,13 +197,13 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
         aria-modal="true"
         aria-labelledby="close-project-heading"
         aria-describedby="close-project-description"
-        className="max-w-2xl rg-holo-card p-5 sm:p-6 space-y-4 font-body"
+        className="max-w-2xl panel p-6 space-y-4 font-body"
       >
-        <div className="border-b border-[var(--border-subtle)] pb-3">
-          <h3 id="close-project-heading" className="font-headline text-base font-bold text-[var(--foreground)]">
+        <div className="border-b border-[var(--line)] pb-3">
+          <h3 id="close-project-heading" className="font-headline text-base font-bold text-[var(--ink)]">
             Đóng vận hành dự án
           </h3>
-          <p id="close-project-description" className="mt-1 text-xs text-[var(--text-secondary)]">
+          <p id="close-project-description" className="mt-1 text-xs text-[var(--muted)]">
             Kiểm tra thông tin dự án và ghi lý do đóng vận hành.
           </p>
         </div>
@@ -211,26 +211,26 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <section
             aria-label="Thông tin dự án"
-            className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4"
+            className="space-y-3 rounded-xl border border-[var(--line)] bg-[var(--soft)] p-4"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <span className="min-w-0 break-words text-sm font-semibold text-[var(--foreground)]">
+              <span className="min-w-0 break-words text-sm font-semibold text-[var(--ink)]">
                 {project.name}
               </span>
-              <span className="min-w-0 break-words rounded-md border border-[var(--accent-border)] bg-[var(--accent-subtle)] px-2.5 py-0.5 font-mono text-xs font-bold text-[var(--accent-ink)]">
+              <span className="min-w-0 break-words rounded-md border border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] bg-[var(--tint)] px-2.5 py-0.5 font-mono text-xs font-bold text-[var(--brand)]">
                 {project.code}
               </span>
             </div>
-            <dl className="grid gap-x-4 gap-y-2 border-t border-[var(--border-subtle)] pt-3 text-xs sm:grid-cols-2">
+            <dl className="grid gap-x-4 gap-y-2 border-t border-[var(--line)] pt-3 text-xs grid-cols-2">
               <div>
-                <dt className="text-[var(--text-muted)]">Trạng thái vận hành</dt>
-                <dd className="mt-1 font-semibold text-[var(--foreground)]">
+                <dt className="text-[var(--muted)]">Trạng thái vận hành</dt>
+                <dd className="mt-1 font-semibold text-[var(--ink)]">
                   {projectClosureLabel(view?.operationalClosure) ?? '—'}
                 </dd>
               </div>
               <div>
-                <dt className="text-[var(--text-muted)]">Nghĩa vụ bắt buộc còn tồn</dt>
-                <dd className="mt-1 font-semibold text-[var(--foreground)]">{outstandingLabel}</dd>
+                <dt className="text-[var(--muted)]">Nghĩa vụ bắt buộc còn tồn</dt>
+                <dd className="mt-1 font-semibold text-[var(--ink)]">{outstandingLabel}</dd>
               </div>
             </dl>
           </section>
@@ -239,7 +239,7 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
             className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
               statusError
                 ? 'border-rose-500/35 bg-rose-500/10 text-rose-500'
-                : 'border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--foreground)]'
+                : 'border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] bg-[var(--tint)] text-[var(--ink)]'
             }`}
           >
             <p role={statusError ? 'alert' : 'status'} className="flex-1 min-w-0">

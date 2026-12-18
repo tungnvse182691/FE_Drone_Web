@@ -38,7 +38,7 @@ export const CitizenTriageStatusBadge: React.FC<CitizenTriageStatusBadgeProps> =
           <span>{main.label}</span>
         </span>
         {decisionRecorded && defectStatus && (
-          <span className="text-[10px] text-slate-500">Defect: {defectStatus}</span>
+          <span className="text-[10px] text-stone-500">Defect: {defectStatus}</span>
         )}
         {decisionRecorded && reopened && (
           <span className="text-[10px] text-blue-700">Đã mở lại do có bổ sung</span>
@@ -71,12 +71,12 @@ export const CitizenTriageStatusBadge: React.FC<CitizenTriageStatusBadgeProps> =
     return (
       <span
         className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${
-          isOutOfScope ? 'text-amber-800' : 'text-slate-600'
+          isOutOfScope ? 'text-amber-800' : 'text-stone-600'
         }`}
       >
         <span
           className={`w-2 h-2 rounded-full shrink-0 ${
-            isOutOfScope ? 'bg-amber-500' : 'bg-slate-400'
+            isOutOfScope ? 'bg-amber-500' : 'bg-stone-400'
           }`}
         />
         <span>

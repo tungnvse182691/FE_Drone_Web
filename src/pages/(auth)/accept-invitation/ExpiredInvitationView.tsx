@@ -14,11 +14,11 @@ export const ExpiredInvitationView: React.FC<ExpiredInvitationViewProps> = ({
 }) => {
   return (
     <div
-      className="w-full max-w-[560px] bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 relative border border-slate-200"
+      className="w-full max-w-[560px] bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 relative border border-stone-200"
       style={{ borderRadius: '16px', boxShadow: 'rgba(0, 0, 0, 0.05) 0px 4px 20px -2px' }}
     >
       <div className="h-2 w-full bg-rose-600" />
-      <div className="p-8 sm:p-10 flex flex-col items-center text-center">
+      <div className="flex flex-col items-center text-center p-10">
         <div className="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-5 shadow-xs">
           <Link2Off className="w-8 h-8" />
         </div>
@@ -28,15 +28,15 @@ export const ExpiredInvitationView: React.FC<ExpiredInvitationViewProps> = ({
           <span>Token đã vô hiệu hóa</span>
         </div>
 
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900 mb-2 font-headline">
+        <h2 className="text-2xl font-bold tracking-tight text-stone-900 mb-2 font-headline">
           Liên kết lời mời không còn hiệu lực
         </h2>
-        <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed" role="alert">
+        <p className="text-sm text-stone-500 max-w-md mb-6 leading-relaxed" role="alert">
           {reason || 'Lời mời không hợp lệ, đã hết hạn, bị thu hồi hoặc đã được sử dụng.'}
         </p>
 
-        <p className="text-xs text-slate-500 mb-6">
-          Vui lòng liên hệ <strong className="text-slate-800">Giám sát trưởng</strong> hoặc Quản trị viên hệ thống Hoàng Hải RoadGuard để được tái cấp liên kết truy cập mới.
+        <p className="text-xs text-stone-500 mb-6">
+          Vui lòng liên hệ <strong className="text-stone-800">Giám sát trưởng</strong> hoặc Quản trị viên hệ thống Hoàng Hải RoadGuard để được tái cấp liên kết truy cập mới.
         </p>
 
         {/* Actions */}

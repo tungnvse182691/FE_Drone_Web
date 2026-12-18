@@ -27,7 +27,7 @@ import { surveyCalendarPlacement } from './surveyCalendarDates'
 function TaskCode({ id, code }: { id: string; code: string }) {
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
-      <code className="min-w-0 break-all font-mono font-semibold text-[var(--accent-ink)]">
+      <code className="min-w-0 break-all tabular-nums font-semibold text-[var(--brand)]">
         {code}
       </code>
       {code === id && <CopyButton value={code} label={`Sao chép mã nhiệm vụ ${code}`} variant="outline" />}
@@ -107,10 +107,10 @@ export function SurveyRecordDetailModal({
       subtitle={displayProjectName}
       backLabel="Đợt bay Drone"
     >
-      <div className="rg-holo-card p-6 space-y-5">
+      <div className="panel p-6 space-y-5">
         {loading && !record && <SkeletonLayout variant="detail" />}
         {loading && record && (
-          <p role="status" className="text-xs text-[var(--text-secondary)] flex items-center gap-2">
+          <p role="status" className="text-xs text-[var(--muted)] flex items-center gap-2">
             <Icon name="sync" size={16} className="animate-spin" />
             Đang tải chi tiết khảo sát…
           </p>
@@ -124,10 +124,10 @@ export function SurveyRecordDetailModal({
         )}
         {record && (
           <div className="space-y-5" inert={refreshingAfterChange} aria-busy={refreshingAfterChange && loading}>
-            <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-[var(--soft)] border border-[var(--line)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold text-[var(--foreground)]">{displayProjectName}</p>
-                <p className="text-[11px] text-[var(--text-muted)] mt-1 flex flex-wrap items-center gap-2">
+                <p className="text-xs font-bold text-[var(--ink)]">{displayProjectName}</p>
+                <p className="text-[11px] text-[var(--muted)] mt-1 flex flex-wrap items-center gap-2">
                   <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${record.recordKind === 'PLAN' ? 'bg-sky-50 text-sky-800 border-sky-200' : 'bg-teal-50 text-teal-800 border-teal-200'}`}>
                     {record.recordKind === 'PLAN' ? 'KẾ HOẠCH' : 'NHIỆM VỤ'}
                   </span>
@@ -138,14 +138,14 @@ export function SurveyRecordDetailModal({
                   )}
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold border bg-[var(--surface-muted)] text-[var(--foreground)] border-[var(--border)]">
+              <span className="px-2.5 py-1 rounded-full text-xs font-bold border bg-[var(--surface-muted)] text-[var(--ink)] border-[var(--line)]">
                 {surveyStatusLabel(record.status)}
               </span>
             </div>
 
             {isTask && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-semibold text-[var(--text-secondary)]">Mã nhiệm vụ</span>
+                <span className="font-semibold text-[var(--muted)]">Mã nhiệm vụ</span>
                 <TaskCode id={record.id} code={taskCodes.get(record.id) ?? 'Chưa có mã'} />
               </div>
             )}
@@ -153,17 +153,17 @@ export function SurveyRecordDetailModal({
             {isSup && isTask && <SupSourceVideo record={record} />}
 
             {record.recordKind === 'PLAN' && !!planTasks?.length && (
-              <section className="rounded-xl border border-[var(--border)] p-4 space-y-2" aria-label="Mã nhiệm vụ trong kế hoạch">
-                <h4 className="text-xs font-bold text-[var(--foreground)]">Mã nhiệm vụ trong kế hoạch</h4>
+              <section className="rounded-xl border border-[var(--line)] p-4 space-y-2" aria-label="Mã nhiệm vụ trong kế hoạch">
+                <h4 className="text-xs font-bold text-[var(--ink)]">Mã nhiệm vụ trong kế hoạch</h4>
                 <ul className="divide-y divide-[var(--row-border)]">
                   {planTasks.map(task => (
                     <li key={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-xs">
                       <TaskCode id={task.id} code={taskCodes.get(task.id) ?? 'Chưa có mã'} />
-                      <span className="text-[var(--text-secondary)]">{surveyStatusLabel(task.status)}</span>
+                      <span className="text-[var(--muted)]">{surveyStatusLabel(task.status)}</span>
                       {onOpenRelated && (
                         <button
                           type="button"
-                          className="ml-auto py-2 underline text-[var(--accent-ink)]"
+                          className="ml-auto py-2 underline text-[var(--brand)]"
                           onClick={() => onOpenRelated(task.id)}
                         >
                           Xem nhiệm vụ
@@ -177,60 +177,60 @@ export function SurveyRecordDetailModal({
 
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3">
               {(isTask || ownSchedule) && (
-                <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
-                  <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="calendar_month" size={16} className="text-[var(--accent-ink)]" />
+                <div className="rounded-xl border border-[var(--line)] p-4 min-w-0">
+                  <p className="text-[11px] text-[var(--muted)] flex gap-2 items-center">
+                    <Icon name="calendar_month" size={16} className="text-[var(--brand)]" />
                     {showPlanSchedule ? 'Lịch bay dự kiến theo kế hoạch' : 'Lịch bay dự kiến'}
                   </p>
-                  <p className="mt-2 text-sm font-bold text-[var(--foreground)]">
+                  <p className="mt-2 text-sm font-bold text-[var(--ink)]">
                     {showPlanSchedule ? planSchedule : ownSchedule || 'Chưa xác định lịch bay'}
                   </p>
-                  <p className="mt-1 text-[10px] text-[var(--text-muted)]">Giờ Việt Nam</p>
+                  <p className="mt-1 text-[10px] text-[var(--muted)]">Giờ Việt Nam</p>
                 </div>
               )}
               {record.recordKind === 'PLAN' && (
-                <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
-                  <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="person" size={16} className="text-[var(--accent-ink)]" />
+                <div className="rounded-xl border border-[var(--line)] p-4 min-w-0">
+                  <p className="text-[11px] text-[var(--muted)] flex gap-2 items-center">
+                    <Icon name="person" size={16} className="text-[var(--brand)]" />
                     Người điều khiển thiết bị bay
                   </p>
-                  <p className="mt-2 break-words text-sm font-bold text-[var(--foreground)]">
+                  <p className="mt-2 break-words text-sm font-bold text-[var(--ink)]">
                     {target?.pilot_name || 'Chưa có nhiệm vụ nào được giao'}
                   </p>
                 </div>
               )}
               {record.recordKind === 'TASK' && (
-                <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
-                  <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="event" size={16} className="text-[var(--accent-ink)]" />
+                <div className="rounded-xl border border-[var(--line)] p-4 min-w-0">
+                  <p className="text-[11px] text-[var(--muted)] flex gap-2 items-center">
+                    <Icon name="event" size={16} className="text-[var(--brand)]" />
                     Hạn hoàn thành
                   </p>
-                  <p className="mt-2 text-sm font-bold text-[var(--foreground)]">
+                  <p className="mt-2 text-sm font-bold text-[var(--ink)]">
                     {record.dueAt ? surveyPlannedAtLabel(record.dueAt) : 'Không đặt hạn'}
                   </p>
-                  <p className="mt-1 text-[10px] text-[var(--text-muted)]">Giờ Việt Nam</p>
+                  <p className="mt-1 text-[10px] text-[var(--muted)]">Giờ Việt Nam</p>
                 </div>
               )}
-              <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
-                <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                  <Icon name="category" size={16} className="text-[var(--accent-ink)]" />
+              <div className="rounded-xl border border-[var(--line)] p-4 min-w-0">
+                <p className="text-[11px] text-[var(--muted)] flex gap-2 items-center">
+                  <Icon name="category" size={16} className="text-[var(--brand)]" />
                   Loại khảo sát
                 </p>
-                <p className="mt-2 text-sm font-bold text-[var(--foreground)]">
+                <p className="mt-2 text-sm font-bold text-[var(--ink)]">
                   {surveyTypeLabel(record.surveyType)}
                   {(record.parentTaskId || target?.parent_task_id) ? ' · Bổ sung theo nhiệm vụ gốc' : ''}
                 </p>
               </div>
               {record.recordKind === 'TASK' && (
-                <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
-                  <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="person" size={16} className="text-[var(--accent-ink)]" />
+                <div className="rounded-xl border border-[var(--line)] p-4 min-w-0">
+                  <p className="text-[11px] text-[var(--muted)] flex gap-2 items-center">
+                    <Icon name="person" size={16} className="text-[var(--brand)]" />
                     Người điều khiển thiết bị bay
                   </p>
-                  <p className="mt-2 break-words text-sm font-bold text-[var(--foreground)]">
+                  <p className="mt-2 break-words text-sm font-bold text-[var(--ink)]">
                     {loading && !description ? 'Đang tải thông tin người được giao…' : description?.operatorName || 'Chưa có thông tin tên'}
                   </p>
-                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">Phi công thiết bị bay</p>
+                  <p className="mt-1 text-[11px] text-[var(--muted)]">Phi công thiết bị bay</p>
                 </div>
               )}
             </div>
@@ -276,22 +276,22 @@ export function SurveyRecordDetailModal({
               return links.length ? (
                 <section
                   data-testid="survey-related-records"
-                  className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 space-y-2.5"
+                  className="bg-[var(--soft)] border border-[var(--line)] rounded-xl p-4 space-y-2.5"
                   aria-label={heading}
                 >
-                  <h4 className="text-xs font-bold text-[var(--foreground)] flex gap-2 items-center">
-                    <Icon name="account_tree" size={16} className="text-[var(--accent-ink)]" />
+                  <h4 className="text-xs font-bold text-[var(--ink)] flex gap-2 items-center">
+                    <Icon name="account_tree" size={16} className="text-[var(--brand)]" />
                     {heading}
                   </h4>
                   <ul className="divide-y divide-[var(--row-border)]">
                     {links.map(l => (
                       <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0 text-xs">
                         <div className="min-w-0 space-y-0.5">
-                          <p className="font-semibold text-[var(--foreground)] break-words">
+                          <p className="font-semibold text-[var(--ink)] break-words">
                             {l.summary || l.roleLabel}
                           </p>
                           {(l.summary || l.schedule) && (
-                            <p className="text-[11px] text-[var(--text-muted)]">
+                            <p className="text-[11px] text-[var(--muted)]">
                               {[l.summary ? l.roleLabel : null, l.schedule].filter(Boolean).join(' · ')}
                             </p>
                           )}
@@ -299,7 +299,7 @@ export function SurveyRecordDetailModal({
                         <button
                           type="button"
                           onClick={() => onOpenRelated(l.id)}
-                          className="shrink-0 text-xs font-semibold underline text-[var(--accent-ink)] hover:opacity-80 cursor-pointer"
+                          className="shrink-0 text-xs font-semibold underline text-[var(--brand)] hover:opacity-80 cursor-pointer"
                         >
                           {l.actionLabel}
                         </button>
@@ -311,17 +311,17 @@ export function SurveyRecordDetailModal({
             })()}
 
             {description?.scopes.map((s, i) => (
-              <section key={i} className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 space-y-2">
-                <h4 className="text-xs font-bold text-[var(--foreground)] flex gap-2 items-center">
-                  <Icon name="route" size={16} className="text-[var(--accent-ink)]" />
+              <section key={i} className="bg-[var(--soft)] border border-[var(--line)] rounded-xl p-4 space-y-2">
+                <h4 className="text-xs font-bold text-[var(--ink)] flex gap-2 items-center">
+                  <Icon name="route" size={16} className="text-[var(--brand)]" />
                   Phạm vi khảo sát
                 </h4>
-                <p className="text-xs font-semibold text-[var(--foreground)] break-words">
+                <p className="text-xs font-semibold text-[var(--ink)] break-words">
                   {isTask ? s.routeDisplayName?.trim() || 'Chưa có thông tin tên' : s.routeName}
                 </p>
-                <div className="flex flex-wrap gap-3 text-xs text-[var(--text-secondary)]">
+                <div className="flex flex-wrap gap-3 text-xs text-[var(--muted)]">
                   <span>{s.band}</span>
-                  <span className="font-mono">{s.ranges}</span>
+                  <span className="tabular-nums">{s.ranges}</span>
                 </div>
                 {s.historical && (
                   <span className="inline-block text-[10px] rounded-full border border-[var(--warning-border)] bg-[var(--warning-subtle)] text-[var(--warning)] px-2 py-1">
@@ -352,7 +352,7 @@ export function SurveyRecordDetailModal({
             )}
           </div>
         )}
-        <div className="border-t border-[var(--border)] pt-4 flex justify-end">
+        <div className="border-t border-[var(--line)] pt-4 flex justify-end">
           <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
             Đóng lại
           </ArcButton>

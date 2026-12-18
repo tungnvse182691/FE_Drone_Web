@@ -122,20 +122,20 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
       subtitle={editSub}
       backLabel="Quay lại danh sách nhân sự"
     >
-      <div className="rg-holo-card flex flex-col overflow-hidden">
+      <div className="panel flex flex-col overflow-hidden">
         {/* Form */}
         <form onSubmit={handleSaveEdit} className="min-h-0 min-w-0 flex-1 flex flex-col text-xs"><div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 text-xs">
-          <p className="text-xs text-[var(--text-secondary)]">{personnelBlocks.account} Họ tên/email và phân công dự án là thông tin chỉ đọc ở form này.</p>
-          {detailLoading && <p role="status" className="text-[var(--text-secondary)]">Đang đọc hồ sơ và phiên bản...</p>}
-          {detailError && <p role="alert" className="text-xs text-[var(--danger)]">{detailError}</p>}
-          {!snapshotReady && !detailLoading && <button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={onRetryDetail}>Đọc lại hồ sơ</button>}
-          {phonePending && <div className="text-xs space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3">
-            <p className="text-[var(--foreground)]">{phonePending.receipt ? 'Số mới đã được lưu; chỉ đọc lại kết quả.' : 'Đang giữ nguyên yêu cầu số điện thoại trước để đối chiếu.'}</p>
-            {phonePending.conflict && <><button type="button" onClick={onReadFresh} disabled={detailLoading || commandBusy} className="underline text-[var(--accent-ink)] cursor-pointer">Đọc hồ sơ mới để đối chiếu</button><button type="button" onClick={onAcceptFresh} disabled={!hasFresh || commandBusy} className="ml-3 underline text-[var(--accent-ink)] cursor-pointer">Giữ số mới và dùng phiên bản vừa đọc</button></>}
-            {phonePending.rejected && <button type="button" onClick={onRevisePhone} className="underline text-[var(--accent-ink)] cursor-pointer">Giữ bản nhập để sửa yêu cầu bị từ chối</button>}
-            {phonePending.keyConflict && <p className="text-[var(--danger)]">Khóa yêu cầu xung đột nội dung; không tự tạo khóa mới để gửi lại.</p>}
+          <p className="text-xs text-[var(--muted)]">{personnelBlocks.account} Họ tên/email và phân công dự án là thông tin chỉ đọc ở form này.</p>
+          {detailLoading && <p role="status" className="text-[var(--muted)]">Đang đọc hồ sơ và phiên bản...</p>}
+          {detailError && <p role="alert" className="text-xs text-[var(--bad)]">{detailError}</p>}
+          {!snapshotReady && !detailLoading && <button type="button" className="underline text-[var(--brand)] cursor-pointer" onClick={onRetryDetail}>Đọc lại hồ sơ</button>}
+          {phonePending && <div className="text-xs space-y-2 rounded-lg border border-[var(--line)] bg-[var(--soft)] p-3">
+            <p className="text-[var(--ink)]">{phonePending.receipt ? 'Số mới đã được lưu; chỉ đọc lại kết quả.' : 'Đang giữ nguyên yêu cầu số điện thoại trước để đối chiếu.'}</p>
+            {phonePending.conflict && <><button type="button" onClick={onReadFresh} disabled={detailLoading || commandBusy} className="underline text-[var(--brand)] cursor-pointer">Đọc hồ sơ mới để đối chiếu</button><button type="button" onClick={onAcceptFresh} disabled={!hasFresh || commandBusy} className="ml-3 underline text-[var(--brand)] cursor-pointer">Giữ số mới và dùng phiên bản vừa đọc</button></>}
+            {phonePending.rejected && <button type="button" onClick={onRevisePhone} className="underline text-[var(--brand)] cursor-pointer">Giữ bản nhập để sửa yêu cầu bị từ chối</button>}
+            {phonePending.keyConflict && <p className="text-[var(--bad)]">Khóa yêu cầu xung đột nội dung; không tự tạo khóa mới để gửi lại.</p>}
           </div>}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid gap-3 grid-cols-2">
             <RgInput
               label={isReporter ? 'Họ và tên người phản ánh' : 'Họ và tên nhân sự'}
               disabled
@@ -149,12 +149,12 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
               readOnly
               value={editEmail}
               title="Email tài khoản được cố định"
-              className="font-mono"
+              className="tabular-nums"
             />
           </div>
 
           {!isReporter && isSupervisorUser && <UserOrganizationEditor key={userToEdit.id} userId={userToEdit.id} />}
-          <div className={`grid grid-cols-1 ${isReporter ? '' : 'sm:grid-cols-2'} gap-3`}>
+          <div className={`grid ${isReporter ? 'grid-cols-1' : 'grid-cols-2'} gap-3`}>
             <RgInput
               label={isReporter ? 'Số điện thoại định danh (OTP)' : 'Số điện thoại công vụ'}
               type="tel"
@@ -162,7 +162,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
               value={editPhone}
               placeholder="VD: 0901234567"
               onValueChange={(val) => setEditPhone(val.replace(/[^\d+]/g, ''))}
-              className="font-mono"
+              className="tabular-nums"
               description={isReporter ? 'Theo quy định bảo mật, Số điện thoại định danh nhận OTP do người dân tự quản lý qua Mobile App.' : undefined}
               title={
                 isReporter
@@ -195,26 +195,26 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
           {!isSupervisorRole && !isReporter && (
             <div className="space-y-2">
               <div className="flex items-center gap-1.5">
-                <FolderKanban className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                <label className="font-semibold text-[var(--foreground)]">
+                <FolderKanban className="w-3.5 h-3.5 text-[var(--brand)]" />
+                <label className="font-semibold text-[var(--ink)]">
                   Dự án bảo hành đang phụ trách (CSDL):
                 </label>
               </div>
 
               {userToEdit.assigned_project_ids && userToEdit.assigned_project_ids.length > 0 ? (
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 space-y-2">
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3 space-y-2">
                   <div className="flex flex-wrap gap-1.5">
                     {projectsList
                       .filter((p) => userToEdit.assigned_project_ids?.includes(p.id))
                       .map((p) => (
                         <span
                           key={p.id}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-ink)] font-semibold text-xs"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--tint)] border border-[var(--accent)] text-[var(--brand)] font-semibold text-xs"
                         >
-                          <span className="font-mono opacity-80">{p.code || 'PRJ'}</span>
+                          <span className="tabular-nums opacity-80">{p.code || 'PRJ'}</span>
                           <span>{p.name}</span>
                           {userToEdit.project_memberships?.some(m => m.projectId === p.id && m.isPrimary) && (
-                            <span className="text-[10px] text-[var(--success)] bg-emerald-500/15 px-1.5 py-0.5 rounded border border-emerald-500/30 font-bold">
+                            <span className="text-[10px] text-[var(--good)] bg-[var(--soft)] px-1.5 py-0.5 rounded border border-[var(--line)] font-bold">
                               Chỉ huy trưởng chính
                             </span>
                           )}
@@ -222,13 +222,13 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
                       ))}
                   </div>
                   {isPmRole && (
-                    <p className="text-[11px] text-[var(--text-secondary)] italic leading-relaxed pt-1 border-t border-[var(--border-subtle)]">
+                    <p className="text-[11px] text-[var(--muted)] italic leading-relaxed pt-1 border-t border-[var(--line)]">
                       <strong>Lưu ý nghiệp vụ:</strong> Phân công hoặc bàn giao dự án cho Chỉ huy trưởng (PM) phải thực hiện qua quy trình pháp lý tại nút <strong>"Điều chuyển &amp; Bàn giao dự án"</strong> (API-113) ngoài danh bạ, không thể tự ý gỡ bỏ qua form cập nhật thông tin chung.
                     </p>
                   )}
                 </div>
               ) : (
-                <div className="p-3 bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl text-[var(--text-secondary)] text-[11px]">
+                <div className="p-3 bg-[var(--soft)] border border-[var(--line)] rounded-xl text-[var(--muted)] text-[11px]">
                   Nhân sự hiện chưa được phân công quản lý dự án nào trong CSDL.
                 </div>
               )}
@@ -236,20 +236,20 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
           )}
 
           <div className="space-y-1">
-            <label className="font-semibold text-[var(--foreground)]">
+            <label className="font-semibold text-[var(--ink)]">
               {isReporter ? 'Trạng thái tài khoản:' : 'Trạng thái làm việc:'}
             </label>
-            {userToEdit.status === 'UNKNOWN' ? <p className="text-[var(--text-secondary)]">Chưa có thông tin trạng thái tài khoản.</p> : <fieldset disabled title={personnelBlocks.account} className="grid grid-cols-2 gap-2 pt-1">
+            {userToEdit.status === 'UNKNOWN' ? <p className="text-[var(--muted)]">Chưa có thông tin trạng thái tài khoản.</p> : <fieldset disabled title={personnelBlocks.account} className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setEditStatus('ACTIVE')}
                 className={`p-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   editStatus === 'ACTIVE'
-                    ? 'bg-emerald-500/15 border-emerald-500/35 text-[var(--success)]'
-                    : 'bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text-secondary)]'
+                    ? 'bg-[var(--soft)] border-[var(--line)] text-[var(--good)]'
+                    : 'bg-[var(--soft)] border-[var(--line)] text-[var(--muted)]'
                 }`}
               >
-                <CheckCircle2 className="w-4 h-4 text-[var(--success)]" />
+                <CheckCircle2 className="w-4 h-4 text-[var(--good)]" />
                 <span>Đang hoạt động (ACTIVE)</span>
               </button>
               <button
@@ -257,11 +257,11 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
                 onClick={() => setEditStatus('SUSPENDED')}
                 className={`p-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   editStatus === 'SUSPENDED'
-                    ? 'bg-rose-500/15 border-rose-500/35 text-[var(--danger)]'
-                    : 'bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text-secondary)]'
+                    ? 'bg-[var(--soft)] border-[var(--line)] text-[var(--bad)]'
+                    : 'bg-[var(--soft)] border-[var(--line)] text-[var(--muted)]'
                 }`}
               >
-                <XCircle className="w-4 h-4 text-[var(--danger)]" />
+                <XCircle className="w-4 h-4 text-[var(--bad)]" />
                 <span>{isReporter ? 'Khóa tài khoản (SUSPENDED)' : 'Đình chỉ phiên (SUSPENDED)'}</span>
               </button>
             </fieldset>}

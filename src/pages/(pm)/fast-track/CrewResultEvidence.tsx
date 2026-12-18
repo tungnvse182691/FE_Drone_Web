@@ -73,7 +73,7 @@ function ResultThumbnail({ projectId, entry, loadPhoto, onOpen, onDenied }: {
     </button>
     {thumbnail.error != null && <div role="status">
       <p>{crewProblem(thumbnail.error).message}</p>
-      <button type="button" className="rg-btn" onClick={thumbnail.retry}>Thử lại ảnh thu nhỏ</button>
+      <button type="button" className="btn" onClick={thumbnail.retry}>Thử lại ảnh thu nhỏ</button>
     </div>}
   </figure>
 }
@@ -151,11 +151,11 @@ function ScopedPhotoGallery({ projectId, groups, showAll, loadPhoto }: {
         {selected && <ResultOriginal key={photoKey(selected)} projectId={projectId} entry={selected} loadPhoto={loadPhoto}
           onDenied={() => hide(selected)} />}
         {(photos.length > 1 || (index < 0 && photos.length > 0)) && <nav className="between" aria-label="Chuyển ảnh">
-          <button type="button" className="rg-btn" disabled={index <= 0} onClick={() => setSelected(photos[index - 1])}>
+          <button type="button" className="btn" disabled={index <= 0} onClick={() => setSelected(photos[index - 1])}>
             <ChevronLeft aria-hidden="true" /> Ảnh trước
           </button>
           <span className="crew-label" aria-live="polite">{index >= 0 ? (index + 1) + ' / ' + photos.length : 'Ảnh không khả dụng'}</span>
-          <button type="button" className="rg-btn" disabled={index >= photos.length - 1} onClick={() => setSelected(photos[index + 1])}>
+          <button type="button" className="btn" disabled={index >= photos.length - 1} onClick={() => setSelected(photos[index + 1])}>
             Ảnh tiếp <ChevronRight aria-hidden="true" />
           </button>
         </nav>}
@@ -194,7 +194,7 @@ export function CrewEvidence({ projectId, taskId, fileId, label, preview = false
   return <figure className="crew-result-evidence">
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button type="button" className={hasPreview ? 'crew-photo-trigger' : 'rg-btn'} aria-label={'Mở ảnh ' + label}>
+        <button type="button" className={hasPreview ? 'crew-photo-trigger' : 'btn'} aria-label={'Mở ảnh ' + label}>
           {hasPreview ? <img src={url} alt="" onError={imageError} /> : 'Mở ảnh · ' + label}
         </button>
       </DialogTrigger>
@@ -267,7 +267,7 @@ function CrewIncidentCard({ projectId, taskId, scope, incident, refresh }: {
       </label>}
       <label className="grid gap-1">Lý do<textarea className={crewInput} required maxLength={2000}
         disabled={submit.busy || !!pending} value={pending?.reason ?? reason} onChange={event => setReason(event.target.value)} /></label>
-      <button type="submit" className="rg-btn" disabled={submit.busy || (!pending && invalid)}>
+      <button type="submit" className="btn" disabled={submit.busy || (!pending && invalid)}>
         {pending ? 'Kiểm tra lại lệnh xử lý' : 'Xác nhận xử lý'}
       </button>
     </form>}

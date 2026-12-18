@@ -61,16 +61,16 @@ export const InvitationCard: React.FC<InvitationCardProps> = ({ projectName, pre
 
       {/* Main Headline */}
       <div className="mb-5">
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug font-headline">
+        <h1 className="font-bold tracking-tight text-stone-900 font-headline text-2xl">
           Kích hoạt tài khoản &amp; Thiết lập mật khẩu
         </h1>
-        <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+        <p className="text-stone-600 mt-1.5 text-sm">
           Chào mừng bạn gia nhập hệ thống. Vui lòng thiết lập mật khẩu đăng nhập an toàn để bắt đầu làm việc.
         </p>
       </div>
 
       {/* Thẻ hiển thị Tên dự án bảo hành được phân công */}
-      <div className="rounded-2xl p-4 sm:p-4.5 mb-6 border border-[var(--accent-border)] bg-[var(--accent-subtle)] flex items-center gap-3.5 shadow-2xs">
+      <div className="rounded-2xl mb-6 border border-[var(--accent-border)] bg-[var(--accent-subtle)] flex items-center gap-3.5 shadow-2xs p-4.5">
         <div className="w-11 h-11 rounded-xl bg-[var(--surface-raised)] text-[var(--accent-ink)] flex items-center justify-center shrink-0 border border-[var(--accent-border)]">
           <FolderKanban className="w-5 h-5" />
         </div>
@@ -78,14 +78,14 @@ export const InvitationCard: React.FC<InvitationCardProps> = ({ projectName, pre
           <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-ink)] block mb-0.5">
             Dự án bảo hành được phân công:
           </span>
-          <p className="text-sm sm:text-base font-bold text-[var(--foreground)] truncate">
+          <p className="font-bold text-[var(--foreground)] truncate text-base">
             {projectName || (previewLoading ? 'Đang đọc từ máy chủ…' : 'Máy chủ không trả tên dự án')}
           </p>
         </div>
       </div>
-      <section className="rounded-xl p-4 sm:p-5 mb-6 border border-[var(--border)] bg-[var(--surface-subtle)] space-y-4">
+      <section className="rounded-xl mb-6 border border-[var(--border)] bg-[var(--surface-subtle)] space-y-4 p-5">
         <h2 className="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-bold flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[var(--accent-ink)]" />Chi tiết phân công nhân sự</h2>
-        <dl className="grid sm:grid-cols-2 gap-4 text-xs">{details.map(([label, value]) => <div key={label}><dt className="text-[var(--text-muted)] mb-1">{label}</dt><dd className="text-[var(--foreground)] font-semibold">{value}</dd></div>)}</dl>
+        <dl className="grid gap-4 text-xs grid-cols-2">{details.map(([label, value]) => <div key={label}><dt className="text-[var(--text-muted)] mb-1">{label}</dt><dd className="text-[var(--foreground)] font-semibold">{value}</dd></div>)}</dl>
       </section>
       <div className="space-y-3 text-xs text-[var(--text-muted)]"><p className="flex items-start gap-2"><Lock className="w-4 h-4 shrink-0 text-[var(--accent-ink)]" />Chỉ kích hoạt tài khoản bằng lời mời hợp lệ. Quyền truy cập được xác nhận trên máy chủ.</p><p className="flex items-start gap-2"><Timer className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />Thời hạn lời mời: Chưa cập nhật</p></div>
     </div>

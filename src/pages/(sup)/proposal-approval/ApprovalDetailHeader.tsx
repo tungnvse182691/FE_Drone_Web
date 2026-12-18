@@ -51,12 +51,12 @@ export const ApprovalDetailHeader: React.FC<ApprovalDetailHeaderProps> = ({
 }) => {
   const statusBadge =
     status === 'DISPATCHED' ? (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#f97316]/15 text-[#fb923c] border border-[#f97316]/35">
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--brand)]/15 text-[var(--brand)] border border-[var(--brand)]/35">
         <Truck className="w-3.5 h-3.5" />
         <span>Đã giao việc</span>
       </span>
     ) : status === 'DRAFT' ? (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]">
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]">
         Bản nháp
       </span>
     ) : status === 'DECIDED' || (stats.total > 0 && stats.approved === stats.total) ? (
@@ -117,20 +117,20 @@ export const ApprovalDetailHeader: React.FC<ApprovalDetailHeaderProps> = ({
         </div>
       }
       filters={
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--rg-text-secondary)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--muted)]">
           <div className="flex flex-wrap items-center gap-4">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[#f97316]">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[var(--brand)]">
               <MapPin className="w-3.5 h-3.5" />
               {chainageDisplay || '—'}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-[var(--rg-text-muted)]" />
-              Lập bởi: <strong className="text-[var(--rg-text)]">{createdByName || '—'}</strong> ·{' '}
+              <User className="w-3.5 h-3.5 text-[var(--muted)]" />
+              Lập bởi: <strong className="text-[var(--ink)]">{createdByName || '—'}</strong> ·{' '}
               {createdAt || '—'}
             </span>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-[var(--rg-text-muted)]">
-            <FileText className="w-3.5 h-3.5 text-[#f97316]" />
+          <span className="inline-flex items-center gap-1.5 text-[var(--muted)]">
+            <FileText className="w-3.5 h-3.5 text-[var(--brand)]" />
             <span>
               Giám sát duyệt hạng mục · PM điều phối thi công sau khi đạt{' '}
               <strong className="text-emerald-400">ĐÃ DUYỆT</strong>

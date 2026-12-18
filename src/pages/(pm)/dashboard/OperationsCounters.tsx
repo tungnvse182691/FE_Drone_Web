@@ -55,8 +55,8 @@ function CounterList({ counter, session, projectId }: { counter: Counter; sessio
       title={query.hasNextPage ? 'Trang đã tải chưa có mục phù hợp' : 'Không có mục phù hợp'} />}
     {rows.size > 0 && <ol className="operations-rows">
       {[...rows.values()].map(({ id, code, label, href }, index) => <li key={id}>
-        <div className="operations-row operations-counter-row">
-          <span className="operations-row-number">{index + 1}</span>
+        <div className="operations-row work-row operations-counter-row">
+          <span className="operations-row-number pm-stt">{index + 1}</span>
           {href ? <Link className="rg-link operations-row-copy" to={href}>
             <strong>{label}</strong>{code && <small className="font-mono">{code}</small>}
           </Link> : <span className="operations-row-copy">
@@ -65,7 +65,7 @@ function CounterList({ counter, session, projectId }: { counter: Counter; sessio
         </div>
       </li>)}
     </ol>}
-    {query.hasNextPage && !query.isError && <button type="button" className="rg-btn"
+    {query.hasNextPage && !query.isError && <button type="button" className="btn"
       disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
       {query.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm'}
     </button>}
@@ -154,7 +154,7 @@ export function OperationsCounters({ role, data, session, projectId, projects, o
     })) : []
   if (!projectId && !counters.some(entry => isCount(entry.count))) return null
   return <section className="operations-panel" aria-label={role === 'pm' ? 'Chỉ số dự án' : 'Công việc theo vai trò'} aria-busy={loading}>
-    <div className="operations-metrics">
+    <div className={role === 'pm' ? 'operations-metrics office-metrics' : 'operations-metrics sg-metrics'}>
       {counters.map(({ counter, count, detail }) => <CounterCard key={counter}
         counter={counter} count={count} detail={detail} session={session} projectId={projectId} projects={projects} onOpen={onRefresh} />)}
     </div>

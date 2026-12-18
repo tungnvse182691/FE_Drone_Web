@@ -54,7 +54,7 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
   onClearSelectedReports
 }) => {
   return (
-    <div className="flex-1 w-full rg-holo-card p-5 flex flex-col justify-between">
+    <div className="flex-1 w-full panel p-5 flex flex-col justify-between">
       <div className="space-y-4">
         <BatchActionBar
           selectedReportIds={selectedReportIds}
@@ -65,7 +65,7 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
           onClearSelectedReports={onClearSelectedReports}
         />
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--rg-border)]">
+        <div className="flex justify-between gap-3 pb-3 border-b border-[var(--rg-border)] flex-row items-center">
           <div>
             <h2 className="font-display font-bold text-base text-[var(--rg-text)]">
               {isSupervisor
@@ -81,20 +81,20 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             {isSupervisor && <select aria-label="Nguồn tiếp nhận" value={sourceFilter}
               onChange={e => setSourceFilter(e.target.value)}
-              className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-gold">
+              className="h-8 rounded-lg border border-stone-200 bg-stone-50 px-3 text-xs text-stone-800 focus:outline-none focus:ring-1 focus:ring-brand-gold">
               <option value="ALL">Tất cả nguồn tiếp nhận</option>
               <option value="CITIZEN">Người dân phản ánh</option>
               <option value="PATROL">Đội tuần tra hiện trường</option>
             </select>}
-            <div className="relative w-full sm:w-64">
-              <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <div className="relative w-64">
+              <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
               <input
                 type="text"
                 aria-label="Tìm mã hồ sơ"
                 placeholder="Mã hồ sơ 5 ký tự hoặc UUID"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-8 w-full pl-9 pr-3 bg-slate-50 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold"
+                className="h-8 w-full pl-9 pr-3 bg-stone-50 rounded-lg text-xs text-stone-800 placeholder:text-stone-400 border border-stone-200 focus:outline-none focus:ring-1 focus:ring-brand-gold"
               />
             </div>
           </div>
@@ -122,15 +122,15 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
       </div>
 
       {/* Pagination */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-4 border-t border-slate-100 text-xs">
-        <span className="text-slate-500">
+      <div className="flex items-center justify-between gap-3 pt-4 mt-4 border-t border-stone-100 text-xs flex-row">
+        <span className="text-stone-500">
           Tổng số {filteredCases.length} hồ sơ tiếp nhận
         </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
             disabled
-            className="p-1.5 rounded-lg text-slate-300 transition-colors disabled:opacity-40"
+            className="p-1.5 rounded-lg text-stone-300 transition-colors disabled:opacity-40"
           >
             <Icon name="chevron_left" size={16} />
           </button>
@@ -140,7 +140,7 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
           <button
             type="button"
             disabled
-            className="p-1.5 rounded-lg text-slate-300 transition-colors disabled:opacity-40"
+            className="p-1.5 rounded-lg text-stone-300 transition-colors disabled:opacity-40"
           >
             <Icon name="chevron_right" size={16} />
           </button>

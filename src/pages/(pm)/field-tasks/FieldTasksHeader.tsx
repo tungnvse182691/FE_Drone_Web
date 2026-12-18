@@ -59,12 +59,12 @@ export const FieldTasksHeader: React.FC<FieldTasksHeaderProps> = ({
           ) : undefined
         }
         actions={
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div className="flex gap-2.5 flex-row items-center">
             <div className="relative min-w-[260px]">
               <select
                 value={selectedProjectId}
                 onChange={(e) => onSelectProject(e.target.value)}
-                className="rg-input w-full px-3 pr-8 py-2 rounded-xl text-xs cursor-pointer appearance-none font-semibold"
+                className="ux-input w-full px-3 pr-8 py-2 rounded-xl text-xs cursor-pointer appearance-none font-semibold"
                 title="Lọc nhiệm vụ đo đạc theo tuyến đường dự án mà vai trò được phân công"
               >
                 <option value="ALL">
@@ -89,11 +89,11 @@ export const FieldTasksHeader: React.FC<FieldTasksHeaderProps> = ({
         }
       />
 
-      <section aria-label="Thống kê trên trang đang xem" className="rg-holo-card overflow-hidden">
+      <section aria-label="Thống kê trên trang đang xem" className="panel overflow-hidden">
         <div className="border-b border-white/10 px-4 py-2 text-xs font-semibold opacity-75">
           Thống kê trên trang đang xem
         </div>
-        <dl className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+        <dl className="grid divide-white/10 grid-cols-4 divide-y-0 divide-x">
           {[
             { label: 'Cần thực hiện', count: taskStats.assigned, note: 'phiếu', tone: 'text-inherit' },
             { label: 'Đang đo đạc', count: taskStats.inProgress, note: 'hiện trường', tone: 'text-sky-400' },

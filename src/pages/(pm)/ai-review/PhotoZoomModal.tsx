@@ -87,7 +87,7 @@ export function PhotoZoomModal({ caseId, onClose }: { caseId: string; onClose: (
         </div>
       }
     >
-      <div className="rg-holo-card overflow-hidden">
+      <div className="panel overflow-hidden">
         <div className={`h-[72dvh] min-h-[380px] touch-none overflow-hidden select-none bg-black/50 ${url && zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
           onPointerDown={startPan} onPointerMove={pan} onLostPointerCapture={() => { drag.current = null }}>
           {url ? (

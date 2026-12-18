@@ -71,7 +71,7 @@ export function ReportNavigation({ projectId, isPM }: { projectId: string; isPM:
       const search = reportScopeSearch(params, projectId)
       if (pmExport) search.set('reportTab', 'export')
       const path = prefix + '/' + (pmExport ? 'reports' : page)
-      return <Link key={page} className="rg-btn" aria-current={active === page ? 'page' : undefined}
+      return <Link key={page} className="btn" aria-current={active === page ? 'page' : undefined}
         to={{ pathname: path, search: search.toString() }}>{title}</Link>
     })}
   </nav>
@@ -135,9 +135,9 @@ export function ReportScopeFilter({ scope, geometry, geometryError, title, onApp
     <Dialog open={openKey === key} onOpenChange={openChange}>
       <header className="office-reporting-section-head">
         <h2>{title}</h2>
-        <DialogTrigger asChild><button type="button" className="rg-btn">Bộ lọc phạm vi</button></DialogTrigger>
+        <DialogTrigger asChild><button type="button" className="btn">Bộ lọc phạm vi</button></DialogTrigger>
       </header>
-      <div className="space-y-1 px-4 py-3 text-sm text-[var(--text-secondary)]">
+      <div className="space-y-1 px-4 py-3 text-sm text-[var(--muted)]">
         <p>{reportPeriod(scope)}</p>
         {scope.routeVersionId && <p>{geometry?.routes.find(row => row.id === scope.routeVersionId)?.name || 'Đã chọn phiên bản tuyến'}
           {scope.segmentIds?.length ? ' · ' + scope.segmentIds.length + ' phân đoạn' : scope.segmentSetId ? ' · Một bộ phân đoạn' : ''}</p>}
@@ -145,17 +145,17 @@ export function ReportScopeFilter({ scope, geometry, geometryError, title, onApp
       </div>
       <DialogContent title={title} description="Mốc thời gian dùng UTC+7.">
         <form className="office-report-filter-fields" onSubmit={submit}>
-          <label>Từ thời điểm<input className="rg-field" type="datetime-local" value={from} onChange={event => setFrom(event.target.value)} /></label>
-          <label>Đến trước thời điểm<input className="rg-field" type="datetime-local" value={to} onChange={event => setTo(event.target.value)} /></label>
+          <label>Từ thời điểm<input className="ux-field" type="datetime-local" value={from} onChange={event => setFrom(event.target.value)} /></label>
+          <label>Đến trước thời điểm<input className="ux-field" type="datetime-local" value={to} onChange={event => setTo(event.target.value)} /></label>
           <label>Phiên bản tuyến
-            <select className="rg-field" value={route} onChange={event => { setRoute(event.target.value); setSet(''); setSegments([]) }}>
+            <select className="ux-field" value={route} onChange={event => { setRoute(event.target.value); setSet(''); setSegments([]) }}>
               <option value="">Tất cả phiên bản</option>
               {route && !geometry?.routes.some(row => row.id === route) && <option value={route}>Phiên bản đã chọn</option>}
               {geometry?.routes.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
             </select>
           </label>
           {route && <label>Bộ phân đoạn
-            <select className="rg-field" value={set} onChange={event => { setSet(event.target.value); setSegments([]) }}>
+            <select className="ux-field" value={set} onChange={event => { setSet(event.target.value); setSegments([]) }}>
               <option value="">Tất cả bộ phân đoạn</option>
               {set && !sets.includes(set) && <option value={set}>Bộ phân đoạn đã chọn</option>}
               {sets.map((id, index) => <option key={id} value={id}>Bộ phân đoạn {index + 1}</option>)}
@@ -163,7 +163,7 @@ export function ReportScopeFilter({ scope, geometry, geometryError, title, onApp
           </label>}
           {options.length > 0 && <fieldset className="office-report-filter-wide">
             <legend>Phân đoạn</legend>
-            <p className="text-xs text-[var(--text-secondary)]">Để trống để dùng toàn bộ phân đoạn trong bộ.</p>
+            <p className="text-xs text-[var(--muted)]">Để trống để dùng toàn bộ phân đoạn trong bộ.</p>
             <div className="office-report-segments">
               {options.map(row => <label key={row.id}>
                 <input type="checkbox" checked={segments.includes(row.id)} onChange={event => {

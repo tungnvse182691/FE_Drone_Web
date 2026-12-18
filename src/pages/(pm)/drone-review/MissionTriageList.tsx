@@ -98,13 +98,13 @@ export function MissionTriageList({
   return (
     <section
       data-testid="ai-triage-panel"
-      className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-3 text-[var(--foreground)]"
+      className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3.5 space-y-3 text-[var(--ink)]"
       aria-label="Danh sách phát hiện AI"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold tracking-tight text-[var(--foreground)]">Phát hiện AI</h2>
+        <h2 className="text-sm font-bold tracking-tight text-[var(--ink)]">Phát hiện AI</h2>
         {Number.isFinite(totalCount) && (
-          <span className="inline-flex items-center h-5 px-2 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
+          <span className="inline-flex items-center h-5 px-2 rounded-full border border-[var(--line)] bg-[var(--soft)] tabular-nums text-[11px] font-semibold text-[var(--muted)]">
             {totalCount}
           </span>
         )}
@@ -128,38 +128,38 @@ export function MissionTriageList({
       <div
         role="status"
         data-testid="ai-triage-status-summary"
-        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-2 space-y-1 text-xs leading-relaxed text-[var(--text-secondary)]"
+        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--soft)] px-2.5 py-2 space-y-1 text-xs leading-relaxed text-[var(--muted)]"
       >
-        <p className="font-semibold text-[var(--foreground)]">
+        <p className="font-semibold text-[var(--ink)]">
           {isLoadingDetections ? 'Đang tải danh sách phát hiện…' : `Đã tải ${loadedCount} phát hiện`}
-          {loadingNextBatch && <span className="ml-1.5 font-normal text-[var(--accent-ink)]">· Đang tải thêm…</span>}
+          {loadingNextBatch && <span className="ml-1.5 font-normal text-[var(--brand)]">· Đang tải thêm…</span>}
         </p>
         {!isLoadingDetections && incompleteOrError && (
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-snug">
-            <span className="font-medium text-[var(--foreground)]">
+            <span className="font-medium text-[var(--ink)]">
               Đã đọc trạng thái {hydration.verifiedCount}/{loadedCount}
             </span>
             {hydration.loadingCount > 0 && (
-              <span className="text-[var(--accent-ink)]">Đang đọc {hydration.loadingCount}</span>
+              <span className="text-[var(--brand)]">Đang đọc {hydration.loadingCount}</span>
             )}
             {hydration.unreadCount > 0 && (
               <span>Chưa đọc {hydration.unreadCount}</span>
             )}
             {hydration.errorCount > 0 && (
-              <span className="font-semibold text-[var(--danger)]">Đọc lỗi {hydration.errorCount}</span>
+              <span className="font-semibold text-[var(--bad)]">Đọc lỗi {hydration.errorCount}</span>
             )}
           </div>
         )}
         {!isLoadingDetections && typeof totalUniqueFrames === 'number' && totalUniqueFrames > 0 && (
-          <p className="text-[11px] text-[var(--text-secondary)]">
+          <p className="text-[11px] text-[var(--muted)]">
             Ảnh xem trước đã sẵn sàng:{' '}
-            <strong className="font-mono text-[var(--foreground)]">
+            <strong className="tabular-nums text-[var(--ink)]">
               {prefetchedFrameCount ?? 0}/{totalUniqueFrames}
             </strong>
           </p>
         )}
         {!isLoadingDetections && !loadingNextBatch && (!listComplete || !statisticsComplete) && (
-          <p className="text-[11px] text-[var(--text-muted)]">Dữ liệu chưa đầy đủ · đang hoàn thiện theo nhóm…</p>
+          <p className="text-[11px] text-[var(--muted)]">Dữ liệu chưa đầy đủ · đang hoàn thiện theo nhóm…</p>
         )}
       </div>
 
@@ -170,7 +170,7 @@ export function MissionTriageList({
         </p>
       )}
       {pinned && (
-        <p className="rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] px-2 py-1.5 text-xs break-words text-[var(--foreground)]">
+        <p className="rounded-lg bg-[var(--tint)] border border-[var(--accent-border)] px-2 py-1.5 text-xs break-words text-[var(--ink)]">
           <strong>{pinned.code}</strong> · Phát hiện đang chọn chưa tới trang danh sách.
         </p>
       )}
@@ -200,8 +200,8 @@ export function MissionTriageList({
                 data-playing-detection={playbackDetectionId === item.id || undefined}
                 className={`min-w-0 rounded-lg border transition-colors ${
                   selected
-                    ? 'border-[var(--accent)] bg-[var(--accent-subtle)]'
-                    : 'border-[var(--border)] bg-[var(--surface-subtle)]'
+                    ? 'border-[var(--accent)] bg-[var(--tint)]'
+                    : 'border-[var(--line)] bg-[var(--soft)]'
                 } ${playbackDetectionId === item.id ? 'outline outline-1 outline-[var(--accent)]' : ''}`}
               >
                 <button
@@ -210,14 +210,14 @@ export function MissionTriageList({
                   onClick={() => onSelectDetection(item)}
                   className="block w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-[var(--hover-bg)] focus-visible:outline-[var(--accent)]"
                 >
-                  <strong className="block break-all text-xs text-[var(--foreground)] font-mono">{item.code}</strong>
-                  <span className="block break-words text-xs text-[var(--text-secondary)]">{label}</span>
+                  <strong className="block break-all text-xs text-[var(--ink)] tabular-nums">{item.code}</strong>
+                  <span className="block break-words text-xs text-[var(--muted)]">{label}</span>
                   <span className="sr-only">{[item.type, Number.isFinite(item.confidence) ? item.confidence + '%' : ''].filter(Boolean).join(' · ')}</span>
                 </button>
                 {item.detailState === 'error' && onRetryDetection && (
                   <button
                     type="button"
-                    className="mx-2 mb-2 text-xs underline text-[var(--accent-ink)]"
+                    className="mx-2 mb-2 text-xs underline text-[var(--brand)]"
                     onClick={() => onRetryDetection(item)}
                   >
                     Thử lại chi tiết

@@ -153,7 +153,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
   return (
     <div
       onClick={handleOpenDetail}
-      className={`rg-holo-card rg-holo-interactive rounded-[20px] overflow-hidden flex flex-col justify-between cursor-pointer select-none relative transition-all duration-200 hover:-translate-y-0.5 ${
+      className={`panel panel rounded-[20px] overflow-hidden flex flex-col justify-between cursor-pointer select-none relative transition-all duration-200 hover:-translate-y-0.5 ${
         isSelected ? 'ring-2 ring-[var(--accent)] border-[var(--accent)]' : ''
       }`}
     >
@@ -240,14 +240,14 @@ export const TriageCard: React.FC<TriageCardProps> = ({
             </p>
           )}
           {item.image_url && (
-            <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-[var(--border)] shrink-0">
+            <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-stone-900 border border-[var(--border)] shrink-0">
               <img
                 src={item.image_url}
                 alt={item.defect_title}
                 className="w-full h-full object-cover"
                 loading="lazy"
               />
-              <div className="absolute bottom-0 inset-x-0 bg-slate-950/80 text-[7px] font-mono text-white text-center py-0.2">
+              <div className="absolute bottom-0 inset-x-0 bg-stone-950/80 text-[7px] font-mono text-white text-center py-0.2">
                 GPS
               </div>
             </div>

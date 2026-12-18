@@ -75,18 +75,18 @@ function MemberDirectory({
       <div className="office-line office-member-filters">
         <label className="office-member-search">
           <Search size={16} aria-hidden="true" />
-          <input type="search" maxLength={255} className="rg-field w-full min-w-0"
+          <input type="search" maxLength={255} className="ux-field w-full min-w-0"
             aria-label="Tìm nhân sự dự án" placeholder="Tìm theo tên thành viên"
             value={search} onChange={event => setSearch(event.target.value)} />
         </label>
-        <select className="rg-field max-w-full" aria-label="Vai trò thành viên"
+        <select className="ux-field max-w-full" aria-label="Vai trò thành viên"
           value={role} onChange={event => setRole(event.target.value as MemberRole | '')}>
           <option value="">Tất cả vai trò</option>
           {memberships && <option value="PM">{roles.PM}</option>}
           <option value="CREW">{roles.CREW}</option>
           <option value="OPERATOR">{roles.OPERATOR}</option>
         </select>
-        {memberships && <select className="rg-field max-w-full" aria-label="Sắp xếp thành viên"
+        {memberships && <select className="ux-field max-w-full" aria-label="Sắp xếp thành viên"
           value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
           <option value="">Thứ tự mặc định</option>
           <option value="name">Tên thành viên A–Z</option>
@@ -108,7 +108,7 @@ function MemberDirectory({
         {!failed && rows.length > 0 && (
           <>
             <div aria-hidden="true" className="office-staff-columns office-column-label">
-              <span className="office-stt">STT</span><span>Thành viên</span><span className="office-staff-role">Vai trò</span>
+              <span className="office-stt pm-stt">STT</span><span>Thành viên</span><span className="office-staff-role">Vai trò</span>
               <span>Trạng thái</span>
             </div>
             <ul key={JSON.stringify([search, role, sort])} aria-label="Thành viên hiện hành">
@@ -119,15 +119,15 @@ function MemberDirectory({
                 return <li key={row.membershipId}>
                   <details open={index === 0}>
                     <summary className="office-staff-columns">
-                      <span className="office-stt font-mono" aria-label={`Số thứ tự ${index + 1}`}>{index + 1}</span>
+                      <span className="office-stt pm-stt" aria-label={`Số thứ tự ${index + 1}`}>{index + 1}</span>
                       <span className="office-person">
                         {initials && <span aria-hidden="true" className="office-person-initials uppercase">{initials}</span>}
                         <strong>{name}</strong>
                       </span>
-                      <span className={`office-staff-role w-fit max-w-full rounded-full px-2 py-1 text-xs font-medium ${row.role === 'PM' ? 'bg-[var(--surface-subtle)] text-[var(--text-secondary)]' : row.role === 'CREW'
-                        ? 'bg-emerald-500/10 text-[var(--success)]'
+                      <span className={`office-staff-role w-fit max-w-full rounded-full px-2 py-1 text-xs font-medium ${row.role === 'PM' ? 'bg-[var(--soft)] text-[var(--muted)]' : row.role === 'CREW'
+                        ? 'bg-emerald-500/10 text-[var(--good)]'
                         : 'bg-sky-500/10 text-[var(--info)]'}`}>{roles[row.role]}</span>
-                      <span className={`office-membership ${row.status === 'ACTIVE' ? 'text-[var(--success)]' : 'text-[var(--text-muted)]'}`}>
+                      <span className={`office-membership ${row.status === 'ACTIVE' ? 'text-[var(--good)]' : 'text-[var(--muted)]'}`}>
                         {row.status === 'ACTIVE' ? 'Đang tham gia' : 'Chưa cập nhật'}
                       </span>
                       <ChevronDown aria-hidden="true" size={16} />

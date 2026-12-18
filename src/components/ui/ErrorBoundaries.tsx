@@ -52,7 +52,7 @@ function RuntimeErrorFallback({
           </span>
         </ArcAlert>
 
-        <div className="rg-holo-card border-[var(--rg-border)]">
+        <div className="panel border-[var(--rg-border)]">
           <ArcEmptyState
             title={isAppScope ? 'Không thể hiển thị toàn bộ phiên làm việc' : 'Không thể hiển thị màn hình hiện tại'}
             description="Bạn có thể thử khôi phục lại vùng hiển thị hoặc tải lại trang. Nếu lỗi tiếp diễn, hãy gửi mã đối chiếu cho đội vận hành."

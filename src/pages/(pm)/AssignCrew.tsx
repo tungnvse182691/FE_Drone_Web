@@ -224,17 +224,17 @@ export const LegacyAssignCrew: React.FC = () => {
         </div>
       ))}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div className="grid gap-6 items-start grid-cols-3">
         {/* Cột trái: Card Form phân công */}
-        <div className="lg:col-span-2">
+        <div className="col-span-2">
           <Card className="p-6">
-            <form onSubmit={handleAssign} className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <form onSubmit={handleAssign} className="grid min-w-0 gap-4 grid-cols-2">
               {loadError && (
-                <div role="alert" className="p-3 text-xs text-rose-600 bg-rose-500/12 border border-rose-500/35 rounded-lg sm:col-span-2">
+                <div role="alert" className="p-3 text-xs text-rose-600 bg-rose-500/12 border border-rose-500/35 rounded-lg col-span-2">
                   Không tải được hạng mục chờ giao việc: {loadError}
                 </div>
               )}
-              <div className="min-w-0 sm:col-span-2">
+              <div className="min-w-0 col-span-2">
                 <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5">
                   Hạng Mục Cần Giao Việc
                 </label>
@@ -296,7 +296,7 @@ export const LegacyAssignCrew: React.FC = () => {
                 helperText="Hạn tính đến 23:59:59 giờ Việt Nam."
               />
 
-              <div className="min-w-0 sm:col-span-2">
+              <div className="min-w-0 col-span-2">
                 <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5">
                   Nguồn Khuyết Tật
                 </label>
@@ -319,7 +319,7 @@ export const LegacyAssignCrew: React.FC = () => {
                 {src.status === 'ready' && src.issues.length > 0 && <p className="text-[11px] text-amber-700 mt-1">{src.issues.join(' · ')}</p>}
               </div>
 
-              <div className="min-w-0 sm:col-span-2">
+              <div className="min-w-0 col-span-2">
                 <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5">
                   Biện Pháp Đảm Bảo An Toàn Giao Thông
                 </label>
@@ -333,7 +333,7 @@ export const LegacyAssignCrew: React.FC = () => {
                 />
               </div>
 
-              {selected?.mode === 'Normal' && <Button type="submit" disabled={submitting || selectedPending || !chosenSource || !!deadlineError} className="w-full sm:col-span-2 sm:w-auto sm:justify-self-end" size="lg" icon={<Users2 className="w-4 h-4" />}>
+              {selected?.mode === 'Normal' && <Button type="submit" disabled={submitting || selectedPending || !chosenSource || !!deadlineError} className="col-span-2 w-auto justify-self-end" size="lg" icon={<Users2 className="w-4 h-4" />}>
                 Ban Hành Lệnh Giao Việc
               </Button>}
             </form>

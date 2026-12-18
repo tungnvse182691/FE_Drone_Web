@@ -107,7 +107,7 @@ export function CaseReportImage({caseId, alt, className}: {caseId: string; alt: 
   const error = media?.reportsError || media?.imageError
   const loading = !media || media.reportsLoading || media.imageLoading || media.caseId !== caseId
   const message = error || (loading ? 'Đang tải ảnh bằng chứng...' : 'Không có ảnh đính kèm')
-  return <div className="w-full h-full flex flex-col items-center justify-center text-slate-500 gap-1.5">
+  return <div className="w-full h-full flex flex-col items-center justify-center text-stone-500 gap-1.5">
     <Icon name="photo_camera" size={32} />
     <span role={error ? 'alert' : 'status'} className="text-xs">{message}</span>
     {error && <button type="button" onClick={media?.reportsError ? media.retry : media?.retryImage} className="text-xs underline">Thử lại</button>}

@@ -42,7 +42,7 @@ export function OfflineRetentionEvaluations({ projectId, session, onViewEvaluati
     <div className="office-support-tools items-end">
       <RgSearchField label="Tìm đánh giá lưu trữ" placeholder="ID, trạng thái hoặc phiên bản chính sách"
         maxLength={255} value={search} onValueChange={value => { setSearch(value); setRevision(n => n + 1) }} />
-      <select className="rg-input max-w-full sm:!w-auto" value={sort}
+      <select className="ux-input max-w-full !w-auto" value={sort}
         aria-label="Sắp xếp các đợt đánh giá" onChange={event => setSort(event.target.value as typeof sort)}>
         <option value="">Thứ tự mặc định</option>
         <option value="newest">Tạo mới nhất</option>

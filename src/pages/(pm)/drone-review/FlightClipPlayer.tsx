@@ -139,16 +139,16 @@ function FlightPreview({ fileId, version, session, timestampMs, overlay, sourceA
   if (stream.isPending || stream.isFetching) return <p role="status" className="rg-empty">Đang kiểm tra quyền và bản xem nhanh…</p>
   if (stream.isError || error) return <div className="space-y-2">
     <p role="alert">{error || flightError(stream.error)}</p>
-    <button type="button" className="rg-btn" onClick={reread}>Đọc lại video</button>
+    <button type="button" className="btn" onClick={reread}>Đọc lại video</button>
   </div>
   if (stream.data?.status === 'ABSENT') return <div className="space-y-2">
     <p role="status">Chưa có bản xem nhanh.</p>
-    <button type="button" className="rg-btn" onClick={reread}>Đọc lại video</button>
+    <button type="button" className="btn" onClick={reread}>Đọc lại video</button>
   </div>
   if (stream.data?.status === 'FAILED') return <div className="space-y-2">
     <p role="alert">Không tạo được bản xem nhanh.</p>
     {retryError && <p role="alert">{retryError}</p>}
-    {version === undefined && <button type="button" className="rg-btn" onClick={() => void regenerate()}>Thử tạo lại bản xem nhanh</button>}
+    {version === undefined && <button type="button" className="btn" onClick={() => void regenerate()}>Thử tạo lại bản xem nhanh</button>}
   </div>
   if (stream.data?.status !== 'READY') return null
   return <div className="pm-flight-player">
@@ -177,7 +177,7 @@ function FlightPreview({ fileId, version, session, timestampMs, overlay, sourceA
       </div>
     </div>
     <div className="pm-flight-player-controls" aria-label="Điều khiển đoạn quay" role="group">
-      <button type="button" aria-label={playing ? 'Tạm dừng đoạn quay' : 'Phát đoạn quay'} className="rg-btn min-h-11 min-w-11"
+      <button type="button" aria-label={playing ? 'Tạm dừng đoạn quay' : 'Phát đoạn quay'} className="btn min-h-11 min-w-11"
         onClick={() => void toggle()}>{playing ? <Pause size={18} /> : <Play size={18} />}</button>
       <input type="range" className="min-w-0 flex-1" aria-label="Tua đoạn quay" min={0} max={duration || 1} step={0.01}
         value={duration ? Math.min(seconds, duration) : 0} disabled={!duration}
@@ -188,7 +188,7 @@ function FlightPreview({ fileId, version, session, timestampMs, overlay, sourceA
             setSeconds(video.current.currentTime)
           }
         }} />
-      <span className="text-xs font-mono">{flightTime(seconds)} / {duration ? flightTime(duration) : '—'}</span>
+      <span className="text-xs tabular-nums">{flightTime(seconds)} / {duration ? flightTime(duration) : '—'}</span>
     </div>
   </div>
 }

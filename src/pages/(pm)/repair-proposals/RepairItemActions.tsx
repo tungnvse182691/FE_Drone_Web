@@ -115,13 +115,13 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
       {open && (<>
         <div className="rg-grid">
           <Field label="Hạng mục thao tác">
-            <select aria-label="Hạng mục thao tác" value={chosen?.id ?? ''} disabled={busy} onChange={(e) => { setItemId(e.target.value); setError(''); setMessage(''); setResult(''); void readCurrent(e.target.value) }} className="rg-field w-full">
+            <select aria-label="Hạng mục thao tác" value={chosen?.id ?? ''} disabled={busy} onChange={(e) => { setItemId(e.target.value); setError(''); setMessage(''); setResult(''); void readCurrent(e.target.value) }} className="ux-field w-full">
               <option value="">Chọn hạng mục</option>
               {actionItems.map((i) => (<option key={i.id} value={i.id}>Hạng mục {items.indexOf(i) + 1} · {proposalModeLabel(i.mode)} · {proposalStateLabel(i.state)}</option>))}
             </select>
           </Field>
           <Field label="Loại thao tác hạng mục">
-            <select aria-label="Loại thao tác hạng mục" value={action} disabled={busy} onChange={(e) => setAction(e.target.value as ActionKey)} className="rg-field w-full">
+            <select aria-label="Loại thao tác hạng mục" value={action} disabled={busy} onChange={(e) => setAction(e.target.value as ActionKey)} className="ux-field w-full">
               {actions.map((a) => (<option key={a} value={a}>{ACTION_LABEL[a]}</option>))}
             </select>
           </Field>
@@ -139,22 +139,22 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
           )}
           {action === 'continue' && (
             <>
-              <Field label="Phương án sửa chữa"><textarea aria-label="Phương án sửa chữa" rows={2} disabled={busy} value={repairPlan} onChange={(e) => setRepairPlan(e.target.value)} placeholder="Phương án sửa chữa" className="rg-field w-full" /></Field>
-              <Field label="Phiên bản checklist"><input aria-label="Phiên bản checklist" disabled={busy} value={checklistVersion} onChange={(e) => setChecklistVersion(e.target.value)} placeholder="Phiên bản checklist (ví dụ v1)" className="rg-field w-full" /></Field>
+              <Field label="Phương án sửa chữa"><textarea aria-label="Phương án sửa chữa" rows={2} disabled={busy} value={repairPlan} onChange={(e) => setRepairPlan(e.target.value)} placeholder="Phương án sửa chữa" className="ux-field w-full" /></Field>
+              <Field label="Phiên bản checklist"><input aria-label="Phiên bản checklist" disabled={busy} value={checklistVersion} onChange={(e) => setChecklistVersion(e.target.value)} placeholder="Phiên bản checklist (ví dụ v1)" className="ux-field w-full" /></Field>
             </>
           )}
           {action === 'correct' && (
             <>
               <Field label="Kết quả sau hiệu chỉnh">
-                <select aria-label="Kết quả sau hiệu chỉnh" disabled={busy} value={result} onChange={(e) => setResult(e.target.value as CorrectionResult | '')} className="rg-field w-full">
+                <select aria-label="Kết quả sau hiệu chỉnh" disabled={busy} value={result} onChange={(e) => setResult(e.target.value as CorrectionResult | '')} className="ux-field w-full">
                   <option value="">Chọn kết quả</option>
                   {(Object.keys(RESULT_LABEL) as CorrectionResult[]).map((k) => (<option key={k} value={k}>{RESULT_LABEL[k]}</option>))}
                 </select>
               </Field>
-              <Field label="Căn cứ hiệu chỉnh"><textarea aria-label="Căn cứ hiệu chỉnh" rows={2} disabled={busy} value={basis} onChange={(e) => setBasis(e.target.value)} placeholder="Căn cứ hiệu chỉnh (bắt buộc)" className="rg-field w-full" /></Field>
+              <Field label="Căn cứ hiệu chỉnh"><textarea aria-label="Căn cứ hiệu chỉnh" rows={2} disabled={busy} value={basis} onChange={(e) => setBasis(e.target.value)} placeholder="Căn cứ hiệu chỉnh (bắt buộc)" className="ux-field w-full" /></Field>
             </>
           )}
-          <Field label="Lý do thao tác hạng mục"><textarea aria-label="Lý do thao tác hạng mục" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className="rg-field w-full" /></Field>
+          <Field label="Lý do thao tác hạng mục"><textarea aria-label="Lý do thao tác hạng mục" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className="ux-field w-full" /></Field>
         </div>
         {correctionBlock && <div className="rg-alert rg-alert-warn" data-testid="correction-lock"><Icon name="warning" size={16} className="mt-px" /><p>{correctionBlock} (Hiệu chỉnh: hạng mục thông thường do Giám sát thực hiện, hạng mục xử lý nhanh do PM thực hiện.)</p></div>}
         <Feedback error={error} message={message} />
@@ -162,7 +162,7 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
           <PanelButton variant={action === 'cancel' ? 'danger' : 'primary'} loading={busy} disabled={busy || !ready} onClick={() => { if (action === 'correct') setConfirming(true); else void submit() }}>{busy ? 'Đang gửi…' : 'Gửi thao tác'}</PanelButton>
         </div>
         {confirming && chosen && live && result && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-label="Xác nhận hiệu chỉnh" data-testid="correction-confirm">
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-stone-900/60 p-4" role="dialog" aria-modal="true" aria-label="Xác nhận hiệu chỉnh" data-testid="correction-confirm">
             <div className="w-full max-w-md space-y-3 rounded-2xl border border-brand-border bg-white p-5 text-xs shadow-2xl">
               <h4 className="text-sm font-bold text-brand-dark">Xác nhận hiệu chỉnh quyết định</h4>
               <KV items={[

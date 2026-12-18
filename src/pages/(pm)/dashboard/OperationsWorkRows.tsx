@@ -28,7 +28,7 @@ export function WorkRows({ items, role, projectNames, onClock }: {
         const code = scheduleCode(item)
         const mission = missionResources(item)
         const content = <>
-          <span className="operations-row-number">{String(index + 1).padStart(2, '0')}</span>
+          <span className="operations-row-number pm-stt">{String(index + 1).padStart(2, '0')}</span>
           <span className="operations-row-copy">
             <strong>{title}</strong>
             {code && !title.includes(code) && <small className="font-mono">{code}</small>}
@@ -46,9 +46,9 @@ export function WorkRows({ items, role, projectNames, onClock }: {
           {role === 'pm' && (destination || clock) && <ChevronRight size={16} aria-hidden="true" />}
         </>
         return <li key={JSON.stringify([projectId, sourceKind, id])} data-overdue={overdue} data-crew-preview={isCrewWork(item) || undefined}>
-          {destination ? <Link className="operations-row" to={destination}>{content}</Link>
-            : clock && onClock ? <button type="button" className="operations-row" onClick={() => onClock(projectId, id)}>{content}</button>
-              : <div className="operations-row">{content}</div>}
+          {destination ? <Link className="operations-row work-row" to={destination}>{content}</Link>
+            : clock && onClock ? <button type="button" className="operations-row work-row" onClick={() => onClock(projectId, id)}>{content}</button>
+              : <div className="operations-row work-row">{content}</div>}
         </li>
       })}
     </ol>

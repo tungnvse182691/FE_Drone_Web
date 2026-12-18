@@ -240,7 +240,7 @@ function ProjectHistory({ projectId, projectName, projectPicker }: {
   if (selected) return <section ref={focusDetail} tabIndex={-1} aria-labelledby="audit-event-title">
     <header className="office-reporting-section-head">
       <h2 id="audit-event-title">Chi tiết sự kiện</h2>
-      <Link className="rg-btn" to={{ search: listParams.toString() }} onClick={event => {
+      <Link className="btn" to={{ search: listParams.toString() }} onClick={event => {
         if (state?.auditReturnSearch !== listParams.toString() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
         event.preventDefault()
         navigate(-1)
@@ -263,37 +263,37 @@ function ProjectHistory({ projectId, projectName, projectPicker }: {
         && <p>Tên hiển thị theo tài khoản hiện tại.</p>}
       <p>{describeEvent(selected.summary, selected.action)}</p>
       {wholeProject && aggregateTypes.some(type => type !== 'Project' && type === selected.source.type) &&
-        <Link className="rg-btn w-fit" to={aggregateLink(selected.source.type, selected.source.id)}>Xem nhật ký nguồn</Link>}
+        <Link className="btn w-fit" to={aggregateLink(selected.source.type, selected.source.id)}>Xem nhật ký nguồn</Link>}
     </div>
   </section>
 
   return <>
     <header className="office-reporting-section-head">
       <h2>{wholeProject ? 'Tất cả hoạt động' : sourceTypes[requestedType] ?? 'Nhật ký theo nguồn'}</h2>
-      <Link className="rg-btn" to={reportLink}>Xem báo cáo chỉ số</Link>
+      <Link className="btn" to={reportLink}>Xem báo cáo chỉ số</Link>
     </header>
     <div className="office-report-inline-filters">
       {projectPicker}
       <Dialog open={filterKey === key} onOpenChange={changeFilter}>
-        <DialogTrigger asChild><button type="button" className="rg-btn">Bộ lọc nhật ký</button></DialogTrigger>
+        <DialogTrigger asChild><button type="button" className="btn">Bộ lọc nhật ký</button></DialogTrigger>
         <DialogContent title="Bộ lọc nhật ký" description="Mốc thời gian dùng UTC+7.">
           <form className="office-report-filter-fields" onSubmit={applyFilters}>
-            <label>Từ thời điểm<input className="rg-field" type="datetime-local" value={draft.from}
+            <label>Từ thời điểm<input className="ux-field" type="datetime-local" value={draft.from}
               onChange={event => setDraft({ ...draft, from: event.target.value })} /></label>
-            <label>Đến trước thời điểm<input className="rg-field" type="datetime-local" value={draft.to}
+            <label>Đến trước thời điểm<input className="ux-field" type="datetime-local" value={draft.to}
               onChange={event => setDraft({ ...draft, to: event.target.value })} /></label>
             {wholeProject && <>
-              <label>Tìm sự kiện<input className="rg-field" type="search" maxLength={255} value={draft.search}
+              <label>Tìm sự kiện<input className="ux-field" type="search" maxLength={255} value={draft.search}
                 onChange={event => setDraft({ ...draft, search: event.target.value })} /></label>
-              <label>Mã hành động (đúng hoa thường)<input className="rg-field" maxLength={100}
+              <label>Mã hành động (đúng hoa thường)<input className="ux-field" maxLength={100}
                 autoCapitalize="none" spellCheck={false} value={draft.action} placeholder="CREW.DecideNormalPackage"
                 onChange={event => setDraft({ ...draft, action: event.target.value })} /></label>
-              <label>Loại nguồn<select className="rg-field" value={draft.sourceType}
+              <label>Loại nguồn<select className="ux-field" value={draft.sourceType}
                 onChange={event => setDraft({ ...draft, sourceType: event.target.value })}>
                 <option value="">Mọi nguồn</option>
                 {Object.entries(sourceTypes).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
               </select></label>
-              <label>Thứ tự trong phạm vi đã lọc<select className="rg-field" value={draft.sort}
+              <label>Thứ tự trong phạm vi đã lọc<select className="ux-field" value={draft.sort}
                 onChange={event => setDraft({ ...draft, sort: event.target.value })}>
                 <option value="newest">Mới nhất trước</option><option value="oldest">Cũ nhất trước</option>
               </select></label>
@@ -313,7 +313,7 @@ function ProjectHistory({ projectId, projectName, projectPicker }: {
       {wholeProject && sourceType && <span>· {sourceTypes[sourceType] ?? sourceType}</span>}
       {wholeProject && wantSearch && <span>· “{wantSearch}”</span>}
       {wholeProject && actionFilter && <span className="break-all">· {actionFilter}</span>}
-      {!wholeProject && <Link className="rg-btn" to={aggregateLink()}>Quay lại nhật ký dự án</Link>}
+      {!wholeProject && <Link className="btn" to={aggregateLink()}>Quay lại nhật ký dự án</Link>}
     </div>
     {scope.routeVersionId && <p className="px-4 pb-3 text-sm text-[var(--text-secondary)]">
       Nhật ký tra cứu theo dự án và kỳ. Phạm vi tuyến được giữ khi mở báo cáo liên quan.
@@ -332,7 +332,7 @@ function ProjectHistory({ projectId, projectName, projectPicker }: {
     </div>
     {selectedId && data && <div className="space-y-2 p-4">
       <Feedback error={query.hasNextPage ? 'Sự kiện chưa có trong các trang đã tải.' : 'Không tìm thấy sự kiện trong phạm vi hiện tại.'} />
-      <Link className="rg-btn" to={{ search: listParams.toString() }}>Quay lại danh sách sự kiện</Link>
+      <Link className="btn" to={{ search: listParams.toString() }}>Quay lại danh sách sự kiện</Link>
     </div>}
     {!selectedId && coverage !== 'UNAVAILABLE' && days.length > 0 && <div className="office-audit-timeline">
       <div className="office-audit-sequence-heading">STT</div>
@@ -396,7 +396,7 @@ function ProjectPicker() {
     ? catalog.find(row => row.projectId.toLowerCase() === selectedProject.toLowerCase())
     : catalog[0]
   const picker = <label className="grid min-w-0 gap-1">Dự án
-    <select aria-label="Dự án" className="rg-field truncate" value={project?.projectId ?? ''} onChange={event => setSelectedProject(event.target.value)}>
+    <select aria-label="Dự án" className="ux-field truncate" value={project?.projectId ?? ''} onChange={event => setSelectedProject(event.target.value)}>
       {!project && <option value="" disabled>Chọn dự án</option>}
       {catalog.map(row => <option key={row.projectId} value={row.projectId}>{row.name}</option>)}
     </select>
@@ -432,7 +432,7 @@ export function ProjectAuditTrail() {
   return <div className="rg-records" data-testid="audit-trail">
     <header className="office-reporting-page-head">
       <div><h1>Nhật ký hoạt động</h1><p>Nhật ký theo dự án · UTC+7</p></div>
-      {allowed && <Link className="rg-btn" to={rolePath + '/dashboard' + scope + '#work-calendar'}>
+      {allowed && <Link className="btn" to={rolePath + '/dashboard' + scope + '#work-calendar'}>
         <CalendarDays size={16} aria-hidden="true" /> Lịch công việc
       </Link>}
     </header>

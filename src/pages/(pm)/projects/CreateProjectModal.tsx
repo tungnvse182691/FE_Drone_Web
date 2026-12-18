@@ -145,14 +145,14 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       subtitle="Thiết lập thông tin bàn giao, hệ tọa độ UTM và chỉ định 1 PM chính."
       backLabel="Quay lại danh mục"
     >
-      <form onSubmit={onSubmit} className="max-w-4xl rg-holo-card p-6 space-y-5 text-xs">
+      <form onSubmit={onSubmit} className="max-w-4xl panel p-6 space-y-5 text-xs">
         {errorMessage && (
           <ErrorState title="Trạng thái yêu cầu tạo dự án" message={errorMessage} />
         )}
 
         {pmError && (
           <div
-            className="rounded-xl border border-amber-500/40 bg-amber-500/12 p-3.5 flex items-start gap-2.5 text-[var(--rg-text)]"
+            className="rounded-xl border border-amber-500/40 bg-amber-500/12 p-3.5 flex items-start gap-2.5 text-[var(--ink)]"
             role="alert"
           >
             <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
@@ -175,7 +175,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             subtitle="Khai báo mã hiệu, tên công trình và địa bàn phụ trách."
             icon={<FolderPlus className="w-4 h-4" />}
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-3 gap-3.5">
               <RgInput
                 id="project-code"
                 label="Mã dự án"
@@ -187,7 +187,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 error={codeError ? 'Kiểm tra lại mã dự án.' : undefined}
                 className="font-mono font-bold"
               />
-              <div className="md:col-span-2">
+              <div className="col-span-2">
                 <RgInput
                   id="project-name"
                   label="Tên công trình dự án"
@@ -198,7 +198,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                   placeholder="VD: Quốc lộ 1A - Đoạn Diễn Châu"
                 />
               </div>
-              <div className="md:col-span-3">
+              <div className="col-span-3">
                 <RgInput
                   id="project-region"
                   label="Khu vực địa bàn quản lý"
@@ -215,7 +215,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             subtitle="Chọn Chỉ huy trưởng PM chính và chuẩn CRS kỹ thuật cho tim tuyến."
             icon={<UserCog className="w-4 h-4" />}
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-2 gap-3.5">
               <RgSelect
                 id="project-pm"
                 label="Chỉ định 1 PM chính"
@@ -267,7 +267,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             title="Thời hạn nghiệm thu & hiệu lực bảo hành"
             icon={<Calendar className="w-4 h-4" />}
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-2 gap-3.5">
               <RgDatePicker
                 id="project-handover"
                 label="Ngày bàn giao đưa vào sử dụng"

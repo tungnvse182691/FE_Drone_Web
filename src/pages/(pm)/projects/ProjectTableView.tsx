@@ -29,7 +29,7 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
       <table className="rg-table office-project-table">
         <thead className="office-column-label">
           <tr>
-            <th scope="col" className="office-stt">STT</th>
+            <th scope="col" className="office-stt pm-stt">STT</th>
             <th scope="col">Dự án</th>
             <th scope="col">Tuyến</th>
             <th scope="col">Trạng thái</th>
@@ -46,7 +46,7 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
               isSupervisor && onOpenCloseModal && projectClosureAction(prj)
             return (
             <tr key={prj.id}>
-              <td className="office-stt font-mono">{idx + 1}</td>
+              <td className="office-stt pm-stt">{idx + 1}</td>
               <td>
                 <TableCellTitle
                   title={prj.name}
@@ -69,7 +69,7 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                   <span
                     className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
                       prj.operationalClosure === 'CONFIRMED' || prj.status === 'CLOSED'
-                        ? 'bg-slate-500/15 text-[var(--rg-text-secondary)] border-slate-500/30'
+                        ? 'bg-stone-500/15 text-[var(--muted)] border-stone-500/30'
                         : prj.status === 'NEAR_EXPIRY'
                         ? 'bg-rose-500/15 text-rose-500 border-rose-500/35'
                         : prj.status === 'PENDING_ALIGNMENT'

@@ -29,7 +29,7 @@ export const MapWorkspaceBar: React.FC<MapWorkspaceBarProps> = ({
       {variant === 'docked' ? (
         <>
           {left && <div className="flex flex-wrap items-center gap-1.5 min-w-0">{left}</div>}
-          {center && <div className="hidden lg:flex items-center gap-2 min-w-0">{center}</div>}
+          {center && <div className="items-center gap-2 min-w-0 flex">{center}</div>}
           {right && <div className="flex flex-wrap items-center gap-1.5 ml-auto">{right}</div>}
         </>
       ) : (

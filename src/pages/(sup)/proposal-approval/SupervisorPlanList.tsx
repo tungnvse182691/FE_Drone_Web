@@ -139,7 +139,7 @@ export function SupervisorPlanList() {
         : <section className="repair-panel" aria-label="Gói sửa chữa">
             <div className="repair-section-head">
               <h2>{list.isPending || list.isError ? 'Gói sửa chữa' : rows.length + ' gói trên trang'}</h2>
-              <form className="repair-filters" key={criteria} onSubmit={submitFilters} onReset={() => applyFilters()}>
+              <form className="ux-toolbar repair-filters" key={criteria} onSubmit={submitFilters} onReset={() => applyFilters()}>
                 <label className="grid gap-1">Tìm hồ sơ
                   <input className={control} name="q" type="search" defaultValue={search} maxLength={PM_SEARCH_MAX_LENGTH}
                     placeholder="Mã gói hoặc mã lỗi" />
@@ -165,9 +165,9 @@ export function SupervisorPlanList() {
             {list.isPending && <div className="repair-pad"><SkeletonLayout variant="table" /></div>}
             {list.isError && <div className="repair-pad"><ErrorState title="Không tải được danh sách duyệt kế hoạch"
               message={beErrorText(list.error)} onRetry={retry} /></div>}
-            {rows.length > 0 && <table className="repair-table" aria-label="Gói sửa chữa">
+            {rows.length > 0 && <table className="repair-table repairs-table" aria-label="Gói sửa chữa">
               <thead><tr>
-                <th scope="col" className="repair-stt">STT</th>
+                <th scope="col" className="repair-stt pm-stt-col">STT</th>
                 <th scope="col" className="repair-record">Gói sửa chữa</th>
                 <th scope="col" className="plan-scope">Dự án và tuyến</th>
                 <th scope="col" className="repair-status">Trạng thái</th>
@@ -178,7 +178,7 @@ export function SupervisorPlanList() {
                 const detailQuery = new URLSearchParams({ projectId, source: 'r4' })
                 const section = row.kind === 'FAST_TRACK_ONLY' ? 'acceptance' : 'proposals'
                 return <tr key={row.packageId}>
-                  <td className="repair-stt">{String(cursor.offset + index + 1).padStart(2, '0')}</td>
+                  <td className="repair-stt pm-stt-col">{String(cursor.offset + index + 1).padStart(2, '0')}</td>
                   <th scope="row"><span className="repair-id">{label}</span>
                     {row.revision != null && <small className="repair-muted block">Bản {row.revision}</small>}
                   </th>

@@ -35,9 +35,9 @@ export function MissionHeader({
           : undefined
 
   return (
-    <header className="rg-holo-surface flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border border-[var(--border)] px-4 py-3">
+    <header className="panel flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border border-[var(--line)] px-4 py-3">
       <div className="min-w-0 flex-1 basis-72">
-        <nav aria-label="Điều hướng thẩm định" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[var(--accent-ink)]">
+        <nav aria-label="Điều hướng thẩm định" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[var(--brand)]">
           <Link
             to={listHref}
             state={listState}
@@ -57,9 +57,9 @@ export function MissionHeader({
           )}
         </nav>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="font-sansation text-xl font-bold text-[var(--foreground)]">Thẩm định AI</h1>
+          <h1 className="font-sansation text-xl font-bold text-[var(--ink)]">Thẩm định AI</h1>
           {basePath === '/sup' ? (
-            <ArcButton type="button" variant="secondary" size="sm" disabled className="!h-6 !px-2 !text-[11px]">
+            <ArcButton type="button" variant="secondary" size="sm" disabled className="h-6 px-2 text-[11px]">
               <Icon name="visibility" size={12} />
               <span>Giám sát chỉ xem</span>
             </ArcButton>
@@ -69,7 +69,7 @@ export function MissionHeader({
             </span>
           )}
         </div>
-        <p className="break-words text-xs text-[var(--text-secondary)] mt-0.5">
+        <p className="break-words text-xs text-[var(--muted)] mt-0.5">
           {[taskCode, missionTitle].filter(Boolean).join(' · ')}
         </p>
       </div>

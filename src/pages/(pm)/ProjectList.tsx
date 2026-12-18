@@ -497,7 +497,7 @@ export const ProjectList: React.FC = () => {
             <div className="office-project-stack scroll-mt-24" id="catalog-project-map" tabIndex={-1}>
               {filteredProjects.length > 1 && <label className="office-panel office-line px-3 py-2">
                 <span className="text-sm font-semibold">Dự án trên bản đồ</span>
-                <select className="rg-field min-w-0 max-w-full" value={mapProject.id}
+                <select className="ux-field min-w-0 max-w-full" value={mapProject.id}
                   onChange={event => updateCatalog({ mapProjectId: event.target.value })}>
                   {filteredProjects.map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
                 </select>

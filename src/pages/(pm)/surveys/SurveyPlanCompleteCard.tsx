@@ -8,7 +8,7 @@ import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useToastStore } from '../../../store/toastStore'
 import { surveyPlanPrimaryClass } from './surveyPlanAppearance'
 
-const cls = 'rg-field w-full'
+const cls = 'ux-field w-full'
 const METHOD = 'pm-evidence-review.v1'
 // Mã lý do BE trả khi 409 survey_plan_completion_blocked (SURVEY-TYPE-CONFLICT-AND-PLAN-COMPLETION.md).
 const BLOCK_REASONS: Record<string, string> = {
@@ -103,7 +103,7 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
           { k: 'Lý do', v: c.reason },
           { k: 'Số nguồn', v: String(c.sources.length) },
         ]} /></div>
-        {c.sources.map((s) => <p key={s.datasetId} className="text-xs text-slate-600">{taskLabel(s.taskId)} · Đã chọn bản nộp và đánh giá</p>)}
+        {c.sources.map((s) => <p key={s.datasetId} className="text-xs text-stone-600">{taskLabel(s.taskId)} · Đã chọn bản nộp và đánh giá</p>)}
       </PanelShell>
     )
   }
@@ -121,7 +121,7 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
               <option value="">{(datasets[t.id] || []).length ? 'Không dùng nhiệm vụ này làm nguồn' : 'Chưa có bản nộp'}</option>
               {(datasets[t.id] || []).map((d) => <option key={d.id} value={d.id}>{`Bản ${d.versionNo} · ${d.submittedAt ? new Date(d.submittedAt).toLocaleString('vi-VN') : 'chưa rõ giờ nộp'}`}</option>)}
             </select>
-            {picks[t.id] && <p className={picks[t.id].assessmentId ? 'text-slate-600' : 'text-amber-800'}>{picks[t.id].note}</p>}
+            {picks[t.id] && <p className={picks[t.id].assessmentId ? 'text-stone-600' : 'text-amber-800'}>{picks[t.id].note}</p>}
           </div>
         ))}
       </div>

@@ -77,7 +77,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     <section className="space-y-5">
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-[var(--rg-text)]">Đăng nhập</h2>
-        <p className="text-xs sm:text-sm text-[var(--rg-text-secondary)] mt-1 leading-relaxed">
+        <p className="text-[var(--rg-text-secondary)] mt-1 text-sm">
           Hệ thống giám sát bảo hành &amp; điều phối hạ tầng đường bộ
         </p>
       </div>

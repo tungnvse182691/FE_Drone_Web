@@ -43,33 +43,33 @@ export function ProjectListFilters({
 
   return (
     <div className="office-catalog-tools">
-      <div className="office-line office-catalog-fields">
+      <div className="ux-toolbar office-line office-catalog-fields">
         <label className="office-member-search">
           <Search size={16} aria-hidden="true" />
           <input type="search" maxLength={255} value={searchQuery}
             onChange={event => onChangeSearchQuery(event.target.value)}
-            placeholder="Tên hoặc mã dự án" aria-label="Tìm kiếm dự án" className="rg-field w-full" />
+            placeholder="Tên hoặc mã dự án" aria-label="Tìm kiếm dự án" className="ux-field w-full" />
         </label>
         <select aria-label="Tình trạng dự án" value={catalogStatus}
           onChange={event => onChangeCatalogStatus(event.target.value as ProjectCatalogStatus)}
-          className="rg-field max-w-full">
+          className="ux-field max-w-full">
           <option value="">Mọi tình trạng</option>
           <option value="PLANNING">Đang lập kế hoạch</option>
           <option value="ACTIVE">Đang hoạt động</option>
           <option value="CLOSED">Đã đóng hồ sơ</option>
         </select>
-        <button ref={trigger} type="button" className="rg-btn" aria-haspopup="dialog" aria-expanded={filterOpen}
+        <button ref={trigger} type="button" className="btn" aria-haspopup="dialog" aria-expanded={filterOpen}
           onClick={() => setFilterOpen(true)}>
           <SlidersHorizontal size={16} aria-hidden="true" /> Bộ lọc{filterTab !== 'ALL' && ' (1)'}
         </button>
         {(searchQuery || catalogStatus || filterTab !== 'ALL') &&
-          <button type="button" className="rg-btn" onClick={onReset}>Xóa lọc</button>}
+          <button type="button" className="btn" onClick={onReset}>Xóa lọc</button>}
         <div className="office-line" role="group" aria-label="Chế độ hiển thị dự án">
-          <button type="button" className="rg-btn" aria-label="Danh sách và bản đồ"
+          <button type="button" className="btn" aria-label="Danh sách và bản đồ"
             title="Danh sách và bản đồ" aria-pressed={viewMode === 'grid'} onClick={() => onChangeViewMode('grid')}>
             <LayoutGrid size={16} aria-hidden="true" />
           </button>
-          <button type="button" className="rg-btn" aria-label="Bảng" title="Bảng"
+          <button type="button" className="btn" aria-label="Bảng" title="Bảng"
             aria-pressed={viewMode === 'table'} onClick={() => onChangeViewMode('table')}>
             <Table2 size={16} aria-hidden="true" />
           </button>
@@ -78,7 +78,7 @@ export function ProjectListFilters({
       {filterOpen && <AppDialog open title="Bộ lọc dự án" size="sm"
         onOpenChange={open => { if (!open) closeFilters() }}>
         <div className="office-catalog-filter-options" role="group" aria-label="Vòng đời dự án">
-          {tabs.map(tab => <button type="button" className="rg-btn" key={tab.key} aria-pressed={filterTab === tab.key}
+          {tabs.map(tab => <button type="button" className="btn" key={tab.key} aria-pressed={filterTab === tab.key}
             onClick={() => { onSelectFilterTab(tab.key); closeFilters() }}>
             {tab.label}{tab.count !== undefined && <span className="tabular-nums">{tab.count}</span>}
           </button>)}

@@ -83,7 +83,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                   title="Bấm để xem ảnh và đối chiếu lỗi cũ"
                 >
                   {/* Thumbnail ảnh với hiệu ứng xem nhanh */}
-                  <div className="relative group/thumb w-14 h-12 rounded-lg overflow-hidden border border-[var(--border)] bg-slate-900 shrink-0">
+                  <div className="relative group/thumb w-14 h-12 rounded-lg overflow-hidden border border-[var(--border)] bg-stone-900 shrink-0">
                     {displayImage ? (
                       <img
                         src={displayImage}
@@ -166,7 +166,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid gap-3 grid-cols-2">
                     {/* Cột 1: Ảnh của ca chính */}
                     <div className="space-y-1.5 bg-[var(--surface-raised)] p-2.5 rounded-lg border border-[var(--border)]">
                       <div className="flex items-center justify-between text-[11px]">
@@ -180,7 +180,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                           <span>Phóng to</span>
                         </button>
                       </div>
-                      <div className="w-full h-36 rounded-md overflow-hidden bg-slate-900 border border-[var(--border-subtle)]">
+                      <div className="w-full h-36 rounded-md overflow-hidden bg-stone-900 border border-[var(--border-subtle)]">
                         <img
                           src={selectedCase.image_url}
                           alt="Ảnh hồ sơ chính"
@@ -206,7 +206,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                           <span>Phóng to</span>
                         </button>
                       </div>
-                      <div className="w-full h-36 rounded-md overflow-hidden bg-slate-900 border border-[var(--border-subtle)]">
+                      <div className="w-full h-36 rounded-md overflow-hidden bg-stone-900 border border-[var(--border-subtle)]">
                         {displayImage ? (
                           <img
                             src={displayImage}
@@ -269,7 +269,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
         backLabel="Đóng ảnh"
       >
         {zoomedImage && (
-          <div className="rg-holo-card p-4 bg-black/85 flex items-center justify-center min-h-[380px]">
+          <div className="panel p-4 bg-black/85 flex items-center justify-center min-h-[380px]">
             <img
               src={zoomedImage.url}
               alt={zoomedImage.title}

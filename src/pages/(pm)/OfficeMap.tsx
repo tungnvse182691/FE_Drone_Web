@@ -84,9 +84,9 @@ export default function OfficeMap({ defects = false }: { defects?: boolean }) {
         </p>
       </div>
       {allowedProject && <nav className="office-line" aria-label="Truy cập nhanh">
-        <Link className="rg-btn" to={base + '/projects/' + encodeURIComponent(project) + '/alignment'}
+        <Link className="btn" to={base + '/projects/' + encodeURIComponent(project) + '/alignment'}
           state={{ mapProjectId: project, mapSearch: search, mapDefects: defects }}><Route size={15} aria-hidden="true" />Tim tuyến</Link>
-        <Link className="rg-btn" to={base + (defects ? '/map' : '/defects') + projectScope}>
+        <Link className="btn" to={base + (defects ? '/map' : '/defects') + projectScope}>
           {defects ? <MapPinned size={15} aria-hidden="true" /> : <Images size={15} aria-hidden="true" />}
           {defects ? 'Bản đồ và mật độ' : 'Mở kho lỗi'}
         </Link>
@@ -103,7 +103,7 @@ export default function OfficeMap({ defects = false }: { defects?: boolean }) {
           </li>)}</ul>} />
       </section> : <div role="status" className="rg-geo-panel">
         {scoped && catalog.isPending ? 'Đang tải phạm vi dự án…' : scoped && catalog.isError
-          ? <><span>Chưa đọc được phạm vi dự án.</span> <button type="button" className="rg-btn" onClick={() => void catalog.refetch()}>Thử lại</button></>
+          ? <><span>Chưa đọc được phạm vi dự án.</span> <button type="button" className="btn" onClick={() => void catalog.refetch()}>Thử lại</button></>
           : scoped ? 'Dự án nằm ngoài phạm vi được cấp.' : 'Chọn dự án trên thanh đầu trang.'}
       </div>}
   </div>

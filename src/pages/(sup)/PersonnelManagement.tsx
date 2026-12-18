@@ -47,7 +47,7 @@ function PmPersonnel({ session }: SessionProps) {
       <header className="page-head">
         <div>
           <h1>Nhân sự dự án</h1>
-          {project && <p className="mt-1 text-sm text-[var(--text-secondary)]">{project.name}</p>}
+          {project && <p className="mt-1 text-sm text-[var(--muted)]">{project.name}</p>}
         </div>
       </header>
       {catalog.isPending && <p role="status">Đang tải dự án…</p>}
@@ -61,9 +61,9 @@ function PmPersonnel({ session }: SessionProps) {
               <ProjectMemberDirectory projectId={project.id} projectName={project.name}
                 projectActive={project.status === 'ACTIVE'} showToast={message => useToastStore.getState().success(message)} />
               <nav className="office-line" aria-label="Công việc liên quan">
-                <Link className="rg-btn office-ghost" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id })}>Công việc</Link>
-                <Link className="rg-btn office-ghost" to={'/pm/surveys?' + new URLSearchParams({ projectId: project.id, flightMode: 'b6' })}>Chuyến bay</Link>
-                <Link className="rg-btn office-ghost" to={'/pm/dashboard?' + new URLSearchParams({ projectId: project.id }) + '#work-calendar'}>Lịch công việc</Link>
+                <Link className="btn office-ghost" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id })}>Công việc</Link>
+                <Link className="btn office-ghost" to={'/pm/surveys?' + new URLSearchParams({ projectId: project.id, flightMode: 'b6' })}>Chuyến bay</Link>
+                <Link className="btn office-ghost" to={'/pm/dashboard?' + new URLSearchParams({ projectId: project.id }) + '#work-calendar'}>Lịch công việc</Link>
               </nav>
             </>
           )}
@@ -84,9 +84,9 @@ function SupervisorProjectTeam({ session }: SessionProps) {
       <header className="page-head">
         <div>
           <h1>Nhân sự dự án</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">Chọn dự án để xem thành viên được phân công</p>
+          <p className="mt-1 text-sm text-[var(--muted)]">Chọn dự án để xem thành viên được phân công</p>
         </div>
-        <Link className="rg-btn office-ghost" to="/sup/projects">Danh mục dự án</Link>
+        <Link className="btn office-ghost" to="/sup/projects">Danh mục dự án</Link>
       </header>
       {catalog.isPending && <p role="status">Đang tải danh mục dự án…</p>}
       {catalog.isError && <ErrorState title="Không tải được danh mục dự án"
@@ -94,7 +94,7 @@ function SupervisorProjectTeam({ session }: SessionProps) {
       {catalog.isSuccess && (
         <section className="office-panel office-line" aria-label="Chọn dự án">
           <label className="grid gap-1 text-sm min-w-[16rem]">Dự án
-            <select className="rg-field" value={projectId} onChange={event => {
+            <select className="ux-field" value={projectId} onChange={event => {
               const next = new URLSearchParams(params)
               next.set('projectId', event.target.value)
               navigate('/sup/team?' + next.toString(), { replace: true })

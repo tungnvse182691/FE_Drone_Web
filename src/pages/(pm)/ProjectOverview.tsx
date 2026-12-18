@@ -139,11 +139,11 @@ export const ProjectOverview: React.FC = () => {
           {isSupervisor && <span className="office-record-code">{project.code}</span>}
         </div>
         {fromCatalog ? (
-          <button type="button" className="rg-btn" onClick={() => navigate(-1)}>
+          <button type="button" className="btn" onClick={() => navigate(-1)}>
             <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
           </button>
         ) : (
-          <Link className="rg-btn" to={catalogPath}>
+          <Link className="btn" to={catalogPath}>
             <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
           </Link>
         )}
@@ -185,11 +185,11 @@ export const ProjectOverview: React.FC = () => {
                 Địa bàn · {project.region || project.location_detail || 'Chưa thiết lập địa bàn'}
               </p>
               <nav className="office-line" aria-label="Truy cập nhanh">
-                <Link className="rg-btn" to={basePath + '/projects/' + encodeURIComponent(project.id) + '/alignment'}>Tim tuyến</Link>
-                {!isSupervisor && <Link className="rg-btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id, view: 'policy' })}>Chính sách</Link>}
-                <a className="rg-btn" href="#project-team">Nhân sự</a>
-                <a className="rg-btn" href="#project-records">Hồ sơ</a>
-                <Link className="rg-btn" to={basePath + '/map?' + new URLSearchParams({ projectId: project.id })}>Bản đồ tuyến</Link>
+                <Link className="btn" to={basePath + '/projects/' + encodeURIComponent(project.id) + '/alignment'}>Tim tuyến</Link>
+                {!isSupervisor && <Link className="btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id, view: 'policy' })}>Chính sách</Link>}
+                <a className="btn" href="#project-team">Nhân sự</a>
+                <a className="btn" href="#project-records">Hồ sơ</a>
+                <Link className="btn" to={basePath + '/map?' + new URLSearchParams({ projectId: project.id })}>Bản đồ tuyến</Link>
               </nav>
             </div>
           </section>
@@ -220,7 +220,7 @@ export const ProjectOverview: React.FC = () => {
         branchesCount={alignmentDetail.branchesCount}
       />
 
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="grid min-w-0 items-start gap-4 grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="min-w-0 space-y-4">
           <div id="project-team" className="scroll-mt-24" tabIndex={-1}>
             <ProjectPersonnelCard

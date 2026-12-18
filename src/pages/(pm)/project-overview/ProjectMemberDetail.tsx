@@ -142,14 +142,14 @@ function AssignmentList({ query, subject }: { query: UseInfiniteQueryResult<Assi
   if (!rows.length && !query.hasNextPage) return <p>Không có {subject} được giao trong dự án này.</p>
 
   return <div className="space-y-3">
-    <ul className="divide-y divide-[var(--border)]" aria-label={`Danh sách ${subject}`}>
+    <ul className="divide-y divide-[var(--line)]" aria-label={`Danh sách ${subject}`}>
       {rows.map((row, index) => <li key={row.id} className="flex items-start gap-3 py-2">
-        <span className="shrink-0 font-mono text-[var(--text-muted)]">{index + 1}</span>
+        <span className="shrink-0 font-mono text-[var(--muted)]">{index + 1}</span>
         <div className="min-w-0">
           {row.path ? <Link className="rg-link font-semibold" to={row.path}>{row.label}</Link>
             : <p className="font-semibold">{row.label}</p>}
           <p>{row.state}</p>
-          {row.note && <p className="text-[var(--text-secondary)]">{row.note}</p>}
+          {row.note && <p className="text-[var(--muted)]">{row.note}</p>}
         </div>
       </li>)}
     </ul>

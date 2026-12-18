@@ -135,9 +135,9 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
       subtitle={modalSub}
       backLabel="Quay lại danh sách nhân sự"
     >
-      <div className="rg-holo-card flex flex-col overflow-hidden">
+      <div className="panel flex flex-col overflow-hidden">
         {/* Tab Switcher */}
-        <div className="px-6 pt-5 pb-3 border-b border-[var(--border-subtle)]">
+        <div className="px-6 pt-5 pb-3 border-b border-[var(--line)]">
           <Tabs value={addPersonnelTab} onValueChange={(v) => setAddPersonnelTab(v as 'NEW' | 'ASSIGN')}>
             <TabsList>
               <TabsTrigger value="NEW">
@@ -158,11 +158,11 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleAddPersonnelSubmit} className="min-h-0 min-w-0 flex-1 flex flex-col text-xs"><div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-3.5 text-xs">
-          {(blockedReason || assignmentMessage)&&<p role={blockedReason?'alert':'status'} className="text-[var(--text-secondary)]">{blockedReason || assignmentMessage}</p>}
+          {(blockedReason || assignmentMessage)&&<p role={blockedReason?'alert':'status'} className="text-[var(--muted)]">{blockedReason || assignmentMessage}</p>}
           <fieldset disabled={addPersonnelTab === 'NEW' ? invitationBusy : !!blockedReason || assignmentBusy || assignmentPending} className="border-0 p-0 m-0 min-w-0 space-y-3.5">
           {addPersonnelTab === 'NEW' ? (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid gap-3 grid-cols-2">
                 <RgInput
                   label="Họ và tên nhân sự"
                   disabled
@@ -178,11 +178,11 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                   placeholder="nam.nguyen@hoanghai-infra.vn"
                   value={newPersonnelEmail}
                   onValueChange={setNewPersonnelEmail}
-                  className="font-mono"
+                  className="tabular-nums"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid gap-3 grid-cols-2">
                 <RgInput
                   label="Số điện thoại liên hệ"
                   disabled
@@ -190,7 +190,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                   placeholder="Cập nhật sau khi kích hoạt tài khoản"
                   value={newPersonnelPhone}
                   onValueChange={setNewPersonnelPhone}
-                  className="font-mono"
+                  className="tabular-nums"
                 />
                 <RgSelect
                   label="Vai trò phân quyền"
@@ -209,11 +209,11 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <FolderKanban className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                    <label className="font-semibold text-[var(--foreground)]">
+                    <FolderKanban className="w-3.5 h-3.5 text-[var(--brand)]" />
+                    <label className="font-semibold text-[var(--ink)]">
                       Dự án bảo hành phụ trách ban đầu:
                     </label>
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-[10px] font-bold border border-[var(--border)]">
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--soft)] text-[var(--muted)] text-[10px] font-bold border border-[var(--line)]">
                       {`Đã chọn: ${newPersonnelProjectIds.length} / ${projectsList.length} dự án`}
                     </span>
                   </div>
@@ -223,15 +223,15 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                       <button
                         type="button"
                         onClick={handleSelectAllValidNewProjects}
-                        className="text-[11px] text-[var(--accent-ink)] hover:underline font-bold cursor-pointer"
+                        className="text-[11px] text-[var(--brand)] hover:underline font-bold cursor-pointer"
                       >
                         Chọn tất cả
                       </button>
-                      <span className="text-slate-300">|</span>
+                      <span className="text-[var(--muted)]">|</span>
                       <button
                         type="button"
                         onClick={clearAllNewPersonnelProjects}
-                        className="text-[11px] text-slate-500 hover:text-slate-700 font-semibold hover:underline cursor-pointer"
+                        className="text-[11px] text-[var(--muted)] hover:text-[var(--ink)] font-semibold hover:underline cursor-pointer"
                       >
                         Bỏ chọn
                       </button>
@@ -240,12 +240,12 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                 </div>
 
                 {projectsList.length === 0 ? (
-                  <div className="p-3 bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl text-[var(--text-muted)] text-center text-[11px]">
+                  <div className="p-3 bg-[var(--soft)] border border-[var(--line)] rounded-xl text-[var(--muted)] text-center text-[11px]">
                     Đang tải danh sách dự án...
                   </div>
                 ) : (
                   <>
-                    <div className="max-h-44 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-2 space-y-1.5 divide-y divide-[var(--border-subtle)]">
+                    <div className="max-h-44 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--soft)] p-2 space-y-1.5 divide-y divide-[var(--line)]">
                       {projectsList.map((p) => {
                         const isChecked = newPersonnelProjectIds.includes(p.id)
                         const isLocked = isProjectLockedForNewPm(p)
@@ -258,37 +258,37 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                             }}
                             className={`flex items-start gap-2.5 p-2 rounded-lg transition ${
                               isLocked
-                                ? 'bg-[var(--surface-muted)] border border-[var(--border)] opacity-60 cursor-not-allowed'
+                                ? 'bg-[var(--soft)] border border-[var(--line)] opacity-60 cursor-not-allowed'
                                 : isChecked
-                                ? 'bg-[var(--selected-bg)] border border-[var(--accent-border)] cursor-pointer'
-                                : 'bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] border border-transparent cursor-pointer'
+                                ? 'bg-[var(--tint)] border border-[var(--accent)] cursor-pointer'
+                                : 'bg-[var(--surface)] hover:bg-[var(--soft)] border border-transparent cursor-pointer'
                             }`}
                           >
-                            <div className="pt-0.5 text-[var(--accent-ink)]">
+                            <div className="pt-0.5 text-[var(--brand)]">
                               {isLocked ? (
-                                <Lock className="w-4 h-4 text-[var(--text-muted)]" />
+                                <Lock className="w-4 h-4 text-[var(--muted)]" />
                               ) : isChecked ? (
-                                <CheckSquare className="w-4 h-4 text-[var(--accent-ink)]" />
+                                <CheckSquare className="w-4 h-4 text-[var(--brand)]" />
                               ) : (
-                                <Square className="w-4 h-4 text-[var(--text-muted)]" />
+                                <Square className="w-4 h-4 text-[var(--muted)]" />
                               )}
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {p.code && (
-                                  <span className="font-mono font-bold text-[var(--foreground)] text-[11px]">
+                                  <span className="tabular-nums font-bold text-[var(--ink)] text-[11px]">
                                     {p.code}
                                   </span>
                                 )}
-                                <span className="text-[var(--text-secondary)] font-medium truncate">
+                                <span className="text-[var(--muted)] font-medium truncate">
                                   {p.name}
                                 </span>
                                 {isLocked ? (
-                                  <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-[var(--danger)] border border-rose-500/25 font-medium">
+                                  <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-[var(--soft)] text-[var(--bad)] border border-[var(--line)] font-medium">
                                     Đã có PM: {p.pm_name} (Khóa)
                                   </span>
                                 ) : isPmRole && !p.pm_user_id ? (
-                                  <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-[var(--success)] border border-emerald-500/25 font-medium">
+                                  <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-[var(--soft)] text-[var(--good)] border border-[var(--line)] font-medium">
                                     Trống PM
                                   </span>
                                 ) : null}
@@ -346,10 +346,10 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                     ]}
                   />
 
-                  <p className="text-xs text-[var(--text-secondary)]">PM chính hiện tại: {currentPrimaryPmName||selectedTargetProject?.pm_name||'Chưa đọc được'} → PM tiếp quản: {selectedExistingUser?.full_name||'Chưa chọn'}</p>
-                  <p className="text-[11px] text-[var(--text-muted)]">Quyền khác của PM cũ còn phụ thuộc vào phân công hiệu lực.</p>
+                  <p className="text-xs text-[var(--muted)]">PM chính hiện tại: {currentPrimaryPmName||selectedTargetProject?.pm_name||'Chưa đọc được'} → PM tiếp quản: {selectedExistingUser?.full_name||'Chưa chọn'}</p>
+                  <p className="text-[11px] text-[var(--muted)]">Quyền khác của PM cũ còn phụ thuộc vào phân công hiệu lực.</p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid gap-3 grid-cols-2">
                     <RgDatePicker
                       label="Ngày hiệu lực (UTC)"
                       aria-label="Ngày hiệu lực"
@@ -368,13 +368,13 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                   </div>
                 </div>
               ) : (
-                <p className="text-[var(--text-muted)]">Chọn PM tiếp quản để đọc phân công hiện tại và chọn dự án.</p>
+                <p className="text-[var(--muted)]">Chọn PM tiếp quản để đọc phân công hiện tại và chọn dự án.</p>
               )}
             </div>
           )}
 
           </fieldset>
-          {addPersonnelTab==='ASSIGN'&&assignmentBlockedReason&&!assignmentDateError&&!assignmentReasonError&&<p role="alert" className="text-xs text-[var(--danger)]">{assignmentBlockedReason}</p>}
+          {addPersonnelTab==='ASSIGN'&&assignmentBlockedReason&&!assignmentDateError&&!assignmentReasonError&&<p role="alert" className="text-xs text-[var(--bad)]">{assignmentBlockedReason}</p>}
           </div>
           <StickyFormFooter className="mx-6 mb-5 mt-0">
             <ArcButton

@@ -29,7 +29,7 @@ export const SpatialMergeModal: React.FC<SpatialMergeModalProps> = ({
       subtitle="Thuật toán Spatial Clustering bán kính R ≤ 2.5 mét."
       backLabel="Quay lại"
     >
-      <div className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
+      <div className="max-w-xl panel p-6 space-y-4 text-xs">
         <div className="p-3.5 bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] rounded-xl space-y-1">
           <span className="font-bold text-[var(--rg-text)]">Hồ sơ gốc tiếp nhận chính:</span>
           <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--rg-text-secondary)]">

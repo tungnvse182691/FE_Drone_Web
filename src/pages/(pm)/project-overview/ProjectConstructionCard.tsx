@@ -101,12 +101,12 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
       <Feedback error={evidenceError} />
       {isSupervisor && declarations.length === 0 ? <Empty>Chưa có bản khai báo kèm minh chứng để xác nhận.</Empty> : <>
         {isSupervisor && <Field label="Bản khai báo cần xác nhận">
-          <select className="rg-field w-full" value={validSource ? source : ''} disabled={locked} onChange={e => setSource(e.target.value)}>
+          <select className="ux-field w-full" value={validSource ? source : ''} disabled={locked} onChange={e => setSource(e.target.value)}>
             <option value="">Chọn bản khai báo</option>
             {declarations.map(a => <option key={a.id} value={a.id}>{new Date(a.at).toLocaleString('vi-VN')} · {a.id}</option>)}
           </select>
         </Field>}
-        <Field label="Lý do"><textarea className="rg-field w-full" value={reason} rows={2} maxLength={2000} disabled={locked} onChange={e => setReason(e.target.value)} /></Field>
+        <Field label="Lý do"><textarea className="ux-field w-full" value={reason} rows={2} maxLength={2000} disabled={locked} onChange={e => setReason(e.target.value)} /></Field>
         <fieldset className="rg-subcard space-y-2" disabled={locked}>
           <legend className="text-sm font-semibold">{isSupervisor ? 'Minh chứng bổ sung (không bắt buộc)' : 'Tệp minh chứng (bắt buộc)'}</legend>
           {!evidenceError && files.length === 0 && !loading && <Empty>Chưa có tệp dự án đã xác minh trong nguồn độ phủ tuyến.</Empty>}

@@ -28,10 +28,10 @@ export function ProjectDetailsDialog({ detail, isSupervisor, catalogReturn, onCl
           <div><dt>Gói sửa chữa</dt><dd>{Number.isFinite(detail.repair_packages) ? detail.repair_packages : 'Chưa cập nhật'}</dd></div>
         </dl>
         <nav className="office-line" aria-label="Truy cập nhanh">
-          <Link className="rg-btn" to={projectPath + '/alignment'}>Tim tuyến</Link>
-          {!isSupervisor && <Link className="rg-btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: detail.id, view: 'policy' })}>Chính sách</Link>}
-          <Link className="rg-btn" to={base + '/personnel?' + new URLSearchParams({ projectId: detail.id })}>Nhân sự</Link>
-          <Link className="rg-btn" to={projectPath + '#project-records'} state={{ catalogReturn }}>Hồ sơ</Link>
+          <Link className="btn" to={projectPath + '/alignment'}>Tim tuyến</Link>
+          {!isSupervisor && <Link className="btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: detail.id, view: 'policy' })}>Chính sách</Link>}
+          <Link className="btn" to={base + '/personnel?' + new URLSearchParams({ projectId: detail.id })}>Nhân sự</Link>
+          <Link className="btn" to={projectPath + '#project-records'} state={{ catalogReturn }}>Hồ sơ</Link>
           {onShowMap && <Button type="button" size="sm" variant="secondary"
             onClick={() => onShowMap(detail.id)}>Bản đồ tuyến</Button>}
         </nav>

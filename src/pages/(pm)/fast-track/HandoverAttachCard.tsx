@@ -75,7 +75,7 @@ export function HandoverAttachCard({ projectId }: { projectId: string }) {
         />
       )}
       {mode === 'create' && (
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid gap-3 grid-cols-2">
         <RgInput
           label="Số hiệu văn bản"
           aria-label="Số hiệu văn bản bàn giao"

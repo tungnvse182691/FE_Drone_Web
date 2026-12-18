@@ -29,10 +29,10 @@ export const ReuseSavedResult: React.FC<{ projectId: string; taskId: string; rec
   return (
     <div data-testid="reuse-saved-result" className="space-y-3 text-xs">
       <p role="status" className="text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-medium">Đã xác nhận tái sử dụng ảnh</p>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 w-full h-48 relative">
+      <div className="grid gap-3 grid-cols-2">
+        <div className="rounded-xl overflow-hidden border border-stone-200 bg-stone-100 w-full h-48 relative">
           {url && <img src={url} alt="Ảnh đã được duyệt tái sử dụng làm bằng chứng trước thi công" className="w-full h-full object-cover" />}
-          {loading && <div role="status" className="absolute inset-0 flex items-center justify-center text-slate-600">Đang tải ảnh…</div>}
+          {loading && <div role="status" className="absolute inset-0 flex items-center justify-center text-stone-600">Đang tải ảnh…</div>}
           {error && (
             <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-2 text-center text-rose-800 bg-rose-50 overflow-auto">
               <span className="font-semibold">Không tải được ảnh</span>
@@ -41,16 +41,16 @@ export const ReuseSavedResult: React.FC<{ projectId: string; taskId: string; rec
             </div>
           )}
         </div>
-        <div className="space-y-1.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <div className="flex justify-between gap-2"><span className="text-slate-500">Nguồn:</span><span className="text-slate-800 font-medium">{receipt.sourceKind === 'REPORTER' ? 'Ảnh Report của người dân' : receipt.sourceKind}</span></div>
-          <div className="flex justify-between gap-2"><span className="text-slate-500">Định dạng / dung lượng:</span><span className="text-slate-800">{file.mediaType || 'Chưa có dữ liệu'} · {file.sizeBytes != null ? `${file.sizeBytes} byte` : 'Chưa có dữ liệu'}</span></div>
-          <div className="flex justify-between gap-2"><span className="text-slate-500">Trạng thái tệp (BE):</span><span className="text-slate-800">{file.state || 'Chưa có dữ liệu'}</span></div>
-          <div className="flex justify-between gap-2"><span className="text-slate-500">Thời điểm duyệt:</span><span className="text-slate-800">{receipt.occurredAt ? new Date(receipt.occurredAt).toLocaleString('vi-VN') : 'Chưa có dữ liệu'}</span></div>
-          <div><span className="text-slate-500 block">Lý do phê duyệt của Chỉ huy trưởng:</span><p className="text-slate-800 bg-white border border-slate-200 rounded p-2 mt-0.5 break-words">{receipt.reason || 'Chưa có dữ liệu'}</p></div>
+        <div className="space-y-1.5 p-3 bg-stone-50 rounded-xl border border-stone-200">
+          <div className="flex justify-between gap-2"><span className="text-stone-500">Nguồn:</span><span className="text-stone-800 font-medium">{receipt.sourceKind === 'REPORTER' ? 'Ảnh Report của người dân' : receipt.sourceKind}</span></div>
+          <div className="flex justify-between gap-2"><span className="text-stone-500">Định dạng / dung lượng:</span><span className="text-stone-800">{file.mediaType || 'Chưa có dữ liệu'} · {file.sizeBytes != null ? `${file.sizeBytes} byte` : 'Chưa có dữ liệu'}</span></div>
+          <div className="flex justify-between gap-2"><span className="text-stone-500">Trạng thái tệp (BE):</span><span className="text-stone-800">{file.state || 'Chưa có dữ liệu'}</span></div>
+          <div className="flex justify-between gap-2"><span className="text-stone-500">Thời điểm duyệt:</span><span className="text-stone-800">{receipt.occurredAt ? new Date(receipt.occurredAt).toLocaleString('vi-VN') : 'Chưa có dữ liệu'}</span></div>
+          <div><span className="text-stone-500 block">Lý do phê duyệt của Chỉ huy trưởng:</span><p className="text-stone-800 bg-white border border-stone-200 rounded p-2 mt-0.5 break-words">{receipt.reason || 'Chưa có dữ liệu'}</p></div>
         </div>
       </div>
-      <details className="text-[11px] text-slate-500">
-        <summary className="cursor-pointer text-slate-600 font-medium">Chi tiết mã (GUID, checksum, receipt)</summary>
+      <details className="text-[11px] text-stone-500">
+        <summary className="cursor-pointer text-stone-600 font-medium">Chi tiết mã (GUID, checksum, receipt)</summary>
         <div className="mt-1 space-y-0.5 font-mono break-all">
           <div>Receipt: {receipt.id}</div>
           <div>Tệp: {businessLabel(receipt.fileId, receipt, 'fileId')}</div>

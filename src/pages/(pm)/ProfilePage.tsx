@@ -292,7 +292,7 @@ const ProfileWorkspace: React.FC = () => {
           <TabsTrigger value="profile">Thông tin cá nhân</TabsTrigger>
           <TabsTrigger value="security">Đổi mật khẩu tài khoản</TabsTrigger>
         </TabsList>
-        <TabsContent value="profile" className="office-support-panel p-4 sm:p-5">
+        <TabsContent value="profile" className="office-support-panel p-5">
         {loading ? (
           <SkeletonLayout variant="detail" />
         ) : profileQuery.isError ? (
@@ -303,8 +303,8 @@ const ProfileWorkspace: React.FC = () => {
               title="Thông tin nhân sự & Phân quyền"
               subtitle="Đồng bộ trực tiếp với hồ sơ tài khoản trên máy chủ."
             >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="md:col-span-2">
+              <div className="grid gap-4 grid-cols-2">
+                <div className="col-span-2">
                   <RgInput
                     label="Họ và tên hiển thị trong hệ thống"
                     required
@@ -329,7 +329,7 @@ const ProfileWorkspace: React.FC = () => {
                   value={profile?.roleTitle || ''}
                 />
 
-                <div className="md:col-span-2">
+                <div className="col-span-2">
                   <SelfPhoneNumberForm />
                 </div>
 
@@ -366,7 +366,7 @@ const ProfileWorkspace: React.FC = () => {
           </form>
         )}
         </TabsContent>
-        <TabsContent value="security" className="office-support-panel p-4 sm:p-5">
+        <TabsContent value="security" className="office-support-panel p-5">
         {loading ? <SkeletonLayout variant="detail" /> : profileQuery.isError ? (
           <ErrorState title="Không tải được hồ sơ" message="Hãy tải lại hồ sơ để tiếp tục đổi mật khẩu."
             onRetry={() => { void profileQuery.refetch() }} />
@@ -389,7 +389,7 @@ const ProfileWorkspace: React.FC = () => {
               placeholder="Nhập mật khẩu hiện tại..."
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid gap-4 grid-cols-2">
               <RgPasswordField
                 label="Mật khẩu mới"
                 required

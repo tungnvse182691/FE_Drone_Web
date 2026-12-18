@@ -47,7 +47,7 @@ export const FieldTaskImpactPanel: React.FC<{ projectId: string; taskId: string;
     } catch (e) { setError(exportError(e)) } finally { setBusy(false); guard.release() }
   }
   const needHandover = started && (action === 'REASSIGN' || action === 'STOP')
-  const cls = 'rg-field w-full'
+  const cls = 'ux-field w-full'
 
   if (impacts?.length === 0 && !error) return null
   if (impacts?.length && !expanded) return <PanelButton onClick={() => setExpanded(true)}>Xử lý thay đổi hình học tuyến</PanelButton>
@@ -58,7 +58,7 @@ export const FieldTaskImpactPanel: React.FC<{ projectId: string; taskId: string;
       {impacts && impacts.length > 0 && (
         <>
           <div className="rg-grid">
-            <Field label="Đánh giá ảnh hưởng hình học" span="col-span-12 md:col-span-6">
+            <Field label="Đánh giá ảnh hưởng hình học" span="col-span-6">
               <RgSelect
                 hideLabel
                 label="Đánh giá ảnh hưởng hình học"
@@ -75,7 +75,7 @@ export const FieldTaskImpactPanel: React.FC<{ projectId: string; taskId: string;
                 ]}
               />
             </Field>
-            <Field label="Quyết định ảnh hưởng hình học" span="col-span-12 md:col-span-6">
+            <Field label="Quyết định ảnh hưởng hình học" span="col-span-6">
               <RgSelect
                 hideLabel
                 label="Quyết định ảnh hưởng hình học"
@@ -109,7 +109,7 @@ export const FieldTaskImpactPanel: React.FC<{ projectId: string; taskId: string;
             )}
             {needHandover && (
               <>
-                <Field label="Phần việc đã thực hiện (ảnh hưởng hình học)" span="col-span-12 md:col-span-5">
+                <Field label="Phần việc đã thực hiện (ảnh hưởng hình học)" span="col-span-5">
                   <RgSelect
                     hideLabel
                     label="Phần việc đã thực hiện (ảnh hưởng hình học)"
@@ -124,7 +124,7 @@ export const FieldTaskImpactPanel: React.FC<{ projectId: string; taskId: string;
                     ]}
                   />
                 </Field>
-                <Field label="Tóm tắt bàn giao (ảnh hưởng hình học)" span="col-span-12 md:col-span-7"><RgTextarea hideLabel label="Tóm tắt bàn giao (ảnh hưởng hình học)" rows={2} maxLength={2000} disabled={busy} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Tóm tắt phần việc đã làm để bàn giao" /></Field>
+                <Field label="Tóm tắt bàn giao (ảnh hưởng hình học)" span="col-span-7"><RgTextarea hideLabel label="Tóm tắt bàn giao (ảnh hưởng hình học)" rows={2} maxLength={2000} disabled={busy} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Tóm tắt phần việc đã làm để bàn giao" /></Field>
               </>
             )}
             <Field label="Lý do quyết định ảnh hưởng hình học"><RgTextarea hideLabel label="Lý do quyết định ảnh hưởng hình học" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" /></Field>

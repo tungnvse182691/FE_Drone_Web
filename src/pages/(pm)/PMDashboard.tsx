@@ -116,12 +116,12 @@ export function PMDashboard() {
         {prioritySources.map(source => <option key={source} value={source}>{sourceNames[source]}</option>)}
       </select>
       {!showPriorities && !queueExpanded && queue.length > previewLength
-        ? <button type="button" className="rg-btn" onClick={() => setExpandedQueue(queueKey)}>Hiện các việc đã tải</button>
-        : priorities.hasNextPage && !priorities.isError && <button type="button" className="rg-btn" disabled={priorities.isFetching}
+        ? <button type="button" className="btn" onClick={() => setExpandedQueue(queueKey)}>Hiện các việc đã tải</button>
+        : priorities.hasNextPage && !priorities.isError && <button type="button" className="btn" disabled={priorities.isFetching}
           onClick={() => { setExpandedQueue(queueKey); void priorities.fetchNextPage() }}>
           {priorities.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm việc ưu tiên'}
         </button>}
-      {projectId && !showClocks && <button type="button" className="rg-btn"
+      {projectId && !showClocks && <button type="button" className="btn"
         onClick={() => updateFilters({ clocks: 'all' })}>Quản lý thời hạn</button>}
     </div>
   </section>
@@ -193,14 +193,14 @@ export function PMDashboard() {
           </div>}
         </div>
         {session && !scopeDenied && (showPriorities
-          ? <Link className="rg-btn" to={dashboardTab()}><ChevronLeft size={16} aria-hidden="true" /> Tổng quan</Link>
+          ? <Link className="btn" to={dashboardTab()}><ChevronLeft size={16} aria-hidden="true" /> Tổng quan</Link>
           : <div className="operations-actions pm-dashboard-header-actions">
-            <Link to={officeCalendarPath('pm', params.toString())} className="rg-btn">
+            <Link to={officeCalendarPath('pm', params.toString())} className="btn">
               <CalendarDays size={16} aria-hidden="true" /> Lịch công việc
             </Link>
             <Dialog onOpenChange={open => { if (!open) setQuickProjectId('') }}>
               <DialogTrigger asChild>
-                <button type="button" className="rg-btn rg-btn-primary"><Plus size={16} aria-hidden="true" /> Tạo công việc</button>
+                <button type="button" className="btn btn-primary"><Plus size={16} aria-hidden="true" /> Tạo công việc</button>
               </DialogTrigger>
               <DialogContent className="pm-quick-dialog" title="Tạo công việc" description="Chọn công việc cho dự án.">
                 <div className="pm-quick-actions">
@@ -217,17 +217,17 @@ export function PMDashboard() {
                   </p>}
                   {quickProject && <>
                     <DialogClose asChild>
-                      <Link className="rg-btn" to={scopedLink('field-tasks?view=create', quickProject)}>
+                      <Link className="btn" to={scopedLink('field-tasks?view=create', quickProject)}>
                         <Users size={16} aria-hidden="true" /> Giao việc hiện trường <ChevronRight size={16} aria-hidden="true" />
                       </Link>
                     </DialogClose>
                     <DialogClose asChild>
-                      <Link className="rg-btn" to={'/pm/surveys/create?' + new URLSearchParams({ mode: 'b6', projectId: quickProject })}>
+                      <Link className="btn" to={'/pm/surveys/create?' + new URLSearchParams({ mode: 'b6', projectId: quickProject })}>
                         <Video size={16} aria-hidden="true" /> Lập chuyến bay <ChevronRight size={16} aria-hidden="true" />
                       </Link>
                     </DialogClose>
                     <DialogClose asChild>
-                      <Link className="rg-btn" to={scopedLink('proposals', quickProject)}>
+                      <Link className="btn" to={scopedLink('proposals', quickProject)}>
                         <Wrench size={16} aria-hidden="true" /> Gói sửa chữa <ChevronRight size={16} aria-hidden="true" />
                       </Link>
                     </DialogClose>
@@ -244,7 +244,7 @@ export function PMDashboard() {
           projectId={projectId} projects={projects} onRefresh={summary.refetch} loading={summary.isPending}
           error={summary.error} />}
         {showClocks && projectId && <section aria-label="Quản lý thời hạn">
-          <button ref={closeClocks} type="button" className="rg-btn mb-2"
+          <button ref={closeClocks} type="button" className="btn mb-2"
             onClick={() => updateFilters({ clocks: undefined })}>Đóng quản lý thời hạn</button>
           <Suspense fallback={<p role="status">Đang mở quản lý thời hạn…</p>}>
             <DeadlineTools projectId={projectId} clockId={params.get('clocks')} session={session} onChanged={readOperations} />

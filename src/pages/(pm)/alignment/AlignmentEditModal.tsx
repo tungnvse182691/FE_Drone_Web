@@ -34,7 +34,7 @@ export const AlignmentEditModal: React.FC<AlignmentEditModalProps> = ({
       subtitle={`Km ${segment.startKm.toFixed(3)} – Km ${segment.endKm.toFixed(3)}`}
       backLabel="Quay lại"
     >
-      <form onSubmit={onSave} className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
+      <form onSubmit={onSave} className="max-w-xl panel p-6 space-y-4 text-xs">
         <RgInput
           label="Mã / Tên phân đoạn"
           required
@@ -43,7 +43,7 @@ export const AlignmentEditModal: React.FC<AlignmentEditModalProps> = ({
           className="font-semibold"
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <RgNumberField
             mode="input"
             label="Lý trình bắt đầu (Km)"
@@ -78,9 +78,9 @@ export const AlignmentEditModal: React.FC<AlignmentEditModalProps> = ({
           />
         </div>
 
-        <div className="p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-between text-xs">
-          <span className="text-[var(--text-secondary)] font-medium">Chiều dài tính toán:</span>
-          <span className="font-mono font-bold text-[var(--accent-ink)]">
+        <div className="p-3 rounded-xl bg-[var(--soft)] border border-[var(--line)] flex items-center justify-between text-xs">
+          <span className="text-[var(--muted)] font-medium">Chiều dài tính toán:</span>
+          <span className="font-mono font-bold text-[var(--brand)]">
             {!Number.isFinite(segment.startKm) || !Number.isFinite(segment.endKm)
               ? 'Chưa có dữ liệu'
               : segment.endKm - segment.startKm >= 1
@@ -91,11 +91,11 @@ export const AlignmentEditModal: React.FC<AlignmentEditModalProps> = ({
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
               <Sliders className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span>Bề rộng mặt đường (m)</span>
             </span>
-            <span className="text-xs font-mono font-bold text-[var(--accent-ink)]">
+            <span className="text-xs font-mono font-bold text-[var(--brand)]">
               {Number.isFinite(segment.roadWidthM) && segment.roadWidthM > 0
                 ? `±${(segment.roadWidthM / 2).toFixed(1)}m mỗi bên tim`
                 : 'Chưa có dữ liệu'}
@@ -135,7 +135,7 @@ export const AlignmentEditModal: React.FC<AlignmentEditModalProps> = ({
               ))}
             </div>
           </div>
-          <p className="text-[11px] text-[var(--text-muted)] mt-1.5">
+          <p className="text-[11px] text-[var(--muted)] mt-1.5">
             {Number.isFinite(segment.roadWidthM) &&
             segment.roadWidthM > 0 &&
             Number.isFinite(segment.lengthKm)

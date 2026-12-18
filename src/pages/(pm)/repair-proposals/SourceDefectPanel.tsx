@@ -89,7 +89,7 @@ export const SourceDefectPanel: React.FC<{ projectId: string; packageId: string;
   return (
     <PanelShell icon="troubleshoot" title="Khiếm khuyết gốc của hạng mục" data-testid="source-defect-panel">
       <div className="flex flex-wrap items-end gap-2">
-        <select aria-label="Chọn hạng mục" className="rg-field !w-auto" value={itemId} onChange={(e) => { setItemId(e.target.value); setData(null) }}>
+        <select aria-label="Chọn hạng mục" className="ux-field w-auto" value={itemId} onChange={(e) => { setItemId(e.target.value); setData(null) }}>
           {items.map((i, index) => <option key={i.id} value={i.id}>Hạng mục {index + 1}</option>)}
         </select>
         <PanelButton variant="primary" loading={loading} disabled={loading || !itemId} onClick={() => { void load() }}>Xem khiếm khuyết gốc</PanelButton>
@@ -113,7 +113,7 @@ export const SourceDefectPanel: React.FC<{ projectId: string; packageId: string;
                 <li key={ev.evidenceId} className="rounded-lg border border-brand-border bg-white p-2 space-y-2">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-mono">{businessLabel(ev.evidenceId, ev, 'evidenceId')}</span><Pill tone="neutral">{ev.sourceKind || 'Nguồn chưa rõ'}</Pill>
-                    <span className="text-slate-500">{ev.capturedAt ? new Date(ev.capturedAt).toLocaleString('vi-VN') : 'Chưa có thời điểm chụp'}</span>
+                    <span className="text-stone-500">{ev.capturedAt ? new Date(ev.capturedAt).toLocaleString('vi-VN') : 'Chưa có thời điểm chụp'}</span>
                     {!images[ev.evidenceId] && <PanelButton onClick={() => { void openImage(ev) }}>Mở ảnh</PanelButton>}
                   </div>
                   {images[ev.evidenceId] && <img alt={`Bằng chứng ${ev.evidenceId.slice(0, 8)}`} src={images[ev.evidenceId]} className="max-h-72 rounded-lg border border-brand-border" />}

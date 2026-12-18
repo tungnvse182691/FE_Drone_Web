@@ -192,7 +192,7 @@ function RoutingReportDetail({ session, caseId, reportId, onRefreshInbox, assess
       : !data ? <p role="status">Đang đọc hồ sơ…</p> : <div className="case-split">
         <section className={panel} aria-label="Ảnh người báo">
           <h2 className="font-semibold">Ảnh người báo</h2>
-          <p className="break-all font-mono text-xs">{reportName}</p>
+          <p className="break-all text-xs">{reportName}</p>
           {!assessment.isFetching && (data.photoFileIds.length ? <div className="flex flex-wrap gap-2">
             {data.photoFileIds.map((fileId, index) => <ReporterPhoto key={`${data.evaluationVersion}:${fileId}`} session={session}
               scope={{ kind: 'routing', caseId, reportId, fileId }} label={`Ảnh phản ánh ${index + 1}`} />)}
@@ -252,9 +252,9 @@ function RoutingReportDetail({ session, caseId, reportId, onRefreshInbox, assess
           {confirm.action === 'route' ? 'Xác nhận định tuyến' : 'Gửi yêu cầu bổ sung'}
         </Button>
       </>}>
-      <p className="break-all font-mono text-xs">{reportName}</p>
+      <p className="break-all text-xs">{reportName}</p>
       {confirm.action === 'supplement' ? <p className="whitespace-pre-wrap break-words">{message.trim()}</p> :
-        selected && <div className="break-all font-mono text-xs">
+        selected && <div className="break-all text-xs">
           <p>Tuyến {businessLabel(selected.routeId, selected, 'routeId')}</p>
           <p>Dự án {businessLabel(selected.projectId, selected, 'projectId')}</p>
         </div>}
@@ -535,7 +535,7 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
             open={report.reportId === (reportId ?? firstPendingReport ?? data.reports[0]?.reportId) || undefined}
             className="case-report">
             <summary>
-              <span className="case-list-stt">{index + 1}</span>
+              <span className="case-list-stt pm-stt">{index + 1}</span>
               <span className="case-report-icon" aria-hidden="true"><ImageIcon size={18} /></span>
               <span className="case-report-label">
                 <strong>{report.reportCode?.trim() ? 'Phản ánh ' + report.reportCode : 'Phản ánh'}</strong>
@@ -557,7 +557,7 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
                 const dispatchOpen = dispatchPoint?.reportId === report.reportId && dispatchPoint.pointId === point.pointId
                 return <article key={point.pointId} aria-current={selectedPoint ? 'true' : undefined}
                   className={`mt-3 space-y-2 border-t border-[var(--border)] pt-3${selectedPoint ? ' case-selected-point' : ''}`}>
-                <h3 className="break-all font-mono text-xs">Điểm {businessLabel(point.pointId, point, 'pointId')}</h3>
+                <h3 className="break-all text-xs">Điểm {businessLabel(point.pointId, point, 'pointId')}</h3>
                 <CaseLocation point={point.point} />
                 <p>{point.ready ? 'Sẵn sàng kết luận' : reasonLabels[point.missingReason ?? ''] ?? point.missingReason ?? 'Chờ xác minh'}</p>
                 {point.outcome && <p>{outcomeLabels[point.outcome] ?? point.outcome}</p>}
@@ -572,7 +572,7 @@ export function VerificationCaseDetail({ session, projectId, caseId, pointId, re
                 </Button>}
                 {canDispatch && dispatchOpen && <VerificationDispatch session={session} projectId={projectId}
                   target={dispatchPoint} validatingCase={pending} />}
-                {point.defectIds.map(defectId => <Link key={defectId} className="rg-row-title block break-all font-mono text-xs"
+                {point.defectIds.map(defectId => <Link key={defectId} className="rg-row-title block break-all text-xs"
                   state={{ from: location.pathname + location.search }} to={`/pm/defects/${defectId}/verify?projectId=${encodeURIComponent(projectId)}`}>Mở hồ sơ lỗi</Link>)}
                 {writable && !sourceReadback && point.resultId && point.outcome === 'CONFIRMED' && !!point.evidenceRefs.length &&
                   (!point.missingReason || point.missingReason === 'needs_link') &&

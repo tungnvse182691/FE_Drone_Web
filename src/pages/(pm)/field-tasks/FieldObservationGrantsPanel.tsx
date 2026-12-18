@@ -182,14 +182,14 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
   return (
     <section
       data-testid="field-observation-grants-panel"
-      className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-3 text-xs"
+      className="rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3.5 space-y-3 text-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="text-xs font-bold text-[var(--foreground)]">
+          <h4 className="text-xs font-bold text-[var(--ink)]">
             Quyền Fast Track theo chuyến ({grants.length})
           </h4>
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="text-[11px] text-[var(--muted)]">
             Cho phép Crew ghi nhận lỗi phát sinh đạt chuẩn Fast Track trong phạm vi tuyến và thời hạn được PM cấp trước.
           </p>
         </div>
@@ -233,10 +233,10 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
         <form
           onSubmit={e => void handleCreateGrant(e)}
           data-testid="create-grant-form"
-          className="rounded-xl border border-[var(--accent-border)] bg-[var(--surface-raised)] p-3.5 space-y-3"
+          className="rounded-xl border border-[var(--accent)] bg-[var(--surface)] p-3.5 space-y-3"
         >
-          <p className="font-semibold text-[var(--foreground)]">Cấp mới quyền Fast Track theo chuyến</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <p className="font-semibold text-[var(--ink)]">Cấp mới quyền Fast Track theo chuyến</p>
+          <div className="grid gap-3 grid-cols-2">
             <RgSelect
               label="Phân công Crew hiện hành (assignmentId)"
               required
@@ -346,7 +346,7 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
             placeholder="Mô tả phương án sửa chữa cho lỗi phát sinh đạt chuẩn Fast Track..."
           />
 
-          {createError && <p role="alert" className="text-xs text-[var(--danger)]">{createError}</p>}
+          {createError && <p role="alert" className="text-xs text-[var(--bad)]">{createError}</p>}
 
           <div className="flex justify-end gap-2">
             <ArcButton type="button" size="sm" variant="secondary" disabled={createBusy} onClick={() => setShowCreateForm(false)}>
@@ -367,7 +367,7 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
       )}
 
       {!grantsQuery.isPending && !grantsQuery.isError && grants.length === 0 && (
-        <p className="text-[11px] text-[var(--text-muted)]">
+        <p className="text-[11px] text-[var(--muted)]">
           Nhiệm vụ này chưa được cấp quyền Fast Track theo chuyến nào.
         </p>
       )}
@@ -382,11 +382,11 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
               <article
                 key={grant.id}
                 data-testid="field-grant-card"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-2"
+                className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-bold text-[var(--foreground)]">
+                    <span className="font-mono font-bold text-[var(--ink)]">
                       GRANT-{grant.id.slice(0, 8).toUpperCase()}
                     </span>
                     <span
@@ -418,17 +418,17 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+                <div className="grid gap-x-4 gap-y-1 text-[11px] text-[var(--muted)] grid-cols-2">
                   <p>
                     Nhân sự / Assignment:{' '}
-                    <span className="font-mono text-[var(--foreground)]">
+                    <span className="font-mono text-[var(--ink)]">
                       {grant.crewId && resolveUserName
                         ? resolveUserName(grant.crewId, grant.assignmentId)
                         : grant.crewId || grant.assignmentId}
                     </span>
                   </p>
                   <p>
-                    Thời hạn: <span className="font-mono text-[var(--foreground)]">{fieldTime(grant.startsAt)} → {fieldTime(grant.endsAt)}</span>
+                    Thời hạn: <span className="font-mono text-[var(--ink)]">{fieldTime(grant.startsAt)} → {fieldTime(grant.endsAt)}</span>
                   </p>
                   <p>
                     Phạm vi tuyến: <span className="font-mono">{grant.scope.fromMeters}m → {grant.scope.toMeters}m (offset {grant.scope.offsetFromMeters}m → {grant.scope.offsetToMeters}m)</span>
@@ -439,25 +439,25 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
                   </p>
                 </div>
 
-                <p className="text-[11px] text-[var(--foreground)] bg-[var(--surface-subtle)] rounded-lg p-2 border border-[var(--border-subtle)]">
+                <p className="text-[11px] text-[var(--ink)] bg-[var(--soft)] rounded-lg p-2 border border-[var(--line)]">
                   <strong>Phương án sửa chữa:</strong> {grant.repairPlan}
                 </p>
 
                 {grant.measurements && grant.measurements.length > 0 && (
-                  <p className="text-[11px] text-[var(--text-secondary)]">
+                  <p className="text-[11px] text-[var(--muted)]">
                     <strong>Số đo yêu cầu:</strong>{' '}
                     {grant.measurements.map(m => `${m.code} (${m.unit}${m.minimum != null || m.maximum != null ? `: ${m.minimum ?? '—'}..${m.maximum ?? '—'}` : ''})`).join(', ')}
                   </p>
                 )}
 
                 {grant.stopConditions && grant.stopConditions.length > 0 && (
-                  <p className="text-[11px] text-[var(--text-secondary)]">
+                  <p className="text-[11px] text-[var(--muted)]">
                     <strong>Điều kiện dừng (Stop Conditions):</strong> {grant.stopConditions.join(', ')}
                   </p>
                 )}
 
                 {grant.revokedAt && (
-                  <p className="text-[11px] text-[var(--danger)]">
+                  <p className="text-[11px] text-[var(--bad)]">
                     Đã thu hồi lúc {fieldTime(grant.revokedAt)}{grant.revokeReason ? ` · Lý do: ${grant.revokeReason}` : ''}
                   </p>
                 )}
@@ -474,7 +474,7 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
                       onValueChange={setRevokeReason}
                       placeholder="Nêu rõ lý do thu hồi quyền..."
                     />
-                    {revokeError && <p role="alert" className="text-[11px] text-[var(--danger)]">{revokeError}</p>}
+                    {revokeError && <p role="alert" className="text-[11px] text-[var(--bad)]">{revokeError}</p>}
                     <div className="flex justify-end gap-2">
                       <ArcButton type="button" size="sm" variant="secondary" disabled={revokeBusy} onClick={() => setRevokingGrantId(null)}>
                         Hủy

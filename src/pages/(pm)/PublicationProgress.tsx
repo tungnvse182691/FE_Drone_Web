@@ -228,7 +228,7 @@ function PublicationWorkspace({ session }: { session: Pm12Session }) {
   }
 
   return <section className="case-workspace case-stack rg-publication" aria-labelledby="publication-title">
-    {caseId !== null && <Link className="rg-btn justify-self-start" to={{ search: listParams.toString() }}
+    {caseId !== null && <Link className="btn justify-self-start" to={{ search: listParams.toString() }}
       replace onClick={event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !state?.fromCaseList) return
         event.preventDefault()

@@ -56,20 +56,20 @@ export const ValidationRunsTable: React.FC<ValidationRunsTableProps> = ({ runs }
                   </div>
                 </td>
                 <td className="py-2.5 px-3">
-                  <div className="font-semibold text-slate-800">{r.algorithm_version}</div>
-                  <div className="text-[11px] text-slate-500 line-clamp-1" title={r.method_name}>
+                  <div className="font-semibold text-stone-800">{r.algorithm_version}</div>
+                  <div className="text-[11px] text-stone-500 line-clamp-1" title={r.method_name}>
                     {r.method_name}
                   </div>
                 </td>
                 <td className="py-2.5 px-3">
-                  <div className="font-medium text-slate-700">{r.dataset_name}</div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="font-medium text-stone-700">{r.dataset_name}</div>
+                  <div className="text-[10px] text-stone-400">
                     Tổng số: {r.sample_count} cặp đối soát
                   </div>
                 </td>
                 <td className="py-2.5 px-3 text-center">
                   {r.is_mock_data ? (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-stone-100 text-stone-600 border border-stone-200">
                       GIẢ LẬP
                     </span>
                   ) : (
@@ -80,7 +80,7 @@ export const ValidationRunsTable: React.FC<ValidationRunsTableProps> = ({ runs }
                 </td>
                 <td className="py-2.5 px-3 text-center">
                   <span className="font-bold text-emerald-700 font-mono">{r.used_count}</span>
-                  <span className="text-slate-400"> / </span>
+                  <span className="text-stone-400"> / </span>
                   <span className="font-semibold text-rose-600 font-mono">{r.excluded_count} loại</span>
                 </td>
                 <td className="py-2.5 px-3 text-right font-mono font-bold text-blue-700">
@@ -93,8 +93,8 @@ export const ValidationRunsTable: React.FC<ValidationRunsTableProps> = ({ runs }
                   {r.rmse.toFixed(1)}
                 </td>
                 <td className="py-2.5 px-3">
-                  <div className="font-medium text-slate-700">{r.triggered_by_name}</div>
-                  <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                  <div className="font-medium text-stone-700">{r.triggered_by_name}</div>
+                  <div className="text-[10px] text-stone-400 flex items-center gap-1 mt-0.5">
                     <span className="material-symbols-outlined text-[12px]">schedule</span>
                     <span>{r.executed_at}</span>
                   </div>

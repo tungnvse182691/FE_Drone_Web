@@ -120,7 +120,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
       backLabel="Quay lại"
     >
       {targetTriageCase && (
-      <div className="max-w-2xl rg-holo-card p-6 space-y-4">
+      <div className="max-w-2xl panel p-6 space-y-4">
 
         {/* Form Body */}
         <fieldset disabled={busy || held} className="space-y-3.5 text-xs border-0 p-0 m-0 min-w-0">
@@ -305,7 +305,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
 
         {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}
         {comparison && <p role="status" className="text-xs text-[var(--text-secondary)]">{comparison}</p>}
-        <div className="flex flex-wrap gap-2 text-xs">{onRetry && <button type="button" disabled={busy} onClick={onRetry} className="rg-btn">{retryLabel || 'Đối chiếu yêu cầu đang chờ'}</button>}{onReview && <button type="button" disabled={busy} onClick={onReview} className="rg-btn">Đọc lại hồ sơ để đối chiếu</button>}{onAcceptReviewed && <button type="button" disabled={busy} onClick={onAcceptReviewed} className="rg-btn">Tiếp tục với hồ sơ vừa đọc</button>}</div>
+        <div className="flex flex-wrap gap-2 text-xs">{onRetry && <button type="button" disabled={busy} onClick={onRetry} className="btn">{retryLabel || 'Đối chiếu yêu cầu đang chờ'}</button>}{onReview && <button type="button" disabled={busy} onClick={onReview} className="btn">Đọc lại hồ sơ để đối chiếu</button>}{onAcceptReviewed && <button type="button" disabled={busy} onClick={onAcceptReviewed} className="btn">Tiếp tục với hồ sơ vừa đọc</button>}</div>
         <StickyFormFooter>
           <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
             Hủy bỏ

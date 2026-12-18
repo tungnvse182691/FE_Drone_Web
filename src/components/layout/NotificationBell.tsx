@@ -92,13 +92,14 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
 
   return <>
     <button
+      id="bell"
       ref={button}
       type="button"
       aria-label={`Thông báo. ${unreadStatus}`}
       aria-expanded={open}
       aria-controls={open ? 'recent-notifications' : undefined}
       onClick={() => setOpen(value => !value)}
-      className="relative grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--foreground)] hover:border-[var(--border-strong)] hover:bg-[var(--hover-bg)] transition-colors"
+      className="relative"
     >
       <Bell size={18} aria-hidden="true" />
       {hasUnread && (
@@ -114,7 +115,7 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
         ref={popup}
         tabIndex={-1}
         aria-label="Thông báo"
-        className="absolute right-3 top-full z-[75] mt-2 flex max-h-[min(32rem,calc(100dvh-6rem))] w-[min(25rem,calc(100vw-1.5rem))] flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--foreground)] shadow-[var(--shadow-floating)] sm:right-6 focus:outline-none"
+        className="absolute right-6 top-full z-[75] mt-2 flex max-h-[min(32rem,calc(100dvh-6rem))] w-[min(25rem,calc(100vw-1.5rem))] flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--foreground)] shadow-[var(--shadow-floating)] focus:outline-none"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <h2 className="text-base font-bold text-[var(--foreground)]">Thông báo</h2>

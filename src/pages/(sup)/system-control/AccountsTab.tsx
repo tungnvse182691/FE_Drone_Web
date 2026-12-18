@@ -54,11 +54,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   setShowResetPasswordModal
 }) => {
   return (
-    <section className="office-panel overflow-hidden" aria-labelledby="account-directory-heading">
+    <section className="panel overflow-hidden" aria-labelledby="account-directory-heading">
       <div className="section-head">
         <h2 id="account-directory-heading">Danh sách tài khoản</h2>
       </div>
-      <div className="office-filter grid gap-2">
+      <div className="ux-toolbar office-filter grid gap-2">
         <div className="office-line">
           <ControlFilterDialog id="accounts" title="Bộ lọc tài khoản"
             value={{ search: userSearchTerm, role: userRoleFilter, status: accountStatus }}
@@ -103,16 +103,16 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
             disabled={!accountStatus && !userSearchTerm && userRoleFilter === 'all'}>Đặt lại</ArcButton>
         </div>
         {userRoleFilter === 'all' && (
-          <p className="text-xs text-[var(--text-secondary)]">Chọn vai trò Người phản ánh để tra tài khoản phản ánh.</p>
+          <p className="text-xs text-[var(--muted)]">Chọn vai trò Người phản ánh để tra tài khoản phản ánh.</p>
         )}
       </div>
 
       {/* Thông báo lỗi */}
       {error && (
-        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-800 flex items-center justify-between gap-3 text-xs">
+        <div className="p-4 rounded-xl bg-[var(--soft)] border border-[var(--line)] text-[var(--bad)] flex items-center justify-between gap-3 text-xs">
           <div>
-            <p className="font-bold text-rose-700">Danh sách nhân sự chưa tải đầy đủ:</p>
-            <p className="font-mono text-[11px] mt-0.5">{error}</p>
+            <p className="font-bold text-[var(--bad)]">Danh sách nhân sự chưa tải đầy đủ:</p>
+            <p className="tabular-nums text-[11px] mt-0.5">{error}</p>
           </div>
           {onRetry && (
             <ArcButton onClick={onRetry} type="button" variant="danger" size="sm">
@@ -135,7 +135,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         />
       ) : (
         <div className="office-scroll-table" role="region" aria-label="Danh sách tài khoản" tabIndex={0}>
-          <table className="rg-table w-full min-w-[540px] text-left border-collapse text-xs">
+          <table className="rg-table w-full text-left border-collapse text-sm">
             <thead className="office-column-label">
               <tr>
                 <th scope="col" className="w-12 text-center">STT</th>
@@ -157,23 +157,23 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     key={u.id ? `${u.id}-${idx}` : `user-${idx}`}
                     className={`transition-colors ${isSuspended ? 'opacity-65' : ''}`}
                   >
-                    <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
+                    <td className="pm-stt text-center text-xs text-[var(--muted)]">{idx + 1}</td>
                     {/* Thành viên */}
                     <td className="min-w-[140px] max-w-[240px]">
                       <div className="flex items-center gap-2.5">
                         <div
                           className={`w-8 h-8 rounded-full font-bold flex items-center justify-center text-[11px] text-white shrink-0 ${
                             isSuspended
-                              ? 'bg-slate-600'
+                              ? 'bg-[var(--muted)]'
                               : normalizedRole === RoleCode.SUPERVISOR
-                              ? 'bg-[#f97316]'
+                              ? 'bg-[var(--brand)]'
                               : normalizedRole === RoleCode.PROJECT_MANAGER
-                              ? 'bg-sky-600'
+                              ? 'bg-[var(--info)]'
                               : normalizedRole === RoleCode.DRONE_OPERATOR
-                              ? 'bg-amber-600'
+                              ? 'bg-[var(--warn)]'
                               : normalizedRole === RoleCode.REPAIR_CREW
-                              ? 'bg-emerald-700'
-                              : 'bg-teal-600'
+                              ? 'bg-[var(--good)]'
+                              : 'bg-[var(--info)]'
                           }`}
                         >
                           {u.full_name.substring(0, 2).toUpperCase()}
@@ -184,18 +184,18 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                               {u.full_name}
                             </span>
                             {isCurrent && (
-                              <span className="text-[10px] text-orange-800 font-bold font-mono shrink-0">
+                              <span className="text-[10px] text-[var(--brand)] font-bold tabular-nums shrink-0">
                                 (Chính bạn)
                               </span>
                             )}
                           </div>
-                          <div className="flex items-start gap-1.5 font-mono text-xs opacity-85">
+                          <div className="flex items-start gap-1.5 tabular-nums text-xs opacity-85">
                             <Mail aria-hidden="true" className="w-3.5 h-3.5 opacity-60 shrink-0 mt-0.5" />
                             <span className="min-w-0 max-w-[260px] [overflow-wrap:anywhere] select-all">
                               <span className="sr-only">Email: </span>{u.email || 'Chưa có thông tin'}
                             </span>
                           </div>
-                          <div className="mt-1 flex items-start gap-1.5 font-mono text-xs opacity-85">
+                          <div className="mt-1 flex items-start gap-1.5 tabular-nums text-xs opacity-85">
                             <Phone aria-hidden="true" className="w-3.5 h-3.5 opacity-60 shrink-0 mt-0.5" />
                             <span className="min-w-0 [overflow-wrap:anywhere]">
                               <span className="sr-only">Số điện thoại: </span>{u.phone || 'Chưa có thông tin'}
@@ -209,16 +209,16 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     <td>
                       <div className="flex flex-col gap-1 items-start">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold border ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full tabular-nums text-[11px] font-bold border ${
                             normalizedRole === RoleCode.SUPERVISOR
                               ? 'bg-purple-500/15 text-purple-800 border-purple-500/30'
                               : normalizedRole === RoleCode.PROJECT_MANAGER
-                              ? 'bg-sky-500/15 text-sky-800 border-sky-500/30'
+                              ? 'bg-[var(--soft)] text-[var(--info)] border-[var(--line)]'
                               : normalizedRole === RoleCode.DRONE_OPERATOR
-                              ? 'bg-amber-500/15 text-amber-800 border-amber-500/30'
+                              ? 'bg-[var(--soft)] text-[var(--warn)] border-[var(--line)]'
                               : normalizedRole === RoleCode.REPAIR_CREW
-                              ? 'bg-emerald-500/15 text-emerald-800 border-emerald-500/30'
-                              : 'bg-teal-500/15 text-teal-800 border-teal-500/30'
+                              ? 'bg-[var(--soft)] text-[var(--good)] border-[var(--line)]'
+                              : 'bg-[var(--soft)] text-[var(--info)] border-[var(--line)]'
                           }`}
                         >
                           {normalizedRole === RoleCode.SUPERVISOR
@@ -232,7 +232,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             : 'Người phản ánh'}
                         </span>
                         <span
-                          className="text-[11px] text-orange-800/90 font-medium min-w-0 max-w-[240px] break-words [overflow-wrap:anywhere] block"
+                          className="text-[11px] text-[var(--brand)] font-medium min-w-0 max-w-[240px] break-words [overflow-wrap:anywhere] block"
                           title={u.project_scope}
                         >
                           {u.project_scope}
@@ -243,18 +243,18 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     {/* Trạng thái */}
                     <td>
                       {isSuspended ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-700 border border-rose-500/30">
-                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--soft)] text-[var(--bad)] border border-[var(--line)]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--bad)]" />
                           ĐÃ ĐÌNH CHỈ
                         </span>
                       ) : isInvited ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-800 border border-amber-500/30">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--soft)] text-[var(--warn)] border border-[var(--line)]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--warn)]" />
                           CHỜ KÍCH HOẠT
                         </span>
                       ) : u.status === 'ACTIVE' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-800 border border-emerald-500/30">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--soft)] text-[var(--good)] border border-[var(--line)]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--good)]" />
                           ĐANG HOẠT ĐỘNG
                         </span>
                       ) : <span className="opacity-65">Chưa có thông tin</span>}
@@ -310,7 +310,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                 variant="secondary"
                                 size="sm"
                                 onClick={() => handleRestoreUser(u.id)}
-                                className="h-8 w-8 p-0 text-emerald-800"
+                                className="h-8 w-8 p-0 text-[var(--good)]"
                                 title="Khôi phục tài khoản"
                                 aria-label="Khôi phục tài khoản"
                               >

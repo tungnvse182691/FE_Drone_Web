@@ -53,7 +53,7 @@ function CoverageFilePreview({ fileId, title, onClose }: { fileId: string; title
   }, [fileId, metadata])
 
   return (
-    <div className="rg-holo-card p-5 space-y-4">
+    <div className="panel p-5 space-y-4">
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
         <h4 className="min-w-0 break-words text-sm font-bold">{name}</h4>
         <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
@@ -195,7 +195,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
       backLabel="Quay lại xử lý nhanh"
     >
       {preview && <CoverageFilePreview key={preview.fileId} {...preview} onClose={() => setPreview(null)} />}
-      <div className={`rg-holo-card overflow-hidden ${preview ? 'mt-4' : ''}`}>
+      <div className={`panel overflow-hidden ${preview ? 'mt-4' : ''}`}>
         <div className="h-[3px] w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
         <div className="p-6 space-y-5">
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
@@ -223,7 +223,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                 {roadCoverage.hasWarrantySource ? 'Hồ sơ có hợp đồng bảo hành' : 'Chưa có nguồn bảo hành'}
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid gap-2 grid-cols-2">
               <label
                 className={`flex flex-col gap-1 p-2.5 rounded-xl border cursor-pointer transition-all ${
                   sourceKind === 'MAINTENANCE_BASIS'
@@ -320,7 +320,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                 ]}
               />
               {handover?.fileId && <div className="mt-1 flex flex-wrap items-center gap-2">
-                <button type="button" className="rg-btn" onClick={() => showFile(handover.fileId, handoverLabel(handover))}>Xem hồ sơ</button>
+                <button type="button" className="btn" onClick={() => showFile(handover.fileId, handoverLabel(handover))}>Xem hồ sơ</button>
                 <span className="text-[var(--text-muted)]">Đã xác minh lưu trữ</span>
                 {handoverFile.data?.originalName && <span className="break-all">{handoverFile.data.originalName}</span>}
                 {handoverFile.error && <p role="alert" className="text-[var(--danger)]">{exportError(handoverFile.error)}</p>}
@@ -345,7 +345,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                 ]}
               />
               {source?.fileId && <div className="mt-1 flex flex-wrap items-center gap-2">
-                <button type="button" className="rg-btn" onClick={() => showFile(source.fileId, sourceLabel(source))}>Xem tài liệu</button>
+                <button type="button" className="btn" onClick={() => showFile(source.fileId, sourceLabel(source))}>Xem tài liệu</button>
                 <span className="text-[var(--text-muted)]">Đã xác minh lưu trữ</span>
                 {sourceFile.data?.originalName && <span className="break-all">{sourceFile.data.originalName}</span>}
                 {sourceFile.error && <p role="alert" className="text-[var(--danger)]">{exportError(sourceFile.error)}</p>}
@@ -391,7 +391,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
           </div>
 
           {/* Thời hạn hiệu lực */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid gap-3 grid-cols-2">
             <div className="space-y-1.5">
               <span className="font-bold text-[var(--foreground)] block">Hiệu lực từ ngày (giờ Việt Nam) *</span>
               <RgDatePicker

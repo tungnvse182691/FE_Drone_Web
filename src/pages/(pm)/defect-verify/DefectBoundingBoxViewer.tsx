@@ -32,7 +32,7 @@ export function DefectBoundingBoxViewer({ defect, currentType, customTypeLabel }
         )}
       </div>
       {defect.image_url && defect.image_url !== failedUrl ? (
-        <div className="flex justify-center rounded-xl border border-[var(--border)] bg-slate-900 overflow-hidden">
+        <div className="flex justify-center rounded-xl border border-[var(--border)] bg-stone-900 overflow-hidden">
           <div className="relative max-w-full overflow-hidden rounded-xl">
             <img
               src={defect.image_url}

@@ -56,7 +56,7 @@ interface PmListToolbarProps {
 export function PmListToolbar({ search, sort, children }: PmListToolbarProps) {
   return (
     <div className="flex flex-wrap items-end gap-2.5">
-      <div className="min-w-0 flex-1 basis-full sm:basis-48">
+      <div className="min-w-0 flex-1 basis-48">
         <RgSearchField {...search} maxLength={PM_SEARCH_MAX_LENGTH} />
       </div>
       {children}

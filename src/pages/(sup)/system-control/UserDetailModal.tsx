@@ -130,12 +130,12 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
       badge={
         selectedUserDetail ? (
           <span
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
+            className={`px-2.5 py-0.5 rounded-full text-[11px] tabular-nums font-bold border ${
               account.status === 'ACTIVE'
-                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                ? 'bg-[var(--soft)] text-[var(--good)] border-[var(--line)]'
                 : account.status === 'SUSPENDED'
-                ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
-                : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                ? 'bg-[var(--soft)] text-[var(--bad)] border-[var(--line)]'
+                : 'bg-[var(--soft)] text-[var(--warn)] border-[var(--line)]'
             }`}
           >
             {loading
@@ -153,30 +153,30 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
       backLabel="Quay lại danh sách nhân sự"
     >
       {selectedUserDetail && (
-      <div className="rg-holo-card overflow-hidden flex flex-col">
-        <div className="p-5 sm:p-6 space-y-4 text-xs">
+      <div className="panel overflow-hidden flex flex-col">
+        <div className="space-y-4 text-xs p-6">
           {loading&&<p role="status" className="opacity-70">Đang tải hồ sơ nhân sự…</p>}
-          {current?.error&&<p role="alert" className="text-rose-400">{current.error}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-2 underline">Thử lại</button></p>}
-          {detail&&<div className={`grid min-w-0 items-start gap-4 ${assignmentsAllowed ? 'lg:grid-cols-2' : ''}`}>
-          {assignmentsAllowed&&<div className="p-4 rounded-xl bg-white/[0.04] border border-white/10 space-y-3">
-            <h4 className="font-bold text-xs flex items-center gap-2"><Briefcase className="w-4 h-4 text-orange-400" /><span>Dự án được phân công</span></h4>
-            {detail.assignmentError&&<p role="alert" className="text-rose-400">{detail.assignmentError}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-2 underline">Thử tải lại</button></p>}
-            {detail.primaryError&&<p role="alert" className="text-amber-400">{detail.primaryError}</p>}
-            {detail.assignments.map(m=><div key={m.projectId} className="space-y-1"><p className="font-semibold flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-orange-400 shrink-0" />{m.projectName}{m.isPrimary&&account.role===RoleCode.PROJECT_MANAGER&&<span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 text-[10px]">PM chính</span>}</p><p className="text-[11px] opacity-75">Phân công hiệu lực từ {m.validFrom} · {m.validTo===null?'Chưa có ngày kết thúc':`Đến ${m.validTo}`}</p></div>)}
+          {current?.error&&<p role="alert" className="text-[var(--bad)]">{current.error}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-2 underline">Thử lại</button></p>}
+          {detail&&<div className={`grid min-w-0 items-start gap-4 ${assignmentsAllowed ? 'grid-cols-2' : ''}`}>
+          {assignmentsAllowed&&<div className="p-4 rounded-xl bg-[var(--soft)] border border-[var(--line)] space-y-3">
+            <h4 className="font-bold text-xs flex items-center gap-2"><Briefcase className="w-4 h-4 text-[var(--brand)]" /><span>Dự án được phân công</span></h4>
+            {detail.assignmentError&&<p role="alert" className="text-[var(--bad)]">{detail.assignmentError}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-2 underline">Thử tải lại</button></p>}
+            {detail.primaryError&&<p role="alert" className="text-[var(--warn)]">{detail.primaryError}</p>}
+            {detail.assignments.map(m=><div key={m.projectId} className="space-y-1"><p className="font-semibold flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-[var(--brand)] shrink-0" />{m.projectName}{m.isPrimary&&account.role===RoleCode.PROJECT_MANAGER&&<span className="px-1.5 py-0.5 rounded bg-[var(--soft)] text-[var(--info)] text-[10px]">PM chính</span>}</p><p className="text-[11px] opacity-75">Phân công hiệu lực từ {m.validFrom} · {m.validTo===null?'Chưa có ngày kết thúc':`Đến ${m.validTo}`}</p></div>)}
             {!detail.assignmentError&&!detail.assignments.length&&<p className="opacity-70">Chưa có phân công hiệu lực</p>}
-            {isSupervisor&&onLoadHistory&&<button type="button" className="underline text-orange-400" disabled={historyLoading} onClick={() => onLoadHistory(historyLoaded ? undefined : detail.membershipHistory)}>Xem lịch sử phân công</button>}
+            {isSupervisor&&onLoadHistory&&<button type="button" className="underline text-[var(--brand)]" disabled={historyLoading} onClick={() => onLoadHistory(historyLoaded ? undefined : detail.membershipHistory)}>Xem lịch sử phân công</button>}
             {historyLoading&&<p role="status">Đang đọc lịch sử phân công…</p>}
-            {historyError&&<p role="alert" className="text-rose-400">{historyError}</p>}
+            {historyError&&<p role="alert" className="text-[var(--bad)]">{historyError}</p>}
             {historyLoaded&&!history.length&&!historyError&&<p className="opacity-70">Chưa có lịch sử phân công trong phạm vi đã đọc.</p>}
             {history.map(m=><p key={m.membershipId} className="text-[11px] opacity-80">Lịch sử: {m.projectName} · {m.role==='PM'?'Chỉ huy trưởng':m.role==='OPERATOR'?'Phi công thiết bị bay':m.role==='CREW'?'Đội trưởng thi công':m.role||'Chưa có vai trò'} · {m.status==='ACTIVE'?'Hoạt động':m.status==='ENDED'?'Đã kết thúc':m.status||'Chưa có trạng thái'} · {m.validFrom||'Chưa có ngày bắt đầu'} → {m.validTo===null?'Chưa có ngày kết thúc':m.validTo||'Chưa có ngày kết thúc'}</p>)}
           </div>}
-          <div className="p-4 rounded-xl bg-white/[0.04] border border-white/10 space-y-3">
-            <h4 className="font-bold text-xs flex items-center gap-2"><Phone className="w-4 h-4 text-orange-400" /><span>Thông tin liên hệ</span></h4>
+          <div className="p-4 rounded-xl bg-[var(--soft)] border border-[var(--line)] space-y-3">
+            <h4 className="font-bold text-xs flex items-center gap-2"><Phone className="w-4 h-4 text-[var(--brand)]" /><span>Thông tin liên hệ</span></h4>
             <div className="grid gap-3 text-xs">
               <div>
                 <span className="opacity-65 text-[11px] block">Số điện thoại di động:</span>
                 <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                  <span className="font-bold font-mono" data-testid="staff-phone-value">{account.phone||'Chưa có thông tin'}</span>
+                  <span className="font-bold tabular-nums" data-testid="staff-phone-value">{account.phone||'Chưa có thông tin'}</span>
                   {account.phone && <CopyButton value={account.phone} label="Sao chép" />}
                   {editable && !phoneEditing && (
                     <ArcButton
@@ -195,9 +195,9 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                     </ArcButton>
                   )}
                 </div>
-                {phoneNotice && <p role="status" className="mt-1.5 text-[11px] text-emerald-400">{phoneNotice}</p>}
+                {phoneNotice && <p role="status" className="mt-1.5 text-[11px] text-[var(--good)]">{phoneNotice}</p>}
                 {editable && (phoneEditing || heldPhone) && (
-                  <div data-testid="staff-phone-editor" className="mt-2.5 space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5">
+                  <div data-testid="staff-phone-editor" className="mt-2.5 space-y-2 rounded-lg border border-[var(--line)] bg-[var(--soft)] p-2.5">
                     <input
                       type="tel"
                       aria-label="Số điện thoại nhân sự"
@@ -206,12 +206,12 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                       disabled={phoneSaving || !!heldPhone}
                       onChange={(e) => setPhoneDraft(e.target.value)}
                       placeholder="VD: 0912345678 hoặc +84912345678"
-                      className="rg-input w-full h-9 px-2.5 text-xs font-mono"
+                      className="ux-input w-full h-9 px-2.5 text-xs tabular-nums"
                     />
-                    <p className="text-[11px] text-[var(--text-muted)]">
+                    <p className="text-[11px] text-[var(--muted)]">
                       Chỉ áp dụng cho tài khoản đang hoạt động (PM / Phi công / Đội thi công). Đổi số sẽ xóa trạng thái xác minh cũ (không tự xác minh OTP).
                     </p>
-                    {phoneError && <p role="alert" className="text-[11px] text-[var(--danger)]">{phoneError}</p>}
+                    {phoneError && <p role="alert" className="text-[11px] text-[var(--bad)]">{phoneError}</p>}
                     <div className="flex flex-wrap gap-2">
                       {!heldPhone && (
                         <ArcButton type="button" variant="primary" size="sm" disabled={phoneSaving} onClick={() => void handleSaveStaffPhone(false)} data-testid="staff-phone-save-btn">
@@ -245,7 +245,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
               <div>
                 <span className="opacity-65 text-[11px] block">Email:</span>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="font-mono break-words">{account.email||'Chưa có thông tin'}</span>
+                  <span className="tabular-nums break-words">{account.email||'Chưa có thông tin'}</span>
                   {account.email && <CopyButton value={account.email} label="Sao chép" />}
                 </div>
               </div>
@@ -254,7 +254,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
           </div>}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 p-4 sm:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] p-4 px-6">
           <span className="text-[11px] opacity-70">
             Phân quyền thao tác do máy chủ kiểm tra
           </span>

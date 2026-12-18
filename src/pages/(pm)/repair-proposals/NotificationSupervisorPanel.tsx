@@ -73,7 +73,7 @@ function AssignmentEditor({ projectId, packageId, itemId }: NotificationScope) {
     {pending && <p role="status">{pending.receipt ? 'Đã nhận kết quả, đang chờ đối soát.' : 'Có yêu cầu đang chờ xác nhận kết quả.'}</p>}
     <Field label="Mã Giám sát nhận thông báo">
       <input aria-label="Mã Giám sát nhận thông báo" disabled={busy || !!pending || !!journalError}
-        value={supervisorId} onChange={event => setSupervisorId(event.target.value)} placeholder="Nhập mã Giám sát" className="rg-field w-full" />
+        value={supervisorId} onChange={event => setSupervisorId(event.target.value)} placeholder="Nhập mã Giám sát" className="ux-field w-full" />
     </Field>
     <div className="rg-footer">
       {!current && !loading && <PanelButton disabled={busy} onClick={() => setReload(value => value + 1)}>Tải lại chỉ định</PanelButton>}
@@ -101,7 +101,7 @@ export function NotificationSupervisorPanel({ projectId, packageId, items }: {
   if (!fastTrack.length) return null
   return <PanelShell as="div" icon="supervisor_account" title="Giám sát nhận thông báo (hạng mục xử lý nhanh)" className="mt-4" data-testid="notification-supervisor-panel">
     <Field label="Hạng mục xử lý nhanh">
-      <select aria-label="Hạng mục xử lý nhanh" value={selected?.item.id || ''} onChange={event => setItemId(event.target.value)} className="rg-field w-full">
+      <select aria-label="Hạng mục xử lý nhanh" value={selected?.item.id || ''} onChange={event => setItemId(event.target.value)} className="ux-field w-full">
         <option value="">Chọn hạng mục</option>
         {fastTrack.map(({ item, number }) => <option key={item.id} value={item.id}>Hạng mục {number} · Xử lý nhanh</option>)}
       </select>

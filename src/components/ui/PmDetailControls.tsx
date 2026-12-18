@@ -93,7 +93,7 @@ export function PmEvidenceGallery({ label, photos }: { label: string; photos: re
               <div role="group" aria-label="Chọn ảnh" className="flex min-w-0 flex-wrap justify-center gap-2">
                 {photos.map((photo, i) => (
                   <button key={photo.id} type="button" aria-label={photo.label} aria-pressed={i === index}
-                    className="h-11 w-11 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] aria-pressed:outline aria-pressed:outline-2 aria-pressed:outline-offset-2 sm:w-14"
+                    className="h-11 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] aria-pressed:outline-2 aria-pressed:outline-offset-2 w-14"
                     onClick={() => move(i)}>
                     <img src={photo.src} alt="" loading="lazy" className="h-full w-full object-cover" />
                   </button>

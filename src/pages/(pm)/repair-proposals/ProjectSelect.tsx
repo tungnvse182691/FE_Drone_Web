@@ -10,7 +10,7 @@ export function useProjectChoice(projects: ProjectChoice[], initialProjectId?: s
   const projectId = projects.some((p) => p.id === chosen) ? chosen : ''
   const select = (
     <label className="block max-w-lg text-xs space-y-1"><span className="rg-label">Dự án chịu trách nhiệm hiện hành</span>
-      <select aria-label="Dự án của panel" className="rg-field w-full" value={projectId} onChange={(e) => setChosen(e.target.value)}>
+      <select aria-label="Dự án của panel" className="ux-field w-full" value={projectId} onChange={(e) => setChosen(e.target.value)}>
         <option value="">Chọn dự án</option>
         {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>

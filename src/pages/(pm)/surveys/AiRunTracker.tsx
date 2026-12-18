@@ -95,11 +95,11 @@ export const AiRunTracker: React.FC<{
         <div key={r.id} data-testid="ai-run-row" data-run-id={r.id} data-status={r.status || ''} className={`rg-row space-y-1.5 ${highlightRunId === r.id ? '!border-brand-navy' : ''}`}>
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={STATUS_TONE(r.status)}>{surveyDetailLabel(r.status)}</Pill>
-            <span className="text-[11px] text-slate-500">{surveyDetailLabel(r.stage)}{r.datasetVersionNo ? ` · bản nộp ${r.datasetVersionNo}` : ''} · {dt(r.createdAt)}</span>
+            <span className="text-[11px] text-[var(--muted)]">{surveyDetailLabel(r.stage)}{r.datasetVersionNo ? ` · bản nộp ${r.datasetVersionNo}` : ''} · {dt(r.createdAt)}</span>
             {highlightRunId === r.id && <span className="rg-pill rg-pill-info">Vừa tạo</span>}
           </div>
           {/^FAIL/i.test(String(r.status)) && <p role="alert" className="text-xs text-rose-700 break-words">Lần xử lý AI thất bại.</p>}
-          {!isAiRunTerminal(r.status) && <p className="text-[11px] text-slate-500">Đang chờ BE xử lý, tự đọc lại sau mỗi {POLL_MS / 1000} giây…</p>}
+          {!isAiRunTerminal(r.status) && <p className="text-[11px] text-[var(--muted)]">Đang chờ BE xử lý, tự đọc lại sau mỗi {POLL_MS / 1000} giây…</p>}
           <div className="rg-footer">
             {r.processingJobId && <PanelButton onClick={() => onViewJob(r.processingJobId!)}>Xem xử lý</PanelButton>}
             {/^SUCCE/i.test(String(r.status)) && <PanelButton variant="primary"

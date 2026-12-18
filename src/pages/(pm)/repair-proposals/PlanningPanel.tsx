@@ -73,7 +73,7 @@ export const PlanningPanel: React.FC<{ projectId: string; packageId: string; ite
 
   return (
     <PanelShell icon="event_note" title="Kế hoạch điều phối (PM)" data-testid="planning-panel">
-      <select aria-label="Đối tượng lập kế hoạch" className="rg-field !w-auto" value={target} disabled={busy} onChange={(e) => { setTarget(e.target.value); setReason('') }}>
+      <select aria-label="Đối tượng lập kế hoạch" className="ux-field w-auto" value={target} disabled={busy} onChange={(e) => { setTarget(e.target.value); setReason('') }}>
         <option value="package">Gói sửa chữa</option>
         {items.map((i, index) => <option key={i.id} value={i.id}>Hạng mục {index + 1}</option>)}
       </select>
@@ -89,20 +89,20 @@ export const PlanningPanel: React.FC<{ projectId: string; packageId: string; ite
         <div className="space-y-3">
           {isPkg ? (
             <>
-              <Field label="Tên gói" span=""><input aria-label="Tên gói" className="rg-field" maxLength={255} value={name} disabled={busy} onChange={(e) => setName(e.target.value)} /></Field>
-              <Field label="Mô tả" span=""><textarea aria-label="Mô tả gói" className="rg-field" rows={2} maxLength={4000} value={description} disabled={busy} onChange={(e) => setDescription(e.target.value)} /></Field>
+              <Field label="Tên gói" span=""><input aria-label="Tên gói" className="ux-field" maxLength={255} value={name} disabled={busy} onChange={(e) => setName(e.target.value)} /></Field>
+              <Field label="Mô tả" span=""><textarea aria-label="Mô tả gói" className="ux-field" rows={2} maxLength={4000} value={description} disabled={busy} onChange={(e) => setDescription(e.target.value)} /></Field>
               <RgDatePicker label="Hạn kế hoạch" aria-label="Hạn kế hoạch" value={due} disabled={busy} onValueChange={setDue} />
             </>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Khối lượng dự kiến" span=""><input aria-label="Khối lượng dự kiến" inputMode="decimal" className="rg-field" value={qty} disabled={busy} onChange={(e) => setQty(e.target.value)} /></Field>
-                <Field label="Đơn vị (vd m2)" span=""><input aria-label="Đơn vị khối lượng" className="rg-field" maxLength={32} value={unit} disabled={busy} onChange={(e) => setUnit(e.target.value)} /></Field>
+                <Field label="Khối lượng dự kiến" span=""><input aria-label="Khối lượng dự kiến" inputMode="decimal" className="ux-field" value={qty} disabled={busy} onChange={(e) => setQty(e.target.value)} /></Field>
+                <Field label="Đơn vị (vd m2)" span=""><input aria-label="Đơn vị khối lượng" className="ux-field" maxLength={32} value={unit} disabled={busy} onChange={(e) => setUnit(e.target.value)} /></Field>
               </div>
-              <Field label="Vật tư dự kiến" span=""><textarea aria-label="Vật tư dự kiến" className="rg-field" rows={2} maxLength={4000} value={materials} disabled={busy} onChange={(e) => setMaterials(e.target.value)} /></Field>
+              <Field label="Vật tư dự kiến" span=""><textarea aria-label="Vật tư dự kiến" className="ux-field" rows={2} maxLength={4000} value={materials} disabled={busy} onChange={(e) => setMaterials(e.target.value)} /></Field>
             </>
           )}
-          <Field label="Lý do" span=""><input aria-label="Lý do lập kế hoạch" className="rg-field" maxLength={1000} value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Field label="Lý do" span=""><input aria-label="Lý do lập kế hoạch" className="ux-field" maxLength={1000} value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)} /></Field>
           {reason.trim() && problem && <Feedback error={problem} />}
           <PanelButton variant="primary" loading={busy} disabled={busy || !!problem} onClick={() => { void save() }}>{busy ? 'Đang gửi…' : 'Lưu kế hoạch'}</PanelButton>
         </div>

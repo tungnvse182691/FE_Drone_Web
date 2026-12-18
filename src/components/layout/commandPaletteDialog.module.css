@@ -9,7 +9,7 @@
   max-height: calc(100dvh - min(12dvh, 7rem) - .75rem);
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
+  border-radius: 21px;
   background: var(--surface);
   box-shadow: var(--shadow-floating);
   color: var(--foreground);
@@ -36,8 +36,8 @@
   align-items: center;
   gap: 10px;
   padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
   background: var(--surface-muted);
   color: var(--accent-ink);
 }
@@ -63,12 +63,12 @@
   color: var(--text-secondary);
 }
 .filter select {
-  min-height: 36px;
+  min-height: 40px;
   max-width: 100%;
-  padding: 0 7px;
+  padding: 0 32px 0 7px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
+  border-radius: 10px;
+  background-color: var(--surface);
   color: var(--foreground);
 }
 .scope { margin-top: 6px; color: var(--text-secondary); font-size: var(--text-xs); }

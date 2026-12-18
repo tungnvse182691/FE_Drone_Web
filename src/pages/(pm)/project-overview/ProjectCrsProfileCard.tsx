@@ -143,9 +143,9 @@ export const ProjectCrsProfileCard: React.FC<{ projectId: string }> = ({ project
   ]
 
   return (
-    <section className="rg-holo-card p-5 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rg-border)] pb-3">
-        <h2 className="text-sm font-display font-bold text-[var(--rg-text)] flex items-center gap-2">
+    <section className="panel p-5 space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
+        <h2 className="text-sm font-display font-bold text-[var(--ink)] flex items-center gap-2">
           <Globe className="w-4 h-4 text-[#f97316]" />
           <span>Hồ sơ hệ quy chiếu</span>
         </h2>
@@ -162,7 +162,7 @@ export const ProjectCrsProfileCard: React.FC<{ projectId: string }> = ({ project
       </header>
 
       {loading && (
-        <p role="status" className="text-xs text-[var(--rg-text-muted)]">
+        <p role="status" className="text-xs text-[var(--muted)]">
           Đang tải hồ sơ hệ quy chiếu...
         </p>
       )}
@@ -200,25 +200,25 @@ export const ProjectCrsProfileCard: React.FC<{ projectId: string }> = ({ project
       )}
 
       {selected && !currentDetail && (
-        <p role="status" className="text-xs text-[var(--rg-text-muted)]">
+        <p role="status" className="text-xs text-[var(--muted)]">
           Đang tải chi tiết hồ sơ hệ quy chiếu...
         </p>
       )}
       {currentDetail?.error && <ErrorState message={currentDetail.error} />}
       {!loading && !error && profiles.length === 0 && (
-        <p className="text-xs text-[var(--rg-text-muted)]">
+        <p className="text-xs text-[var(--muted)]">
           Chưa có hồ sơ hệ quy chiếu trong dự án.
         </p>
       )}
 
-      <label className="block text-xs text-[var(--rg-text-secondary)] space-y-1">
+      <label className="block text-xs text-[var(--muted)] space-y-1">
         <span>Hồ sơ dự án</span>
         <select
           aria-label="Hồ sơ hệ quy chiếu dự án"
           value={selectedId}
           disabled={loading || !!error}
           onChange={(event) => setSelectedId(event.target.value)}
-          className="rg-field w-full"
+          className="ux-field w-full"
         >
           <option value="">Chọn hồ sơ hệ quy chiếu</option>
           {profiles.map((item) => (
@@ -230,11 +230,11 @@ export const ProjectCrsProfileCard: React.FC<{ projectId: string }> = ({ project
       </label>
 
       {selected && (
-        <dl className="space-y-2 p-3.5 bg-[var(--rg-surface-subtle)] rounded-xl border border-[var(--rg-border)] text-xs">
+        <dl className="space-y-2 p-3.5 bg-[var(--soft)] rounded-xl border border-[var(--line)] text-xs">
           {fields.map((field) => (
             <div key={field.label} className="flex flex-wrap justify-between gap-2">
-              <dt className="text-[var(--rg-text-muted)]">{field.label}</dt>
-              <dd className="text-[var(--rg-text)] font-mono break-all">
+              <dt className="text-[var(--muted)]">{field.label}</dt>
+              <dd className="text-[var(--ink)] font-mono break-all">
                 {field.value ?? 'Chưa cập nhật'}
               </dd>
             </div>
@@ -265,24 +265,24 @@ export const ProjectCrsProfileCard: React.FC<{ projectId: string }> = ({ project
         subtitle={profile?.code || 'Thông số CRS chỉ đọc'}
         backLabel="Quay lại"
       >
-        <section className="max-w-2xl rg-holo-card p-6 space-y-4">
-          <fieldset disabled className="grid sm:grid-cols-2 gap-3">
+        <section className="max-w-2xl panel p-6 space-y-4">
+          <fieldset disabled className="grid grid-cols-2 gap-3">
             {fields.map((field) => (
-              <label key={field.label} className="text-xs text-[var(--rg-text-secondary)] space-y-1">
+              <label key={field.label} className="text-xs text-[var(--muted)] space-y-1">
                 <span>{field.label}</span>
                 <input
                   value={String(field.value ?? '')}
                   readOnly
                   placeholder="Chưa cập nhật"
-                  className="rg-field w-full font-mono"
+                  className="ux-field w-full font-mono"
                 />
               </label>
             ))}
           </fieldset>
-          <p className="text-xs text-[var(--rg-text-muted)]">
+          <p className="text-xs text-[var(--muted)]">
             Chỉ đọc hồ sơ đã chọn; không tự gán hệ quy chiếu hoặc chuyển đổi tọa độ đầu vào.
           </p>
-          <footer className="border-t border-[var(--rg-border)] pt-3 flex justify-end gap-2">
+          <footer className="border-t border-[var(--line)] pt-3 flex justify-end gap-2">
             <ArcButton type="button" variant="secondary" size="sm" onClick={() => setOpen(false)}>
               Đóng
             </ArcButton>

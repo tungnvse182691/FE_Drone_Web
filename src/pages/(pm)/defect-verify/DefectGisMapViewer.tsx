@@ -161,7 +161,7 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
       </div>
     `
     const popup = document.createElement('div')
-    popup.className = 'p-1.5 text-xs text-slate-700'
+    popup.className = 'p-1.5 text-xs text-stone-700'
     const title = document.createElement('strong')
     title.className = 'block text-red-600'
     title.textContent = defect.code
@@ -208,7 +208,7 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
         </div>
       </div>
 
-      <div className="relative rounded-xl overflow-hidden border border-[var(--border)] bg-slate-50 aspect-video">
+      <div className="relative rounded-xl overflow-hidden border border-[var(--border)] bg-stone-50 aspect-video">
         {canShowMap ? (
           <RoadMapSurface label="Vị trí hư hỏng" expanded={expanded} onCollapse={() => setExpanded(false)}>
             <button type="button" data-map-expand="" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}
@@ -224,7 +224,7 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
             </div>
           </RoadMapSurface>
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-600 text-xs px-6 text-center">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-stone-600 text-xs px-6 text-center">
             <Icon name="location_off" size={28} />
             <p>
               {geo.status === 'loading' && !loadingGps

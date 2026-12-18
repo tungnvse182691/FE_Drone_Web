@@ -20,7 +20,7 @@ export function CrewPackageAssignment() {
   return <div className="pm-crew stack">
     <header className="page-head">
       <h1>Giao gói sửa chữa</h1>
-      <Link className="rg-btn" to={crewTaskUrl(projectId)}>Công việc hiện trường</Link>
+      <Link className="btn" to={crewTaskUrl(projectId)}>Công việc hiện trường</Link>
     </header>
     <CrewError error={catalog.error || packages.error} retry={() => allowed ? void packages.refetch() : void catalog.refetch()} />
     {catalog.isPending && <p role="status">Đang đọc dự án…</p>}
@@ -118,7 +118,7 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
       <CrewError error={error || submit.error} retry={() => void reload()} projectId={projectId} />
       {route && <div className="crew-dispatch-status">
         <strong className="crew-dispatch-route"><Route aria-hidden="true" /> {route.locked ? 'Tuyến đang bận' : 'Tuyến còn trống'}</strong>
-        {route.locked && route.heldByTaskId && <Link className="rg-btn mt-2" to={crewTaskUrl(projectId, route.heldByTaskId)}>Xem công việc giữ tuyến</Link>}
+        {route.locked && route.heldByTaskId && <Link className="btn mt-2" to={crewTaskUrl(projectId, route.heldByTaskId)}>Xem công việc giữ tuyến</Link>}
       </div>}
       {pkg && policy.data && !policy.data.ready && <div className="flex flex-wrap items-center gap-2">
         <p role="status">Chưa đủ chính sách để giao gói.</p>
@@ -145,7 +145,7 @@ function PackageForm({ projectId, packageId, scope }: { projectId: string; packa
               disabled={submit.busy || !!pending} onChange={event => setDue(event.target.value)} />
           </label>
           <CrewDialogActions busy={submit.busy}>
-            <button className="rg-btn rg-btn-primary" type="submit" disabled={submit.busy || (!pending && !ready)}>
+            <button className="btn btn-primary" type="submit" disabled={submit.busy || (!pending && !ready)}>
               {pending ? 'Kiểm tra lại lệnh giao gói' : 'Xác nhận giao'}
             </button>
           </CrewDialogActions>

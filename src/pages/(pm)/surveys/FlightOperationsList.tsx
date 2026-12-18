@@ -34,12 +34,12 @@ function FlightFilters({ filters, routes, apply }: {
   const change = (key: keyof MissionFilters, value: string) => setDraft(current => ({ ...current, [key]: value }))
   return <Dialog open={open} onOpenChange={next => { if (next) setDraft(filters); setOpen(next) }}>
     <DialogTrigger asChild>
-      <button type="button" className="rg-btn">Bộ lọc{filterCount ? ' (' + filterCount + ')' : ''}</button>
+      <button type="button" className="btn">Bộ lọc{filterCount ? ' (' + filterCount + ')' : ''}</button>
     </DialogTrigger>
-    <DialogContent title="Lọc chuyến bay">
+    <DialogContent className="ux-filter" title="Lọc chuyến bay">
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); apply(draft); setOpen(false) }}>
         <label className="pm-flight-field">Tuyến
-          <select className="rg-input" value={draft.missionRoute} onChange={event => change('missionRoute', event.target.value)}>
+          <select className="ux-input" value={draft.missionRoute} onChange={event => change('missionRoute', event.target.value)}>
             <option value="">Tất cả tuyến</option>
             {draft.missionRoute && !routes.some(route => route.routeId === draft.missionRoute) &&
               <option value={draft.missionRoute}>Tuyến đang lọc</option>}
@@ -47,22 +47,22 @@ function FlightFilters({ filters, routes, apply }: {
           </select>
         </label>
         <label className="pm-flight-field">Trạng thái chuyến
-          <select className="rg-input" value={draft.missionState} onChange={event => change('missionState', event.target.value)}>
+          <select className="ux-input" value={draft.missionState} onChange={event => change('missionState', event.target.value)}>
             <option value="">Tất cả trạng thái</option>
             {Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
         <label className="pm-flight-field">Bổ sung
-          <select className="rg-input" value={draft.missionSupplement} onChange={event => change('missionSupplement', event.target.value)}>
+          <select className="ux-input" value={draft.missionSupplement} onChange={event => change('missionSupplement', event.target.value)}>
             <option value="">Tất cả chuyến</option>
             <option value="true">Cần bổ sung</option>
             <option value="false">Không cần bổ sung</option>
           </select>
         </label>
         <div className="pm-flight-dialog-actions">
-          <button className="rg-btn" type="button" onClick={() =>
+          <button className="btn" type="button" onClick={() =>
             setDraft({ missionRoute: '', missionState: '', missionSupplement: '' })}>Xóa bộ lọc</button>
-          <button className="rg-btn rg-btn-primary" type="submit">Áp dụng</button>
+          <button className="btn btn-primary" type="submit">Áp dụng</button>
         </div>
       </form>
     </DialogContent>
@@ -93,7 +93,7 @@ export function FlightOperationsList({ session, projects }: { session: Pm12Sessi
         {projectId && <p className="pm-flight-meta">{projects.find(project => project.id === projectId)?.name}</p>}
       </div>
       {projectId
-        ? <FlightListLink className="rg-btn rg-btn-primary" id="pm-flight-create"
+        ? <FlightListLink className="btn btn-primary" id="pm-flight-create"
           to={createFlightHref(projectId)} search={params.toString()}>
           <Plus size={16} aria-hidden="true" />Tạo chuyến bay
         </FlightListLink>
@@ -142,7 +142,7 @@ function FlightProjectPicker({ projects, search }: { projects: HubProject[]; sea
   const valid = projects.some(project => project.id === projectId)
   return <Dialog onOpenChange={open => { if (open) setProjectId('') }}>
     <DialogTrigger asChild>
-      <button id="pm-flight-create" type="button" className="rg-btn rg-btn-primary">
+      <button id="pm-flight-create" type="button" className="btn btn-primary">
         <Plus size={16} aria-hidden="true" />Tạo chuyến bay
       </button>
     </DialogTrigger>
@@ -152,14 +152,14 @@ function FlightProjectPicker({ projects, search }: { projects: HubProject[]; sea
         if (valid) navigate(createFlightHref(projectId), { state: flightListState(search, 'pm-flight-create') })
       }}>
         <label className="pm-flight-field">Dự án
-          <select className="rg-input" required value={valid ? projectId : ''} onChange={event => setProjectId(event.target.value)}>
+          <select className="ux-input" required value={valid ? projectId : ''} onChange={event => setProjectId(event.target.value)}>
             <option value="">Chọn dự án</option>
             {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
           </select>
         </label>
         <div className="pm-flight-dialog-actions">
-          <DialogClose asChild><button className="rg-btn" type="button">Hủy</button></DialogClose>
-          <button className="rg-btn rg-btn-primary" type="submit" disabled={!valid}>Tiếp tục</button>
+          <DialogClose asChild><button className="btn" type="button">Hủy</button></DialogClose>
+          <button className="btn btn-primary" type="submit" disabled={!valid}>Tiếp tục</button>
         </div>
       </form>
     </DialogContent>
@@ -226,29 +226,29 @@ function ProjectFlights({ projectId, session, params, changeFilters }: {
   const error = missions.error ?? routes.error
   const reset = () => void queryClient.resetQueries({ queryKey: options.queryKey, exact: true })
   return <>
-    <div className="rg-panel pm-flight-toolbar">
+    <div className="panel pm-flight-toolbar">
       <div className="pm-flight-head">
         <h2 id="pm-flight-list-title" className="pm-flight-list-title" aria-live="polite">
           {missions.isSuccess && deferredSearch === search.trim() ? unique.length + ' chuyến bay đã tải' : 'Danh sách chuyến bay'}
         </h2>
-        <FlightListLink search={browseSearch} id="pm-flight-ai-queue" className="rg-btn"
+        <FlightListLink search={browseSearch} id="pm-flight-ai-queue" className="btn"
           to={'/pm/drone-mission?' + new URLSearchParams({ mode: 'b6', projectId })}>
           <List size={16} aria-hidden="true" />Hàng chờ ứng viên AI
         </FlightListLink>
       </div>
-      <div className="pm-flight-filters">
+      <div className="ux-toolbar pm-flight-filters">
         <label className="pm-flight-field">Mã chuyến, UUID hoặc người điều khiển
-          <input className="rg-input" type="search" maxLength={80} value={search}
+          <input className="ux-input" type="search" maxLength={80} value={search}
             onChange={event => changeFilters({ missionSearch: event.target.value })} />
         </label>
         <label className="pm-flight-field">Sắp xếp
-          <select className="rg-input" value={sort ?? ''} onChange={event => changeFilters({ missionSort: event.target.value })}>
+          <select className="ux-input" value={sort ?? ''} onChange={event => changeFilters({ missionSort: event.target.value })}>
             <option value="">Ưu tiên chuyến cần bổ sung</option>
             {Object.entries(sortLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
         <label className="pm-flight-field">Trạng thái AI
-          <select className="rg-input" value={aiState ?? ''} onChange={event => changeFilters({ missionAi: event.target.value })}>
+          <select className="ux-input" value={aiState ?? ''} onChange={event => changeFilters({ missionAi: event.target.value })}>
             <option value="">Tất cả trạng thái AI</option>
             {aiStates.map(state => <option key={state} value={state}>{flightAiLabel(state)}</option>)}
           </select>
@@ -257,14 +257,19 @@ function ProjectFlights({ projectId, session, params, changeFilters }: {
           missionSupplement: needsSupplement === undefined ? '' : String(needsSupplement) }}
           routes={routes.data ?? []} apply={changeFilters} />
       </div>
-      {operatorId && <Button size="sm" variant="secondary" onClick={() => changeFilters({ missionOperator: '' })}>Xóa lọc theo người điều khiển</Button>}
+      {(routeId || state || needsSupplement !== undefined || operatorId) && <div className="ux-chips flight-chips">
+        {routeId && <span>{routeLabels.get(routeId) ?? 'Tuyến đang lọc'}</span>}
+        {state && <span>{stateLabels[state]}</span>}
+        {needsSupplement !== undefined && <span>{needsSupplement ? 'Cần bổ sung' : 'Không cần bổ sung'}</span>}
+        {operatorId && <Button size="sm" variant="secondary" onClick={() => changeFilters({ missionOperator: '' })}>Xóa lọc theo người điều khiển</Button>}
+      </div>}
     </div>
     {error && <ErrorState title="Không đọc được dữ liệu chuyến bay" message={flightError(error)}
       onRetry={() => { if (routes.isError) void routes.refetch(); if (missions.isError) reset() }} />}
     {(missions.isPending || deferredSearch !== search.trim()) ? <p role="status">Đang đọc chuyến bay…</p> : <>
       {!missions.isError && unique.length > 0 ? <>
         <div className="pm-flight-list">
-          {priority.length > 0 && <aside className="rg-panel pm-flight-priority" aria-labelledby="pm-flight-priority-title">
+          {priority.length > 0 && <aside className="panel pm-flight-priority" aria-labelledby="pm-flight-priority-title">
             <div className="pm-flight-head p-3">
               <h2 id="pm-flight-priority-title" className="pm-flight-list-title">Chặng cần xử lý</h2>
               <span className="pm-flight-meta">{priorityLegCount} chặng</span>
@@ -273,12 +278,12 @@ function ProjectFlights({ projectId, session, params, changeFilters }: {
             <ul role="list">{priority.map(({ row, legs }) => <li key={row.missionId} className="pm-flight-priority-group">
               <h3>
                 <FlightListLink search={browseSearch} id={'pm-flight-priority-' + row.missionId}
-                  className="rg-link pm-flight-head font-mono" to={detailHref(row.missionId)}>
+                  className="rg-link pm-flight-head tabular-nums" to={detailHref(row.missionId)}>
                   {flightMissionLabel(row.missionCode)}<ChevronRight size={14} aria-hidden="true" />
                 </FlightListLink>
               </h3>
               {legs.length ? <ol role="list">{legs.map((leg, index) => <li key={leg.legId} className="pm-flight-priority-row">
-                <span className="pm-flight-meta">{index + 1}</span>
+                <span className="pm-stt">{index + 1}</span>
                 <FlightListLink search={browseSearch} id={'pm-flight-leg-' + row.missionId + '-' + leg.legId}
                   className="rg-link gap-2 text-sm break-all" to={detailHref(row.missionId, leg.legId)}>
                   <span className="min-w-0">
@@ -290,10 +295,10 @@ function ProjectFlights({ projectId, session, params, changeFilters }: {
               </li>)}</ol> : <p className="pm-flight-meta">Mở chuyến bay để kiểm tra chặng cần bổ sung.</p>}
             </li>)}</ul>
           </aside>}
-          <section className="rg-panel pm-flight-ledger" aria-labelledby="pm-flight-list-title">
+          <section className="panel pm-flight-ledger" aria-labelledby="pm-flight-list-title">
             <div className="pm-flight-ledger-label">STT</div>
             <ol role="list">{unique.map((row, index) => <li key={row.missionId} className="pm-flight-card">
-              <span className="pm-flight-meta pt-1">{index + 1}</span>
+              <span className="pm-stt">{index + 1}</span>
               <div className="min-w-0">
                 <div className="pm-flight-card-head">
                   <FlightListLink search={browseSearch} id={'pm-flight-row-' + row.missionId}

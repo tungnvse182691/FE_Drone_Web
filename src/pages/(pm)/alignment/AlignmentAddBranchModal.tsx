@@ -104,7 +104,7 @@ export const AlignmentAddBranchModal: React.FC<AlignmentAddBranchModalProps> = (
       subtitle="Xem trước tim tuyến nhánh bằng tọa độ WGS84 — cục bộ trước khi trình."
       backLabel="Quay lại"
     >
-      <div className="max-w-2xl rg-holo-card p-6 space-y-4 text-xs">
+      <div className="max-w-2xl panel p-6 space-y-4 text-xs">
         <p
           role="note"
           className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800"
@@ -122,9 +122,9 @@ export const AlignmentAddBranchModal: React.FC<AlignmentAddBranchModalProps> = (
             placeholder="Ví dụ: Tuyến nhánh kết nối ĐT.725..."
           />
 
-          <div className="p-4 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-2.5">
+          <div className="p-4 rounded-xl bg-[var(--soft)] border border-[var(--line)] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-[var(--foreground)] flex items-center gap-1.5 text-xs">
+              <span className="font-bold text-[var(--ink)] flex items-center gap-1.5 text-xs">
                 <MapPin className="w-4 h-4 text-[var(--accent)]" />
                 <span>Danh sách tọa độ GPS [Kinh độ, Vĩ độ] *</span>
               </span>
@@ -145,12 +145,12 @@ export const AlignmentAddBranchModal: React.FC<AlignmentAddBranchModalProps> = (
             />
 
             {parsedPoints.length >= 2 ? (
-              <div className="space-y-1.5 bg-[var(--accent-subtle)] border border-[var(--accent-border)] p-3 rounded-xl text-xs">
+              <div className="space-y-1.5 bg-[var(--tint)] border border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] p-3 rounded-xl text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[var(--foreground)]">
+                  <span className="font-bold text-[var(--ink)]">
                     Đã nhận diện {parsedPoints.length} điểm GPS
                   </span>
-                  <span className="font-mono font-bold text-[var(--accent-ink)]">
+                  <span className="font-mono font-bold text-[var(--brand)]">
                     Chiều dài:{' '}
                     {autoCalculatedLengthKm >= 1
                       ? `${autoCalculatedLengthKm.toFixed(2)} km`
@@ -158,22 +158,22 @@ export const AlignmentAddBranchModal: React.FC<AlignmentAddBranchModalProps> = (
                   </span>
                 </div>
                 {detectedStation && (
-                  <div className="flex items-center justify-between text-[var(--text-secondary)] text-[11px]">
+                  <div className="flex items-center justify-between text-[var(--muted)] text-[11px]">
                     <span>Điểm rẽ từ tim trục chính:</span>
-                    <strong className="text-[var(--foreground)] font-mono">
+                    <strong className="text-[var(--ink)] font-mono">
                       {detectedStation.stationText} (cách {detectedStation.distanceMeters}m)
                     </strong>
                   </div>
                 )}
               </div>
             ) : (
-              <span className="text-[11px] text-[var(--text-muted)] block">
+              <span className="text-[11px] text-[var(--muted)] block">
                 Nhập tối thiểu 2 điểm tọa độ để tự động tính chiều dài và vị trí tách làn.
               </span>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <RgNumberField
               mode="input"
               label="Bề rộng W (m)"

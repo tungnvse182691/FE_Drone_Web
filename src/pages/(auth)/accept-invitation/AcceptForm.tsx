@@ -113,7 +113,7 @@ export const AcceptForm: React.FC<AcceptFormProps> = ({
           )}
 
           {/* Rules Check list */}
-          <div className="pt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+          <div className="pt-2 grid gap-2 text-[11px] grid-cols-3">
             <div className={`flex items-center gap-1.5 ${rules.length ? 'text-[var(--success)] font-semibold' : 'text-[var(--text-muted)]'}`}>
               {rules.length ? <CheckCircle2 className="w-3.5 h-3.5 text-[var(--success)]" /> : <Circle className="w-3.5 h-3.5" />}
               <span>Tối thiểu 8 ký tự</span>
@@ -149,14 +149,14 @@ export const AcceptForm: React.FC<AcceptFormProps> = ({
         </div>
 
         {/* Action Buttons Row */}
-        <div className="pt-4 flex flex-col sm:flex-row items-center gap-3">
+        <div className="pt-4 flex items-center gap-3 flex-row">
           <Button
             type="submit"
             variant="primary"
             size="lg"
             loading={isSubmitting}
             disabled={!isFormValid}
-            className="w-full sm:flex-1"
+            className="w-full flex-1"
           >
             <span>{isSubmitting ? 'Đang kích hoạt tài khoản...' : 'Kích hoạt tài khoản & Đăng nhập'}</span>
             {!isSubmitting && <ArrowRight className="w-4 h-4" />}

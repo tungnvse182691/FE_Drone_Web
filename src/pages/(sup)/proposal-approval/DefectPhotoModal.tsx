@@ -31,7 +31,7 @@ export const DefectPhotoModal: React.FC<DefectPhotoModalProps> = ({
       }
     >
       {viewingPhotoItem && (
-        <div className="rg-holo-card overflow-hidden">
+        <div className="panel overflow-hidden">
           <div className="relative bg-black flex items-center justify-center overflow-hidden min-h-[380px] max-h-[600px]">
             {viewingPhotoItem.image_url ? (
               <img
@@ -40,21 +40,21 @@ export const DefectPhotoModal: React.FC<DefectPhotoModalProps> = ({
                 className="max-h-[600px] max-w-full object-contain"
               />
             ) : (
-              <span className="text-xs text-[var(--rg-text-muted)]">
+              <span className="text-xs text-[var(--muted)]">
                 Chưa có ảnh từ máy chủ cho hạng mục này
               </span>
             )}
 
-            <div className="absolute top-1/4 left-1/3 w-36 h-24 border border-[#f97316] bg-[#f97316]/15 rounded pointer-events-none">
-              <span className="absolute -top-5 left-0 bg-[#f97316] text-white text-[10px] font-mono font-bold px-2 py-0.5 rounded shadow">
+            <div className="absolute top-1/4 left-1/3 w-36 h-24 border border-[var(--brand)] bg-[var(--brand)]/15 rounded pointer-events-none">
+              <span className="absolute -top-5 left-0 bg-[var(--brand)] text-white text-[10px] font-mono font-bold px-2 py-0.5 rounded shadow">
                 {viewingPhotoItem.defect_measurements}
               </span>
             </div>
           </div>
 
-          <div className="p-4 border-t border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--rg-text-secondary)] font-mono text-[11px]">
-              <span className="flex items-center gap-1 text-[#f97316] font-semibold">
+          <div className="p-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--muted)] font-mono text-[11px]">
+              <span className="flex items-center gap-1 text-[var(--brand)] font-semibold">
                 <MapPin className="w-3.5 h-3.5" /> GPS: {viewingPhotoItem.gps_coords}
               </span>
               <span>File: {viewingPhotoItem.ortho_code}</span>

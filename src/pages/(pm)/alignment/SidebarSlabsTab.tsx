@@ -44,29 +44,29 @@ export const SidebarSlabsTab: React.FC<SidebarSlabsTabProps> = ({
   const inputValue = (value: number | string) => typeof value === 'string' ? value : Number.isFinite(value) ? value : ''
   return (
     <div className="flex flex-col gap-3">
-      <details open className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-subtle)] p-3">
-        <summary className="cursor-pointer text-xs font-bold text-[var(--foreground)]">
+      <details open className="rounded-xl border border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] bg-[var(--tint)] p-3">
+        <summary className="cursor-pointer text-xs font-bold text-[var(--ink)]">
           <span className="inline-flex items-center gap-1.5">
-            <Grid className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            <Grid className="w-3.5 h-3.5 text-[var(--brand)]" />
             <span>Thông số tấm BTXM{layoutKind === 'AS_BUILT' ? ' · thiết kế nguồn' : ''}</span>
           </span>
         </summary>
-        {notice && <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">{notice}</p>}
+        {notice && <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted)]">{notice}</p>}
 
         {/* THIẾT LẬP KÍCH THƯỚC TẤM BÊ TÔNG */}
-        <div className="mt-2 flex flex-col gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5">
+        <div className="mt-2 flex flex-col gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[var(--foreground)] flex items-center gap-1">
+            <span className="text-[11px] font-bold text-[var(--ink)] flex items-center gap-1">
               <span>🧱 Kích thước tấm BTXM (Dài × Dày):</span>
             </span>
-            <span className="text-[11px] font-mono font-bold text-[var(--accent-ink)] bg-[var(--accent-subtle)] px-2 py-0.5 rounded border border-[var(--accent-border)]">
+            <span className="text-[11px] font-mono font-bold text-[var(--brand)] bg-[var(--tint)] px-2 py-0.5 rounded border border-[color-mix(in_srgb,var(--brand)_35%,var(--line))]">
               {Number.isFinite(pavementNumber(slabLengthM)) && pavementNumber(slabLengthM) > 0 && Number.isFinite(pavementNumber(slabThicknessCm)) && pavementNumber(slabThicknessCm) > 0 ? `${slabLengthM}m × ${slabThicknessCm}cm` : 'Chưa đủ thông số hợp lệ'}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[10px] font-semibold text-[var(--text-secondary)] block mb-1">
+              <label className="text-[10px] font-semibold text-[var(--muted)] block mb-1">
                 Chiều dài tấm L (m):
               </label>
               <div className="relative flex items-center">
@@ -78,14 +78,14 @@ export const SidebarSlabsTab: React.FC<SidebarSlabsTabProps> = ({
                     const val = e.target.value
                     onSetSlabLengthM(val)
                   }}
-                  className="w-full h-8 pl-2.5 pr-8 bg-[var(--surface-subtle)] rounded-lg border border-[var(--border)] text-xs font-mono font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  className="w-full h-8 pl-2.5 pr-8 bg-[var(--soft)] rounded-lg border border-[var(--line)] text-xs font-mono font-bold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 />
-                <span className="absolute right-2 text-[10px] font-bold text-[var(--text-muted)] pointer-events-none">mét</span>
+                <span className="absolute right-2 text-[10px] font-bold text-[var(--muted)] pointer-events-none">mét</span>
               </div>
             </div>
 
             <div>
-              <label className="text-[10px] font-semibold text-[var(--text-secondary)] block mb-1">
+              <label className="text-[10px] font-semibold text-[var(--muted)] block mb-1">
                 Chiều dày tấm H (cm):
               </label>
               <div className="relative flex items-center">
@@ -94,29 +94,29 @@ export const SidebarSlabsTab: React.FC<SidebarSlabsTabProps> = ({
                   aria-label="Chiều dày tấm H (cm)"
                   value={inputValue(slabThicknessCm)} placeholder="Chưa có dữ liệu"
                   onChange={(e) => onSetSlabThicknessCm(e.target.value)}
-                  className="w-full h-8 pl-2.5 pr-8 bg-[var(--surface-subtle)] rounded-lg border border-[var(--border)] text-xs font-mono font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  className="w-full h-8 pl-2.5 pr-8 bg-[var(--soft)] rounded-lg border border-[var(--line)] text-xs font-mono font-bold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 />
-                <span className="absolute right-2 text-[10px] font-bold text-[var(--text-muted)] pointer-events-none">cm</span>
+                <span className="absolute right-2 text-[10px] font-bold text-[var(--muted)] pointer-events-none">cm</span>
               </div>
             </div>
           </div>
 
           <div>
-            <label className="text-[10px] font-semibold text-[var(--text-secondary)] block mb-1">Bề rộng tấm (m):</label>
+            <label className="text-[10px] font-semibold text-[var(--muted)] block mb-1">Bề rộng tấm (m):</label>
             <div className="relative flex items-center">
               <input
                 type="text" inputMode="decimal" aria-label="Bề rộng tấm (m)"
                 value={inputValue(stripWidthMeters)} placeholder="Chưa có dữ liệu"
                 onChange={(e) => onSetStripWidthMeters(e.target.value)}
-                className="w-full h-8 pl-2.5 pr-8 bg-[var(--surface-subtle)] rounded-lg border border-[var(--border)] text-xs font-mono font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                className="w-full h-8 pl-2.5 pr-8 bg-[var(--soft)] rounded-lg border border-[var(--line)] text-xs font-mono font-bold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
               />
-              <span className="absolute right-2 text-[10px] font-bold text-[var(--text-muted)] pointer-events-none">mét</span>
+              <span className="absolute right-2 text-[10px] font-bold text-[var(--muted)] pointer-events-none">mét</span>
             </div>
           </div>
 
           {/* Presets chiều dài tấm */}
           <div className="flex flex-wrap items-center gap-1 pt-0.5">
-            <span className="text-[10px] text-[var(--text-muted)] font-semibold shrink-0">Mẫu L:</span>
+            <span className="text-[10px] text-[var(--muted)] font-semibold shrink-0">Mẫu L:</span>
             {[4.0, 4.5, 5.0, 6.0].map((lVal) => (
               <button
                 key={lVal}
@@ -127,8 +127,8 @@ export const SidebarSlabsTab: React.FC<SidebarSlabsTabProps> = ({
                 }}
                 className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-all cursor-pointer border ${
                   pavementNumber(slabLengthM) === lVal
-                    ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-2xs'
-                    : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]'
+                    ? '[background:var(--brand)] text-[var(--surface)] border-transparent shadow-2xs'
+                    : 'bg-[var(--soft)] border-[var(--line)] text-[var(--muted)] hover:border-[var(--accent)]'
                 }`}
               >
                 {lVal.toFixed(1)}m
@@ -140,17 +140,17 @@ export const SidebarSlabsTab: React.FC<SidebarSlabsTabProps> = ({
       </details>
 
       {/* Bảng danh sách mã tấm Slab */}
-      <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3">
-        <summary className="cursor-pointer text-xs font-bold text-[var(--foreground)]">
+      <details className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+        <summary className="cursor-pointer text-xs font-bold text-[var(--ink)]">
           {layoutKind === 'AS_BUILT' ? 'Danh sách tấm thực tế' : 'Danh sách tấm BTXM'} ({scopedSlabs.length})
         </summary>
 
         <div className="mt-2">
         {scopedSlabs.length === 0 ? (
-          <div className="p-6 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col items-center justify-center text-center">
-            <span className="material-symbols-outlined text-[24px] text-[var(--text-muted)] mb-1">grid_off</span>
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">Chưa có dữ liệu phân tấm BTXM</span>
-            <span className="text-[11px] text-[var(--text-muted)] mt-0.5 max-w-[260px]">
+          <div className="p-6 rounded-xl border border-dashed border-[var(--line)] bg-[var(--soft)] flex flex-col items-center justify-center text-center">
+            <span className="material-symbols-outlined text-[24px] text-[var(--muted)] mb-1">grid_off</span>
+            <span className="text-xs font-semibold text-[var(--muted)]">Chưa có dữ liệu phân tấm BTXM</span>
+            <span className="text-[11px] text-[var(--muted)] mt-0.5 max-w-[260px]">
               {!segments.length || !scopedSegments.length ? notice : issues.filter(issue => issue.kind === 'slab' || issue.kind === 'shared').map(issue => issue.message).join('; ') || 'Không có tấm trong phạm vi đang chọn.'}
             </span>
           </div>
@@ -159,17 +159,17 @@ export const SidebarSlabsTab: React.FC<SidebarSlabsTabProps> = ({
             {scopedSlabs.map((slab) => (
               <div
                 key={slab.id}
-                className="p-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] hover:border-[var(--accent-border)] flex items-center justify-between text-xs transition-all"
+                className="p-2 rounded-lg border border-[var(--line)] bg-[var(--soft)] hover:border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] flex items-center justify-between text-xs transition-all"
               >
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] shrink-0" />
                   <div className="flex flex-col">
-                    <span className="font-mono font-bold text-[var(--foreground)] text-xs">{slab.id}</span>
-                    <span className="text-[10px] text-[var(--text-muted)]">{slab.segmentCode} • {slab.stationing}</span>
+                    <span className="font-mono font-bold text-[var(--ink)] text-xs">{slab.id}</span>
+                    <span className="text-[10px] text-[var(--muted)]">{slab.segmentCode} • {slab.stationing}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-mono font-semibold text-[var(--text-secondary)] bg-[var(--surface-raised)] px-2 py-0.5 rounded border border-[var(--border)]">
+                  <span className="text-[11px] font-mono font-semibold text-[var(--muted)] bg-[var(--surface)] px-2 py-0.5 rounded border border-[var(--line)]">
                     Dài {Number.isFinite(slab.lengthM) ? `${slab.lengthM}m` : 'Chưa có dữ liệu'} × Rộng {Number.isFinite(slab.widthM) ? `${slab.widthM}m` : 'Chưa có dữ liệu'}
                   </span>
                 </div>

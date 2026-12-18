@@ -76,8 +76,8 @@ export default function PmDashboardProgress({ projectId, projectIds, session, pr
           onChange={event => { setFrom(event.target.value); setInvalid(false) }} /></label>
         <label>Giao trước ngày <input className="operations-filter" type="date" value={to}
           onChange={event => { setTo(event.target.value); setInvalid(false) }} /></label>
-        <button type="submit" className="rg-btn">Áp dụng</button>
-        {filtered && <button type="button" className="rg-btn" onClick={clear}>Mọi thời điểm</button>}
+        <button type="submit" className="btn">Áp dụng</button>
+        {filtered && <button type="button" className="btn" onClick={clear}>Mọi thời điểm</button>}
         {invalid && <p role="alert">Ngày bắt đầu phải trước ngày kết thúc.</p>}
       </form>
     </details>

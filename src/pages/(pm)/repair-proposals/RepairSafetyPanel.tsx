@@ -98,7 +98,7 @@ export const RepairSafetyPanel: React.FC<{ projectId: string; packageId: string;
       setMessage(done)
     } catch (e) { setError(exportError(e)) } finally { setBusy(false); guard.release() }
   }
-  const cls = 'rg-field w-full'
+  const cls = 'ux-field w-full'
 
   const append = async () => {
     if (!item || src.status !== 'ready' || !src.data || !src.etag || !guard.acquire()) return

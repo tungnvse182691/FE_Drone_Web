@@ -45,11 +45,11 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
   const canCompare = before.length > 0 && after.length > 0
   const displayedMode = canCompare ? viewMode : 'side'
   return (
-    <section className="rg-holo-card p-5 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--rg-border)]">
+    <section className="panel p-5 space-y-4">
+      <div className="flex justify-between gap-3 pb-3 border-b border-[var(--line)] flex-row items-center">
         <div>
-          <h2 className="font-bold text-base text-[var(--rg-text)] flex items-center gap-2 font-display">
-            <Camera className="w-4 h-4 text-[#f97316]" />
+          <h2 className="font-bold text-base text-[var(--ink)] flex items-center gap-2 font-display">
+            <Camera className="w-4 h-4 text-[var(--brand)]" />
             <span>Hình ảnh đối chứng trước và sau thi công</span>
           </h2>
         </div>
@@ -63,13 +63,13 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
               {
                 id: 'side',
                 label: 'Song song',
-                icon: <Columns2 className={viewMode === 'side' ? 'text-[#f97316]' : ''} />,
+                icon: <Columns2 className={viewMode === 'side' ? 'text-[var(--brand)]' : ''} />,
                 onSelect: () => setViewMode('side'),
               },
               {
                 id: 'slider',
                 label: 'Vuốt trượt',
-                icon: <SlidersHorizontal className={viewMode === 'slider' ? 'text-[#f97316]' : ''} />,
+                icon: <SlidersHorizontal className={viewMode === 'slider' ? 'text-[var(--brand)]' : ''} />,
                 onSelect: () => setViewMode('slider'),
               },
             ]}
@@ -86,11 +86,11 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
       </div>}
       {/* CHẾ ĐỘ 1: XEM SONG SONG */}
       {displayedMode === 'side' && (
-        <div className={canCompare ? 'grid grid-cols-1 lg:grid-cols-2 gap-5' : 'space-y-3'}>
+        <div className={canCompare ? 'grid grid-cols-2 gap-5' : 'space-y-3'}>
           {!!before.length && <BeforeViewer currentItem={displayItem} />}
           {!!after.length && <AfterViewer currentItem={displayItem} />}
-          {!after.length && currentItem.after_photo_required && <p className="text-xs text-[var(--text-secondary)]">Bản nộp thiếu ảnh sau sửa chữa.</p>}
-          {!refs.length && !currentItem.after_photo_required && <p className="text-xs text-[var(--text-secondary)]">
+          {!after.length && currentItem.after_photo_required && <p className="text-xs text-[var(--muted)]">Bản nộp thiếu ảnh sau sửa chữa.</p>}
+          {!refs.length && !currentItem.after_photo_required && <p className="text-xs text-[var(--muted)]">
             {currentItem.load_notes?.some(note => note.startsWith('Không đọc được bản nộp') || note.startsWith('Không đọc được nhiệm vụ'))
               ? 'Không đọc được hồ sơ ảnh. Xem chi tiết lỗi tải bản nộp bên dưới.' : 'Chưa có ảnh trong bản nộp hiện hành.'}
           </p>}
@@ -100,7 +100,7 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
       {/* CHẾ ĐỘ 2: VUỐT TRƯỢT SO SÁNH */}
       {displayedMode === 'slider' && (
         <div className="space-y-3">
-          <div className="relative w-full h-[min(70vh,640px)] min-h-[320px] rounded-xl overflow-hidden shadow-xs select-none bg-slate-900 border border-[var(--border)]">
+          <div className="relative w-full h-[min(70vh,640px)] min-h-[320px] rounded-xl overflow-hidden shadow-xs select-none bg-stone-900 border border-[var(--line)]">
             {/* Ảnh sau sửa (Lớp nền) */}
             <div className="absolute inset-0">
               <EvidencePhoto projectId={currentItem.project_id} photo={displayItem.after_ref} alt="Sau khi hoàn thành sửa chữa" emptyText="Chưa có ảnh sau" zoomable={false} fit="contain" />
@@ -131,7 +131,7 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
               className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_8px_rgba(0,0,0,0.5)] cursor-ew-resize flex items-center justify-center"
               style={{ left: `${sliderPosition}%`, transform: 'translateX(-50%)' }}
             >
-              <div className="w-7 h-7 rounded-full bg-[var(--surface-raised)] text-[var(--foreground)] shadow-md border border-[#F97316] flex items-center justify-center text-xs font-bold pointer-events-none">
+              <div className="w-7 h-7 rounded-full bg-[var(--surface)] text-[var(--ink)] shadow-md border border-[var(--brand)] flex items-center justify-center text-xs font-bold pointer-events-none">
                 ↔
               </div>
             </div>
@@ -147,9 +147,9 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] bg-[var(--surface-subtle)] p-2.5 rounded-lg border border-[var(--border)]">
+          <div className="flex items-center justify-between text-xs text-[var(--muted)] bg-[var(--soft)] p-2.5 rounded-lg border border-[var(--line)]">
             <span>← Kéo sang trái: Xem ảnh sau khi sửa</span>
-            <span className="font-mono font-medium text-[var(--foreground)]">Tỷ lệ: {sliderPosition}%</span>
+            <span className="font-mono font-medium text-[var(--ink)]">Tỷ lệ: {sliderPosition}%</span>
             <span>Kéo sang phải: Xem ảnh trước khi sửa →</span>
           </div>
         </div>
@@ -170,16 +170,16 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
         )
       })}
       {groups.filter(group => group.role === 'MEASUREMENT' || group.role === 'UNKNOWN').map(({ role, label, files }) => (
-        <section key={role} aria-label={label} data-evidence-purpose={role} className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
-          <h3 className="text-xs font-semibold text-[var(--text-secondary)]">{label} ({files.length})</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <section key={role} aria-label={label} data-evidence-purpose={role} className="pt-3 border-t border-[var(--line)] space-y-2">
+          <h3 className="text-xs font-semibold text-[var(--muted)]">{label} ({files.length})</h3>
+          <div className="grid gap-3 grid-cols-2">
             {files.map(ref => {
               const gps = fieldPhotoGps(ref.coordinates)
               return <div key={ref.fileId} className="space-y-1">
-                <div className="h-48 rounded-lg overflow-hidden border border-[var(--border)] bg-slate-900">
+                <div className="h-48 rounded-lg overflow-hidden border border-[var(--line)] bg-stone-900">
                   <EvidencePhoto projectId={currentItem.project_id} photo={ref} alt={label} fit="contain" />
                 </div>
-                {gps !== 'Chưa có tọa độ' && <p className="text-xs text-[var(--text-secondary)]">Tọa độ GPS · {gps}</p>}
+                {gps !== 'Chưa có tọa độ' && <p className="text-xs text-[var(--muted)]">Tọa độ GPS · {gps}</p>}
               </div>
             })}
           </div>

@@ -81,9 +81,9 @@ function InboxEntry() {
   return <OperationsCaseInbox workspaceLinks={
     <nav className="flex flex-wrap items-center gap-2" aria-label="Hàng chờ nghiệp vụ">
       {isPm ? <>
-        <Link className="rg-btn" to={{ search: ai.toString() }}>Thẩm định AI</Link>
-        <Link className="rg-btn" to={{ search: field.toString() }}>Lỗi phát sinh hiện trường</Link>
-      </> : <Link className="rg-btn" to={{ pathname: '/sup/history', search: history.toString() }}>Lịch sử phản ánh</Link>}
+        <Link className="btn" to={{ search: ai.toString() }}>Thẩm định AI</Link>
+        <Link className="btn" to={{ search: field.toString() }}>Lỗi phát sinh hiện trường</Link>
+      </> : <Link className="btn" to={{ pathname: '/sup/history', search: history.toString() }}>Lịch sử phản ánh</Link>}
     </nav>
   } />
 }
@@ -235,7 +235,7 @@ function InboxContent() {
 
             <section aria-label="Danh sách hồ sơ tiếp nhận" className="min-w-0 space-y-3">
               {state.isLoading && (
-                <div role="status" className="rg-holo-card p-5 space-y-3">
+                <div role="status" className="panel p-5 space-y-3">
                   <ArcSkeleton lines={3} label="Đang tải hồ sơ tiếp nhận" />
                   <p className="text-xs text-[var(--text-secondary)]">Đang tải hồ sơ...</p>
                 </div>

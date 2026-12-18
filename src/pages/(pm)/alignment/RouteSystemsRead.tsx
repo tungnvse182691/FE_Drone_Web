@@ -13,10 +13,10 @@ export function RouteSystemsRead({projectId}:{projectId:string}) {
   },[scope,reload])
   const current=read?.scope===scope?read:null
   if (!projectId || (current && !current.error && !current.items.length)) return null
-  return <div aria-label="Hệ tuyến dự án" className="text-xs text-slate-600 flex flex-wrap items-center gap-2">
-    <span className="font-semibold text-slate-800">Hệ tuyến:</span>
+  return <div aria-label="Hệ tuyến dự án" className="text-xs text-stone-600 flex flex-wrap items-center gap-2">
+    <span className="font-semibold text-stone-800">Hệ tuyến:</span>
     {!current&&<span role="status">Đang tải hệ tuyến…</span>}
     {current?.error&&<><span role="alert" className="text-rose-700">{current.error}</span><button type="button" onClick={()=>setReload(n=>n+1)} className="underline">Thử tải lại hệ tuyến</button></>}
-    {current&&!current.error&&current.items.map(item=><span key={item.id} className="rounded border border-slate-200 bg-slate-50 px-2 py-1">{[item.code,item.name].filter(Boolean).join(' — ')||'Chưa có mã hoặc tên hệ tuyến'}</span>)}
+    {current&&!current.error&&current.items.map(item=><span key={item.id} className="rounded border border-stone-200 bg-stone-50 px-2 py-1">{[item.code,item.name].filter(Boolean).join(' — ')||'Chưa có mã hoặc tên hệ tuyến'}</span>)}
   </div>
 }

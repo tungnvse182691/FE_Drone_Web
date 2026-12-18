@@ -80,8 +80,8 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
       subtitle="Chọn dự án, lý trình, khiếm khuyết và lập phương án kỹ thuật TCVN."
       backLabel="Quay lại danh mục"
     >
-      <div className="rg-holo-card p-6 space-y-5 text-xs">
-        <div className={picked ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6' : ''}>
+      <div className="panel p-6 space-y-5 text-xs">
+        <div className={picked ? 'grid grid-cols-[minmax(0,1fr)_340px] gap-6' : ''}>
           <div className="space-y-5 min-w-0">
             {createApi?.error && <ErrorState title="Lỗi tạo gói đề xuất" message={createApi.error} />}
             {createApi?.onResumeOriginal && (
@@ -108,7 +108,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid gap-4 grid-cols-2">
                 <div className="space-y-1.5">
                   <span className="rg-label block">
                     {createApi ? 'Dự án chịu trách nhiệm' : 'Tuyến đường phụ trách'}{' '}
@@ -166,13 +166,13 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                     />
                   </div>
 
-                  <div className="space-y-2 p-4 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)]">
-                    <p role="status" className="font-semibold text-[var(--rg-text)]">
+                  <div className="space-y-2 p-4 rounded-xl bg-[var(--soft)] border border-[var(--line)]">
+                    <p role="status" className="font-semibold text-[var(--ink)]">
                       {bounds
                         ? `Phạm vi lý trình hợp lệ: ${bounds.min.toLocaleString('vi-VN', { maximumFractionDigits: 20 })} – ${bounds.max.toLocaleString('vi-VN', { maximumFractionDigits: 20 })} m`
                         : createApi.chainage.status}
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid gap-3 grid-cols-2">
                       {(['fromMeters', 'toMeters', 'offsetFromMeters', 'offsetToMeters'] as const).map(
                         (key, i) => {
                           const isChainage = key === 'fromMeters' || key === 'toMeters'
@@ -180,7 +180,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                             !createApi.locked && isChainage ? createApi.chainage.errors[key] : undefined
                           return (
                             <div key={key} className="space-y-1">
-                              <span className="block text-[var(--rg-text-secondary)]">
+                              <span className="block text-[var(--muted)]">
                                 {[
                                   'Từ lý trình (m)',
                                   'Đến lý trình (m)',
@@ -223,7 +223,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid gap-4 grid-cols-2">
                   <div className="space-y-1.5">
                     <span className="rg-label block">
                       Đơn vị thi công dự kiến <span className="text-rose-500">*</span>
@@ -283,15 +283,15 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                 onRetry={createApi?.onRetryDefects}
               />
 
-              <div className="space-y-2.5 pt-3 border-t border-[var(--rg-border)]">
+              <div className="space-y-2.5 pt-3 border-t border-[var(--line)]">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <span className="font-bold text-[var(--rg-text)] uppercase text-[11px] flex items-center gap-1.5">
-                    <Wrench className="w-3.5 h-3.5 text-[#f97316]" />
+                  <span className="font-bold text-[var(--ink)] uppercase text-[11px] flex items-center gap-1.5">
+                    <Wrench className="w-3.5 h-3.5 text-[var(--brand)]" />
                     <span>
                       Phương án kỹ thuật sửa chữa <span className="text-rose-500">*</span>
                     </span>
                   </span>
-                  <span className="text-[11px] text-[#f97316] bg-[#f97316]/12 px-2.5 py-0.5 rounded-full border border-[#f97316]/35 font-medium">
+                  <span className="text-[11px] text-[var(--brand)] bg-[var(--brand)]/12 px-2.5 py-0.5 rounded-full border border-[var(--brand)]/35 font-medium">
                     {createApi?.fields.mode === 'FAST_TRACK'
                       ? 'PM đề xuất xử lý nhanh — giao có điều kiện'
                       : 'PM đề xuất thông thường — Giám sát duyệt'}
@@ -316,9 +316,9 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
             <details
               key={sourceKey}
               onToggle={(event) => setOpenedSource(event.currentTarget.open ? sourceKey : undefined)}
-              className="min-w-0 space-y-3 rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4"
+              className="min-w-0 space-y-3 rounded-xl border border-[var(--line)] bg-[var(--soft)] p-4"
             >
-              <summary className="cursor-pointer font-semibold text-[var(--accent-ink)]">
+              <summary className="cursor-pointer font-semibold text-[var(--brand)]">
                 Xem nguồn và minh chứng
               </summary>
               {openedSource === sourceKey && (

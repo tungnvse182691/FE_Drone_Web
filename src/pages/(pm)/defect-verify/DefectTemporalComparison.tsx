@@ -76,7 +76,7 @@ export const DefectTemporalComparison: React.FC<DefectTemporalComparisonProps> =
     }
   }
 
-  const renderMissingEvidence = (label: string) => <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-100 text-slate-500 gap-2"><Icon name="image_not_supported" size={28} /><p className="text-xs">{label} · Chưa cập nhật</p></div>
+  const renderMissingEvidence = (label: string) => <div className="absolute inset-0 flex flex-col items-center justify-center bg-stone-100 text-stone-500 gap-2"><Icon name="image_not_supported" size={28} /><p className="text-xs">{label} · Chưa cập nhật</p></div>
 
   return (
     <div className="space-y-4">
@@ -131,7 +131,7 @@ export const DefectTemporalComparison: React.FC<DefectTemporalComparisonProps> =
                 ref={sliderContainerRef}
                 onMouseDown={handleMouseDown}
                 onTouchStart={handleTouchStart}
-                className="relative rounded-xl overflow-hidden border border-slate-300 bg-black aspect-video select-none cursor-ew-resize group shadow-md"
+                className="relative rounded-xl overflow-hidden border border-stone-300 bg-black aspect-video select-none cursor-ew-resize group shadow-md"
               >
                 {/* Lớp 1: Kỳ trước (T-1) */}
                 {defect.previous_epoch_image_url && !prevImgFailed ? (
@@ -233,10 +233,10 @@ export const DefectTemporalComparison: React.FC<DefectTemporalComparisonProps> =
 
           {/* CHẾ ĐỘ 2: SIDE BY SIDE */}
           {comparisonMode === 'SIDE_BY_SIDE' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid gap-4 grid-cols-2">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 flex items-center gap-1.5">
+                  <span className="font-semibold text-stone-700 flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                     <span>{epochPrevLabel}</span>
                   </span>
@@ -297,7 +297,7 @@ export const DefectTemporalComparison: React.FC<DefectTemporalComparisonProps> =
           )}
 
           {/* Bảng đối chiếu khung nhận diện giữa 2 đợt trong CSDL */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-[var(--surface-subtle)] rounded-lg border border-[var(--border)] text-xs">
+          <div className="grid gap-3 p-3 bg-[var(--surface-subtle)] rounded-lg border border-[var(--border)] text-xs grid-cols-3">
             <div>
               <span className="text-[var(--text-muted)] text-[11px] block">Khung bao Chu kỳ T-1</span>
               <span className="font-mono font-bold text-[var(--text-secondary)]">{prevBbox ? `(${prevBbox.x.toFixed(2)}, ${prevBbox.y.toFixed(2)}, ${prevBbox.width.toFixed(2)}, ${prevBbox.height.toFixed(2)})` : 'Chưa cập nhật'}</span>
@@ -332,7 +332,7 @@ export const DefectTemporalComparison: React.FC<DefectTemporalComparisonProps> =
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid gap-4 grid-cols-2">
             <div className="space-y-1.5">
               <span className="text-xs font-semibold text-[var(--text-muted)] block">
                 Dữ liệu khảo sát kỳ trước (T-1)

@@ -106,8 +106,8 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
         return <li className="py-2" key={row.id}>
           <p>{surveyPlannedAtLabel(row.plannedStartAt)} – {surveyPlannedAtLabel(row.plannedEndAt)} · {label}</p>
           {editable && record.warrantyId && <div className="flex gap-2">
-            {(pendingAssign || ['SCHEDULED','PLANNED'].includes(status)) && <button type="button" className="rg-btn" disabled={busy} onClick={() => select(row.id,'assign')}>{pendingAssign ? 'Đối chiếu lệnh giao' : 'Giao người điều khiển'}</button>}
-            {(pendingPostpone || (row.surveyPlanId ? canRescheduleSurvey(status) : canMoveUnmaterializedOccurrence(row))) && <button type="button" className="rg-btn" disabled={busy} onClick={() => select(row.id,'postpone')}>{pendingPostpone ? 'Đối chiếu dời lượt' : 'Dời lượt khảo sát'}</button>}
+            {(pendingAssign || ['SCHEDULED','PLANNED'].includes(status)) && <button type="button" className="btn" disabled={busy} onClick={() => select(row.id,'assign')}>{pendingAssign ? 'Đối chiếu lệnh giao' : 'Giao người điều khiển'}</button>}
+            {(pendingPostpone || (row.surveyPlanId ? canRescheduleSurvey(status) : canMoveUnmaterializedOccurrence(row))) && <button type="button" className="btn" disabled={busy} onClick={() => select(row.id,'postpone')}>{pendingPostpone ? 'Đối chiếu dời lượt' : 'Dời lượt khảo sát'}</button>}
           </div>}
           {selection?.id === row.id && <div className="space-y-2 mt-2">
             {selection.action === 'assign' ? <>
@@ -126,11 +126,11 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
               </div>
               {operators.error && <p role="alert">Không đọc được danh sách người điều khiển thiết bị bay.</p>}
               <label className="grid gap-1">Hạn hoàn thành (UTC+07:00)
-                <input className="rg-input" type="datetime-local" {...fieldAttributes('dueAt')} value={dueAt} disabled={busy || !!pendingAssign} onChange={event => setDueAt(event.target.value)} />{fieldFeedback('dueAt')}
+                <input className="ux-input" type="datetime-local" {...fieldAttributes('dueAt')} value={dueAt} disabled={busy || !!pendingAssign} onChange={event => setDueAt(event.target.value)} />{fieldFeedback('dueAt')}
               </label>
             </> : <>
               <label className="grid gap-1">Lịch mới (UTC+07:00)
-                <input className="rg-input" type="datetime-local" {...fieldAttributes('plannedAt')} value={plannedAt} disabled={busy || !!pendingPostpone} onChange={event => setPlannedAt(event.target.value)} />{fieldFeedback('plannedAt')}
+                <input className="ux-input" type="datetime-local" {...fieldAttributes('plannedAt')} value={plannedAt} disabled={busy || !!pendingPostpone} onChange={event => setPlannedAt(event.target.value)} />{fieldFeedback('plannedAt')}
               </label>
               <div className="grid gap-1">
                 <RgTextarea
@@ -149,7 +149,7 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
             {errorField === 'warrantyId' && <div>Hồ sơ bảo hành gắn với lượt{fieldFeedback('warrantyId')}</div>}
             {fieldFeedback('occurrenceId')}
             {error && !errorField && <p role="alert">{error}</p>}
-            <button type="button" className="rg-btn" {...fieldAttributes('occurrenceId')} disabled={busy || !!outside || !heldSelection && (selection.action === 'assign' ? !operator || !operators.isSuccess : !plannedAt || !reason.trim())} onClick={() => { void submit() }}>
+            <button type="button" className="btn" {...fieldAttributes('occurrenceId')} disabled={busy || !!outside || !heldSelection && (selection.action === 'assign' ? !operator || !operators.isSuccess : !plannedAt || !reason.trim())} onClick={() => { void submit() }}>
               {heldSelection ? 'Đối chiếu lệnh đã gửi' : selection.action === 'assign' ? 'Xác nhận giao nhiệm vụ' : 'Xác nhận dời lượt'}
             </button>
           </div>}

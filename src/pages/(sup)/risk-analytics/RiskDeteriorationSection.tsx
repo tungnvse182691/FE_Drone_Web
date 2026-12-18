@@ -49,10 +49,10 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
     <>
       {/* Header card */}
       <div className="office-reporting-panel overflow-hidden">
-        <div className={`flex flex-col justify-between gap-4 md:items-center ${wrapLayerControls ? 'p-3 sm:p-5 xl:flex-row' : 'p-5 md:flex-row'}`}>
+        <div className="office-reporting-section-head">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
-              <h2 className="font-sansation text-lg font-bold">
+              <h2 className="text-lg font-bold">
                 Bình đồ tuyến và phân đoạn kỹ thuật
               </h2>
             </div>
@@ -89,24 +89,24 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
 
       {/* Error alert */}
       {(error || mapError) && (
-        <div role="alert" className="flex items-start gap-3 p-4 rounded-xl border border-rose-500/35 bg-rose-500/12 text-[var(--rg-text)] text-xs">
-          <span className="material-symbols-outlined text-[18px] text-rose-500 shrink-0 mt-0.5">error</span>
+        <div role="alert" className="flex items-start gap-3 p-4 rounded-xl border border-[var(--line)] bg-[var(--soft)] text-[var(--ink)] text-xs">
+          <span className="material-symbols-outlined text-[18px] text-[var(--bad)] shrink-0 mt-0.5">error</span>
           <div>
             <p className="font-bold">{error ? 'Không tải được tuyến và phân đoạn.' : mapError}</p>
-            {error && <p className="mt-0.5 text-rose-500">{error}</p>}
+            {error && <p className="mt-0.5 text-[var(--bad)]">{error}</p>}
           </div>
         </div>
       )}
 
       {/* Map Container */}
-      <div className={`relative overflow-hidden rounded-[20px] border border-[var(--rg-border)] shadow-2xs ${renderLayout
-        ? hasMapGeometry ? 'h-[clamp(16rem,42vh,26rem)] bg-slate-900' : 'h-28 bg-[var(--rg-surface-subtle)]'
-        : 'h-[420px] bg-slate-900'}`}>
+      <div className={`relative overflow-hidden rounded-[16px] border border-[var(--line)] shadow-2xs ${renderLayout
+        ? hasMapGeometry ? 'h-[clamp(16rem,42vh,26rem)] bg-[var(--soft)]' : 'h-28 bg-[var(--soft)]'
+        : 'h-[420px] bg-[var(--soft)]'}`}>
         <div ref={mapContainerRef} className={`w-full h-full ${hasMapGeometry ? '' : 'invisible'}`} />
 
         {!hasMapGeometry && (
-          <div className={`absolute inset-0 flex flex-col items-center justify-center text-center p-4 ${renderLayout ? 'text-[var(--rg-text-secondary)]' : 'text-slate-300 bg-slate-900/90 backdrop-blur-xs'}`}>
-            <span className="material-symbols-outlined text-[40px] text-[var(--rg-text-muted)] mb-2">
+          <div className={`absolute inset-0 flex flex-col items-center justify-center text-center p-4 ${renderLayout ? 'text-[var(--muted)]' : 'text-[var(--muted)] bg-[var(--soft)] backdrop-blur-xs'}`}>
+            <span className="material-symbols-outlined text-[40px] text-[var(--muted)] mb-2">
               {loading ? 'hourglass_top' : error || mapError ? 'map_off' : 'explore_off'}
             </span>
             <p className="text-sm font-semibold">
@@ -116,7 +116,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                 ? 'Chưa thể hiển thị bản đồ tuyến.'
                 : 'Chưa có hình học phù hợp để hiển thị bản đồ tuyến.'}
             </p>
-            {!renderLayout && <p className="text-xs text-slate-400 mt-1 max-w-md">
+            {!renderLayout && <p className="text-xs text-[var(--muted)] mt-1 max-w-md">
               {loading
                 ? 'Đang đọc tọa độ tim tuyến WGS84 và các phân đoạn từ máy chủ...'
                 : 'Bản đồ yêu cầu tuyến đường có gói hình học hoặc phiên bản tuyến đã công bố.'}
@@ -132,7 +132,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
             onClick={onZoomIn}
             aria-label="Phóng to"
             title="Phóng to bản đồ"
-            className="w-10 h-10 rounded-xl bg-white/95 backdrop-blur-xs border border-slate-200 shadow-md text-slate-700 hover:text-slate-900 hover:bg-white flex items-center justify-center transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-10 h-10 rounded-xl bg-white/95 backdrop-blur-xs border border-[var(--line)] shadow-md text-[var(--ink)] hover:text-[var(--ink)] hover:bg-white flex items-center justify-center transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined text-[18px]">add</span>
           </button>
@@ -142,7 +142,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
             onClick={onZoomOut}
             aria-label="Thu nhỏ"
             title="Thu nhỏ bản đồ"
-            className="w-10 h-10 rounded-xl bg-white/95 backdrop-blur-xs border border-slate-200 shadow-md text-slate-700 hover:text-slate-900 hover:bg-white flex items-center justify-center transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-10 h-10 rounded-xl bg-white/95 backdrop-blur-xs border border-[var(--line)] shadow-md text-[var(--ink)] hover:text-[var(--ink)] hover:bg-white flex items-center justify-center transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined text-[18px]">remove</span>
           </button>
@@ -152,7 +152,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
             onClick={onFitBounds}
             aria-label="Xem toàn tuyến"
             title="Xem toàn bộ tim tuyến"
-            className="w-10 h-10 rounded-xl bg-[var(--surface-raised)]/95 backdrop-blur-xs border border-[var(--border)] shadow-md text-[var(--foreground)] hover:text-[var(--accent-ink)] hover:bg-[var(--surface-raised)] flex items-center justify-center transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-10 h-10 rounded-xl bg-[var(--surface)]/95 backdrop-blur-xs border border-[var(--line)] shadow-md text-[var(--ink)] hover:text-[var(--brand)] hover:bg-[var(--surface)] flex items-center justify-center transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined text-[18px]">filter_center_focus</span>
           </button>
@@ -161,14 +161,14 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
 
       {/* Warnings / Coordinate Info */}
       {!!warnings.length && (
-        <details className="text-xs text-[var(--text-secondary)] bg-[var(--accent-subtle)] border border-[var(--accent-border)] rounded-xl p-3">
-          <summary className="font-bold text-[var(--accent-ink)] cursor-pointer flex items-center gap-1.5 select-none">
-            <span className="material-symbols-outlined text-[16px] text-[var(--accent-ink)]">info</span>
+        <details className="text-xs text-[var(--muted)] bg-[var(--tint)] border border-[var(--accent)] rounded-xl p-3">
+          <summary className="font-bold text-[var(--brand)] cursor-pointer flex items-center gap-1.5 select-none">
+            <span className="material-symbols-outlined text-[16px] text-[var(--brand)]">info</span>
             <span>Thông tin hiển thị bản đồ ({warnings.length} lưu ý)</span>
           </summary>
-          <div className="mt-2 space-y-1 pl-5 border-l-2 border-amber-300">
+          <div className="mt-2 space-y-1 pl-5 border-l-2 border-[var(--line)]">
             {warnings.map((w, i) => (
-              <p key={i} className="text-slate-700">{w}</p>
+              <p key={i} className="text-[var(--ink)]">{w}</p>
             ))}
           </div>
         </details>
@@ -179,10 +179,10 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
 
   const segmentTable = (
       <div className="office-reporting-panel overflow-hidden flex flex-col">
-        <div className="p-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+        <div className="p-4 border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] text-orange-400">segment</span>
-            <h3 className="font-sansation font-bold text-sm">
+            <span className="material-symbols-outlined text-[18px] text-[var(--brand)]">segment</span>
+            <h3 className="font-bold text-sm">
               Danh sách phân đoạn kỹ thuật {loading ? '' : `(${segments.length})`}
             </h3>
           </div>
@@ -211,7 +211,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-rose-400">
+                  <td colSpan={5} className="p-8 text-center text-[var(--bad)]">
                     <div className="inline-flex items-center gap-2">
                       <span className="material-symbols-outlined text-[18px]">error</span>
                       <span>Không tải được phân đoạn.</span>
@@ -231,17 +231,17 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                     <tr
                       key={s.id}
                       className={`transition-colors ${
-                        isSelected ? 'bg-orange-500/10 font-semibold' : ''
+                        isSelected ? 'bg-[var(--tint)] font-semibold' : ''
                       }`}
                     >
-                      <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
+                      <td className="pm-stt text-center text-xs text-[var(--muted)]">{idx + 1}</td>
                       <td className="font-medium">
                         <div className="flex items-center gap-2">
-                          <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-orange-500 ring-2 ring-orange-500/30' : 'bg-sky-400'}`} />
+                          <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-[var(--brand)] ring-2 ring-[var(--brand)]' : 'bg-[var(--info)]'}`} />
                           <span>{s.section_name}</span>
                         </div>
                       </td>
-                      <td className="font-mono opacity-85">
+                      <td className="tabular-nums opacity-85">
                         {s.chainage_display}
                       </td>
                       <td className="opacity-85">

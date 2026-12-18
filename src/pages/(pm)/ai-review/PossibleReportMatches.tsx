@@ -38,7 +38,7 @@ function ReportComparisonCard({ title, report, evidenceId, submittedAt }: {
   const photo = useComparisonReportPhoto(report.caseId, report.reportId, evidence)
   const gps = evidenceGps(evidence)
   const sentAt = submittedAt ?? report.receivedAt
-  return <section className="min-w-0 space-y-1 rounded-lg border border-slate-200 p-2 [overflow-wrap:anywhere]">
+  return <section className="min-w-0 space-y-1 rounded-lg border border-stone-200 p-2 [overflow-wrap:anywhere]">
     <h4 className="font-semibold">{title}{report.reportCode?.trim() && ` · ${report.reportCode}`}</h4>
     <ComparisonPhoto key={evidenceId} title={`Ảnh ${title.toLowerCase()}`} {...photo} />
     {report.reporterDisplayName && <p>Người gửi: {report.reporterDisplayName}</p>}
@@ -118,7 +118,7 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
   }, [epoch, report.caseId, report.reportId, evidenceId, candidateSig, prefetchCandidate, queryClient]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return <section aria-label="Phản ánh gần theo ảnh" className="space-y-2 border-t pt-2 text-xs">
-    <p className="font-semibold text-slate-800">Có thể cùng sự việc</p>
+    <p className="font-semibold text-stone-800">Có thể cùng sự việc</p>
     {query.isFetching && <p role="status">Đang tìm phản ánh gần…</p>}
     {query.error && <p role="alert" className="text-rose-700">{readError(query.error)}</p>}
     {repeatedCursor && <p role="alert">Danh sách chưa tải đủ. Hãy tải lại từ đầu.</p>}
@@ -129,7 +129,7 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
       <p>Chưa có phản ánh phù hợp.</p>
     )}
     {!!rows.length && <ul className="space-y-1">
-      {rows.map((row, index) => <li key={row.reportId} className="rounded border border-slate-200 px-2 py-1.5">
+      {rows.map((row, index) => <li key={row.reportId} className="rounded border border-stone-200 px-2 py-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="flex items-center gap-2 font-medium">
             <input type="checkbox" className="accent-brand-gold" disabled={disabled}
@@ -153,7 +153,7 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
             Đối chiếu
           </button>
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-3 text-slate-600">
+        <div className="mt-1 flex flex-wrap gap-x-3 text-stone-600">
           {row.submittedAt && Number.isFinite(Date.parse(row.submittedAt)) &&
             <span>Gửi lúc {new Date(row.submittedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>}
           {measured(row.distanceMeters) && <span>Cách {row.distanceMeters.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m</span>}
@@ -162,7 +162,7 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
     </ul>}
     {activeRow && <section aria-label="Đối chiếu phản ánh" className="space-y-2">
       {measured(activeRow.distanceMeters) && <p className="font-semibold">Khoảng cách: {activeRow.distanceMeters.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m</p>}
-      <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-2.5">
+      <div className="grid items-start gap-2.5 grid-cols-2">
         <ReportComparisonCard key={`master:${report.reportId}:${evidenceId}`} title="Phản ánh gốc" report={report} evidenceId={evidenceId} />
         {target ? (
           <ReportComparisonCard
@@ -191,7 +191,7 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
     </section>}
     <div className="flex flex-wrap gap-2">
       {query.hasNextPage && !query.error && !repeatedCursor && (
-        <button type="button" className="rg-btn" disabled={disabled || query.isFetching} onClick={() => void query.fetchNextPage()}>Tải thêm</button>
+        <button type="button" className="btn" disabled={disabled || query.isFetching} onClick={() => void query.fetchNextPage()}>Tải thêm</button>
       )}
       {(query.error || repeatedCursor || !!rows.length) && (
         <button type="button" className="underline" disabled={disabled || query.isFetching} onClick={reload}>Tải lại từ đầu</button>

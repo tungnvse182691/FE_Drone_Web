@@ -65,12 +65,12 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
     <div className="space-y-4">
       <header className="office-reporting-page-head">
         <div>
-          <Link className="text-xs text-[var(--text-secondary)] hover:underline" to={`${rolePrefix}/dashboard` + scope}>Trang chủ</Link>
+          <Link className="text-xs text-[var(--muted)] hover:underline" to={`${rolePrefix}/dashboard` + scope}>Trang chủ</Link>
           <h1>Báo cáo KPI &amp; Hồ sơ</h1>
           <p>{hasProject ? currentProject.name : 'Chọn dự án để xem báo cáo'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link className="rg-btn" to={rolePrefix + '/audit-trail' + scope}>
+          <Link className="btn" to={rolePrefix + '/audit-trail' + scope}>
             <History size={16} aria-hidden="true" /> Nhật ký
           </Link>
           <ArcButton
@@ -103,7 +103,7 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
             aria-label="Làm mới số liệu"
             className="px-2.5"
           >
-            <span className={`material-symbols-outlined text-[17px] ${isRefreshing ? 'animate-spin text-orange-400' : ''}`}>
+            <span className={`material-symbols-outlined text-[17px] ${isRefreshing ? 'animate-spin text-[var(--brand)]' : ''}`}>
               refresh
             </span>
           </ArcButton>
@@ -116,7 +116,7 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             {/* Project Selector */}
-            <div className="min-w-0 w-full sm:w-64">
+            <div className="min-w-0 w-64">
               <RgSelect
                 hideLabel
                 label="Chọn dự án báo cáo"
@@ -137,7 +137,7 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
             </div>
 
             {/* Time Period Selector */}
-            <div className="min-w-0 w-full sm:w-56">
+            <div className="min-w-0 w-56">
               <RgSelect
                 hideLabel
                 label="Chọn khoảng thời gian"
@@ -165,11 +165,11 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
         </div>
 
         {/* Row 2: Sort, Status Filter & Search Controls */}
-        <div className="pt-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-1.5">
-              <span className="text-[var(--text-muted)] font-medium flex items-center gap-1">
-                <span className="material-symbols-outlined text-[15px] text-[var(--accent-ink)]">swap_vert</span>
+              <span className="text-[var(--muted)] font-medium flex items-center gap-1">
+                <span className="material-symbols-outlined text-[15px] text-[var(--brand)]">swap_vert</span>
                 <span>Sắp xếp:</span>
               </span>
               <div className="w-44">

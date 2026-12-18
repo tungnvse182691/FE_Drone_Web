@@ -89,7 +89,7 @@ function ObservationBeforePhoto({ evidence }: { evidence: FieldObservationEviden
             <img
               src={blobUrl}
               alt={`Ảnh BEFORE ${evidence.fileId}`}
-              className="max-h-[45dvh] max-w-full rounded-lg border border-[var(--border)] object-contain bg-slate-950"
+              className="max-h-[45dvh] max-w-full rounded-lg border border-[var(--border)] object-contain bg-stone-950"
             />
           )}
         </div>
@@ -213,7 +213,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
   }
 
   return (
-    <div data-testid="field-observation-detail" className="rg-holo-card p-5 space-y-4 text-xs">
+    <div data-testid="field-observation-detail" className="panel p-5 space-y-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ArcButton type="button" size="sm" variant="secondary" onClick={onBack}>
           ← Danh sách lỗi phát sinh hiện trường
@@ -246,7 +246,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 {FIELD_OBSERVATION_STATE_LABEL[detail.state] || detail.state}
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+            <div className="grid gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)] grid-cols-2">
               <p>Nhiệm vụ nguồn: <span className="font-mono text-[var(--foreground)]">{detail.taskId || '—'}</span></p>
               <p>Crew ghi nhận: <span className="font-mono text-[var(--foreground)]">{detail.crewId || '—'}</span></p>
               <p>Loại khiếm khuyết: <strong className="text-[var(--foreground)]">{detail.defectTypeCode || 'Chưa xác định'}</strong></p>
@@ -332,7 +332,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
           )}
 
           {/* Phạm vi tuyến, số đo & stop conditions */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="grid gap-3 grid-cols-2">
             {detail.measurements && detail.measurements.length > 0 && (
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-2" data-testid="observation-measurements">
                 <h6 className="font-bold text-[var(--foreground)]">Số đo hiện trường ({detail.measurements.length})</h6>

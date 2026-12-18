@@ -84,16 +84,16 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
 
   return (
     <section
-      className={`ai-review-media min-w-0 rg-holo-card border border-[var(--border)] bg-[var(--surface-raised)] rounded-xl overflow-hidden flex flex-col ${
+      className={`ai-review-media min-w-0 panel border border-[var(--line)] bg-[var(--surface)] rounded-xl overflow-hidden flex flex-col ${
         isCanvasFullscreen ? 'fixed inset-4 z-50 max-w-none h-auto' : ''
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-2">
         <div className="min-w-0">
-          <h2 className="break-words text-sm font-bold text-[var(--foreground)] font-mono">
+          <h2 className="break-words text-sm font-bold text-[var(--ink)] tabular-nums">
             {selectedItem?.code || 'Bằng chứng phát hiện'}
           </h2>
-          <p className="break-words text-xs text-[var(--text-secondary)]">
+          <p className="break-words text-xs text-[var(--muted)]">
             {[
               position !== undefined ? (listComplete ? `${position} / ${filteredCount}` : `Mục ${position}`) : undefined,
               location,
@@ -111,7 +111,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] px-3 py-2">
+      <div className="flex flex-wrap items-center gap-1.5 bg-[var(--soft)] border-b border-[var(--border-subtle)] px-3 py-2">
         {/* Mode Switcher: Ortho vs Live MapLibre Map */}
         <div className="inline-flex items-center gap-1.5 flex-wrap">
           <ArcButton
@@ -138,7 +138,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
           <div className="flex flex-wrap items-center gap-2 ml-auto text-xs" data-testid="gis-gps-toolbar">
             {gps?.point ? (
               <>
-                <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                <span className="tabular-nums text-[11px] text-[var(--muted)]">
                   GPS: {gps.point.lat.toFixed(6)}, {gps.point.lng.toFixed(6)}
                 </span>
                 <ArcButton
@@ -154,7 +154,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
                 </ArcButton>
               </>
             ) : (
-              <span className="text-[11px] text-[var(--text-muted)]" data-testid="gis-gps-missing-note">
+              <span className="text-[11px] text-[var(--muted)]" data-testid="gis-gps-missing-note">
                 {gps?.text || 'Phát hiện đang chọn chưa có dữ liệu GPS.'}
               </span>
             )}
@@ -163,7 +163,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
 
         {viewerMode === 'ORTHO' && (
           <div className="flex flex-wrap items-center gap-2 ml-auto">
-            <label className="flex items-center gap-1.5 text-xs font-medium text-[var(--foreground)] cursor-pointer select-none">
+            <label className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink)] cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={pauseAtDetection}
@@ -192,7 +192,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
               }}
               variant="ghost"
               size="sm"
-              className="!h-8 !w-8 !p-0"
+              className="h-8 w-8 p-0"
               title="Chụp ảnh khung hình"
               aria-label="Chụp ảnh khung hình"
               type="button"
@@ -204,7 +204,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
               onClick={() => setIsCanvasFullscreen(!isCanvasFullscreen)}
               variant="ghost"
               size="sm"
-              className="!h-8 !w-8 !p-0"
+              className="h-8 w-8 p-0"
               title="Toàn màn hình Canvas"
               aria-label="Toàn màn hình Canvas"
               type="button"
@@ -255,14 +255,14 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
       />
 
       {selectedItem?.detailState === 'ready' && (
-        <details className="border-t border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-          <summary className="cursor-pointer font-semibold text-[var(--foreground)]">Bằng chứng nguồn</summary>
+        <details className="border-t border-[var(--line)] bg-[var(--soft)] px-3 py-2 text-xs text-[var(--muted)]">
+          <summary className="cursor-pointer font-semibold text-[var(--ink)]">Bằng chứng nguồn</summary>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-1 break-words">
               {selectedItem.description && <p>{selectedItem.description}</p>}
               {gps && <p><strong>GPS drone</strong> · {gps.text}{gps.source && ' · ' + gps.source}</p>}
               {gps?.retry && (
-                <button type="button" className="underline text-[var(--accent-ink)]" onClick={onRetryGps}>
+                <button type="button" className="underline text-[var(--brand)]" onClick={onRetryGps}>
                   Tải lại GPS
                 </button>
               )}
@@ -272,7 +272,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
                 Phóng to ảnh AI
               </ArcButton>
             ) : (
-              <p className="text-[var(--text-muted)]">Chưa có ảnh khung hình.</p>
+              <p className="text-[var(--muted)]">Chưa có ảnh khung hình.</p>
             )}
           </div>
         </details>

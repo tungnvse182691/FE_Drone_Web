@@ -187,7 +187,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
       if (!isMapPosition(pin.position)) continue
       const button = document.createElement('button')
       button.type = 'button'
-      button.className = 'rg-geo-pin rounded-full border-2 border-white bg-[#b63f0a] text-white font-bold text-xs min-w-7 h-7 px-1 shadow-md focus-visible:ring-2 focus-visible:ring-orange-600 aria-pressed:bg-[#111315]'
+      button.className = 'rg-geo-pin rounded-full border-2 border-white bg-[#b63f0a] text-white font-bold text-xs min-w-7 h-7 px-1 shadow-md focus-visible:ring-2 focus-visible:ring-orange-600 aria-pressed:bg-[var(--ink)]'
       button.textContent = String(pin.number)
       button.title = pin.label
       button.setAttribute('aria-label', `Ghim ${pin.number} · ${pin.label}`)
@@ -247,7 +247,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
   }
 
   return (
-    <div className="min-w-0 map-canvas-frame" data-map-expanded={expanded || undefined}>
+    <div className="map-shell min-w-0 map-canvas-frame" data-map-expanded={expanded || undefined}>
       <RoadMapSurface label="Tuyến và vị trí hư hỏng" expanded={expanded} onCollapse={() => setExpanded(false)} className="rg-road-specialized rg-geo-map-shell">
         <div className={expanded ? 'rg-geo-expanded-map' : 'h-80'}>
           {/* Keep MapLibre's container classes intact when the map is resized. */}
@@ -273,9 +273,9 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
         </p>}
         {!ready && !mapError && <p role="status" className="rg-geo-map-error">Đang tải bản đồ</p>}
       </RoadMapSurface>
-      {legend && <div className="flex flex-wrap gap-3 px-3 py-2 text-xs text-[var(--text-secondary)]" aria-label="Chú giải bản đồ">
+      {legend && <div className="flex flex-wrap gap-3 px-3 py-2 text-xs text-[var(--muted)]" aria-label="Chú giải bản đồ">
         <span><span aria-hidden="true" className="text-[#d8520e]">╌ </span>Tim tuyến</span>
-        <span><span aria-hidden="true" className="text-slate-900">━ </span>Mép đường (khi xem gần)</span>
+        <span><span aria-hidden="true" className="text-stone-900">━ </span>Mép đường (khi xem gần)</span>
         <span><span aria-hidden="true" className="text-[#b63f0a]">● </span>Lỗi có tọa độ</span>
       </div>}
     </div>

@@ -7,7 +7,7 @@ export function CrewActionDialog({ title, label = title, primary, busy, children
   const [open, setOpen] = useState(false)
   return <Dialog open={open} onOpenChange={value => { if (value || !busy) setOpen(value) }}>
     <DialogTrigger asChild>
-      <button type="button" className={primary ? 'rg-btn rg-btn-primary' : 'rg-btn'}>{label}</button>
+      <button type="button" className={primary ? 'btn btn-primary' : 'btn'}>{label}</button>
     </DialogTrigger>
     <DialogContent title={title} className="crew-dialog" aria-describedby={undefined}>
       <div className="pm-crew stack">{children(() => setOpen(false))}</div>
@@ -17,7 +17,7 @@ export function CrewActionDialog({ title, label = title, primary, busy, children
 
 export function CrewDialogActions({ children, busy }: { children: ReactNode; busy?: boolean }) {
   return <div className="actions">
-    <DialogClose asChild><button type="button" className="rg-btn" disabled={busy}>Hủy</button></DialogClose>
+    <DialogClose asChild><button type="button" className="btn" disabled={busy}>Hủy</button></DialogClose>
     {children}
   </div>
 }

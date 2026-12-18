@@ -362,7 +362,7 @@ const SurveyRequestsContent: React.FC = () => {
             <>
             <div className="mb-3 flex flex-wrap items-end gap-3">
               <label className="grid min-w-0 max-w-full gap-1 text-sm">Phiên bản tuyến
-                <select className="rg-input min-w-0" value={routeVersionId ?? ''} onChange={event => updateFilter('surveyRouteVersion', event.target.value)}>
+                <select className="ux-input min-w-0" value={routeVersionId ?? ''} onChange={event => updateFilter('surveyRouteVersion', event.target.value)}>
                   <option value="">Tất cả phiên bản tuyến</option>
                   {[...new Set(versions)].sort().map(id => <option key={id} value={id}>{id}</option>)}
                 </select>
@@ -375,10 +375,10 @@ const SurveyRequestsContent: React.FC = () => {
                 if (!value || meters !== undefined) updateFilter('surveyStationM', meters === undefined ? '' : String(meters))
               }}>
                 <label className="grid gap-1 text-sm">Lý trình (m)
-                  <input className="rg-input w-32" name="stationM" type="number" step="any"
+                  <input className="ux-input w-32" name="stationM" type="number" step="any"
                     defaultValue={stationM} />
                 </label>
-                <button type="submit" className="rg-btn">Lọc lý trình</button>
+                <button type="submit" className="btn">Lọc lý trình</button>
               </form>}
             </div>
             <SurveyTable

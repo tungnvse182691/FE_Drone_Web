@@ -34,9 +34,9 @@ export function DetectionFrameDialog({
       <div className="space-y-4">
         <DetectionFrame item={item} />
         {gps && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3 text-xs text-[var(--muted)]">
             <div>
-              <strong className="text-[var(--foreground)]">GPS drone:</strong> {gps.text}
+              <strong className="text-[var(--ink)]">GPS drone:</strong> {gps.text}
               {gps.source && ` · ${gps.source}`}
             </div>
             {gps.retry && (

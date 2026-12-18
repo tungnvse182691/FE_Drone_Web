@@ -106,28 +106,28 @@ export function FlightCandidateDecision({ row, session, projectId, tag, onSource
           onClick={() => setDecision('DISMISS')}>Loại</button>
       </div>
       {decision === 'LINK' && <label className="grid gap-1 text-sm">Mã khiếm khuyết đích
-        <input className="rg-input" value={defect} onChange={event => setDefect(event.target.value)} maxLength={36} required />
+        <input className="ux-input" value={defect} onChange={event => setDefect(event.target.value)} maxLength={36} required />
       </label>}
       {decision === 'CONFIRM' && <>
         <label className="grid gap-1 text-sm">Loại lỗi
-          <select className="rg-input" value={classification} onChange={event => setClassification(event.target.value)} required>
+          <select className="ux-input" value={classification} onChange={event => setClassification(event.target.value)} required>
             <option value="">Chọn loại lỗi</option>
             {typeOptions.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
           </select>
         </label>
-        {catalog.isError && <button type="button" className="rg-btn" onClick={() => void catalog.refetch()}>Đọc lại danh mục loại lỗi</button>}
+        {catalog.isError && <button type="button" className="btn" onClick={() => void catalog.refetch()}>Đọc lại danh mục loại lỗi</button>}
         <label className="grid gap-1 text-sm">Mức độ
-          <select className="rg-input" value={severity} onChange={event => setSeverity(event.target.value)} required>
+          <select className="ux-input" value={severity} onChange={event => setSeverity(event.target.value)} required>
             <option value="">Chọn mức độ</option>
             {severityOptions.map(value => <option key={value} value={value}>{value}</option>)}
           </select>
         </label>
       </>}
       <label className="grid gap-1 text-sm">Lý do
-        <textarea className="rg-input" value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} required />
+        <textarea className="ux-input" value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} required />
       </label>
       {error && <p role="alert" className="rg-alert rg-alert-error">{error}</p>}
-      <button type="submit" className="rg-btn rg-btn-primary justify-self-start" disabled={!valid || busy}>{busy ? 'Đang đối chiếu…' : 'Lưu quyết định'}</button>
+      <button type="submit" className="btn btn-primary justify-self-start" disabled={!valid || busy}>{busy ? 'Đang đối chiếu…' : 'Lưu quyết định'}</button>
     </fieldset>}
   </form>
 }

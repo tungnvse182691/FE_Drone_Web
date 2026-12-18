@@ -106,7 +106,7 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
       await load()
     } catch (e) { setError(exportError(e)) } finally { setBusy(''); guard.release() }
   }
-  const cls = 'rg-field'
+  const cls = 'ux-field'
 
   return (
     <PanelShell icon="label" title="Gán nhãn huấn luyện AI" className="!p-5 !rounded-[16px]" data-testid="training-labels-panel"
@@ -121,10 +121,10 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
           </select>
         </Field>}
         {!research && !loading && detections.length === 0 && <Empty icon="image_search">Dự án chưa có phát hiện AI nào trong CSDL.</Empty>}
-        {research && !newSource && !editing && <p className="text-sm text-slate-600">Chọn một phát hiện có khung hình ở phần nguồn AI để tạo nhãn.</p>}
+        {research && !newSource && !editing && <p className="text-sm text-stone-600">Chọn một phát hiện có khung hình ở phần nguồn AI để tạo nhãn.</p>}
         {(chosen || newSource || editing) && (
-          <div className="grid md:grid-cols-2 gap-4">
-            <div className={`relative border border-brand-border rounded-lg bg-slate-50 min-h-24 ${research ? 'self-start' : 'overflow-hidden'}`}>
+          <div className="grid gap-4 grid-cols-2">
+            <div className={`relative border border-brand-border rounded-lg bg-stone-50 min-h-24 ${research ? 'self-start' : 'overflow-hidden'}`}>
               {frameError ? <div className="p-3"><Feedback error={frameError} /></div> : frame
                 ? research
                   ? <TrainingLabelFrame key={frameKey} url={frame} box={parsed} editable={!busy && (!editing || editVersion === editing.version)}
@@ -174,13 +174,13 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
         {labels.map((l) => (
           <div key={l.id} className="rg-row space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-slate-500">#{l.id.slice(0, 8)}</span>
+              <span className="font-mono text-stone-500">#{l.id.slice(0, 8)}</span>
               <span className="font-bold text-brand-dark">{defectTypeLabel(l.defectTypeCode, names)}</span>
               <span>phiên bản {l.revision}</span>
               <Pill tone={l.status === 'APPROVED' ? 'ok' : l.status === 'REJECTED' ? 'bad' : 'warn'}>{STATUS_LABEL[l.status] || l.status}</Pill>
-              <span className="text-slate-500">Nguồn {l.sourceKind === 'AI_DETECTION' ? 'phát hiện AI' : l.sourceKind === 'REPORT' ? 'phản ánh' : l.sourceKind} #{businessLabel(l.sourceId, l, 'sourceId')}</span>
+              <span className="text-stone-500">Nguồn {l.sourceKind === 'AI_DETECTION' ? 'phát hiện AI' : l.sourceKind === 'REPORT' ? 'phản ánh' : l.sourceKind} #{businessLabel(l.sourceId, l, 'sourceId')}</span>
             </div>
-            <p className="text-slate-600">Khung: <span className="font-mono">x {l.annotation.x}, y {l.annotation.y}, rộng {l.annotation.width}, cao {l.annotation.height}</span>{l.reviewedAt ? ` · duyệt ${new Date(l.reviewedAt).toLocaleString('vi-VN')}${l.reviewReason ? ` — ${l.reviewReason}` : ''}` : ''}</p>
+            <p className="text-stone-600">Khung: <span className="font-mono">x {l.annotation.x}, y {l.annotation.y}, rộng {l.annotation.width}, cao {l.annotation.height}</span>{l.reviewedAt ? ` · duyệt ${new Date(l.reviewedAt).toLocaleString('vi-VN')}${l.reviewReason ? ` — ${l.reviewReason}` : ''}` : ''}</p>
             <div className="flex flex-wrap items-center gap-2 border-t border-brand-border pt-2">
               {(!research || l.status === 'PENDING') && <>
                 <input aria-label={`Lý do duyệt nhãn ${l.id.slice(0, 8)}`} disabled={!!busy} value={reviewReason[l.id] || ''} onChange={(e) => setReviewReason((p) => ({ ...p, [l.id]: e.target.value }))} placeholder="Lý do duyệt/từ chối" className={`${cls} flex-1 min-w-[12rem]`} />

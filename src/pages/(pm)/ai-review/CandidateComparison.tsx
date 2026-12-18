@@ -40,7 +40,7 @@ export function CandidateComparison({ projectId, match, sourcePhoto }: {
   const showDistance = typeof distance === 'number' && Number.isFinite(distance) && distance >= 0
     && (!match.distanceStatus || match.distanceStatus === 'MEASURED')
 
-  return <div aria-label="Đối chiếu khiếm khuyết" className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 p-2 text-xs">
+  return <div aria-label="Đối chiếu khiếm khuyết" className="grid grid-cols-2 gap-2 rounded-xl border border-stone-200 p-2 text-xs">
     <section className="min-w-0 space-y-2">
       <h4 className="font-semibold">Nguồn đang thẩm định</h4>
       <ComparisonPhoto key={sourcePhoto.url} title="Ảnh nguồn đang thẩm định" {...sourcePhoto} />

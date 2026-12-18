@@ -59,16 +59,10 @@ export const ForceChangePassword: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[var(--rg-canvas)] text-[var(--rg-text)] flex flex-col justify-between relative overflow-x-hidden">
-      <div className="rg-ambient-stage" aria-hidden="true">
-        <div className="rg-orb rg-orb-1" />
-        <div className="rg-orb rg-orb-2" />
-        <div className="rg-orb rg-orb-3" />
-        <div className="rg-ambient-grid" />
-      </div>
 
       <LoginHeader />
 
-      <main className="w-full flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-10 z-10 my-2">
+      <main className="w-full flex-1 flex items-center justify-center z-10 my-2 p-10">
         <div className="w-full max-w-[540px] flex flex-col items-center">
           <div className="w-24 h-24 rounded-full border-3 border-[#f97316]/60 shadow-[0_14px_40px_rgba(249,115,22,0.25)] float-logo mb-4 overflow-hidden bg-white shrink-0">
             <img
@@ -85,7 +79,7 @@ export const ForceChangePassword: React.FC = () => {
             HOÀNG HẢI ROADGUARD
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--rg-text)] leading-tight mb-6 text-center">
+          <h1 className="font-extrabold tracking-tight text-[var(--rg-text)] mb-6 text-center text-4xl">
             Thiết lập <span className="orange-gradient-text">mật khẩu mới</span>
           </h1>
 

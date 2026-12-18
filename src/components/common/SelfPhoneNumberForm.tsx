@@ -121,7 +121,7 @@ export const SelfPhoneNumberForm: React.FC = () => {
         autoComplete="tel"
         placeholder="VD: 0912345678 hoặc +84912345678"
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void save() } }}
-        className="rg-input w-full h-10 px-3 text-sm font-mono"
+        className="ux-input w-full h-10 px-3 text-sm font-mono"
       />
       <p className="text-[11px] text-[var(--text-muted)]">7–15 chữ số, có thể bắt đầu bằng +. Số mới cần được xác minh; thao tác này không tự xác minh OTP.</p>
       {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}

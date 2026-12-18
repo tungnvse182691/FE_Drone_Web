@@ -26,7 +26,7 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
   setStatusFilter
 }) => {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 p-4 bg-[var(--surface-raised)] rounded-[20px] border border-[var(--border)] shadow-2xs">
+    <div className="grid gap-3.5 p-4 bg-[var(--surface-raised)] rounded-[20px] border border-[var(--border)] shadow-2xs grid-cols-4">
       {/* Dự án bảo hành (100% CSDL thật qua GET /api/v1/projects) */}
       <div className="space-y-1.5">
         <span className="block text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">

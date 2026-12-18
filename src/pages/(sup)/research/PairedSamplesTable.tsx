@@ -21,9 +21,9 @@ export const PairedSamplesTable: React.FC<PairedSamplesTableProps> = ({
       subtitle="Căn cứ quy chuẩn RS01–RS06: Mỗi mẫu có mã định danh duy nhất, ghi rõ dụng cụ đo cơ học và kỹ sư thực hiện"
     >
       {/* Bộ lọc trạng thái mẫu (Thuần Việt) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-stone-200">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-xs font-semibold text-slate-500 mr-1">Lọc trạng thái:</span>
+          <span className="text-xs font-semibold text-stone-500 mr-1">Lọc trạng thái:</span>
           {(['ALL', 'INCLUDED', 'EXCLUDED', 'OUTLIER'] as const).map((st) => (
             <button
               key={st}
@@ -31,8 +31,8 @@ export const PairedSamplesTable: React.FC<PairedSamplesTableProps> = ({
               type="button"
               className={`px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
                 sampleFilter === st
-                  ? 'bg-slate-900 text-white font-semibold shadow-2xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-stone-900 text-white font-semibold shadow-2xs'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
               }`}
             >
               {st === 'ALL' && `Tất cả (${samples.length})`}
@@ -113,9 +113,9 @@ export const PairedSamplesTable: React.FC<PairedSamplesTableProps> = ({
                     </span>
                   )}
                 </td>
-                <td className="py-2.5 px-3 text-slate-600">
-                  <div className="font-medium text-slate-800">{s.instrument_name}</div>
-                  <div className="text-[11px] text-slate-400">{s.measured_by}</div>
+                <td className="py-2.5 px-3 text-stone-600">
+                  <div className="font-medium text-stone-800">{s.instrument_name}</div>
+                  <div className="text-[11px] text-stone-400">{s.measured_by}</div>
                   {s.exclusion_reason && (
                     <div className="text-[11px] text-rose-600 mt-0.5">
                       Lý do: {s.exclusion_reason}

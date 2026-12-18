@@ -411,7 +411,7 @@ export const MissionViewport = React.memo(function MissionViewport({
   }, [isPlaying, videoKey, videoRevision, viewerMode, readyVideo, hasFrameClock, detectionSeek])
 
   return (
-    <div className="relative w-full aspect-[16/10] bg-slate-900 overflow-hidden select-none group">
+    <div className="relative w-full aspect-[16/10] bg-stone-900 overflow-hidden select-none group">
       {videoId && <video key={`${videoKey}:${videoRevision}`} ref={video}
         src={`/api/v1/files/${encodeURIComponent(videoId)}/content`}
         className={`absolute inset-0 w-full h-full object-contain ${viewerMode === 'GIS_MAP' ? 'invisible' : ''}`} playsInline preload="auto"
@@ -420,19 +420,19 @@ export const MissionViewport = React.memo(function MissionViewport({
       {viewerMode === 'GIS_MAP' ? (
         <div className="w-full h-full relative">
           <div ref={corridorMapContainerRef} className="w-full h-full" />
-          <div className="absolute top-3 left-3 bg-black/85 backdrop-blur-md px-3.5 py-2 rounded-xl text-white font-mono text-[11px] border border-white/10 z-10 pointer-events-none shadow-lg">
-            <div className="flex items-center gap-1.5 font-bold text-[#F97316]">
+          <div className="absolute top-3 left-3 bg-black/85 backdrop-blur-md px-3.5 py-2 rounded-xl text-white tabular-nums text-[11px] border border-white/10 z-10 pointer-events-none shadow-lg">
+            <div className="flex items-center gap-1.5 font-bold text-[var(--brand)]">
               <Icon name="flight_takeoff" size={14} />
               <span>Hành lang bay Drone{location ? ` · ${location}` : ''}</span>
             </div>
-            <div className="text-slate-300 text-[10px] mt-0.5">
+            <div className="text-stone-300 text-[10px] mt-0.5">
               {detections.length} phát hiện AI · Điểm đánh dấu theo phân đoạn
             </div>
           </div>
         </div>
       ) : activeItem ? (
         <>
-          {useStill && (!frameUrl || isCurrentImgError) && <div className="absolute inset-0 z-[1] flex flex-col items-center justify-center bg-slate-900 text-slate-400 gap-2"><Icon name="image_not_supported" size={32} /><p className="text-xs">{frameError || 'Chưa có bằng chứng hình ảnh được phép đọc.'}</p></div>}
+          {useStill && (!frameUrl || isCurrentImgError) && <div className="absolute inset-0 z-[1] flex flex-col items-center justify-center bg-stone-900 text-[var(--muted)] gap-2"><Icon name="image_not_supported" size={32} /><p className="text-xs">{frameError || 'Chưa có bằng chứng hình ảnh được phép đọc.'}</p></div>}
           {/* Ảnh trích xuất không ảnh Drone thực tế (Nếu load thành công sẽ phủ lên nền) */}
           {useStill && !isCurrentImgError && frameUrl && (
             <img
@@ -446,11 +446,11 @@ export const MissionViewport = React.memo(function MissionViewport({
           )}
 
           {(videoError || slowSeek) && (
-            <div className="absolute bottom-10 left-3 right-3 z-[4] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-slate-900/95 px-3 py-2 text-xs text-white shadow-lg">
+            <div className="absolute bottom-10 left-3 right-3 z-[4] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-stone-900/95 px-3 py-2 text-xs text-white shadow-lg">
               <p role={videoError ? 'alert' : 'status'}>{videoError || 'Tải đến vị trí đã chọn lâu hơn dự kiến.'}</p>
               <button
                 type="button"
-                className="rounded-lg border border-slate-400/70 px-2.5 py-1 font-semibold hover:bg-white/10 transition-colors cursor-pointer"
+                className="rounded-lg border border-stone-400/70 px-2.5 py-1 font-semibold hover:bg-white/10 transition-colors cursor-pointer"
                 onClick={() => setVideoRevision(value => value + 1)}
               >
                 Tải lại video
@@ -461,15 +461,15 @@ export const MissionViewport = React.memo(function MissionViewport({
           <div className="absolute inset-0 z-[2] bg-gradient-to-t from-black/80 via-transparent to-black/40 pointer-events-none"></div>
 
           {/* Huy hiệu thông tin trích xuất góc trên bên trái */}
-          <div className="absolute top-3 left-3 z-[3] bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-lg px-3 py-1.5 text-white flex items-center gap-2 shadow-lg">
+          <div className="absolute top-3 left-3 z-[3] bg-stone-900/90 backdrop-blur-md border border-stone-700/80 rounded-lg px-3 py-1.5 text-white flex items-center gap-2 shadow-lg">
             <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span className="font-mono text-xs font-bold text-[#FEF08A]">{activeItem.code}</span>
+            <span className="tabular-nums text-xs font-bold text-[#FEF08A]">{activeItem.code}</span>
             {location && <span className="text-xs font-semibold">{location}</span>}
 
           </div>
 
           {isAiOverlayVisible && !videoError && (frameLimit || useStill && videoId) &&
-            <p role="status" className="absolute bottom-10 left-3 right-3 z-[3] text-xs text-white bg-slate-900">{useStill && frameUrl && !isCurrentImgError ? 'Đang xem ảnh AI gốc. Chưa xác nhận được đúng khung video.' : useStill ? 'Chưa xác nhận được đúng khung video. Đang tìm ảnh AI gốc.' : 'Chưa thể đồng bộ khung bao với video này.'}</p>}
+            <p role="status" className="absolute bottom-10 left-3 right-3 z-[3] text-xs text-white bg-stone-900">{useStill && frameUrl && !isCurrentImgError ? 'Đang xem ảnh AI gốc. Chưa xác nhận được đúng khung video.' : useStill ? 'Chưa xác nhận được đúng khung video. Đang tìm ảnh AI gốc.' : 'Chưa thể đồng bộ khung bao với video này.'}</p>}
           {isAiOverlayVisible && drawnRect && drawnDetections.length ? (
             <div className="absolute z-[3] pointer-events-none" style={drawnRect}>
               {drawnDetections.map(item => {
@@ -499,7 +499,7 @@ export const MissionViewport = React.memo(function MissionViewport({
                   {/* Tag nhãn AI phía trên Bounding Box */}
                   <div
                     style={{ backgroundColor: item.bbox?.borderColor || '#F97316' }}
-                    className="absolute -top-7 left-0 text-white px-2 py-0.5 rounded shadow flex items-center gap-1.5 whitespace-nowrap text-[11px] font-mono font-bold"
+                    className="absolute -top-7 left-0 text-white px-2 py-0.5 rounded shadow flex items-center gap-1.5 whitespace-nowrap text-[11px] tabular-nums font-bold"
                   >
                     <Icon name="auto_awesome" size={13} className="text-white" />
                     <span>
@@ -511,14 +511,14 @@ export const MissionViewport = React.memo(function MissionViewport({
                   <div
                     className={`absolute -bottom-6 right-0 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-medium shadow border whitespace-nowrap flex items-center gap-1 ${
                       item.status === 'APPROVED'
-                        ? 'bg-slate-900/95 text-emerald-300 border-emerald-600/70'
-                        : 'bg-slate-900/95 text-amber-300 border-slate-700/60'
+                        ? 'bg-stone-900/95 text-emerald-300 border-emerald-600/70'
+                        : 'bg-stone-900/95 text-amber-300 border-stone-700/60'
                     }`}
                   >
                     <Icon
                       name={item.status === 'APPROVED' ? 'check_circle' : 'straighten'}
                       size={12}
-                      className={item.status === 'APPROVED' ? 'text-emerald-400' : 'text-amber-400'}
+                      className={item.status === 'APPROVED' ? 'text-emerald-400' : 'text-[var(--warn)]'}
                     />
                     <span>{item.bbox?.dims || 'Chờ đo thực tế'}</span>
                   </div>
@@ -538,12 +538,12 @@ export const MissionViewport = React.memo(function MissionViewport({
         </>
       ) : (
         /* Màn hình chờ khi chưa chọn lỗi nào */
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-900">
-          <div className="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-[#F97316] mb-3 shadow-lg">
+        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-stone-900">
+          <div className="w-16 h-16 rounded-2xl bg-stone-800/80 border border-stone-700 flex items-center justify-center text-[var(--brand)] mb-3 shadow-lg">
             <Icon name="touch_app" size={32} />
           </div>
           <h4 className="text-white text-sm font-bold mb-1">Chưa trích xuất khung hình</h4>
-          <p className="text-slate-400 text-xs max-w-sm leading-relaxed">
+          <p className="text-[var(--muted)] text-xs max-w-sm leading-relaxed">
             Chọn phát hiện trong danh sách để xem bằng chứng.
           </p>
         </div>

@@ -82,7 +82,7 @@ export function SupDashboard() {
           <option value="overdue">Quá hạn</option>
           {prioritySources.map(source => <option key={source} value={source}>{sourceNames[source]}</option>)}
         </select>
-        {priorities.hasNextPage && <button type="button" className="rg-btn" disabled={priorities.isFetching}
+        {priorities.hasNextPage && <button type="button" className="btn" disabled={priorities.isFetching}
           onClick={() => void priorities.fetchNextPage()}>
           {priorities.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm việc ưu tiên'}
         </button>}
@@ -147,12 +147,12 @@ export function SupDashboard() {
           </div>}
         </div>
         {session && !scopeDenied && (showPriorities
-          ? <Link className="rg-btn" to={dashboardTab()}><ChevronLeft size={16} aria-hidden="true" /> Tổng quan</Link>
+          ? <Link className="btn" to={dashboardTab()}><ChevronLeft size={16} aria-hidden="true" /> Tổng quan</Link>
           : <div className="operations-actions pm-dashboard-header-actions">
-            <Link className="rg-btn" to={officeCalendarPath('sup', params.toString())}>
+            <Link className="btn" to={officeCalendarPath('sup', params.toString())}>
               <CalendarDays size={16} aria-hidden="true" /> Lịch công việc
             </Link>
-            <Link className="rg-btn rg-btn-primary" to="/sup/cases">
+            <Link className="btn btn-primary" to="/sup/cases">
               <Inbox size={16} aria-hidden="true" /> Điều phối phản ánh
             </Link>
           </div>)}

@@ -95,7 +95,7 @@ function RetentionWorkspace({ user, isSupervisor }: {
       {!s.isLoading && !s.readError && (
         <div>
           <select
-            className="rg-input max-w-full sm:!w-auto"
+            className="ux-input max-w-full w-auto"
             aria-label="Dự án lưu trữ"
             value={hasProjectFilter ? activeProject ?? 'unavailable' : ''}
             onChange={event => {

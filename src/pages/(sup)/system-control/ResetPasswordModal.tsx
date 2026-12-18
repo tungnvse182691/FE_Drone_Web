@@ -68,11 +68,11 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
       backLabel="Quay lại danh sách nhân sự"
     >
       {user && (
-      <div className="rg-holo-card max-w-xl w-full overflow-hidden flex flex-col">
+      <div className="panel max-w-xl w-full overflow-hidden flex flex-col">
         {/* BODY */}
         {isSuccess ? (
           <div className="p-6 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-[var(--soft)] text-[var(--good)] border border-[var(--line)] flex items-center justify-center mx-auto">
               <Icon name="check_circle" size={28} />
             </div>
             <div>
@@ -81,22 +81,22 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
               </h4>
               <p className="text-xs opacity-80 mt-1 leading-relaxed">
                 Đã cấp mật khẩu tạm và kích hoạt cờ buộc đổi mật khẩu{' '}
-                <code className="text-orange-400 font-mono bg-orange-500/10 px-1.5 py-0.5 rounded font-bold">
+                <code className="text-[var(--brand)] tabular-nums bg-[var(--tint)] px-1.5 py-0.5 rounded font-bold">
                   must_change_password: true
                 </code>{' '}
                 cho nhân sự <strong>{user.full_name}</strong>.
               </p>
             </div>
 
-            <div className="p-3.5 bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl text-left space-y-2">
-              <span className="text-[11px] font-semibold text-[var(--text-secondary)] block">
+            <div className="p-3.5 bg-[var(--soft)] border border-[var(--line)] rounded-xl text-left space-y-2">
+              <span className="text-[11px] font-semibold text-[var(--muted)] block">
                 Mật khẩu tạm thời cấp cho nhân sự:
               </span>
-              <div className="flex items-center justify-between gap-2 bg-[var(--surface-raised)] px-3 py-2 rounded-lg border border-[var(--border)] font-mono text-sm font-bold text-[var(--foreground)]">
+              <div className="flex items-center justify-between gap-2 bg-[var(--surface)] px-3 py-2 rounded-lg border border-[var(--line)] tabular-nums text-sm font-bold text-[var(--ink)]">
                 <span>{tempPassword}</span>
                 <CopyButton value={tempPassword} label="Sao chép" />
               </div>
-              <p className="text-[10px] text-[var(--text-muted)] italic">
+              <p className="text-[10px] text-[var(--muted)] italic">
                 Hãy gửi mật khẩu này qua kênh nội bộ an toàn. Người dùng bắt buộc phải đổi mật khẩu ngay ở lần đăng nhập tiếp theo.
               </p>
             </div>
@@ -109,16 +109,16 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            {blockedReason && <p role="status" className="text-xs text-[var(--danger)]">{blockedReason}</p>}
+            {blockedReason && <p role="status" className="text-xs text-[var(--bad)]">{blockedReason}</p>}
             {/* THÔNG TIN NHÂN SỰ */}
-            <div className="p-3.5 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)] text-xs space-y-1.5">
+            <div className="p-3.5 bg-[var(--soft)] rounded-xl border border-[var(--line)] text-xs space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-sm text-[var(--foreground)]">{user.full_name}</span>
-                <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] font-medium text-[var(--foreground)]">
+                <span className="font-bold text-sm text-[var(--ink)]">{user.full_name}</span>
+                <span className="tabular-nums text-[11px] px-2.5 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--line)] font-medium text-[var(--ink)]">
                   {user.role_label}
                 </span>
               </div>
-              <div className="text-[var(--text-secondary)] text-[11px] flex items-center gap-1 font-mono">
+              <div className="text-[var(--muted)] text-[11px] flex items-center gap-1 tabular-nums">
                 <Icon name="mail" size={14} />
                 <span>{user.email}</span>
               </div>
@@ -127,15 +127,15 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
             {/* NHẬP / TẠO MẬT KHẨU TẠM THỜI */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[var(--foreground)]">
-                  Mật khẩu tạm thời an toàn: <span className="text-[var(--danger)]">*</span>
+                <span className="text-xs font-semibold text-[var(--ink)]">
+                  Mật khẩu tạm thời an toàn: <span className="text-[var(--bad)]">*</span>
                 </span>
                 <ArcButton
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={handleGenerateRandom}
-                  className="text-[11px] h-7 gap-1 text-[var(--accent-ink)]"
+                  className="text-[11px] h-7 gap-1 text-[var(--brand)]"
                 >
                   <Icon name="autorenew" size={13} />
                   <span>Tạo ngẫu nhiên</span>
@@ -148,13 +148,13 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                     value={tempPassword}
                     onValueChange={setTempPassword}
                     aria-label="Mật khẩu tạm thời an toàn"
-                    className="font-mono"
+                    className="tabular-nums"
                     disabled={isSubmitting}
                   />
                 </div>
                 {tempPassword && <CopyButton value={tempPassword} label="Chép" />}
               </div>
-              <p className="text-[10px] text-[var(--text-muted)]">
+              <p className="text-[10px] text-[var(--muted)]">
                 Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và ký tự đặc biệt.
               </p>
             </div>

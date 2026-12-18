@@ -62,7 +62,7 @@ export const EvidencePhoto: React.FC<EvidencePhotoProps> = ({ projectId, photo, 
               </ArcButton>
             }
           >
-            <div className="rg-holo-card p-4 bg-black/80 flex items-center justify-center min-h-[420px]">
+            <div className="panel p-4 bg-black/80 flex items-center justify-center min-h-[420px]">
               <img src={url} alt={alt} className="max-w-full max-h-[75vh] object-contain rounded-xl" />
             </div>
           </PageModalSlot>
@@ -74,7 +74,7 @@ export const EvidencePhoto: React.FC<EvidencePhotoProps> = ({ projectId, photo, 
         </div>
       )}
       {state === 'none' && (
-        <div className="absolute inset-0 flex items-center justify-center p-2 text-center text-[11px] text-[var(--rg-text-muted)] bg-[var(--rg-surface-subtle)]">{emptyText}</div>
+        <div className="absolute inset-0 flex items-center justify-center p-2 text-center text-[11px] text-[var(--muted)] bg-[var(--soft)]">{emptyText}</div>
       )}
       {state === 'error' && (
         <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-2 text-center text-[11px] text-rose-400 bg-rose-500/12 overflow-auto">

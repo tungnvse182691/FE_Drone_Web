@@ -67,7 +67,7 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
       }
       subtitle={`${currentPackage?.project_name || 'Chưa có dự án'} · ${currentItem.route_name || 'Chưa rõ tuyến'} · Đội: ${currentItem.after_crew}`}
       badge={
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316]">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--brand)]/15 border border-[var(--brand)]/35 text-[var(--brand)]">
           {isSupervisorView ? (
             <ShieldCheck className="w-3.5 h-3.5" />
           ) : (
@@ -78,9 +78,9 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
       }
       filters={
         <div className="space-y-3.5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex justify-between gap-3 flex-row items-center">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] uppercase tracking-wider font-bold text-[var(--rg-text-muted)] mr-1">
+              <span className="text-[11px] uppercase tracking-wider font-bold text-[var(--muted)] mr-1">
                 Hạng mục:
               </span>
               {caseItems.map((item) => {
@@ -92,8 +92,8 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
                     type="button"
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border ${
                       isSelected
-                        ? 'bg-[#f97316] text-white border-[#ea580c] shadow-xs'
-                        : 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)] hover:border-[#f97316]/50'
+                        ? 'bg-[var(--brand)] text-white border-[var(--brand)] shadow-xs'
+                        : 'bg-[var(--soft)] border-[var(--line)] text-[var(--muted)] hover:border-[var(--brand)]/50'
                     }`}
                   >
                     <span
@@ -104,7 +104,7 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
                           ? 'bg-amber-400 animate-pulse'
                           : item.status === 'REWORK_REQUIRED'
                           ? 'bg-rose-400'
-                          : 'bg-slate-400'
+                          : 'bg-stone-400'
                       }`}
                     />
                     <span>{item.title}</span>
@@ -114,30 +114,30 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
             </div>
 
             <div className="flex items-center gap-2.5 text-xs shrink-0">
-              <span className="text-[var(--rg-text-muted)] font-medium">
+              <span className="text-[var(--muted)] font-medium">
                 Tiến độ:{' '}
-                <strong className="text-[var(--rg-text)] font-mono">
+                <strong className="text-[var(--ink)] font-mono">
                   {acceptedCount}/{totalNonCancelled}
                 </strong>{' '}
                 đã nghiệm thu
               </span>
-              <div className="w-24 bg-[var(--rg-surface-subtle)] h-2 rounded-full overflow-hidden border border-[var(--rg-border)]">
+              <div className="w-24 bg-[var(--soft)] h-2 rounded-full overflow-hidden border border-[var(--line)]">
                 <div
                   className={`h-full rounded-full rg-bar-fill ${
-                    allItemsAccepted ? 'bg-emerald-500' : 'bg-[#f97316]'
+                    allItemsAccepted ? 'bg-emerald-500' : 'bg-[var(--brand)]'
                   }`}
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
               {isCaseClosed && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text)] text-[10px] font-bold tracking-wider">
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--soft)] border border-[var(--line)] text-[var(--ink)] text-[10px] font-bold tracking-wider">
                   ĐÃ ĐÓNG GÓI
                 </span>
               )}
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="pt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3 text-xs">
             <StatusBar currentItem={currentItem} />
             <ActionButtons
               currentItem={currentItem}

@@ -28,7 +28,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
   className = '',
 }) => (
   <section
-    className={`rounded-2xl border border-[var(--border)] bg-[color-mix(in_oklab,var(--surface-raised)_92%,transparent)] p-4 sm:p-5 space-y-4 ${className}`.trim()}
+    className={`rounded-2xl border border-[var(--border)] bg-[color-mix(in_oklab,var(--surface-raised)_92%,transparent)] p-5 space-y-4 ${className}`.trim()}
   >
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
       <div className="flex items-start gap-2.5 min-w-0">

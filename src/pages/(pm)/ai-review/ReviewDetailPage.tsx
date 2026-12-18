@@ -30,7 +30,7 @@ export function ReviewDetailPage({
       </ArcButton>
       {detail.selectedCase.id && <div hidden={!showDetail}><ReviewDetailDrawer {...detail} /></div>}
       {!showDetail && (
-        <div className="rg-holo-card rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-5 sm:p-6 space-y-4">
+        <div className="panel rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] space-y-4 p-6">
           <h1 id="case-workspace-status-title" className="font-sansation text-xl font-bold text-[var(--foreground)]">
             Hồ sơ thẩm định
           </h1>

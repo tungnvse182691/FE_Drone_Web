@@ -161,7 +161,7 @@ export const OfflineSupervisorActions: React.FC<{ projectId: string; onChanged: 
         )}
         {canChoosePackage && <div className="rg-grid">
           <Field label="Gói ngoại tuyến">
-            <select aria-label="Gói cần cấp quyền" className="rg-field w-full" value={packageId} disabled={busy || !!entry || src.status !== 'ready' || !src.packages.length} onChange={(e) => { void choosePackage(e.target.value) }}>
+            <select aria-label="Gói cần cấp quyền" className="ux-field w-full" value={packageId} disabled={busy || !!entry || src.status !== 'ready' || !src.packages.length} onChange={(e) => { void choosePackage(e.target.value) }}>
               <option value="">Chọn gói từ máy chủ</option>
               {src.packages.map((p) => <option key={p.id} value={p.id}>Gói {short(p.id)} · thiết bị nguồn {short(p.sourceDeviceRegistrationId)} · lô {short(p.sourceBatchId)}</option>)}
             </select>
@@ -169,13 +169,13 @@ export const OfflineSupervisorActions: React.FC<{ projectId: string; onChanged: 
           {pkg.status === 'ready' && pkg.view && (
             <>
               <Field label="Thiết bị nhận">
-                <select aria-label="Thiết bị nhận gói" className="rg-field w-full" value={deviceId} disabled={busy || !!entry || !candidates.length} onChange={(e) => { setDeviceId(e.target.value); setConfirming(false) }}>
+                <select aria-label="Thiết bị nhận gói" className="ux-field w-full" value={deviceId} disabled={busy || !!entry || !candidates.length} onChange={(e) => { setDeviceId(e.target.value); setConfirming(false) }}>
                   <option value="">Chọn thiết bị nhận hợp lệ</option>
                   {candidates.map((d) => <option key={d.id} value={d.id} disabled={rec.checks[d.id] !== 'match'}>Thiết bị {short(d.deviceId)}{rec.checks[d.id] !== 'match' ? ' · chưa xác minh' : ''}</option>)}
                 </select>
               </Field>
               <div className="col-span-12"><KV items={[{ k: 'Số mục trong phạm vi', v: pkg.view.items.length }]} /></div>
-              <Field label="Lý do cấp quyền"><textarea aria-label="Lý do cấp quyền bàn giao" className="rg-field w-full" rows={2} maxLength={1000} value={reason} disabled={busy || !!entry} onChange={(e) => setReason(e.target.value)} /></Field>
+              <Field label="Lý do cấp quyền"><textarea aria-label="Lý do cấp quyền bàn giao" className="ux-field w-full" rows={2} maxLength={1000} value={reason} disabled={busy || !!entry} onChange={(e) => setReason(e.target.value)} /></Field>
             </>
           )}
         </div>}

@@ -213,8 +213,8 @@ export function CreateCrsProfileModal({
       subtitle="Khai báo theo tài liệu kỹ thuật và nguồn gốc hồ sơ."
       backLabel="Quay lại"
     >
-      <form onSubmit={submit} className="max-w-3xl rg-holo-card p-6 space-y-4 text-xs">
-        <p className="text-[var(--rg-text-secondary)]">
+      <form onSubmit={submit} className="max-w-3xl panel p-6 space-y-4 text-xs">
+        <p className="text-[var(--muted)]">
           Mã CRS dự án không thay thế định nghĩa hoặc chứng nhận OFFICIAL; trạng thái do máy chủ trả về.
         </p>
 
@@ -239,11 +239,11 @@ export function CreateCrsProfileModal({
           </p>
         )}
 
-        <fieldset disabled={busy || !!held || !!journalError} className="grid sm:grid-cols-2 gap-3">
+        <fieldset disabled={busy || !!held || !!journalError} className="grid grid-cols-2 gap-3">
           {textFields
             .filter(([key]) => !['sourcedToleranceMeters', 'toleranceSource'].includes(key))
             .map(([key, label]) => (
-              <label key={key} className="min-w-0 text-[var(--rg-text-secondary)] space-y-1">
+              <label key={key} className="min-w-0 text-[var(--muted)] space-y-1">
                 <span>
                   {label}
                   {['code', 'sourceSrid', 'datum', 'projection', 'axisOrder', 'metresPerUnit', 'sourceReference', 'sourceChecksum'].includes(key) && (
@@ -255,12 +255,12 @@ export function CreateCrsProfileModal({
                   value={form[key] || ''}
                   maxLength={key === 'code' ? 80 : undefined}
                   onChange={(e) => change(key, e.target.value)}
-                  className="rg-field w-full"
+                  className="ux-field w-full"
                 />
               </label>
             ))}
 
-          <label className="text-[var(--rg-text-secondary)] space-y-1">
+          <label className="text-[var(--muted)] space-y-1">
             <span>
               Thứ tự trục <span className="text-rose-500">*</span>
             </span>
@@ -268,7 +268,7 @@ export function CreateCrsProfileModal({
               aria-label="Thứ tự trục"
               value={form.axisOrder || ''}
               onChange={(e) => change('axisOrder', e.target.value)}
-              className="rg-field w-full"
+              className="ux-field w-full"
             >
               <option value="">Chưa khai báo</option>
               <option value="EN">EN</option>
@@ -276,13 +276,13 @@ export function CreateCrsProfileModal({
             </select>
           </label>
 
-          <label className="text-[var(--rg-text-secondary)] space-y-1">
+          <label className="text-[var(--muted)] space-y-1">
             <span>Hồ sơ chỉ dùng mẫu</span>
             <select
               aria-label="Hồ sơ chỉ dùng mẫu"
               value={form.sampleOnly || ''}
               onChange={(e) => change('sampleOnly', e.target.value)}
-              className="rg-field w-full"
+              className="ux-field w-full"
             >
               <option value="">Chưa khai báo</option>
               <option value="true">Có</option>
@@ -290,33 +290,33 @@ export function CreateCrsProfileModal({
             </select>
           </label>
 
-          <details className="sm:col-span-2 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] p-3">
-            <summary className="cursor-pointer font-semibold text-[var(--rg-text)]">
+          <details className="col-span-2 rounded-xl bg-[var(--soft)] border border-[var(--line)] p-3">
+            <summary className="cursor-pointer font-semibold text-[var(--ink)]">
               Nâng cao (tùy chọn theo hồ sơ nguồn)
             </summary>
             <div className="grid gap-3 mt-3">
               {textFields
                 .filter(([key]) => ['sourcedToleranceMeters', 'toleranceSource'].includes(key))
                 .map(([key, label]) => (
-                  <label key={key} className="space-y-1 text-[var(--rg-text-secondary)]">
+                  <label key={key} className="space-y-1 text-[var(--muted)]">
                     <span>{label}</span>
                     <input
                       aria-label={label}
                       value={form[key] || ''}
                       onChange={(e) => change(key, e.target.value)}
-                      className="rg-field w-full"
+                      className="ux-field w-full"
                     />
                   </label>
                 ))}
               {jsonFields.map(([key, label]) => (
-                <label key={key} className="min-w-0 space-y-1 text-[var(--rg-text-secondary)]">
+                <label key={key} className="min-w-0 space-y-1 text-[var(--muted)]">
                   <span>{label}</span>
                   <textarea
                     aria-label={label}
                     value={form[key] || ''}
                     onChange={(e) => change(key, e.target.value)}
                     rows={3}
-                    className="rg-field w-full font-mono"
+                    className="ux-field w-full font-mono"
                   />
                 </label>
               ))}
@@ -324,7 +324,7 @@ export function CreateCrsProfileModal({
           </details>
         </fieldset>
 
-        <footer className="border-t border-[var(--rg-border)] pt-4 flex justify-end gap-2.5">
+        <footer className="border-t border-[var(--line)] pt-4 flex justify-end gap-2.5">
           <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
             Hủy bỏ
           </ArcButton>

@@ -42,7 +42,7 @@ function ResultSearch({ search, onSearch }: { search: string; onSearch: (value: 
   return <form role="search" onSubmit={event => { event.preventDefault(); onSearch(text.trim()) }}>
     <input type="search" aria-label="Tìm mã kết quả, nhiệm vụ hoặc lỗi" placeholder="Tìm mã kết quả, nhiệm vụ, lỗi"
       className={crewInput} maxLength={255} value={text} onChange={event => setText(event.target.value)} />
-    <button className="rg-btn" type="submit">Tìm</button>
+    <button className="btn" type="submit">Tìm</button>
   </form>
 }
 
@@ -108,7 +108,7 @@ export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?:
     {!resultId && list.isPending && <p className="empty" role="status">Đang đọc kết quả…</p>}
     {list.isSuccess && !rows.length && <div className="empty stack">
       <p>{state ? 'Không có kết quả khớp trong trang hiện tại.' : search || canReview ? 'Không có kết quả phù hợp với bộ lọc.' : 'Chưa có kết quả đồng bộ phù hợp.'}</p>
-      {(state || search || canReview) && <div><button type="button" className="rg-btn"
+      {(state || search || canReview) && <div><button type="button" className="btn"
         onClick={() => update({ view: fastOnly ? 'fast' : 'results', resultState: '', search: '', canReview: '', cursor: '' })}>Xóa bộ lọc</button></div>}
     </div>}
     {!!rows.length && <div className="crew-results">
@@ -158,17 +158,17 @@ export function CrewResults({ readOnly = false, basePath = '/pm' }: { readOnly?:
       })}
     </div>}
     {(cursor || nextCursor) && <nav className="line crew-page-links" aria-label="Trang kết quả">
-      {cursor && <button type="button" className="rg-btn" onClick={() => update({ cursor: '' })}>Trang đầu</button>}
-      {nextCursor && nextCursor !== cursor && <button type="button" className="rg-btn" onClick={() => update({ cursor: nextCursor })}>Trang tiếp</button>}
+      {cursor && <button type="button" className="btn" onClick={() => update({ cursor: '' })}>Trang đầu</button>}
+      {nextCursor && nextCursor !== cursor && <button type="button" className="btn" onClick={() => update({ cursor: nextCursor })}>Trang tiếp</button>}
     </nav>}
   </section>
   return <div className="pm-crew stack">
     {!detail && <header className="page-head">
       <h1>{fastOnly ? 'Kết quả sửa nhanh' : 'Kết quả hiện trường'}</h1>
       <nav className="line" aria-label="Hồ sơ liên quan">
-        {!readOnly && allowed && <Link className="rg-btn" to={basePath + '/acceptance?' + new URLSearchParams({ projectId })}>Nghiệm thu sửa chữa</Link>}
-        <Link className="rg-btn" to={crewTaskUrl(projectId, selectedTask, basePath)}>Công việc hiện trường</Link>
-        {!readOnly && <Link className="rg-btn" to={crewPolicyUrl(projectId)} state={{ crewPolicyBack: basePath + '/fast-track?' + params }}>
+        {!readOnly && allowed && <Link className="btn" to={basePath + '/acceptance?' + new URLSearchParams({ projectId })}>Nghiệm thu sửa chữa</Link>}
+        <Link className="btn" to={crewTaskUrl(projectId, selectedTask, basePath)}>Công việc hiện trường</Link>
+        {!readOnly && <Link className="btn" to={crewPolicyUrl(projectId)} state={{ crewPolicyBack: basePath + '/fast-track?' + params }}>
           <SlidersHorizontal aria-hidden="true" /> Chính sách sửa nhanh
         </Link>}
       </nav>
@@ -216,8 +216,8 @@ function ResultDetail({ projectId, taskId, resultId, scope, fastOnly, onBack, li
   const taskBack = typeof state?.crewTaskBack === 'string' && state.crewTaskBack.startsWith(taskPath)
     ? new URLSearchParams(state.crewTaskBack.slice(taskPath.length)) : null
   const back = readOnly && taskBack?.get('projectId') === projectId && taskBack.get('crewTaskId') === taskId
-    ? <Link className="rg-btn" to={taskPath + taskBack}>Về nhiệm vụ</Link>
-    : <button type="button" className="rg-btn" onClick={() => state?.crewListSearch === listSearch ? navigate(-1) : onBack()}>{fastOnly ? 'Về kết quả sửa nhanh' : 'Danh sách kết quả'}</button>
+    ? <Link className="btn" to={taskPath + taskBack}>Về nhiệm vụ</Link>
+    : <button type="button" className="btn" onClick={() => state?.crewListSearch === listSearch ? navigate(-1) : onBack()}>{fastOnly ? 'Về kết quả sửa nhanh' : 'Danh sách kết quả'}</button>
   if (!row || result.isError) return <>
     <header className="page-head"><h1>Kết quả hiện trường</h1>{back}</header>
     {result.isPending && <p>Đang đọc kết quả…</p>}
@@ -305,15 +305,15 @@ function ResultDetail({ projectId, taskId, resultId, scope, fastOnly, onBack, li
           ])
           return receipt ? onReviewed : undefined
         }} />}
-        {followUp && !readOnly && <Link className="rg-btn" to={'/pm/field-tasks?' + new URLSearchParams({
+        {followUp && !readOnly && <Link className="btn" to={'/pm/field-tasks?' + new URLSearchParams({
           projectId, view: 'create', sourceTaskId: taskId, ...followUp,
         })} state={{ crewResultBack: pathname + search }}>Lập chuyến xác minh</Link>}
-        {row.state === 'TO_NORMAL' && row.defectId && !readOnly && <Link className="rg-btn"
+        {row.state === 'TO_NORMAL' && row.defectId && !readOnly && <Link className="btn"
           to={'/pm/repair-batches?' + new URLSearchParams({ projectId })}>Mở gói sửa chữa</Link>}
         <section className="panel">
           <div className="section-head"><h2>Nguồn đồng bộ</h2></div>
-          <div className="item between"><span>Công việc</span><Link className="rg-btn" to={crewTaskUrl(projectId, taskId, readOnly ? '/sup' : '/pm')}>Xem công việc</Link></div>
-          {!readOnly && <div className="item between"><span>Chính sách ghim</span>{row.revisionId ? <Link className="rg-btn mono"
+          <div className="item between"><span>Công việc</span><Link className="btn" to={crewTaskUrl(projectId, taskId, readOnly ? '/sup' : '/pm')}>Xem công việc</Link></div>
+          {!readOnly && <div className="item between"><span>Chính sách ghim</span>{row.revisionId ? <Link className="btn mono"
             to={crewPolicyUrl(projectId, { revisionId: row.revisionId })} state={{ crewPolicyBack: pathname + search }}>{businessLabel(row.revisionId, row, 'revisionId')}</Link> : 'Chưa ghi nhận'}</div>}
           <div className="item between"><span>Hạn nộp</span><strong>{crewTime(row.timing?.dueAt)}</strong></div>
           {!readOnly && row.state === 'ACCEPTED' && <div className="item between"><span>PM chấp nhận lúc</span>
@@ -393,7 +393,7 @@ function ReviewDecisionForm({ decision, row, fresh, pending, busy, error, onSave
     <label className="grid gap-1">Lý do<textarea className={crewInput} maxLength={2000} required={decision !== 'ACCEPT'}
       value={pending?.reason ?? reason} disabled={busy || !!pending} onChange={event => setReason(event.target.value)} /></label>
     <CrewDialogActions>
-      <button type="submit" className="rg-btn rg-btn-primary" disabled={busy || (!pending && (!valid || !fresh))}>
+      <button type="submit" className="btn btn-primary" disabled={busy || (!pending && (!valid || !fresh))}>
         {pending ? 'Kiểm tra lại quyết định' : decisions[decision]}
       </button>
     </CrewDialogActions>

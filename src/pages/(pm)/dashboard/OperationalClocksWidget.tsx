@@ -137,19 +137,19 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
         return {
           label: 'Thẩm định đợt bay',
           icon: <PlaneTakeoff className="w-4 h-4" />,
-          color: 'text-[#f97316] bg-[#f97316]/12 border-[#f97316]/30',
+          color: 'text-[var(--brand)] bg-[color-mix(in_srgb,currentColor_9%,var(--surface))] border-transparent',
         }
       case 'FIELD_INSPECTION':
         return {
           label: 'Đo đạc hiện trường',
           icon: <Ruler className="w-4 h-4" />,
-          color: 'text-sky-500 bg-sky-500/12 border-sky-500/30',
+          color: 'text-[var(--info)] bg-[color-mix(in_srgb,currentColor_9%,var(--surface))] border-transparent',
         }
       case 'CONSTRUCTION_DECLARATION':
         return {
           label: 'Khai báo hoàn công',
           icon: <CheckCircle2 className="w-4 h-4" />,
-          color: 'text-emerald-500 bg-emerald-500/12 border-emerald-500/30',
+          color: 'text-[var(--good)] bg-[color-mix(in_srgb,currentColor_9%,var(--surface))] border-transparent',
         }
       default:
         return {
@@ -190,14 +190,14 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
   }
 
   return (
-    <div className="min-w-0 rg-holo-card overflow-hidden h-full flex flex-col">
+    <div className="min-w-0 operations-panel overflow-hidden h-full flex flex-col">
       <div className="px-5 py-4 border-b border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-secondary)] flex items-center justify-center shrink-0">
             <Clock className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h3 className="font-display font-bold text-sm text-[var(--rg-text)]">
+            <h3 className="font-bold text-sm text-[var(--rg-text)]">
               Đồng hồ thời hạn nhiệm vụ (SLA)
             </h3>
             <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
@@ -209,12 +209,12 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
         <div className="flex items-center gap-2 shrink-0">
           {!loading && !error ? (
             overdueCount > 0 ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35">
-                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[color-mix(in_srgb,currentColor_9%,var(--surface))] text-[var(--bad)] border border-transparent">
+                <span className="w-2 h-2 rounded-full bg-[var(--bad)]" />
                 {overdueCount} quá hạn SLA
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/35">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[color-mix(in_srgb,currentColor_9%,var(--surface))] text-[var(--good)] border border-transparent">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Đúng hạn toàn bộ
               </span>
@@ -246,7 +246,7 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
           />
         )}
         {truncated && (
-          <div className="pb-2 text-[11px] text-amber-500 font-medium">
+          <div className="pb-2 text-[11px] text-[var(--warn)] font-medium">
             Còn thêm đồng hồ chưa nạp hết từ máy chủ.
           </div>
         )}
@@ -256,8 +256,8 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
           return (
             <div
               key={clock.id}
-              className={`py-3 px-2 rounded-xl transition-colors flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 ${
-                clock.dynamicOverdue ? 'bg-rose-500/8' : ''
+              className={`py-3 px-2 rounded-xl transition-colors flex flex-wrap items-center justify-between gap-3 ${
+                clock.dynamicOverdue ? 'bg-[color-mix(in_srgb,var(--bad)_5%,var(--surface))]' : ''
               }`}
             >
               <div className="flex items-start gap-3 min-w-0">
@@ -268,25 +268,25 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-[#f97316] bg-[#f97316]/12 px-2 py-0.5 rounded border border-[#f97316]/30">
+                    <span className="font-mono text-xs font-bold text-[var(--brand)] bg-[color-mix(in_srgb,currentColor_9%,var(--surface))] px-2 py-0.5 rounded border border-transparent">
                       {clock.targetCode}
                     </span>
                     <span className="text-xs font-medium text-[var(--rg-text-muted)]">
                       {kindInfo.label}
                     </span>
                     {clock.dynamicOverdue ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-[color-mix(in_srgb,currentColor_9%,var(--surface))] text-[var(--bad)] border border-transparent">
                         <AlertTriangle className="w-3 h-3" />
                         <span className="font-mono">{clock.dynamicLabel}</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/35">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-[color-mix(in_srgb,currentColor_9%,var(--surface))] text-[var(--warn)] border border-transparent">
                         <Timer className="w-3 h-3" />
                         <span className="font-mono">{clock.dynamicLabel}</span>
                       </span>
                     )}
                   </div>
-                  <h4 className="text-sm font-semibold text-[var(--rg-text)] mt-1 line-clamp-1">
+                  <h4 className="text-sm font-semibold text-[var(--rg-text)] mt-1 break-words">
                     {clock.title}
                   </h4>
                   <div className="text-xs text-[var(--rg-text-muted)] mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -371,13 +371,13 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
         backLabel="Quay lại Dashboard"
       >
         {extendingClock && (
-          <div className="max-w-xl rg-holo-card p-6 space-y-5">
+          <div className="max-w-xl operations-panel p-6 space-y-5">
             {extensionSuccess ? (
               <div className="py-8 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 mx-auto flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-[color-mix(in_srgb,currentColor_9%,var(--surface))] border border-transparent text-[var(--good)] mx-auto flex items-center justify-center">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h5 className="font-display font-bold text-[var(--rg-text)] text-base">
+                <h5 className="font-bold text-[var(--rg-text)] text-base">
                   Đã gửi yêu cầu gia hạn
                 </h5>
                 <p className="text-xs text-[var(--rg-text-secondary)]">
@@ -390,7 +390,7 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
                   <div className="font-semibold text-sm text-[var(--rg-text)]">
                     {extendingClock.title}
                   </div>
-                  <div className="text-xs font-mono text-[#f97316]">
+                  <div className="text-xs font-mono text-[var(--brand)]">
                     {extendingClock.targetCode}
                   </div>
                 </div>
@@ -428,7 +428,7 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
                     value={extensionReason}
                     onChange={(e) => setExtensionReason(e.target.value)}
                     placeholder="Ví dụ: Thời tiết mưa lớn không thể tiến hành bay trắc địa ngoài hiện trường..."
-                    className="w-full p-3 text-xs rounded-xl bg-[var(--rg-surface)] border border-[var(--rg-border)] text-[var(--rg-text)] placeholder:text-[var(--rg-text-muted)] focus:outline-none focus:border-[#f97316] focus:ring-2 focus:ring-[#f97316]/25"
+                    className="w-full p-3 text-sm rounded-[10px] bg-[var(--surface)] border border-[var(--control-line)] text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline-[var(--focus)]"
                   />
                 </div>
 

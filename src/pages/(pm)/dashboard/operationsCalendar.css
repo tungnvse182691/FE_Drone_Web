@@ -19,7 +19,7 @@
 }
 
 .pm-cal .page-head h1 {
-  font-size: 23px;
+  font-size: 26px;
   font-weight: 730;
   line-height: 1.25;
   letter-spacing: -.04em;
@@ -92,9 +92,9 @@
 .pm-cal .panel {
   min-width: 0;
   border: 1px solid var(--cal-line);
-  border-radius: 10px;
+  border-radius: 16px;
   background: var(--surface);
-  box-shadow: var(--shadow, 0 1px 2px #34221005, 0 4px 12px #39230a04);
+  box-shadow: var(--shadow);
 }
 
 .pm-cal :is(.cal-toolbar, .cal-navigation) {
@@ -211,7 +211,7 @@
   gap: 1px;
   overflow: clip;
   border-top: 1px solid var(--cal-line);
-  border-radius: 0 0 9px 9px;
+  border-radius: 0 0 16px 16px;
   background: var(--cal-line);
 }
 
@@ -365,9 +365,9 @@
 }
 
 .pm-cal .cal-filters button[aria-pressed="true"] {
-  color: #9a3412;
-  border-color: #fdba74;
-  background: #fff1e9;
+  color: var(--warn);
+  border-color: var(--accent);
+  background: var(--tint);
 }
 
 .pm-cal .cal-agenda-kicker {
@@ -505,96 +505,4 @@
   padding: 12px 16px;
   color: var(--cal-muted);
   font-size: 13px;
-}
-
-@container workspace (max-width: 810px) {
-  .pm-cal .cal-columns {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-}
-
-@container workspace (max-width: 595px) {
-  .pm-cal :is(.cal-toolbar, .cal-filters, .cal-pagination) {
-    padding-inline: 9px;
-  }
-
-  .pm-cal .cal-filters {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .pm-cal .cal-filters button {
-    gap: 4px;
-    font-size: 11px;
-    line-height: 1.2;
-  }
-
-  .pm-cal .cal-filters b {
-    margin-inline-start: auto;
-  }
-
-  .pm-cal .cal-weekday > span:first-child {
-    display: none;
-  }
-
-  .pm-cal .cal-weekday > span + span {
-    display: inline;
-  }
-
-  .pm-cal .cal-grid {
-    grid-template-rows: 30px repeat(var(--weeks), 47px);
-  }
-
-  .pm-cal .cal-week {
-    grid-template-rows: 30px 48px;
-  }
-
-  .pm-cal .cal-day {
-    align-items: center;
-    justify-content: center;
-    padding: 2px;
-  }
-
-  .pm-cal .cal-date {
-    justify-content: center;
-  }
-
-  .pm-cal .cal-date small {
-    min-width: 13px;
-    background: transparent;
-    color: var(--cal-brand);
-    font-size: 9px;
-    font-weight: 700;
-    line-height: 15px;
-  }
-
-  .pm-cal .cal-chips {
-    grid-auto-flow: column;
-    align-self: center;
-    gap: 3px;
-  }
-
-  .pm-cal .cal-chips .cal-chip {
-    display: block;
-    width: 4px;
-    height: 4px;
-    padding: 0;
-    border-radius: 50%;
-    background: var(--tone, var(--cal-muted));
-  }
-
-  .pm-cal .cal-chip > *,
-  .pm-cal .cal-more {
-    display: none;
-  }
-
-  .pm-cal .cal-navigation {
-    gap: 2px;
-  }
-
-  .pm-cal .cal-navigation :is(h2, h3) {
-    min-width: 0;
-    font-size: 14px;
-  }
 }

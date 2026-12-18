@@ -103,7 +103,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
   const hasViolation = selectedItems.some((item) => !item.canAssign)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-xs">
       <div className="bg-[var(--surface-raised)] text-[var(--foreground)] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-[var(--border)] space-y-5 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
           <div className="flex items-center gap-2.5">
@@ -117,7 +117,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-[var(--foreground)] cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
+            className="text-stone-400 hover:text-[var(--foreground)] cursor-pointer p-1 rounded-lg hover:bg-stone-100 transition-colors"
           >
             <Icon name="close" size={18} />
           </button>
@@ -125,10 +125,10 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
 
         <div className="space-y-4 text-xs">
           {/* Thông tin tóm tắt */}
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
+          <div className="bg-stone-50 p-3 rounded-xl border border-stone-200 space-y-1">
             <div className="flex justify-between">
               <span className="text-[var(--text-secondary)]">Số lượng hạng mục:</span>
-              <strong className="text-slate-900">{selectedDefectIds.length} vị trí</strong>
+              <strong className="text-stone-900">{selectedDefectIds.length} vị trí</strong>
             </div>
           </div>
 

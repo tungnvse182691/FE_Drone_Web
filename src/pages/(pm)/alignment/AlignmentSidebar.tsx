@@ -116,17 +116,17 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   editingDisabled = false
 }) => {
   return (
-    <aside aria-label="Thiết lập tuyến và phân đoạn" className="flex min-h-0 min-w-0 flex-col gap-3 xl:overflow-y-auto xl:overscroll-y-contain xl:[scrollbar-gutter:stable]">
-      <div className="rg-holo-card rounded-xl p-3.5 flex shrink-0 flex-col gap-3">
+    <aside aria-label="Thiết lập tuyến và phân đoạn" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]">
+      <div className="panel rounded-xl p-3.5 flex shrink-0 flex-col gap-3">
         {/* Tabs: Segments vs Road Width Profile vs Slabs */}
-        <div className="flex flex-wrap items-center bg-[var(--surface-subtle)] border border-[var(--border)] p-1 rounded-lg gap-1">
+        <div className="flex flex-wrap items-center bg-[var(--soft)] border border-[var(--line)] p-1 rounded-lg gap-1">
           <button
             type="button"
             onClick={() => onSetRightTab('SEGMENTS')}
             className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               rightTab === 'SEGMENTS'
-                ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
+                ? '[background:var(--brand)] text-[var(--surface)] shadow-2xs'
+                : 'text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
           >
             <SplitSquareVertical className="w-3.5 h-3.5 shrink-0" />
@@ -137,8 +137,8 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
             onClick={() => onSetRightTab('WIDTH_PROFILE')}
             className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               rightTab === 'WIDTH_PROFILE'
-                ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
+                ? '[background:var(--brand)] text-[var(--surface)] shadow-2xs'
+                : 'text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
           >
             <Sliders className="w-3.5 h-3.5 shrink-0" />
@@ -149,8 +149,8 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
             onClick={() => onSetRightTab('SLABS')}
             className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               rightTab === 'SLABS'
-                ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
+                ? '[background:var(--brand)] text-[var(--surface)] shadow-2xs'
+                : 'text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
           >
             <Grid className="w-3.5 h-3.5 shrink-0" />
@@ -158,9 +158,9 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           </button>
         </div>
         {segmentCount == null && segmentCountMessage && (
-          <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+          <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-[var(--soft)] border border-[var(--line)] text-[11px] text-[var(--muted)]">
             <span>Trạng thái bộ phân đoạn</span>
-            <span className="font-mono font-semibold text-[var(--accent-ink)]">{segmentCountMessage}</span>
+            <span className="font-mono font-semibold text-[var(--brand)]">{segmentCountMessage}</span>
           </div>
         )}
 
@@ -237,15 +237,15 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           </>
         )}
         {rightTab === 'SLABS' && pavementWorkflow && <>
-          {pavementWorkflow.layoutDiscoveryMessage && <p role="status" className="text-xs text-slate-600">{pavementWorkflow.layoutDiscoveryMessage}</p>}
-          {pavementWorkflow.listError && <button type="button" onClick={pavementWorkflow.retry} className="rg-btn text-xs">Thử lại danh sách cấu hình</button>}
-          {pavementWorkflow.prerequisiteFailed && <button type="button" onClick={pavementWorkflow.retry} className="rg-btn text-xs">Đọc lại điều kiện lưu tấm/khe</button>}
-          {stripWidthHint && <p role="status" className="text-xs text-slate-600">{stripWidthHint}</p>}
-          {pavementWorkflow.layouts?.length > 0 && <label className="block text-xs text-slate-600">Cấu hình đang xem<select aria-label="Cấu hình đang xem" value={pavementWorkflow.layoutId} disabled={pavementWorkflow.busy || pavementWorkflow.asBuilt.active || !!pavementWorkflow.asBuilt.pending} onChange={event => pavementWorkflow.openLayout(event.target.value)} className="rg-field max-w-full"><option value="">Chọn cấu hình theo loại và thời gian lưu</option>{pavementWorkflow.layouts.map((row, index) => <option key={row.layoutId} value={row.layoutId}>{displayStatus(row.kind)} {index + 1} · {pavementWorkflow.layoutDescriptions[row.layoutId] || 'Đang đọc kích thước…'} · {readableTime(row.createdAt)}</option>)}</select></label>}
+          {pavementWorkflow.layoutDiscoveryMessage && <p role="status" className="text-xs text-stone-600">{pavementWorkflow.layoutDiscoveryMessage}</p>}
+          {pavementWorkflow.listError && <button type="button" onClick={pavementWorkflow.retry} className="btn text-xs">Thử lại danh sách cấu hình</button>}
+          {pavementWorkflow.prerequisiteFailed && <button type="button" onClick={pavementWorkflow.retry} className="btn text-xs">Đọc lại điều kiện lưu tấm/khe</button>}
+          {stripWidthHint && <p role="status" className="text-xs text-stone-600">{stripWidthHint}</p>}
+          {pavementWorkflow.layouts?.length > 0 && <label className="block text-xs text-stone-600">Cấu hình đang xem<select aria-label="Cấu hình đang xem" value={pavementWorkflow.layoutId} disabled={pavementWorkflow.busy || pavementWorkflow.asBuilt.active || !!pavementWorkflow.asBuilt.pending} onChange={event => pavementWorkflow.openLayout(event.target.value)} className="ux-field max-w-full"><option value="">Chọn cấu hình theo loại và thời gian lưu</option>{pavementWorkflow.layouts.map((row, index) => <option key={row.layoutId} value={row.layoutId}>{displayStatus(row.kind)} {index + 1} · {pavementWorkflow.layoutDescriptions[row.layoutId] || 'Đang đọc kích thước…'} · {readableTime(row.createdAt)}</option>)}</select></label>}
 
-          {pavementWorkflow.layoutDescriptionError && <p role="alert" className="text-xs text-slate-600">{pavementWorkflow.layoutDescriptionError}</p>}
-          {!isSupervisor && !pavementWorkflow.asBuilt.active && !pavementWorkflow.asBuilt.pending && pavementWorkflow.snapshot?.kind !== 'AS_BUILT' && <button type="button" disabled={pavementWorkflow.busy || (!pavementWorkflow.pending && !!pavementWorkflow.disabledReason)} title={pavementWorkflow.disabledReason} onClick={() => { void pavementWorkflow.save() }} className="px-3 py-2 rounded-lg border border-[var(--accent-border)] text-[var(--accent-ink)] bg-[var(--accent-subtle)] hover:bg-[var(--active-bg)] text-xs font-semibold disabled:opacity-50">{pavementWorkflow.busy ? 'Đang lưu/đọc lại…' : pavementWorkflow.actionLabel}</button>}
-          {(pavementWorkflow.message || pavementWorkflow.disabledReason || pavementWorkflow.scopeMessage) && <p role="status" className="text-xs text-slate-600">{[pavementWorkflow.message, !isSupervisor && (pavementWorkflow.disabledReason || pavementWorkflow.scopeMessage)].filter(Boolean).join(' ')}</p>}
+          {pavementWorkflow.layoutDescriptionError && <p role="alert" className="text-xs text-stone-600">{pavementWorkflow.layoutDescriptionError}</p>}
+          {!isSupervisor && !pavementWorkflow.asBuilt.active && !pavementWorkflow.asBuilt.pending && pavementWorkflow.snapshot?.kind !== 'AS_BUILT' && <button type="button" disabled={pavementWorkflow.busy || (!pavementWorkflow.pending && !!pavementWorkflow.disabledReason)} title={pavementWorkflow.disabledReason} onClick={() => { void pavementWorkflow.save() }} className="px-3 py-2 rounded-lg border border-[color-mix(in_srgb,var(--brand)_35%,var(--line))] text-[var(--brand)] bg-[var(--tint)] hover:bg-[var(--tint)] text-xs font-semibold disabled:opacity-50">{pavementWorkflow.busy ? 'Đang lưu/đọc lại…' : pavementWorkflow.actionLabel}</button>}
+          {(pavementWorkflow.message || pavementWorkflow.disabledReason || pavementWorkflow.scopeMessage) && <p role="status" className="text-xs text-stone-600">{[pavementWorkflow.message, !isSupervisor && (pavementWorkflow.disabledReason || pavementWorkflow.scopeMessage)].filter(Boolean).join(' ')}</p>}
           <MapPublicationPanel workflow={pavementWorkflow} readOnly={!!isSupervisor} />
           <AsBuiltPanel workflow={pavementWorkflow} readOnly={!!isSupervisor} />
         </>}

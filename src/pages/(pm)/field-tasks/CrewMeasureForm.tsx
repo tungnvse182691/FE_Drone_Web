@@ -223,7 +223,7 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
   const selectionLocked = !!draft || !!create.entry || submitting
   return <div className="stack">
     {route.locked && <p role="status">Tuyến đang bận. {route.heldByTaskId &&
-      <Link className="rg-btn" to={crewTaskUrl(projectId, route.heldByTaskId)}>
+      <Link className="btn" to={crewTaskUrl(projectId, route.heldByTaskId)}>
         {route.heldByTaskCode ? <>Việc <span className="mono">{route.heldByTaskCode}</span> giữ tuyến</> : 'Xem công việc giữ tuyến'}
       </Link>}</p>}
     {geometry.data?.sourceCurrent === false && <p role="status">Nguồn hình học đã thay đổi. Cần cập nhật tuyến trước khi giao.</p>}
@@ -241,21 +241,21 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
         <div><dt>Phản ánh</dt><dd>{businessLabel(reporter.target.reportId, reporter.target, 'reportId')}</dd></div>
         <div><dt>Điểm xác minh</dt><dd>{businessLabel(reporter.target.pointId, reporter.target, 'pointId')}</dd></div>
       </dl>
-      <Link className="rg-btn" to={'/pm/ai-inbox?' + new URLSearchParams({ projectId, ...reporter.target, record: 'operations' })}>
+      <Link className="btn" to={'/pm/ai-inbox?' + new URLSearchParams({ projectId, ...reporter.target, record: 'operations' })}>
         Về điểm xác minh
       </Link>
     </>
       : followUp ? <p>Điểm {businessLabel(followUp.pointId, followUp, 'pointId')}<br />Kết quả {businessLabel(followUp.sourceResultId, followUp, 'sourceResultId')}</p> : <>
       <div className="flex flex-wrap items-center gap-3">
         <strong aria-live="polite">Đã chọn {selectedIds.length} lỗi</strong>
-        <button type="button" className="rg-btn" disabled={selectionLocked || !eligible.length}
+        <button type="button" className="btn" disabled={selectionLocked || !eligible.length}
           onClick={() => setPicks(previous => ({ ...previous, ...Object.fromEntries(eligible.map(row => [row.defectId, row.version])) }))}>
           Chọn tất cả lỗi đủ điều kiện đã tải
         </button>
       </div>
       {worklist.isPending && !worklist.isError && <p>Đang đọc kho lỗi…</p>}
       {worklist.isSuccess && !rows.size && <p>Tuyến chưa có hư hỏng.</p>}
-      <div className="divide-y divide-[var(--border)]">
+      <div className="divide-y divide-[var(--line)]">
         {[...new Set([...rows.keys(), ...selectedIds])].map(id => {
           const row = rows.get(id)
           const issues = issueList.filter(issue => issue.defectId === id)
@@ -275,20 +275,20 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
           </div>
         })}
       </div>
-      {worklist.hasNextPage && <button type="button" className="rg-btn" disabled={worklist.isFetching} onClick={() => void worklist.fetchNextPage()}>Tải thêm hư hỏng</button>}
+      {worklist.hasNextPage && <button type="button" className="btn" disabled={worklist.isFetching} onClick={() => void worklist.fetchNextPage()}>Tải thêm hư hỏng</button>}
     </>}
     <label className="grid max-w-xs gap-1">Hạn hoàn thành (giờ Việt Nam)
       <input className={crewInput} ref={deadline} type="datetime-local" required disabled={selectionLocked && !(restart && scheduleIssue)}
         value={pendingCreate ? fieldTimeInput(pendingCreate.endsAt) : due} onChange={event => { const value = event.target.value; form.update(previous => ({ ...previous, due: value })) }} />
     </label>
-    {!draft && <div className="actions"><button type="button" className="rg-btn rg-btn-primary"
+    {!draft && <div className="actions"><button type="button" className="btn btn-primary"
       disabled={submitting || (!pendingCreate && !canCreate)} onClick={() => void dispatch('draft')}>
       {pendingCreate ? 'Khôi phục bản nháp' : 'Tạo bản nháp'}
     </button></div>}
     {draft && <>
       <div className="crew-callout between">
         <strong>Bản nháp đã lưu</strong>
-        {!pendingOffer && !submitting && <Link className="rg-btn" to={crewTaskUrl(projectId, draft.taskId)}>
+        {!pendingOffer && !submitting && <Link className="btn" to={crewTaskUrl(projectId, draft.taskId)}>
           {knownDraft?.taskCode ? 'Mở ' + knownDraft.taskCode : 'Mở bản nháp'}
         </Link>}
       </div>
@@ -316,7 +316,7 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
             {crewId && revision?.revisionId !== revisionId && <p role="status">Chính sách đã đổi. Chọn lại đội để xác nhận.</p>}
             {crews.isSuccess && !crews.data.length && <p>Tuyến chưa có đội đủ điều kiện.</p>}
             <CrewDialogActions>
-              <button type="submit" className="rg-btn rg-btn-primary"
+              <button type="submit" className="btn btn-primary"
                 disabled={submitting || (field && !offer.entry?.receipt && (!!fieldIssue || (!!pendingOffer && !readyToOffer)))
                   || (!pendingOffer && (!readyToOffer || restart || !match || draftExpired))}>
                 {pendingOffer ? 'Kiểm tra lại phân công' : 'Xác nhận giao'}
@@ -326,9 +326,9 @@ export function CrewMeasureForm({ projectId, scope, route, followUp, reporter, o
         </CrewActionDialog></div>}
       <CrewError error={detail.error} retry={() => void detail.refetch()} />
       {knownDraft && !match && !offer.entry?.receipt && <p role="alert" className="break-words">{fieldIssue || 'Phạm vi hoặc hạn trên bản nháp đã thay đổi. Kiểm tra lại trước khi giao.'}</p>}
-      {field && <button type="button" className="rg-btn" disabled={detail.isFetching} onClick={() => void reload()}>Đọc lại bản nháp</button>}
+      {field && <button type="button" className="btn" disabled={detail.isFetching} onClick={() => void reload()}>Đọc lại bản nháp</button>}
       {draftExpired && <p role="status">Bản nháp đã quá hạn. Chọn hạn mới trước khi giao.</p>}
-      {!field && !pendingOffer && (!match && knownDraft || restart || draftExpired || (changed.length > 0 && !field)) && <button className="rg-btn" type="button" disabled={submitting} onClick={() => {
+      {!field && !pendingOffer && (!match && knownDraft || restart || draftExpired || (changed.length > 0 && !field)) && <button className="btn" type="button" disabled={submitting} onClick={() => {
         setDraft(undefined)
         setAssignError(null)
         setRestart(false)

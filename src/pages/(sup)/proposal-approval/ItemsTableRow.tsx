@@ -37,7 +37,7 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
               type="button"
               onClick={() => onViewPhoto(item)}
               aria-label={`Xem ảnh ${item.item_code}`}
-              className="w-10 h-10 rounded-xl overflow-hidden border border-[var(--rg-border)] shrink-0 cursor-pointer relative group/img bg-[var(--rg-surface-subtle)]"
+              className="w-10 h-10 rounded-xl overflow-hidden border border-[var(--line)] shrink-0 cursor-pointer relative group/img bg-[var(--soft)]"
             >
               {item.image_url && (
                 <img
@@ -52,14 +52,14 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
             </button>
           </Tooltip>
           <div className="min-w-0">
-            <div className="font-mono font-bold text-[var(--rg-text)] text-xs truncate">
+            <div className="font-mono font-bold text-[var(--ink)] text-xs truncate">
               {item.item_code}
             </div>
-            <div className="text-[11px] text-[#f97316] font-mono truncate mt-0.5">
+            <div className="text-[11px] text-[var(--brand)] font-mono truncate mt-0.5">
               {item.defect_code}
             </div>
             {item.pilot_name && (
-              <div className="text-[10px] text-[var(--rg-text-muted)] truncate mt-0.5">
+              <div className="text-[10px] text-[var(--muted)] truncate mt-0.5">
                 {item.pilot_name.replace('Kỹ sư UAV ', '')} ·{' '}
                 {item.drone_model?.replace('DJI ', '') || 'M350'}
               </div>
@@ -70,10 +70,10 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
 
       {/* Vị trí & Lý trình */}
       <td className="align-top">
-        <span className="inline-block bg-[var(--rg-surface-subtle)] px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold text-[#f97316] border border-[var(--rg-border)]">
+        <span className="inline-block bg-[var(--soft)] px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold text-[var(--brand)] border border-[var(--line)]">
           {item.chainage}
         </span>
-        <span className="block text-[var(--rg-text-muted)] text-[11px] mt-1 leading-snug">
+        <span className="block text-[var(--muted)] text-[11px] mt-1 leading-snug">
           {item.lane_info}
         </span>
       </td>
@@ -85,10 +85,10 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
 
       {/* Phương án kỹ thuật */}
       <td className="align-top">
-        <div className="text-[var(--rg-text)] font-medium text-xs leading-snug">
+        <div className="text-[var(--ink)] font-medium text-xs leading-snug">
           {item.solution_title}
         </div>
-        <div className="text-[var(--rg-text-muted)] text-[11px] mt-0.5">{item.solution_standard}</div>
+        <div className="text-[var(--muted)] text-[11px] mt-0.5">{item.solution_standard}</div>
         {isItemEvidence && (
           <div className="text-sky-400 text-[11px] font-medium flex items-center gap-1 mt-1.5 bg-sky-500/12 px-2 py-0.5 rounded border border-sky-500/35">
             <Info className="w-3 h-3 shrink-0" />
@@ -111,10 +111,10 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
 
       {/* Khối lượng */}
       <td className="align-top text-right whitespace-nowrap">
-        <span className="font-mono font-bold text-[var(--rg-text)] text-xs block">
+        <span className="font-mono font-bold text-[var(--ink)] text-xs block">
           {item.volume_display}
         </span>
-        <span className="text-[11px] text-[var(--rg-text-muted)] block mt-0.5">
+        <span className="text-[11px] text-[var(--muted)] block mt-0.5">
           {item.volume_sub}
         </span>
       </td>
@@ -146,7 +146,7 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
           </span>
         )}
         {item.status === 'PENDING' && (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] font-semibold text-[11px] border border-[var(--rg-border)]">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--soft)] text-[var(--muted)] font-semibold text-[11px] border border-[var(--line)]">
             <Clock3 className="w-3 h-3" />
             Chờ duyệt
           </span>
@@ -172,7 +172,7 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
             />
           )
         ) : (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] text-[var(--rg-text-muted)] bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)]">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] text-[var(--muted)] bg-[var(--soft)] border border-[var(--line)]">
             <Lock className="w-3 h-3" />
             Giám sát duyệt
           </span>
@@ -184,11 +184,11 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
         {isSupervisor ? (
           item.assigned_crew ? (
             <div className="space-y-0.5">
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-[var(--rg-surface-subtle)] text-[var(--rg-text)] border border-[var(--rg-border)]">
-                <Hammer className="w-3 h-3 text-[#f97316] shrink-0" />
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-[var(--soft)] text-[var(--ink)] border border-[var(--line)]">
+                <Hammer className="w-3 h-3 text-[var(--brand)] shrink-0" />
                 <span>{item.assigned_crew}</span>
               </div>
-              <div className="text-[10px] text-[var(--rg-text-muted)] pl-0.5">PM đã giao</div>
+              <div className="text-[10px] text-[var(--muted)] pl-0.5">PM đã giao</div>
             </div>
           ) : isItemApproved ? (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] text-amber-400 bg-amber-500/12 border border-amber-500/35">
@@ -196,16 +196,16 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
               Chờ giao
             </span>
           ) : (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] text-[var(--rg-text-muted)] bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)]">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] text-[var(--muted)] bg-[var(--soft)] border border-[var(--line)]">
               {isItemRejected ? 'Từ chối' : 'Chưa duyệt'}
             </span>
           )
         ) : isItemApproved ? (
-          <span className="text-xs text-[var(--rg-text-secondary)]">
+          <span className="text-xs text-[var(--muted)]">
             {item.assigned_crew || 'Chưa giao'}
           </span>
         ) : (
-          <span className="text-xs text-[var(--rg-text-muted)]">
+          <span className="text-xs text-[var(--muted)]">
             {isItemRejected ? 'Từ chối' : 'Chờ duyệt'}
           </span>
         )}

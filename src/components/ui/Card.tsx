@@ -16,7 +16,7 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   return (
     <div
-      className={`rg-holo-card overflow-hidden ${className}`}
+      className={`panel overflow-hidden ${className}`}
       {...props}
     >
       {(title || action) && (

@@ -153,7 +153,7 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
       <div><dt className="font-semibold">Nộp đủ lần đầu</dt><dd>{flightTimeLabel(mission.firstSubmittedAt)}</dd></div>
     </dl>
     <div className="pm-flight-board">
-      <section className="rg-panel pm-flight-planning pm-flight-panel">
+      <section className="panel pm-flight-planning pm-flight-panel">
         <div>
           <h2 className="pm-flight-list-title">Chặng và độ phủ</h2>
           <p className="pm-flight-meta">{grouped.length} khoảng lý trình · {strips.length} dải · {mission.clips.length} đoạn quay hiện hành</p>
@@ -162,7 +162,7 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
           <h3>{stripName(strip)}</h3>
           <div className="pm-flight-legs" role="group" aria-label={stripName(strip)}>
             {numberedLegs.filter(({ leg }) => leg.stripId === strip).map(({ leg, number }) =>
-              <button key={leg.legId} type="button" className="rg-btn pm-flight-leg"
+              <button key={leg.legId} type="button" className="btn pm-flight-leg"
                 disabled={busy} aria-pressed={leg.legId === selected?.legId}
                 onClick={() => {
                   const next = new URLSearchParams(params)
@@ -183,11 +183,11 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
           <ul>{mission.coverage.map(part => <li key={part.sectionId + ':' + part.stripId}>
             {route?.sections.filter(section => section.sectionId === part.sectionId).map(flightRangeLabel).join(', ') || 'Đoạn tuyến'} · {stripName(part.stripId)} · {flightMetres(part.coveredM)} / {flightMetres(part.requiredM)} m</li>)}</ul>
         </details>}
-        {selected && <button type="button" className="rg-btn pm-flight-jump"
+        {selected && <button type="button" className="btn pm-flight-jump"
           onClick={() => inspectionHeading.current?.focus()}>Kiểm tra chặng đã chọn</button>}
       </section>
       <div className="pm-flight-inspect pm-flight-stack">
-        <section className="rg-panel pm-flight-panel">
+        <section className="panel pm-flight-panel">
           <div className="pm-flight-head">
             <h2 className="pm-flight-list-title">Phân tích AI</h2>
             <p className="pm-flight-status">{flightAiLabel(mission.aiState)}</p>
@@ -205,7 +205,7 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
                     setPending(previous => add ? [...previous, leg.legId] : previous.filter(id => id !== leg.legId))
                   }} />{stripName(leg.stripId)} · {flightRangeLabel(leg)}</label>)}
                 <label className="grid gap-1 text-sm">Lý do bổ sung (tối đa 1.000 ký tự)
-                  <textarea className="rg-input" value={reason} required maxLength={1000} disabled={busy} onChange={event => setReason(event.target.value)} />
+                  <textarea className="ux-input" value={reason} required maxLength={1000} disabled={busy} onChange={event => setReason(event.target.value)} />
                 </label>
                 {busy && <p role="status">Đang gửi và đọc lại chuyến bay…</p>}
                 {error && <p role="alert" className="rg-alert rg-alert-error">{error}</p>}
@@ -216,10 +216,10 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
               </form>
             </DialogContent>
           </Dialog>}
-          <Link className={'rg-btn w-full' + (eligible.length ? '' : ' rg-btn-primary')} state={location.state}
+          <Link className={'btn w-full' + (eligible.length ? '' : ' btn-primary')} state={location.state}
             to={'/pm/drone-mission/' + mission.missionId + '?' + aiParams}>Xem ứng viên AI của chuyến</Link>
         </section>
-        <section className="rg-panel pm-flight-panel" aria-label="Kiểm tra chặng">
+        <section className="panel pm-flight-panel" aria-label="Kiểm tra chặng">
           <h2 ref={inspectionHeading} tabIndex={-1} className="font-semibold">{selected ? stripName(selected.stripId) + ' · ' + flightRangeLabel(selected) : 'Chưa có chặng'}</h2>
           {clip ? <FlightClipPlayer key={reviewKey} session={session} fileId={clip.videoFileId} paused={dialog !== null}
             onSeen={value => setSeen(value ? reviewKey : '')} />
@@ -257,7 +257,7 @@ function MissionInspection({ session, projectId, mission, etag, refreshing, back
         {error && !dialog && <p role="alert" className="rg-alert rg-alert-error">{error}</p>}
         {notice && <p role="status">{notice}</p>}
       </div>
-      <section className="rg-panel pm-flight-mapping pm-flight-panel">
+      <section className="panel pm-flight-mapping pm-flight-panel">
         <h2 className="pm-flight-list-title">Vị trí chặng</h2>
         {route ? <>
           <p className="pm-flight-meta">Hình học khi giao

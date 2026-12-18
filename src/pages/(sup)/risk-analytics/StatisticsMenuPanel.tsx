@@ -88,8 +88,8 @@ function ConfirmRelation({ projectId, view, active, segmentName, onConfirmed }: 
     } finally { setBusy(false); guard.release() }
   }
 
-  return <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
-    <summary className="cursor-pointer font-semibold text-[var(--foreground)]">Xác nhận quan hệ nguồn thống kê</summary>
+  return <details className="rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3">
+    <summary className="cursor-pointer font-semibold text-[var(--ink)]">Xác nhận quan hệ nguồn thống kê</summary>
     <form onSubmit={submit} className="mt-3 space-y-3">
       <fieldset disabled={busy} className="grid gap-3 text-xs border-0 p-0 m-0 min-w-0">
         <RgSelect
@@ -180,7 +180,7 @@ export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentNa
   const totals = view?.statistics
   const superseded = new Set(view?.history.map(row => row.supersedesId))
   const active = view?.history.filter(row => !superseded.has(row.id)) || []
-  return <PanelShell icon="query_stats" title="Thống kê khiếm khuyết" className="min-w-0 !p-5 !rounded-[20px]"
+  return <PanelShell icon="query_stats" title="Thống kê khiếm khuyết" className="min-w-0 p-5 rounded-[16px]"
     actions={<PanelButton disabled={query.isFetching} onClick={() => { void query.refetch() }}>Tải lại thống kê</PanelButton>}>
     {query.isLoading && <Loading>Đang tải thống kê…</Loading>}
     {query.error && <Feedback error={aiApiErrorText(query.error, 'Không đọc được thống kê khiếm khuyết')} />}
@@ -190,16 +190,16 @@ export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentNa
         { k: matchedDefectsLabel(filtered), v: numberLabel(totals.matchedDistinctDefects) },
         { k: 'Khiếm khuyết chưa ánh xạ trong phạm vi', v: numberLabel(totals.unmappedDefects) },
       ]} /></div>
-      {!!totals.missingReasons.length && <p className="text-xs text-amber-700">{explainReasons(totals.missingReasons)}</p>}
+      {!!totals.missingReasons.length && <p className="text-xs text-[var(--warn)]">{explainReasons(totals.missingReasons)}</p>}
     </>}
     {view && totals && <>
-      {totals.quantities.length ? <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">
+      {totals.quantities.length ? <details className="rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3 text-xs">
         <summary className="cursor-pointer font-semibold">Khối lượng theo nguồn</summary>
         {[true, false].map(allocated => {
           const rows = totals.quantities.filter(row => Boolean(row.segmentId) === allocated)
           return rows.length > 0 && <div key={String(allocated)} className="mt-3">
             <p className="font-semibold">{allocated ? 'Đã phân bổ' : 'Chưa phân bổ'}</p>
-            <ul className="divide-y divide-[var(--border-subtle)]">{rows.map((row, i) => <li key={`${row.sharedPartId}:${row.measurementId}:${i}`} className="py-2">
+            <ul className="divide-y divide-[var(--line)]">{rows.map((row, i) => <li key={`${row.sharedPartId}:${row.measurementId}:${i}`} className="py-2">
               {label(row.type)} · {row.valueState === 'KNOWN' ? `${numberLabel(row.value)} ${unitLabel(row.unit)}` : 'Chưa xác định'}
               {row.segmentId && ` · ${segmentName(row.segmentId)}`}
               {` · ${row.provenance === 'TEST_ONLY' ? 'Nguồn thử nghiệm' : 'Nguồn thực'}`}
@@ -208,14 +208,14 @@ export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentNa
           </div>
         })}
       </details> : <Empty>Chưa có khối lượng được xác nhận trong phạm vi này.</Empty>}
-      {!!active.length && <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">
+      {!!active.length && <details className="rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3 text-xs">
         <summary className="cursor-pointer font-semibold">Quan hệ nguồn hiện hành</summary>
         {active.map(row => <p key={row.id} className="mt-2">{sourceLabel(row)} · {dateLabel(row.confirmedAtUtc)}{row.reason && ` · ${row.reason}`}</p>)}
       </details>}
-      {isPM && (filtered ? <p className="text-xs text-[var(--text-secondary)]">Bỏ bộ lọc tuyến và phân đoạn để xác nhận theo phiên bản thống kê toàn dự án.</p>
+      {isPM && (filtered ? <p className="text-xs text-[var(--muted)]">Bỏ bộ lọc tuyến và phân đoạn để xác nhận theo phiên bản thống kê toàn dự án.</p>
         : active.length && view.scopes.length ? <ConfirmRelation projectId={projectId} view={view} active={active} segmentName={segmentName}
           onConfirmed={() => qc.invalidateQueries({ queryKey: key })} />
-        : <p className="text-xs text-[var(--text-secondary)]">Chưa có quan hệ nguồn đã xác nhận để đối chiếu phần đường dùng chung và nguồn gốc dữ liệu.</p>)}
+        : <p className="text-xs text-[var(--muted)]">Chưa có quan hệ nguồn đã xác nhận để đối chiếu phần đường dùng chung và nguồn gốc dữ liệu.</p>)}
     </>}
   </PanelShell>
 }

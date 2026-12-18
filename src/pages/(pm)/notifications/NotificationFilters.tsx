@@ -50,7 +50,7 @@ export function NotificationFilters({ value, onApply }: {
         }}>
           <label>
             Mức ưu tiên
-            <select className="rg-input" value={current.priority}
+            <select className="ux-input" value={current.priority}
               onChange={event => updateDraft({ ...current, priority: event.target.value as NotificationPriorityFilter })}>
               <option value="ALL">Mọi mức ưu tiên</option>
               <option value="HIGH">Cao</option>
@@ -60,7 +60,7 @@ export function NotificationFilters({ value, onApply }: {
           </label>
           <label>
             Khoảng thời gian
-            <select className="rg-input" value={current.period}
+            <select className="ux-input" value={current.period}
               onChange={event => updateDraft({ ...current, period: event.target.value })}>
               <option value="ALL">Mọi thời điểm</option>
               <option value="24">24 giờ qua</option>

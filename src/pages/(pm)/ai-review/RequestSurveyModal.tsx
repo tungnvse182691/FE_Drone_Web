@@ -48,7 +48,7 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
       subtitle="Ghi yêu cầu bổ sung bằng chứng; chưa tạo hoặc giao nhiệm vụ."
       backLabel="Quay lại"
     >
-      <div className="max-w-xl rg-holo-card p-6 space-y-4">
+      <div className="max-w-xl panel p-6 space-y-4">
 
         <div className="space-y-4 text-xs">
           {/* Target Defect Info Card */}
@@ -74,7 +74,7 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
             <label className="font-bold text-[var(--foreground)] block">
               1. Hình thức khảo sát / đo đạc lại: <span className="text-[var(--danger)]">*</span>
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid gap-2.5 grid-cols-2">
               <label
                 className={`p-3 rounded-xl border cursor-pointer flex flex-col justify-between transition-all ${
                   surveyMode === 'MEASURE_ONLY'

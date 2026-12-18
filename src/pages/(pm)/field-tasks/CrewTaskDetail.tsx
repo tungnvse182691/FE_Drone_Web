@@ -114,7 +114,7 @@ export function CrewAssignment({ projectId, scope, detail, blocked, onError, onA
       </label>
       {crews.isSuccess && !crews.data.length && <p>Tuyến chưa có đội đủ điều kiện.</p>}
       <CrewDialogActions>
-        <button type="submit" className="rg-btn rg-btn-primary" disabled={submit.busy || !canSubmit}>
+        <button type="submit" className="btn btn-primary" disabled={submit.busy || !canSubmit}>
           {pending ? 'Kiểm tra lại phân công' : 'Xác nhận giao'}
         </button>
       </CrewDialogActions>
@@ -170,7 +170,7 @@ function CrewTaskChanges({ detail, projectId, scope, refresh, onChanged }: {
         <label className="flex gap-2"><input type="checkbox" checked={confirmed || !!transfer.entry} disabled={transfer.busy || !!transfer.entry}
           onChange={event => setConfirmed(event.target.checked)} />Tôi đã liên hệ đội mới. Lệnh này dùng hết lượt chuyển.</label>
         <CrewDialogActions>
-          <button type="submit" className="rg-btn rg-btn-primary" disabled={transfer.busy || (!transfer.entry && (!etag || !crew || !confirmed))}>
+          <button type="submit" className="btn btn-primary" disabled={transfer.busy || (!transfer.entry && (!etag || !crew || !confirmed))}>
             {transfer.entry ? 'Kiểm tra lại lệnh đổi đội' : 'Xác nhận đổi đội'}
           </button>
         </CrewDialogActions>
@@ -195,7 +195,7 @@ function CrewTaskChanges({ detail, projectId, scope, refresh, onChanged }: {
         <label className="grid gap-1">Lý do<textarea className={crewInput} value={extend.entry?.command.body.reason ?? reason}
           disabled={extend.busy || !!extend.entry} maxLength={500} onChange={event => setReason(event.target.value)} /></label>
         <CrewDialogActions>
-          <button type="submit" className="rg-btn rg-btn-primary" disabled={extend.busy || (!extend.entry && (!etag || !(date > Date.now()) || !reason.trim()))}>
+          <button type="submit" className="btn btn-primary" disabled={extend.busy || (!extend.entry && (!etag || !(date > Date.now()) || !reason.trim()))}>
             {extend.entry ? 'Kiểm tra lại lệnh gia hạn' : 'Lưu hạn mới'}
           </button>
         </CrewDialogActions>
@@ -232,8 +232,8 @@ function SupervisorTaskResults({ projectId, taskId, scope }: { projectId: string
       </div>
     })}
     {(cursor || nextCursor) && <nav className="line pad" aria-label="Trang kết quả của nhiệm vụ">
-      {cursor && <button type="button" className="rg-btn" onClick={() => setCursor(undefined)}>Trang đầu</button>}
-      {nextCursor && nextCursor !== cursor && <button type="button" className="rg-btn" onClick={() => setCursor(nextCursor)}>Trang tiếp</button>}
+      {cursor && <button type="button" className="btn" onClick={() => setCursor(undefined)}>Trang đầu</button>}
+      {nextCursor && nextCursor !== cursor && <button type="button" className="btn" onClick={() => setCursor(nextCursor)}>Trang tiếp</button>}
     </nav>}
   </section>
 }
@@ -267,7 +267,7 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack, onChanged, r
   const [requiresNewDraft, setRequiresNewDraft] = useState(false)
   const refresh = () => client.invalidateQueries({ queryKey: prefix })
   if (!task || !detail.data || detail.isError) return <>
-    <header className="page-head"><h1>Công việc hiện trường</h1><button type="button" className="rg-btn" onClick={onBack}>Danh sách công việc</button></header>
+    <header className="page-head"><h1>Công việc hiện trường</h1><button type="button" className="btn" onClick={onBack}>Danh sách công việc</button></header>
     {detail.isPending && <p role="status">Đang đọc công việc…</p>}
     <CrewError error={detail.error} retry={() => void detail.refetch()} />
   </>
@@ -281,7 +281,7 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack, onChanged, r
   return <>
     <header className="page-head">
       <h1>{task.title || [task.taskCode, taskKinds[task.kind] ?? task.kind].filter(Boolean).join(' – ')}</h1>
-      <button type="button" className="rg-btn" onClick={onBack}>Danh sách công việc</button>
+      <button type="button" className="btn" onClick={onBack}>Danh sách công việc</button>
     </header>
     <div className="split crew-layout crew-task-detail">
       <section className="panel">
@@ -333,12 +333,12 @@ export function CrewTaskDetails({ projectId, taskId, scope, onBack, onChanged, r
                 await refresh()
               }} onAssigned={() => { setError(null); onChanged?.(); void refresh() }} />}
             {!readOnly && <CrewTaskChanges detail={detail.data} projectId={projectId} scope={scope} refresh={refresh} onChanged={onChanged} />}
-            {holder && holder !== task.taskId && <Link className="rg-btn" to={crewTaskUrl(projectId, holder, basePath)}>
+            {holder && holder !== task.taskId && <Link className="btn" to={crewTaskUrl(projectId, holder, basePath)}>
               {holderCode ? <>Việc <span className="mono">{holderCode}</span> giữ tuyến</> : 'Xem công việc giữ tuyến'}
             </Link>}
-            {['SUBMITTED', 'COMPLETED', 'CLOSED'].includes(task.state) && <Link className="rg-btn"
+            {['SUBMITTED', 'COMPLETED', 'CLOSED'].includes(task.state) && <Link className="btn"
               to={basePath + '/fast-track?' + new URLSearchParams({ projectId, taskId, view: 'fast' })}>Xem kết quả sửa nhanh</Link>}
-            {task.packageId && basePath === '/pm' && <Link className="rg-btn"
+            {task.packageId && basePath === '/pm' && <Link className="btn"
               to={'/pm/repair-batches?' + new URLSearchParams({ projectId, repairPackageId: task.packageId })}>Mở gói sửa chữa</Link>}
           </div>
           {basePath === '/pm' && <Link className="crew-dispatch-policy" to={crewPolicyUrl(projectId)} state={{ crewPolicyBack: pathname + search }}>

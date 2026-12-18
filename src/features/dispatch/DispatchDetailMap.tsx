@@ -19,13 +19,13 @@ const routeLayers: RoadMapLayer[] = [
   {
     id: 'dispatch-current-routes', type: 'line', layout: roundedLine,
     filter: ['==', ['get', 'kind'], 'current'],
-    paint: { 'line-color': '#1e40af', 'line-width': 2, 'line-opacity': 0.75 },
+    paint: { 'line-color': '#075985', 'line-width': 2, 'line-opacity': 0.75 },
   },
   {
     id: 'dispatch-selected-route', type: 'line', layout: roundedLine,
     filter: ['!=', ['get', 'kind'], 'current'],
     paint: {
-      'line-color': '#c2410c',
+      'line-color': '#b53808',
       'line-width': [
         'interpolate', ['linear'], ['zoom'],
         14, ['case', ['==', ['get', 'kind'], 'edge'], 3, 4],

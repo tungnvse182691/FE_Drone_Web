@@ -4,14 +4,14 @@ import { Icon } from '../../../components/ui/Icon'
 export const FastTrackBanner: React.FC = () => {
   return (
     <div
-      className="rg-holo-card rounded-[20px] overflow-hidden relative animate-in fade-in transition-all duration-300 border-[var(--accent-border)]"
+      className="panel rounded-[20px] overflow-hidden relative animate-in fade-in transition-all duration-300 border-[var(--accent-border)]"
     >
       {/* 4px top gradient line */}
       <div
         className="h-1 w-full bg-gradient-to-r from-[#F97316] to-[#FB923C]"
       />
 
-      <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[var(--foreground)]">
+      <div className="flex justify-between gap-4 text-[var(--foreground)] p-5 flex-row items-center">
         <div className="flex items-start gap-3.5">
           {/* Dot 10px + Halo 4px */}
           <div className="relative flex items-center justify-center w-5 h-5 shrink-0 mt-0.5">
@@ -38,7 +38,7 @@ export const FastTrackBanner: React.FC = () => {
         <button
           type="button"
           disabled
-          className="self-start sm:self-center px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-[#E2E5E9] hover:bg-slate-50 rounded-xl cursor-pointer transition-colors shadow-2xs shrink-0"
+          className="px-3.5 py-1.5 text-xs font-semibold text-stone-600 hover:text-stone-900 bg-white border border-[#E2E5E9] hover:bg-stone-50 rounded-xl cursor-pointer transition-colors shadow-2xs shrink-0 self-center"
         >
           Chưa cập nhật
         </button>

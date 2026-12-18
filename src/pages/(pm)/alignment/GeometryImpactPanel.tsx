@@ -50,7 +50,7 @@ export function GeometryImpactPanel() {
   return <section aria-label="Ảnh hưởng thay đổi tuyến" className="rg-panel">
     <h4 className="rg-panel-title pb-2 border-b border-brand-border">Ảnh hưởng thay đổi tuyến</h4>
     <p>Đánh giá và quyết định chỉ được ghi nhận. Không tự chuyển tham chiếu tuyến hoặc giao lại nhiệm vụ.</p>
-    <button type="button" disabled={busy} onClick={()=>setReload(n=>n+1)} className="rg-btn">Đọc lại danh sách và chi tiết</button>
+    <button type="button" disabled={busy} onClick={()=>setReload(n=>n+1)} className="btn">Đọc lại danh sách và chi tiết</button>
     {!busy&&!rows.length&&!error&&<p>Chưa có dữ liệu đánh giá ảnh hưởng trong cơ sở dữ liệu.</p>}
     <RgSelect
       label="Đánh giá ảnh hưởng đã lưu"
@@ -121,7 +121,7 @@ export function GeometryImpactPanel() {
         disabled={busy || locked}
         onValueChange={setReason}
       />
-      {!locked&&<button type="button" disabled={busy||!reason.trim()||(impactId?!detail||!task:!section||!validVersions)} onClick={()=>void execute(impactId?'decision':'create')} className="rg-btn">{impactId?'Ghi nhận quyết định':'Tạo đánh giá ảnh hưởng'}</button>}{locked&&held&&<><button type="button" disabled={busy||held.rejected} onClick={()=>void execute('retry')} className="rg-btn">{held.receipt?'Đọc lại kết quả':held.rejected?'Yêu cầu đã bị từ chối':'Gửi lại đúng yêu cầu chưa rõ kết quả'}</button>{held.rejected&&<button type="button" disabled={busy} onClick={()=>void execute('revise')} className="rg-btn">Đối chiếu và sửa yêu cầu bị từ chối</button>}</>}</>}
+      {!locked&&<button type="button" disabled={busy||!reason.trim()||(impactId?!detail||!task:!section||!validVersions)} onClick={()=>void execute(impactId?'decision':'create')} className="btn">{impactId?'Ghi nhận quyết định':'Tạo đánh giá ảnh hưởng'}</button>}{locked&&held&&<><button type="button" disabled={busy||held.rejected} onClick={()=>void execute('retry')} className="btn">{held.receipt?'Đọc lại kết quả':held.rejected?'Yêu cầu đã bị từ chối':'Gửi lại đúng yêu cầu chưa rõ kết quả'}</button>{held.rejected&&<button type="button" disabled={busy} onClick={()=>void execute('revise')} className="btn">Đối chiếu và sửa yêu cầu bị từ chối</button>}</>}</>}
     {decision&&<p role="status">Đã ghi nhận: {actions[decision.action]}. Việc thực hiện thay đổi được xử lý riêng.</p>}
     <details><summary>Chi tiết kỹ thuật</summary><pre className="max-h-48 overflow-auto whitespace-pre-wrap">{JSON.stringify({impactId,section,versions,missingVersions,detail,decision,pending:held},null,2)}</pre></details>
     {busy&&<p role="status">Đang đọc hoặc ghi nhận kết quả…</p>}

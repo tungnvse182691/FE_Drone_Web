@@ -131,13 +131,13 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
 
         {/* 2. Ảnh hiện trường (GPS) */}
         <td className="py-2.5 px-2 text-center">
-          <div className="relative w-12 h-9 rounded overflow-hidden bg-slate-900 border border-[var(--border)] mx-auto group">
+          <div className="relative w-12 h-9 rounded overflow-hidden bg-stone-900 border border-[var(--border)] mx-auto group">
             <img
               src={item.image_url}
               alt={item.defect_title}
               className="w-full h-full object-cover group-hover:scale-110 transition-transform"
             />
-            <div className="absolute bottom-0 inset-x-0 bg-slate-950/80 text-[7px] font-mono text-white text-center py-0.2">
+            <div className="absolute bottom-0 inset-x-0 bg-stone-950/80 text-[7px] font-mono text-white text-center py-0.2">
               GPS OK
             </div>
           </div>
@@ -245,8 +245,8 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
             defectStatus={item.defect_status}
             decisionReadError={item.decision_read_error}
           />
-          {linkedReport && <div className="mt-1 text-xs text-slate-600">Đã liên kết · DEF-{linkedReport.slice(0, 8).toUpperCase()}</div>}
-          {!linkedReport && reportProgress && reportProgress.total > 1 && <div className="mt-1 text-xs text-slate-600">
+          {linkedReport && <div className="mt-1 text-xs text-stone-600">Đã liên kết · DEF-{linkedReport.slice(0, 8).toUpperCase()}</div>}
+          {!linkedReport && reportProgress && reportProgress.total > 1 && <div className="mt-1 text-xs text-stone-600">
             Đã xử lý {reportProgress.recorded}/{reportProgress.total} phản ánh
           </div>}
         </td>

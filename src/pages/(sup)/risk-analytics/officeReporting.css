@@ -1,4 +1,4 @@
-﻿@import '../../records.css';
+@import '../../records.css';
 
 .office-reporting-page-head {
   display: flex;
@@ -10,7 +10,7 @@
 }
 
 .office-reporting-page-head h1 {
-  font-size: clamp(23px, 2.05vw, 32px);
+  font-size: 23px;
   line-height: 1.25;
   letter-spacing: -.04em;
   font-weight: 730;
@@ -18,16 +18,16 @@
 
 .office-reporting-page-head p {
   margin-top: 5px;
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: .8125rem;
 }
 
 .office-reporting-panel {
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
-  color: var(--foreground);
+  color: var(--ink);
 }
 
 .office-reporting-section-head {
@@ -38,7 +38,7 @@
   gap: 8px 12px;
   min-height: 56px;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 
 .office-reporting-section-head h2,
@@ -65,13 +65,13 @@
 }
 
 .office-reporting-metric-label {
-  color: var(--text-secondary);
+  color: var(--muted);
   font-size: .875rem;
   font-weight: 650;
 }
 
 .office-reporting-metric-value {
-  color: var(--foreground);
+  color: var(--ink);
   font-size: 1.625rem;
   line-height: 1.2;
   font-weight: 650;
@@ -80,9 +80,9 @@
 
 .office-audit-day h3 {
   padding: 9px 16px;
-  border-block: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
+  border-block: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--muted);
   font-size: .8125rem;
   font-weight: 650;
 }
@@ -99,7 +99,7 @@
 }
 
 .office-audit-day li + li {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 
 .office-audit-entry {
@@ -108,16 +108,16 @@
   gap: 10px;
   align-items: center;
   padding: 10px 14px 10px 0;
-  color: var(--foreground);
+  color: var(--ink);
 }
 
 .office-audit-entry:hover,
 .office-audit-entry:focus-visible {
-  background: var(--surface-subtle);
+  background: var(--soft);
 }
 
 .office-audit-entry:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
 
@@ -131,9 +131,9 @@
   display: grid;
   aspect-ratio: 1;
   place-items: center;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: var(--surface-subtle);
+  background: var(--soft);
 }
 
 .office-audit-entry-text {
@@ -145,7 +145,7 @@
 
 .office-audit-sequence-heading,
 .office-audit-entry-meta {
-  color: var(--text-secondary);
+  color: var(--muted);
   font-size: .75rem;
 }
 
@@ -176,15 +176,12 @@
   display: grid;
   min-width: 0;
   align-items: start;
-  gap: 16px;
+  gap: 18px;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
 }
 
-.office-report-analysis {
-    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
-  }
-
 .office-report-projects li + li {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 
 .office-report-projects a {
@@ -196,18 +193,18 @@
 }
 
 .office-report-projects a:hover {
-  background: var(--surface-subtle);
+  background: var(--soft);
 }
 
 .office-report-projects a:focus-visible {
-  outline: 2px solid var(--text-secondary);
+  outline: 2px solid var(--muted);
   outline-offset: -2px;
 }
 
 .office-report-projects small {
   display: inline-block;
   margin-inline-start: 8px;
-  color: var(--accent-ink);
+  color: var(--brand);
 }
 
 .office-research-run {
@@ -224,7 +221,7 @@
 
 .office-research-run dt,
 .office-audit-number {
-  color: var(--text-secondary);
+  color: var(--muted);
 }
 
 .office-research-run dd {
@@ -241,7 +238,7 @@
   display: grid;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
 }
@@ -255,7 +252,7 @@
   font-size: 13px;
 }
 .rg-v2-office .rg-records .office-reporting-page-head > label select { width: 330px; text-overflow: ellipsis; }
-.rg-v2-office .rg-records > .rg-btn { justify-self: start; }
+.rg-v2-office .rg-records > .btn { justify-self: start; }
 .rg-v2-office .office-report-inline-filters {
   display: flex;
   flex-wrap: wrap;
@@ -273,28 +270,28 @@
 }
 .rg-v2-office .office-report-cards {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 16px;
 }
-.rg-v2-office .office-report-cards > div { padding: 12px; }
-.rg-v2-office .office-report-cards > div + div { border-left: 1px solid var(--line); }
-.rg-v2-office .office-report-cards dt { min-height: 36px; font-size: 13px; line-height: 18px; }
+.rg-v2-office .office-report-cards > div { padding: 16px 18px; }
+.rg-v2-office .office-report-cards > div:nth-child(n+4) { border-top: 1px solid var(--line); }
+.rg-v2-office .office-report-cards > div:not(:nth-child(3n+1)) { border-left: 1px solid var(--line); }
+.rg-v2-office .office-report-cards dt { font-size: 13px; line-height: 18px; }
 .rg-v2-office .office-report-cards dd {
   margin-top: 4px;
-  font: 700 23px/1.35 var(--rg-office-font);
+  font-weight: 650;
+  font-size: 26px;
+  line-height: 1.2;
   letter-spacing: -.02em;
 }
-.rg-v2-office .office-report-cards .text-amber-500,
-.rg-v2-office .office-report-analysis .text-amber-500 { color: var(--warn); }
-.rg-v2-office .office-report-analysis { gap: 12px; }
 .rg-v2-office .office-report-metric-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   background: var(--line);
-  border-radius: 0 0 10px 10px;
+  border-radius: 0 0 16px 16px;
   overflow: hidden;
 }
 .rg-v2-office .office-report-metric-list > li {
@@ -314,7 +311,7 @@
 .rg-v2-office .office-report-metric-list > li > ul > li > * { margin-top: 0; }
 .rg-v2-office .office-report-metric-list .tabular-nums { margin-left: auto; }
 .rg-v2-office .office-report-primary:enabled { background: var(--brand); color: white; border-color: var(--brand); }
-.rg-v2-office .office-report-primary:enabled:hover { background: var(--rg-v2-primary-hover); }
+.rg-v2-office .office-report-primary:enabled:hover { background: color-mix(in srgb, var(--brand), var(--ink) 12%); }
 .rg-v2-office .office-export-list > li {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) auto;
@@ -334,7 +331,7 @@
 }
 .rg-v2-office .office-audit-icon { background: var(--tint); color: var(--brand); border: 0; }
 .rg-v2-office .office-audit-entry:is(:hover, :focus-visible),
-.rg-v2-office .office-export-list > li:focus-within { background: #fff8f4; }
+.rg-v2-office .office-export-list > li:focus-within { background: var(--soft); }
 
 /* Radix mounts report filters outside the office main element. */
 [role=dialog] .office-report-filter-fields,

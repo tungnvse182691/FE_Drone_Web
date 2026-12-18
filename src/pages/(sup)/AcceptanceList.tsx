@@ -132,7 +132,7 @@ const LegacyAcceptanceList: React.FC = () => {
           Trang chủ
         </button>
       </header>
-      {list.data && <dl className="acceptance-overview">
+      {list.data && <dl className="panel sg-metrics acceptance-overview">
         <div><dt>Tổng số gói thi công</dt><dd>{stats.total}</dd></div>
         <div><dt>Chờ nghiệm thu</dt><dd>{stats.pending}</dd></div>
         <div><dt>Yêu cầu sửa lại</dt><dd>{stats.rework}</dd></div>
@@ -163,14 +163,14 @@ const LegacyAcceptanceList: React.FC = () => {
           {/* Search & Project Filter */}
           <div className="acceptance-fields">
             <div className="relative">
-              <Icon name="search" size={16} className="text-[var(--rg-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Icon name="search" size={16} className="text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 aria-label="Tìm gói nghiệm thu"
                 placeholder="Tìm mã gói, mã vụ việc, lý trình..."
                 value={searchQuery}
                 onChange={(e) => setFilter('q', e.target.value)}
-                className="rg-field !pl-9 h-9 w-full"
+                className="ux-field pl-9 h-9 w-full"
               />
             </div>
 
@@ -179,7 +179,7 @@ const LegacyAcceptanceList: React.FC = () => {
                 aria-label="Dự án"
                 value={selectedProject}
                 onChange={(e) => setFilter('projectId', e.target.value)}
-                className="rg-field w-full h-9 cursor-pointer"
+                className="ux-field w-full h-9 cursor-pointer"
               >
                 <option value="ALL">Tất cả dự án bảo hành</option>
                 {projectsList.map((prj) => (
@@ -195,25 +195,25 @@ const LegacyAcceptanceList: React.FC = () => {
 
       {/* LƯỚI THẺ NGHIỆM THU (GRID 3 CỘT THAY CHO BẢNG) */}
       {readError && list.data && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-sm text-[var(--rg-text)] bg-rose-500/12 border border-rose-500/35 rounded-xl">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-sm text-[var(--ink)] bg-rose-500/12 border border-rose-500/35 rounded-xl">
           <p>Không cập nhật được danh sách nghiệm thu. Đang hiển thị dữ liệu lần tải trước.</p>
-          <button type="button" onClick={refetch} className="rounded-lg border border-rose-500/35 bg-[var(--rg-surface-strong)] px-3 py-1.5 text-xs font-semibold text-[var(--rg-text)] hover:border-[#f97316]/60 cursor-pointer">Thử lại</button>
+          <button type="button" onClick={refetch} className="rounded-lg border border-rose-500/35 bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]/60 cursor-pointer">Thử lại</button>
         </div>
       )}
       {isLoading ? (
-        <div role="status" className="rg-holo-card flex items-center justify-center p-10 rounded-2xl text-[var(--rg-text-secondary)]">
+        <div role="status" className="panel flex items-center justify-center p-10 rounded-2xl text-[var(--muted)]">
           <Icon name="sync" size={20} className="animate-spin text-orange-800 mr-2" />
           <span className="text-xs font-semibold">Đang tải danh sách gói nghiệm thu...</span>
         </div>
       ) : readError && !list.data ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-[var(--rg-text)] bg-rose-500/12 border border-rose-500/35 rounded-xl">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-[var(--ink)] bg-rose-500/12 border border-rose-500/35 rounded-xl">
           <p>Không thể tải danh sách nghiệm thu. Vui lòng thử lại.</p>
-          <button type="button" onClick={refetch} className="rounded-lg border border-rose-500/35 bg-[var(--rg-surface-strong)] px-3 py-1.5 text-xs font-semibold text-[var(--rg-text)] hover:border-[#f97316]/60 cursor-pointer">Thử lại</button>
+          <button type="button" onClick={refetch} className="rounded-lg border border-rose-500/35 bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]/60 cursor-pointer">Thử lại</button>
         </div>
       ) : filteredPackages.length === 0 ? (
-        <div className="rg-holo-card text-center p-10 rounded-2xl space-y-2">
-          <p className="text-sm font-semibold text-[var(--rg-text)]">{packages.length === 0 ? 'Chưa có gói nghiệm thu' : 'Không tìm thấy gói nghiệm thu phù hợp'}</p>
-          {packages.length > 0 && <p className="text-xs text-[var(--rg-text-muted)]">Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.</p>}
+        <div className="panel text-center p-10 rounded-2xl space-y-2">
+          <p className="text-sm font-semibold text-[var(--ink)]">{packages.length === 0 ? 'Chưa có gói nghiệm thu' : 'Không tìm thấy gói nghiệm thu phù hợp'}</p>
+          {packages.length > 0 && <p className="text-xs text-[var(--muted)]">Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.</p>}
         </div>
       ) : (
         <div className="acceptance-records">
@@ -247,7 +247,7 @@ const LegacyAcceptanceList: React.FC = () => {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
                       {pkg.code && (
-                        <span title={pkg.code} className="min-w-0 max-w-full truncate font-mono font-bold text-xs text-orange-800 bg-[#f97316]/12 border border-[#f97316]/30 px-2.5 py-0.5 rounded-lg">
+                        <span title={pkg.code} className="min-w-0 max-w-full truncate font-mono font-bold text-xs text-orange-800 bg-[var(--brand)]/12 border border-[var(--brand)]/30 px-2.5 py-0.5 rounded-lg">
                           {pkg.code}
                         </span>
                       )}
@@ -256,7 +256,7 @@ const LegacyAcceptanceList: React.FC = () => {
                     {/* Badge trạng thái */}
                     <div className="max-w-full min-w-0">
                       {isClosed ? (
-                        <span className="inline-flex max-w-full items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]">
+                        <span className="inline-flex max-w-full items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]">
                           <Icon name="lock" size={13} className="text-orange-800" />
                           <span>ĐÃ ĐÓNG GÓI</span>
                         </span>
@@ -279,7 +279,7 @@ const LegacyAcceptanceList: React.FC = () => {
                     </div>
                   </div>
 
-                  <h3 className="font-display font-bold text-sm text-[var(--rg-text)] line-clamp-2 group-hover:text-orange-800 transition-colors">
+                  <h3 className="font-display font-bold text-sm text-[var(--ink)] line-clamp-2 group-hover:text-orange-800 transition-colors">
                     {pkg.title}
                   </h3>
                 </div>
@@ -288,47 +288,47 @@ const LegacyAcceptanceList: React.FC = () => {
                 <PackageThumbs projectId={pkg.project_id} packageId={pkg.id} itemId={repItem?.id} />
 
                 {/* Thông tin metadata */}
-                <div className="space-y-1.5 text-xs text-[var(--rg-text-secondary)] pt-2 border-t border-[var(--rg-border)]">
+                <div className="space-y-1.5 text-xs text-[var(--muted)] pt-2 border-t border-[var(--line)]">
                   <div className="flex items-center gap-1.5">
-                    <Icon name="near_me" size={14} className="text-[var(--rg-text-muted)] shrink-0" />
-                    <span className="font-medium text-[var(--rg-text)] truncate">{pkg.project_name}</span>
+                    <Icon name="near_me" size={14} className="text-[var(--muted)] shrink-0" />
+                    <span className="font-medium text-[var(--ink)] truncate">{pkg.project_name}</span>
                   </div>
                   {(pkg.items || []).length > 0 && (
                     <div className="space-y-1" data-testid="card-items">
                       {(pkg.items || []).map((it) => (
                         <div key={it.id} className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                          <span title={it.id} className="font-semibold text-[var(--rg-text)]">
+                          <span title={it.id} className="font-semibold text-[var(--ink)]">
                             {it.mode === 'Normal' ? 'Hạng mục thông thường' : it.mode === 'FastTrack' ? 'Hạng mục điều phối nhanh' : 'Hạng mục'}
                           </span>
-                          <span className="font-medium text-[var(--rg-text-secondary)] break-words min-w-0">{it.step_label}</span>
+                          <span className="font-medium text-[var(--muted)] break-words min-w-0">{it.step_label}</span>
                         </div>
                       ))}
                     </div>
                   )}
                   {pkg.chainage_display?.trim() && pkg.chainage_display !== NO_DATA && <div className="flex items-center gap-1.5 font-mono text-[11px]">
                     <Icon name="location_on" size={14} className="text-orange-800 shrink-0" />
-                    <span className="text-[var(--rg-text-secondary)]">{pkg.chainage_display}</span>
+                    <span className="text-[var(--muted)]">{pkg.chainage_display}</span>
                   </div>}
                   {pkg.contractor_name?.trim() && pkg.contractor_name !== NO_DATA && <div className="flex items-center gap-1.5 text-[11px]">
-                    <Icon name="engineering" size={14} className="text-[var(--rg-text-muted)] shrink-0" />
+                    <Icon name="engineering" size={14} className="text-[var(--muted)] shrink-0" />
                     <span className="truncate">{pkg.contractor_name}</span>
                   </div>}
                 </div>
 
                 {/* Thanh tiến độ */}
                 <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[var(--rg-text-muted)]">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-[var(--muted)]">
                     <span>Đã nghiệm thu: {pkg.accepted_items}/{pkg.total_items} hạng mục</span>
                     <span className="font-mono font-bold text-orange-800">{progressRatio}%</span>
                   </div>
-                  <div className="w-full bg-[var(--rg-surface-subtle)] h-1.5 rounded-full overflow-hidden border border-[var(--rg-border)]">
+                  <div className="w-full bg-[var(--soft)] h-1.5 rounded-full overflow-hidden border border-[var(--line)]">
                     <div
                       className={`h-full rounded-full rg-bar-fill ${
                         isClosed || isPassed
                           ? 'bg-emerald-500'
                           : isRework
                           ? 'bg-rose-500'
-                          : 'bg-gradient-to-r from-[#f97316] to-[#fb923c]'
+                          : 'bg-[var(--brand)]'
                       }`}
                       style={{ width: `${progressRatio}%` }}
                     />
@@ -336,7 +336,7 @@ const LegacyAcceptanceList: React.FC = () => {
                 </div>
 
                 {/* Hàng nút hành động (whitespace-nowrap không bị rớt dòng) */}
-                <div className="pt-2 border-t border-[var(--rg-border)] flex items-center justify-end">
+                <div className="pt-2 border-t border-[var(--line)] flex items-center justify-end">
                   {isClosed ? (
                     <button
                       type="button"
@@ -344,9 +344,9 @@ const LegacyAcceptanceList: React.FC = () => {
                         e.stopPropagation()
                         openDetail()
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-[var(--rg-surface-subtle)] hover:border-[#f97316]/60 text-[var(--rg-text)] border border-[var(--rg-border)] whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-[var(--soft)] hover:border-[var(--brand)]/60 text-[var(--ink)] border border-[var(--line)] whitespace-nowrap"
                     >
-                      <Icon name="inventory_2" size={14} className="text-[var(--rg-text-muted)]" />
+                      <Icon name="inventory_2" size={14} className="text-[var(--muted)]" />
                       <span>Xem hồ sơ</span>
                     </button>
                   ) : isPassed ? (
@@ -356,7 +356,7 @@ const LegacyAcceptanceList: React.FC = () => {
                         e.stopPropagation()
                         openDetail()
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-[var(--rg-surface-subtle)] hover:border-[#f97316]/60 text-[var(--rg-text)] border border-[var(--rg-border)] whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-[var(--soft)] hover:border-[var(--brand)]/60 text-[var(--ink)] border border-[var(--line)] whitespace-nowrap"
                       title="Tất cả hạng mục đã nghiệm thu"
                     >
                       <Icon name="inventory_2" size={14} className="text-orange-800" />
@@ -369,7 +369,7 @@ const LegacyAcceptanceList: React.FC = () => {
                         e.stopPropagation()
                         openDetail()
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer bg-[#f97316] hover:bg-[#ea580c] text-white whitespace-nowrap shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer bg-[var(--brand)] hover:bg-[var(--brand)] text-white whitespace-nowrap shadow-xs"
                     >
                       <span>Vào nghiệm thu</span>
                       <Icon name="arrow_forward" size={14} />

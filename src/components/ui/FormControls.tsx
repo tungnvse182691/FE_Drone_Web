@@ -262,7 +262,7 @@ export const RgNumberField: React.FC<RgNumberFieldProps> = ({
           autoFocus={autoFocus}
           aria-label={hideLabel ? label : undefined}
           aria-invalid={error ? true : undefined}
-          className={`rg-input w-full h-10 px-3 text-sm tabular-nums ${unit ? 'pr-12' : ''}`}
+          className={`ux-input w-full h-10 px-3 text-sm tabular-nums ${unit ? 'pr-12' : ''}`}
         />
         {unit && (
           <span className="pointer-events-none absolute right-3 text-xs font-mono font-medium text-[var(--text-muted)]">

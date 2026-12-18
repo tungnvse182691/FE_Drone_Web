@@ -115,13 +115,13 @@ export const FormsControlsLab: React.FC = () => {
       className="min-h-screen bg-[var(--rg-canvas)] text-[var(--rg-text)] pb-24"
     >
       <header className="sticky top-0 z-30 border-b border-[var(--rg-border)] bg-[var(--rg-surface-strong)]/92 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto py-3 flex flex-wrap items-center justify-between gap-3 px-6">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--rg-brand-soft)] text-[var(--accent-ink,#f97316)] border border-[var(--rg-border-strong)]">
                 <Layers className="w-4 h-4" />
               </span>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight">
+              <h1 className="font-bold tracking-tight text-lg">
                 RoadGuard V2 — Wave 4 Forms &amp; Controls Lab
               </h1>
             </div>
@@ -151,9 +151,9 @@ export const FormsControlsLab: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-8 min-w-0">
+      <main className="max-w-7xl mx-auto pt-6 space-y-8 min-w-0 px-6">
         {/* Tabs switching high-level views */}
-        <section className="rg-holo-card p-5 space-y-4">
+        <section className="panel p-5 space-y-4">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList>
               <TabsTrigger value="inputs">1. Trình nhập liệu</TabsTrigger>
@@ -187,8 +187,8 @@ export const FormsControlsLab: React.FC = () => {
         {/* Section 1: Text, Number, Password & Search Inputs */}
         <section className="space-y-4">
           <h2 className="text-base font-bold">1. Nhập liệu (Input, Textarea, Password, Number, Search, InlineEdit)</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            <div className="rg-holo-card p-5 space-y-4">
+          <div className="grid gap-5 grid-cols-3">
+            <div className="panel p-5 space-y-4">
               <Input
                 label="Mã dự án bảo hành"
                 value={codeValue}
@@ -207,7 +207,7 @@ export const FormsControlsLab: React.FC = () => {
               />
             </div>
 
-            <div className="rg-holo-card p-5 space-y-4">
+            <div className="panel p-5 space-y-4">
               <Textarea
                 label="Mô tả kỹ thuật hiện trường"
                 rows={3}
@@ -246,7 +246,7 @@ export const FormsControlsLab: React.FC = () => {
               />
             </div>
 
-            <div className="rg-holo-card p-5 space-y-4">
+            <div className="panel p-5 space-y-4">
               <NumberField
                 label="Cự ly phân đoạn (m)"
                 value={stepNum}
@@ -292,8 +292,8 @@ export const FormsControlsLab: React.FC = () => {
         {/* Section 2: Selection & Choices */}
         <section className="space-y-4">
           <h2 className="text-base font-bold">2. Lựa chọn &amp; Bộ lọc (Select, Combobox, MultiSelect, MorphSelect, Switch, RadioCards)</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            <div className="rg-holo-card p-5 space-y-4">
+          <div className="grid gap-5 grid-cols-3">
+            <div className="panel p-5 space-y-4">
               <Select
                 label="Hệ tọa độ kỹ thuật (CRS)"
                 value={srid}
@@ -340,7 +340,7 @@ export const FormsControlsLab: React.FC = () => {
               />
             </div>
 
-            <div className="rg-holo-card p-5 space-y-4">
+            <div className="panel p-5 space-y-4">
               <Checkbox
                 checked={agree}
                 onCheckedChange={(v) => setAgree(Boolean(v))}
@@ -364,7 +364,7 @@ export const FormsControlsLab: React.FC = () => {
               />
             </div>
 
-            <div className="rg-holo-card p-5 space-y-4">
+            <div className="panel p-5 space-y-4">
               <RadioCards
                 value={surveyMode}
                 onValueChange={setSurveyMode}
@@ -394,8 +394,8 @@ export const FormsControlsLab: React.FC = () => {
         {/* Section 3: Date, Time & File Upload */}
         <section className="space-y-4">
           <h2 className="text-base font-bold">3. Lịch, Ngày giờ &amp; Tải tệp tin</h2>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="rg-holo-card p-5 space-y-4">
+          <div className="grid gap-5 grid-cols-3">
+            <div className="panel p-5 space-y-4">
               <DatePicker
                 label="Ngày bàn giao đưa vào sử dụng"
                 value={pickedDate}
@@ -420,7 +420,7 @@ export const FormsControlsLab: React.FC = () => {
               />
             </div>
 
-            <div className="rg-holo-card p-5 flex justify-center items-start">
+            <div className="panel p-5 flex justify-center items-start">
               <Calendar
                 value={calendarDate}
                 onChange={setCalendarDate}
@@ -429,7 +429,7 @@ export const FormsControlsLab: React.FC = () => {
               />
             </div>
 
-            <div className="rg-holo-card p-5 space-y-3">
+            <div className="panel p-5 space-y-3">
               <FileDropzone
                 label="Tài liệu kỹ thuật / Biên bản bàn giao"
                 description="Kéo thả hoặc nhấn để chọn tệp PDF, GeoJSON hoặc CSV"
@@ -448,8 +448,8 @@ export const FormsControlsLab: React.FC = () => {
         {/* Section 4: Overlays, Navigation & Action Controls */}
         <section className="space-y-4">
           <h2 className="text-base font-bold">4. Lớp phủ (z-index 55/56 vs 75), Stepper, Toolbar &amp; Xác nhận hành động</h2>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="rg-holo-card p-5 space-y-4">
+          <div className="grid gap-5 grid-cols-2">
+            <div className="panel p-5 space-y-4">
               <Stepper
                 current={stepIdx}
                 onStepSelect={setStepIdx}
@@ -555,7 +555,7 @@ export const FormsControlsLab: React.FC = () => {
               </div>
             </div>
 
-            <div className="rg-holo-card p-5 space-y-4">
+            <div className="panel p-5 space-y-4">
               <div className="flex flex-wrap items-center gap-2.5">
                 <ActionButton
                   label="Lưu thay đổi"
@@ -634,7 +634,7 @@ export const FormsControlsLab: React.FC = () => {
               </span>
             }
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid gap-4 grid-cols-4">
               <RgSelect
                 label="Trạng thái lọc (hỗ trợ value='')"
                 value={rgFilterVal}
