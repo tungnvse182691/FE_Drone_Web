@@ -154,14 +154,14 @@ export function useAlignmentState() {
     }
   }, [geometryRead.geometry, geometryRead.draft?.data.status, geometryRead.draftId, geometryRead.roadReference, geometryRead.versionReference, selectedProjectId])
 
-  // Trạng thái các Tab quản lý bên phải: 'SEGMENTS' | 'WIDTH_PROFILE' | 'SLABS'
+  // Trạng thái các Tab quản lý bên phải: 'SEGMENTS' | 'WIDTH_PROFILE'
   const [pavementWidthRevision, setPavementWidthRevision] = useState(0)
   const [pavementEditRevision, setPavementEditRevision] = useState(0)
   const [localDraftDirty, setLocalDraftDirty] = useState(false)
   const [localWidthsDirty, setLocalWidthsDirty] = useState(false)
   const markLocalDraft = () => setLocalDraftDirty(true)
   const markWidthDraft = () => { setPavementWidthRevision(n => n + 1); setPavementEditRevision(n => n + 1); setLocalDraftDirty(true); if (selectedTargetType === 'MAINLINE') setLocalWidthsDirty(true) }
-  const [rightTab, setRightTab] = useState<'SEGMENTS' | 'WIDTH_PROFILE' | 'SLABS'>('SEGMENTS')
+  const [rightTab, setRightTab] = useState<'SEGMENTS' | 'WIDTH_PROFILE'>('SEGMENTS')
 
   // Cấu hình Kích thước tấm BTXM & Khe co giãn / Khe giãn nở
   const [stripWidthMeters, setStripWidthMeters] = useState<number | string>(Number.NaN)
@@ -314,7 +314,7 @@ export function useAlignmentState() {
     geometryRead.geometry.roadSectionId === geometryRead.roadReference && geometryRead.geometry.routeVersionId === geometryRead.versionReference &&
     (!geometryRead.draftId || geometryRead.geometry.sourceDraftId === geometryRead.draftId) ? geometryRead.geometry : null
   const pavementOrigin = pavementGeometry ? pavementGeometry.stationOriginMeters : fileDraft?.stationOriginMeters ?? geometryRead.draft?.data.stationOriginMeters
-  const pavementWorkflow = usePavementWorkflow(selectedProjectId, geometryRead.roadReference || geometryRead.draft?.data.roadSectionId || '',
+  const pavementWorkflow = usePavementWorkflow('', geometryRead.roadReference || geometryRead.draft?.data.roadSectionId || '',
     { stripWidthMeters, slabLengthM, slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm },
     !localWidthsDirty && pavementGeometry && Number.isFinite(pavementOrigin) ? pavementGeometry.widthProfile || [] : !pavementGeometry && fileDraft && !localWidthsDirty ? fileDraft.widthProfile : [...segmentsState.segments].sort((a, b) => a.startKm - b.startKm).map(segment => ({
       fromOffsetMeters: Number.isFinite(pavementOrigin) ? segment.startKm * 1000 - pavementOrigin! : Number.NaN,
@@ -518,8 +518,11 @@ export function useAlignmentState() {
     confirmedGeometryScope.current = ''
     resetEditor(false)
     importState.setManualCoordsText('')
-    setToastMessage(null)
   }
+
+  useEffect(() => {
+    setToastMessage(null)
+  }, [scopeKey, setToastMessage])
 
   useEffect(() => {
     const context = geometryRead.context
@@ -783,7 +786,7 @@ export function useAlignmentState() {
     handleAddBranch,
     isMainline,
     currentBranch,
-    activeSegments: rightTab === 'SLABS' && pavementWorkflow.previewBase ? pavementWorkflow.previewBase.segments : activeSegments,
+    activeSegments: activeSegments,
     activeLengthKm,
     activeSplitDistance,
     segmentWorkflow,
@@ -803,7 +806,7 @@ export function useAlignmentState() {
     setCurrentKmPoints,
     importedLengthKm,
     setImportedLengthKm,
-    segmentsState: { ...segmentsState, selectedSegmentId: rightTab === 'SLABS' && pavementWorkflow.previewBase && !pavementWorkflow.previewBase.segments.some(segment => segment.id === segmentsState.selectedSegmentId) ? 'ALL' : segmentsState.selectedSegmentId, slabs: isMainline ? pavementWorkflow.display?.slabs || (pavementWorkflow.previewBase ? planMainlinePavement(pavementWorkflow.previewBase.segments, { stripWidthMeters, slabLenM: slabLengthM, thicknessCm: slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm }).slabs : segmentsState.slabs) : [],
+    segmentsState: { ...segmentsState, selectedSegmentId: segmentsState.selectedSegmentId, slabs: isMainline ? pavementWorkflow.display?.slabs || (pavementWorkflow.previewBase ? planMainlinePavement(pavementWorkflow.previewBase.segments, { stripWidthMeters, slabLenM: slabLengthM, thicknessCm: slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm }).slabs : segmentsState.slabs) : [],
       splitSortOrder: isMainline ? segmentsState.splitSortOrder : currentBranch?.splitSortOrder || 'asc',
       setSplitSortOrder: (order: 'asc' | 'desc') => isMainline ? segmentsState.setSplitSortOrder(order) : commitBranches(branchEditor.current.branches.map(branch => branch.id === selectedTargetType ? { ...branch, splitSortOrder: order } : branch)),
       handleCreateNewSegment: handleCreateBranchSegment,

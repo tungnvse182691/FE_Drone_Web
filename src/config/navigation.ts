@@ -2,6 +2,7 @@ import React from 'react'
 import {
   LayoutDashboard,
   FolderKanban,
+  Map as MapIcon,
   Route,
   PlaneTakeoff,
   Inbox,
@@ -39,6 +40,7 @@ export type NavIconComponent = React.ComponentType<{ className?: string }>
 export const NAV_ICON_MAP: Record<NavIconId, NavIconComponent> = {
   dashboard: LayoutDashboard,
   projects: FolderKanban,
+  map: MapIcon,
   alignment: Route,
   surveys: PlaneTakeoff,
   inbox: Inbox,

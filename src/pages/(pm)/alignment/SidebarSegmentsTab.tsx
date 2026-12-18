@@ -35,7 +35,6 @@ export interface SidebarSegmentsTabProps {
   currentCoords?: [number, number][]
   currentKmPoints: number[]
   importedLengthKm: number
-  slabLengthM: number | string
   onOpenSplitModal: (seg: SegmentItem) => void
   onEditSegment: (seg: SegmentItem) => void
   onDeleteSegment: (id: string) => void
@@ -71,7 +70,6 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
   currentCoords = [],
   currentKmPoints,
   importedLengthKm,
-  slabLengthM,
   onOpenSplitModal,
   onEditSegment,
   onDeleteSegment,

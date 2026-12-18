@@ -107,14 +107,14 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
     const current = begin(); if (!current) return
     setPreview(null)
     try {
-      const input = { ...segmentDefinition(distanceRef.current, boundaries), remainderMode: currentSnapshot?.data.definition?.remainderMode || 'KEEP' }, value = await segmentSetService.preview(pins, input)
+      const input = { ...segmentDefinition(boundaries ? (boundaries[1] - boundaries[0]) / 1000 : distanceRef.current, boundaries), remainderMode: currentSnapshot?.data.definition?.remainderMode || 'KEEP' }, value = await segmentSetService.preview(pins, input)
       if (value.totalLengthMeters !== geometry!.lengthMeters || value.segments.at(-1)?.toOffsetMeters !== geometry!.lengthMeters) throw new Error('Preview không khớp chiều dài route server.')
       if (current()) { setPreview({ value, input }); setMessage(`Preview máy chủ: ${value.segments.length} phân đoạn; chưa lưu segment set.`) }
     } catch (e) { fail(e, current) } finally { if (current()) { running.current = false; setBusy(false) } }
   }
   const save = async () => {
     if (!editable || !currentPreview) { refs.current.notify('Cần xem trước phân đoạn từ máy chủ trước khi lưu.'); return }
-    if (distanceKm * 1000 !== currentPreview.input.targetLengthMeters) { refs.current.notify('Cự ly đã đổi; xem trước lại trước khi lưu.'); return }
+    if (!currentPreview.input.boundariesMeters && distanceKm * 1000 !== currentPreview.input.targetLengthMeters) { refs.current.notify('Cự ly đã đổi; xem trước lại trước khi lưu.'); return }
     await execute(currentSnapshot ? { pins, kind: 'edit', setId, etag: currentSnapshot.etag, input: currentPreview.input } : { pins, kind: 'create', input: currentPreview.input })
   }
   const execute = async (intent?: SegmentIntent) => {

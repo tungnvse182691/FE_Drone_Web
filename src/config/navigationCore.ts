@@ -8,6 +8,7 @@ export type NavRoleCode = 'PROJECT_MANAGER' | 'SUPERVISOR'
 export type NavIconId =
   | 'dashboard'
   | 'projects'
+  | 'map'
   | 'alignment'
   | 'surveys'
   | 'inbox'
@@ -93,9 +94,11 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
       },
       {
         id: 'pm-map',
-        label: 'Bản đồ tuyến',
+        label: 'Bản đồ vận hành',
         path: '/pm/map',
-        iconId: 'alignment',
+        iconId: 'map',
+        keywords: ['ban do', 'van hanh', 'vi tri', 'tuyen'],
+        description: 'Bản đồ vận hành tổng thể tuyến và điểm hư hỏng',
       },
       {
         id: 'pm-alignment',
@@ -104,7 +107,7 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
         matchPrefixes: ['/pm/alignment'],
         iconId: 'alignment',
         keywords: ['gis', 'ban do', 'ly trinh', 'km', 'tuyen'],
-        description: 'Bản đồ tim tuyến GIS & phân đoạn lý trình',
+        description: 'Biên tập tim tuyến GIS, bề rộng & phân đoạn lý trình',
       },
       {
         id: 'pm-personnel',
@@ -121,6 +124,47 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
         path: '/pm/field-tasks?view=policy',
         iconId: 'dispatch',
         keywords: ['chinh sach', 'fast track'],
+        description: 'Cấu hình quy tắc sửa nhanh cấp dự án',
+      },
+    ],
+  },
+  {
+    id: 'damage',
+    title: 'Xử lý hư hỏng',
+    iconId: 'inbox',
+    items: [
+      {
+        id: 'pm-ai-inbox',
+        label: 'Xác minh phản ánh',
+        path: '/pm/ai-inbox',
+        iconId: 'inbox',
+        keywords: ['ai', 'inbox', 'hu hong', 'canh bao'],
+        description: 'Tiếp nhận phản ánh và xác minh hồ sơ',
+      },
+      {
+        id: 'pm-candidates',
+        label: 'Thẩm định AI',
+        path: '/pm/ai-inbox?tab=ai-candidates',
+        iconId: 'research',
+        keywords: ['ai', 'ung vien', 'tham dinh'],
+        description: 'Thẩm định ứng viên hư hỏng từ ảnh/video Drone',
+      },
+      {
+        id: 'pm-fast-track',
+        label: 'Kết quả hiện trường',
+        path: '/pm/fast-track?view=results',
+        matchPrefixes: ['/pm/fast-track', '/pm/dispatch'],
+        iconId: 'dispatch',
+        keywords: ['khan cap', 'fast track', 'dieu phoi'],
+        description: 'Hậu kiểm kết quả hiện trường và duyệt sửa nhanh',
+      },
+      {
+        id: 'pm-defects',
+        label: 'Kho lỗi',
+        path: '/pm/defects',
+        iconId: 'inbox',
+        keywords: ['kho loi', 'hu hong', 'defect'],
+        description: 'Danh sách hư hỏng đã xác nhận trên tuyến',
       },
     ],
   },
@@ -161,42 +205,6 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
         iconId: 'offline',
         keywords: ['offline', 'dong bo', 'xung dot'],
         description: 'Xử lý xung đột đồng bộ dữ liệu hiện trường',
-      },
-    ],
-  },
-  {
-    id: 'damage',
-    title: 'Xử lý hư hỏng',
-    iconId: 'inbox',
-    items: [
-      {
-        id: 'pm-ai-inbox',
-        label: 'Xác minh phản ánh',
-        path: '/pm/ai-inbox',
-        iconId: 'inbox',
-        keywords: ['ai', 'inbox', 'hu hong', 'canh bao'],
-        description: 'Tiếp nhận phản ánh và xác minh hồ sơ',
-      },
-      {
-        id: 'pm-candidates',
-        label: 'Thẩm định AI',
-        path: '/pm/ai-inbox?tab=ai-candidates',
-        iconId: 'research',
-      },
-      {
-        id: 'pm-fast-track',
-        label: 'Kết quả hiện trường',
-        path: '/pm/fast-track?view=results',
-        matchPrefixes: ['/pm/fast-track', '/pm/dispatch'],
-        iconId: 'dispatch',
-        keywords: ['khan cap', 'fast track', 'dieu phoi'],
-        description: 'Hậu kiểm kết quả hiện trường và duyệt sửa nhanh',
-      },
-      {
-        id: 'pm-defects',
-        label: 'Kho lỗi',
-        path: '/pm/defects',
-        iconId: 'inbox',
       },
     ],
   },
@@ -250,7 +258,7 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
       },
       {
         id: 'pm-research',
-        label: 'Thực nghiệm AI',
+        label: 'Kiểm định mô hình AI',
         path: '/pm/research-validation',
         matchPrefixes: ['/pm/research-validation', '/pm/rpt-09'],
         iconId: 'research',
@@ -299,20 +307,20 @@ export const SUP_NAV_GROUPS: NavGroupCore[] = [
   { id: 'dashboard', title: 'Tổng quan', iconId: 'dashboard', directPath: '/sup/dashboard' },
   { id: 'projects', title: 'Dự án & tuyến', iconId: 'projects', items: [
     { id: 'sup-projects', label: 'Danh mục dự án', path: '/sup/projects', iconId: 'projects' },
-    { id: 'sup-map', label: 'Bản đồ tuyến', path: '/sup/map', iconId: 'alignment' },
+    { id: 'sup-map', label: 'Bản đồ vận hành', path: '/sup/map', iconId: 'map' },
     { id: 'sup-alignment', label: 'Tim tuyến & phân đoạn', path: '/sup/alignment', matchPrefixes: ['/sup/alignment'], iconId: 'alignment' },
     { id: 'sup-personnel-project', label: 'Nhân sự dự án', path: '/sup/team', matchPrefixes: ['/sup/team'], iconId: 'personnel' },
+  ] },
+  { id: 'cases', title: 'Xử lý hư hỏng', iconId: 'inbox', items: [
+    { id: 'sup-cases', label: 'Điều phối phản ánh', path: '/sup/cases', matchPrefixes: ['/sup/cases', '/sup/ai-inbox'], iconId: 'inbox' },
+    { id: 'sup-case-history', label: 'Lịch sử phản ánh', path: '/sup/history', iconId: 'audit' },
+    { id: 'sup-fast-track', label: 'Kết quả hiện trường', path: '/sup/fast-track', matchPrefixes: ['/sup/fast-track', '/sup/dispatch'], iconId: 'dispatch' },
+    { id: 'sup-defects', label: 'Kho lỗi', path: '/sup/defects', iconId: 'inbox' },
   ] },
   { id: 'field', title: 'Điều phối hiện trường', iconId: 'surveys', items: [
     { id: 'sup-calendar', label: 'Lịch công việc', path: '/sup/calendar', iconId: 'fieldTasks' },
     { id: 'sup-field-tasks', label: 'Nhiệm vụ đội', path: '/sup/field-tasks', iconId: 'fieldTasks' },
-    { id: 'sup-defects', label: 'Kho lỗi', path: '/sup/defects', iconId: 'inbox' },
-    { id: 'sup-fast-track', label: 'Kết quả sửa nhanh', path: '/sup/fast-track', matchPrefixes: ['/sup/fast-track', '/sup/dispatch'], iconId: 'dispatch' },
     { id: 'sup-offline', label: 'Đồng bộ ngoại tuyến', path: '/sup/offline', matchPrefixes: ['/sup/offline', '/sup/conflicts', '/sup/conflict-center'], iconId: 'offline' },
-  ] },
-  { id: 'cases', title: 'Xử lý hư hỏng', iconId: 'inbox', items: [
-    { id: 'sup-cases', label: 'Điều phối', path: '/sup/cases', matchPrefixes: ['/sup/cases', '/sup/ai-inbox'], iconId: 'inbox' },
-    { id: 'sup-case-history', label: 'Lịch sử phản ánh', path: '/sup/history', iconId: 'audit' },
   ] },
   { id: 'repairs', title: 'Sửa chữa', iconId: 'proposals', items: [
     { id: 'sup-proposals', label: 'Duyệt kế hoạch', path: '/sup/proposals', matchPrefixes: ['/sup/proposals', '/sup/work-packages', '/sup/repair-batches', '/sup/approvals'], iconId: 'proposals' },
@@ -321,9 +329,9 @@ export const SUP_NAV_GROUPS: NavGroupCore[] = [
   ] },
   { id: 'reports', title: 'Báo cáo & hồ sơ', iconId: 'reports', items: [
     { id: 'sup-reports', label: 'Báo cáo chỉ số', path: '/sup/reports', matchPrefixes: ['/sup/reports', '/sup/risk-analytics'], iconId: 'reports' },
-    { id: 'sup-audit', label: 'Nhật ký hoạt động', path: '/sup/audit-trail', matchPrefixes: ['/sup/audit-trail', '/sup/rpt-10'], iconId: 'audit' },
-    { id: 'sup-research', label: 'Kiểm định', path: '/sup/research-validation', matchPrefixes: ['/sup/research-validation', '/sup/rpt-09'], iconId: 'research' },
     { id: 'sup-exports', label: 'Xuất hồ sơ', path: '/sup/exports', matchPrefixes: ['/sup/exports'], iconId: 'reports' },
+    { id: 'sup-research', label: 'Kiểm định mô hình AI', path: '/sup/research-validation', matchPrefixes: ['/sup/research-validation', '/sup/rpt-09'], iconId: 'research' },
+    { id: 'sup-audit', label: 'Nhật ký hoạt động', path: '/sup/audit-trail', matchPrefixes: ['/sup/audit-trail', '/sup/rpt-10'], iconId: 'audit' },
   ] },
   { id: 'admin', title: 'Quản trị', iconId: 'retention', items: [
     { id: 'sup-personnel', label: 'Tài khoản', path: '/sup/personnel', matchPrefixes: ['/sup/personnel'], iconId: 'personnel' },

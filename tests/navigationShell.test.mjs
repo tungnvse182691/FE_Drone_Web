@@ -136,3 +136,33 @@ test('PM menu opens operational views and isolates PM-only routes from Superviso
   assert.ok(pm.includes('/pm/defects') && sup.includes('/sup/defects'))
   assert.ok(pm.includes('/pm/map') && sup.includes('/sup/map'))
 })
+
+test('PM and SUP sidebars share unified lifecycle order and consistent group placement', () => {
+  const pmGroups = nav.getNavGroupsData('PROJECT_MANAGER')
+  const supGroups = nav.getNavGroupsData('SUPERVISOR')
+
+  const pmOrder = pmGroups.map((g) => g.title)
+  const supOrder = supGroups.map((g) => g.title)
+  assert.deepEqual(pmOrder, [
+    'Tổng quan',
+    'Dự án & tuyến',
+    'Xử lý hư hỏng',
+    'Điều phối hiện trường',
+    'Sửa chữa',
+    'Báo cáo & hồ sơ',
+  ])
+  assert.deepEqual(supOrder, [
+    'Tổng quan',
+    'Dự án & tuyến',
+    'Xử lý hư hỏng',
+    'Điều phối hiện trường',
+    'Sửa chữa',
+    'Báo cáo & hồ sơ',
+    'Quản trị',
+  ])
+
+  const pmDamage = pmGroups.find((g) => g.title === 'Xử lý hư hỏng').items.map((i) => i.label)
+  const supDamage = supGroups.find((g) => g.title === 'Xử lý hư hỏng').items.map((i) => i.label)
+  assert.ok(pmDamage.includes('Kho lỗi') && pmDamage.includes('Kết quả hiện trường'))
+  assert.ok(supDamage.includes('Kho lỗi') && supDamage.includes('Kết quả hiện trường'))
+})

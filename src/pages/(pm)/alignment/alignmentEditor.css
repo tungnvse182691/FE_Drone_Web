@@ -54,3 +54,27 @@
 .alignment-page .alignment-editor .map-shell:not(:modal) { border-radius: 14px; }
 
 .alignment-range { position:absolute; left:12px; bottom:14px; padding:6px 12px; border-radius:99px; background:var(--good); color:white; font-size:12px; font-weight:600; pointer-events:none; }
+
+.segment-dialog { display: grid; gap: 16px; padding: 24px 28px; }
+.segment-dialog p { margin: 4px 0 0; color: var(--muted); }
+.segment-dialog fieldset { min-width: 0; border: 0; padding: 0; display: grid; gap: 10px; }
+.segment-dialog-row { display: grid; grid-template-columns: 48px minmax(0,1.35fr) minmax(0,1fr) 42px 42px; gap: 8px; align-items: center; }
+.segment-dialog-row .ux-field { min-width: 0; width: 100%; padding: 10px; }
+.segment-dialog-row output { background: var(--soft); }
+.segment-dialog-row .btn { padding: 6px; justify-content: center; background: var(--soft); color: var(--brand); font-size: 20px; }
+.segment-dialog-labels { color: var(--muted); }
+.segment-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.route-setup-section { display: grid; gap: 8px; }
+.route-setup-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.route-setup-head h3 { font-size: 13px; font-weight: 650; margin: 0; }
+.route-setup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 190px; overflow: auto; }
+.route-setup-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.route-setup-item-error { border-color: var(--bad); background: #fff0f2; }
+.route-setup-item-info { display: grid; gap: 2px; min-width: 0; }
+.route-setup-item-info small { color: var(--muted); font-size: 12px; }
+.route-setup-row-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.route-setup-reverse { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; margin-right: 4px; }
+.route-setup-warn { padding: 10px 12px; border-radius: 10px; background: var(--tint); color: var(--warn); font-size: 13px; }
+.route-setup-warn-text { color: var(--warn); }
+.route-setup-alert { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #fff0f2; color: var(--bad); font-size: 13px; }
+.route-setup-success { padding: 10px 12px; border-radius: 10px; background: #eaf5ec; color: var(--good); font-size: 13px; }

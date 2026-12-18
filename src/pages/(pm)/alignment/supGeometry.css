@@ -10,7 +10,7 @@
 .sup-geometry :is(td,th) { padding:12px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
 .sup-geometry tbody tr:last-child td { border-bottom:0; }
 .sup-geometry th { background:var(--soft); color:var(--muted); font-weight:500; }
-.sup-geometry :is(td,th):first-child { width:42px; text-align:center; color:var(--muted); }
+.sup-geometry :is(td,th):first-child { width:56px; min-width:56px; white-space:nowrap; text-align:center; color:var(--muted); }
 .sup-geometry :is(td,th):nth-child(3) { width:23%; }
 .sup-geometry :is(td,th):last-child { width:166px; }
 .sup-geometry td:nth-child(2) { overflow-wrap:anywhere; }

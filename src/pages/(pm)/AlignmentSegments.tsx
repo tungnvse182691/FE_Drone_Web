@@ -18,7 +18,8 @@ import './alignment/geoWorkspace.css'
 import './projects/officeProjects.css'
 import { confirmedRouteCoordinates, fitServerCoordinates } from './alignment/alignmentSelection'
 import { segmentSetLabel } from './alignment/alignmentLabels'
-import { SegmentTools } from './alignment/SegmentTools'
+import { SegmentSetDialog } from './alignment/SegmentSetDialog'
+import { RouteSetupDialog } from './alignment/RouteSetupDialog'
 import { AlignmentImportModal } from './alignment/AlignmentImportModal'
 import { AlignmentEditModal } from './alignment/AlignmentEditModal'
 import { AlignmentAddModal } from './alignment/AlignmentAddModal'
@@ -39,7 +40,8 @@ export const AlignmentSegments: React.FC = () => {
   const { state } = useLocation()
   const [operationsMapOpen, setOperationsMapOpen] = React.useState(false)
   const [selectedWidth, setSelectedWidth] = React.useState<string>()
-  const [toolsOpen, setToolsOpen] = React.useState(false)
+  const [segmentDialogOpen, setSegmentDialogOpen] = React.useState(false)
+  const [routeSetupOpen, setRouteSetupOpen] = React.useState(false)
   const [submitOpen, setSubmitOpen] = React.useState(false)
   const [sourceOpen, setSourceOpen] = React.useState(false)
   const [mapExpanded, setMapExpanded] = React.useState(false)
@@ -51,8 +53,6 @@ export const AlignmentSegments: React.FC = () => {
     assignedProjects,
     activeProject,
     geometryRead,
-    pavementWorkflow,
-    stripWidthHint,
     draftWorkflow,
     markLocalDraft, markWidthDraft,
     draftContentSaved,
@@ -61,36 +61,16 @@ export const AlignmentSegments: React.FC = () => {
     handleSubmitAlignment,
     handleClearMainline,
     showToast,
-    rightTab,
-    setRightTab,
-    stripWidthMeters,
-    setStripWidthMeters,
-    slabLengthM,
-    setSlabLengthM,
-    slabThicknessCm,
-    setSlabThicknessCm,
-    branches,
-    selectedTargetType,
-    setSelectedTargetType,
     isAddBranchModalOpen,
     setIsAddBranchModalOpen,
     handleAddBranch,
     isMainline,
     currentBranch,
     activeSegments,
-    activeLengthKm,
-    activeSplitDistance,
     segmentWorkflow,
     segmentRows,
-    handleSetSplitDistance,
-    handleApplyAutoSplit,
     handleSplitSegmentSubmit,
-    handleUpdateSegmentWidth,
-    handleUpdateAllWidths,
-    handleSnapSegment,
     handleSaveEditedSegment,
-    handleDeleteSegment,
-    handleDeleteBranch,
     currentCoords,
     currentKmPoints,
     importedLengthKm,
@@ -102,7 +82,8 @@ export const AlignmentSegments: React.FC = () => {
   React.useEffect(() => {
     setSubmitOpen(false)
     setSourceOpen(false)
-    setToolsOpen(false)
+    setSegmentDialogOpen(false)
+    setRouteSetupOpen(false)
     setSelectedWidth(undefined)
   }, [selectedProjectId, geometryRead.draftId, geometryRead.versionReference])
 
@@ -154,7 +135,7 @@ export const AlignmentSegments: React.FC = () => {
     {submissionWorkflow.held && <button type="button" disabled={submissionWorkflow.busy || submissionWorkflow.held.rejected} onClick={()=>{void submissionWorkflow.submit(true)}} className={alignmentControl}>{submissionWorkflow.held.received?'Đọc lại hồ sơ trình':'Gửi lại đúng yêu cầu trình'}</button>}
     {submissionWorkflow.held?.rejected && <button type="button" disabled={submissionWorkflow.busy} onClick={submissionWorkflow.revise} className={alignmentControl}>Đọc lại, sửa yêu cầu trình bị từ chối</button>}
 
-    {(geometryRead.submissionError || geometryRead.error || geometryRead.geometryError || geometryRead.draftError || geometryRead.profileError || segmentWorkflow.error) && <button type="button" disabled={geometryRead.loading || draftWorkflow.busy} onClick={() => { geometryRead.retry(); pavementWorkflow.retry(); segmentWorkflow.reload() }} className={alignmentControl}>Tải lại</button>}
+    {(geometryRead.submissionError || geometryRead.error || geometryRead.geometryError || geometryRead.draftError || geometryRead.profileError || segmentWorkflow.error) && <button type="button" disabled={geometryRead.loading || draftWorkflow.busy} onClick={() => { geometryRead.retry(); segmentWorkflow.reload() }} className={alignmentControl}>Tải lại</button>}
     {isSupervisor && draftWorkflow.reviewNeedsRetry && geometryRead.draft?.data.status === 'SUBMITTED' && <button type="button" disabled={draftWorkflow.busy || !!draftWorkflow.pending || draftWorkflow.conflict} onClick={draftWorkflow.retryPreview} className={alignmentControl}>Thử lại xem xét hồ sơ</button>}
     {draftWorkflow.hydrateReadError && <button type="button" disabled={draftWorkflow.busy || geometryRead.draftLoading} onClick={draftWorkflow.retryHydrate} className={alignmentControl}>Đọc lại bản đã lưu</button>}
     {draftWorkflow.pending && <button type="button" disabled={draftWorkflow.busy || draftWorkflow.conflict} onClick={() => { void draftWorkflow.retryCommand() }} className={alignmentControl}>{draftWorkflow.pending.receipt ? 'Đọc lại kết quả' : 'Gửi lại đúng yêu cầu'}</button>}
@@ -173,10 +154,7 @@ export const AlignmentSegments: React.FC = () => {
           { value: '', label: segmentWorkflow.sets.length ? 'Chọn bộ phân đoạn' : 'Chưa có bộ phân đoạn' },
           ...segmentWorkflow.sets.map((set, index) => ({ value: set.id, label: segmentSetLabel(set, index) })),
         ]}/>
-      {!isSupervisor && (toolsOpen || !!segmentWorkflow.held) && <>
-        <button type="button" disabled={segmentWorkflow.busy || !!segmentWorkflow.held} onClick={() => segmentWorkflow.openSet('')} className={alignmentControl}>Bản phân đoạn mới</button>
-        <button type="button" disabled={!segmentWorkflow.editable || !segmentWorkflow.preview} onClick={() => { void segmentWorkflow.save() }} className={segmentWorkflow.editable && segmentWorkflow.preview ? alignmentPrimary : alignmentControl}>Lưu bản nháp phân đoạn</button>
-        <button type="button" disabled={!segmentWorkflow.editable || !segmentWorkflow.snapshot || !!segmentWorkflow.preview} onClick={segmentWorkflow.openPublish} className={segmentWorkflow.editable && segmentWorkflow.snapshot && !segmentWorkflow.preview ? alignmentPrimary : alignmentControl}>Công bố bộ phân đoạn</button>
+      {!isSupervisor && (!!segmentWorkflow.held) && <>
         {segmentWorkflow.held && <button type="button" disabled={segmentWorkflow.busy} onClick={segmentWorkflow.openHeldSet} className={alignmentControl}>Mở set của yêu cầu đang chờ</button>}
         {segmentWorkflow.held && <button type="button" disabled={segmentWorkflow.busy || segmentWorkflow.held.conflict || segmentWorkflow.held.rejected} onClick={() => { void segmentWorkflow.retry() }} className={alignmentControl}>{segmentWorkflow.held.receipt ? 'Đọc lại bộ phân đoạn đã lưu' : 'Gửi lại đúng yêu cầu phân đoạn'}</button>}
         {(segmentWorkflow.held?.conflict || segmentWorkflow.held?.rejected) && <>
@@ -337,6 +315,20 @@ export const AlignmentSegments: React.FC = () => {
         </form>
       </PageModalSlot>
 
+      {segmentDialogOpen && !isSupervisor && geometryRead.geometry && <SegmentSetDialog
+        routeName={currentRoute?.name || currentRoute?.code || 'Tuyến đang chọn'}
+        geometry={geometryRead.geometry}
+        workflow={segmentWorkflow}
+        onClose={() => {
+          if (segmentWorkflow.busy) return
+          setSegmentDialogOpen(false)
+          if (!segmentWorkflow.held && !segmentWorkflow.setId && segmentWorkflow.publishedSet) {
+            segmentWorkflow.openSet(segmentWorkflow.publishedSet.id)
+          }
+        }}
+        onPublish={() => { segmentWorkflow.openPublish(); setSegmentDialogOpen(false) }}
+      />}
+
       <PageModalSlot presentation="dialog" size="md"
         isOpen={segmentWorkflow.reasonOpen && !isSupervisor}
         onClose={segmentWorkflow.closeReason}
@@ -390,6 +382,20 @@ export const AlignmentSegments: React.FC = () => {
           </StickyFormFooter>
         </form>
       </PageModalSlot>
+      {routeSetupOpen && !isSupervisor && selectedProjectId && (
+        <RouteSetupDialog
+          projectId={selectedProjectId}
+          routeName={routeName}
+          sectionNames={Object.fromEntries(
+            (geometryRead.context?.roadSections ?? []).map(row => [row.roadSectionId, row.name || row.code || 'Đoạn đường'])
+          )}
+          onClose={() => setRouteSetupOpen(false)}
+          onSaved={() => {
+            showToast('Đã đồng bộ tuyến vận hành từ máy chủ.')
+          }}
+        />
+      )}
+
       <AlignmentImportModal
         isOpen={!isSupervisor && !contentLocked && importState.isImportModalOpen}
         importDisabled={contentLocked || draftWorkflow.busy || !!draftWorkflow.pending}
@@ -488,12 +494,6 @@ export const AlignmentSegments: React.FC = () => {
           mapRef={mapState.mapRef}
           mapLayer={mapState.mapLayer}
           onSetMapLayer={mapState.setMapLayer}
-          showSlabsAndJoints={mapState.showSlabsAndJoints}
-          onToggleSlabsAndJoints={() => {
-            const next = !mapState.showSlabsAndJoints
-            mapState.setShowSlabsAndJoints(next)
-            showToast(next ? 'Đã BẬT lớp Tấm bê tông, Khe co giãn & 2 Mép đường' : 'Đã TẮT lớp Tấm & Khe BTXM')
-          }}
           cursorPos={mapState.cursorPos}
           rulerActive={mapState.rulerActive}
           onToggleRuler={() => {
@@ -503,10 +503,8 @@ export const AlignmentSegments: React.FC = () => {
           }}
           onSelectAllRoute={handleSelectAllRoute}
           selectedSegmentId={segmentsState.selectedSegmentId}
-          segments={segmentRows || pavementWorkflow.previewBase?.segments || segmentsState.segments}
+          segments={segmentRows || segmentsState.segments}
           importedLengthKm={importedLengthKm}
-          pavementPreview={mapState.pavementPreview}
-          pavementStatus={pavementWorkflow.display?.label}
           currentBranch={currentBranch}
           // Chế độ chấm điểm trên bản đồ
           isPickingOnMap={mapState.isPickingOnMap}
@@ -581,62 +579,13 @@ export const AlignmentSegments: React.FC = () => {
                 </tr>)}</tbody>
               </table>
             </div> : <p>{segmentWorkflow.loading || segmentWorkflow.error ? segmentCountMessage : 'Chưa có phân đoạn.'}</p>}
-            <button className="btn" disabled={!selectedProjectId} aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? 'Thu gọn' : isSupervisor ? 'Chi tiết phân đoạn' : 'Lập bộ phân đoạn'}</button>
+            {!isSupervisor && <button className="btn" disabled={!isMainline || !segmentWorkflow.enabled || segmentWorkflow.busy || !!segmentWorkflow.held || !geometryRead.geometry?.isCurrent}
+              onClick={() => { segmentWorkflow.openSet(''); setSegmentDialogOpen(true) }}>Lập bộ phân đoạn</button>}
+            {!isSupervisor && segmentWorkflow.snapshot?.data.status === 'DRAFT' && <button className="btn" disabled={!segmentWorkflow.editable}
+              onClick={() => setSegmentDialogOpen(true)}>Mở bản nháp phân đoạn</button>}
+            {!isSupervisor && selectedProjectId && <button type="button" className="btn"
+              onClick={() => setRouteSetupOpen(true)}>Thiết lập tuyến vận hành</button>}
           </section>
-          {toolsOpen && <SegmentTools
-            routeLabel={geometryRead.context?.roadSections.find(r=>r.roadSectionId===geometryRead.roadReference)?.name || 'Chưa có thông tin tên'}
-            segmentCount={segmentCount}
-            segmentCountMessage={segmentCountMessage}
-            stripWidthMeters={stripWidthMeters}
-            onSetStripWidthMeters={setStripWidthMeters}
-            rightTab={rightTab}
-            onSetRightTab={setRightTab}
-            segments={rightTab === 'SLABS' ? pavementWorkflow.display?.segments || activeSegments : displayedSegments}
-            selectedSegmentId={segmentsState.selectedSegmentId}
-            onSelectSegment={selectSegment}
-            splitDistance={activeSplitDistance}
-            onSetSplitDistance={handleSetSplitDistance}
-            splitSortOrder={segmentsState.splitSortOrder}
-            onSetSplitSortOrder={segmentsState.setSplitSortOrder}
-            onApplyAutoSplit={() => { if (segmentWorkflow.enabled && isMainline) void segmentWorkflow.loadPreview(); else { handleApplyAutoSplit(); markWidthDraft() } }}
-            onOpenAddSegmentModal={() => segmentsState.setIsAddSegmentModalOpen(true)}
-            onSelectAllRoute={handleSelectAllRoute}
-            currentCoords={currentCoords}
-            currentKmPoints={currentKmPoints}
-            importedLengthKm={activeLengthKm}
-            slabLengthM={slabLengthM}
-            onSetSlabLengthM={value => { setSlabLengthM(value); markLocalDraft() }}
-            slabThicknessCm={slabThicknessCm}
-            onSetSlabThicknessCm={value => { setSlabThicknessCm(value); markLocalDraft() }}
-            onOpenSplitModal={(seg) => {
-              segmentsState.setSplitModalSegment(seg)
-              segmentsState.setCustomSplitKm((seg.startKm + seg.endKm) / 2)
-            }}
-            onEditSegment={(seg) => segmentsState.setEditingSegment({ ...seg })}
-            onDeleteSegment={id => { handleDeleteSegment(id); markWidthDraft() }}
-            onSnapSegment={id => { handleSnapSegment(id); markWidthDraft() }}
-            onUpdateSegmentWidth={(id, width) => { handleUpdateSegmentWidth(id, width); markWidthDraft() }}
-            onUpdateAllWidths={width => { handleUpdateAllWidths(width); markWidthDraft() }}
-            slabs={segmentsState.slabs}
-            showToast={message => showToast(`${message} — bản chỉnh cục bộ, chưa lưu máy chủ.`)}
-            branches={branches}
-            selectedTargetType={selectedTargetType}
-            onSelectTargetType={setSelectedTargetType}
-            onOpenAddBranchModal={() => setIsAddBranchModalOpen(true)}
-            onDeleteBranch={handleDeleteBranch}
-            onClearAllSegments={() => { segmentsState.handleClearAllSegments(); markWidthDraft() }}
-            onClearMainline={() => { if (!contentLocked) handleClearMainline() }}
-            onOpenImportModal={() => { if (!contentLocked) importState.setIsImportModalOpen(true) }}
-            mainlineLengthKm={importedLengthKm}
-            alignmentStatus={submitted ? 'SUBMITTED' : alignmentStatus}
-            isSupervisor={isSupervisor}
-            segmentPlanning={segmentWorkflow.enabled && isMainline && segmentWorkflow.editable}
-            draftContentSaved={draftContentSaved && isMainline}
-            segmentSetStatus={isMainline ? segmentWorkflow.preview ? 'PREVIEW' : segmentWorkflow.snapshot?.data.status : undefined}
-            pavementWorkflow={pavementWorkflow}
-            stripWidthHint={stripWidthHint}
-            editingDisabled={submitted || (contentLocked && alignmentStatus !== 'CONFIRMED') || pavementWorkflow.busy || draftWorkflow.busy || !!draftWorkflow.pending || draftWorkflow.conflict}
-          />}
         </aside>
       </section>
       {selectedProjectId && (

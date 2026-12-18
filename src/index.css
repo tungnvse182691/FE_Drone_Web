@@ -399,6 +399,17 @@
   select.ux-field {
     height: 2.35rem;
   }
+  select.ux-field:not([multiple]),
+  select.ux-input:not([multiple]) {
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23635a51' stroke-width='1.6'/%3E%3C/svg%3E") right 9px center / 16px no-repeat;
+    padding-right: 32px;
+  }
+  th.pm-stt,
+  td.pm-stt {
+    white-space: nowrap;
+  }
   textarea.ux-field {
     @apply resize-y;
   }

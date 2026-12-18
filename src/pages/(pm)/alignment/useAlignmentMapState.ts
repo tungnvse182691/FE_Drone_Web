@@ -58,7 +58,7 @@ export function useAlignmentMapState({
   const popupRef = useRef<maplibregl.Popup | null>(null)
 
   const [mapLayer, setMapLayer] = useState<'SATELLITE' | 'VECTOR'>('VECTOR')
-  const [showSlabsAndJoints, setShowSlabsAndJoints] = useState<boolean>(true)
+  const [showSlabsAndJoints, setShowSlabsAndJoints] = useState<boolean>(false)
   const slabGridVisible = useRef(showSlabsAndJoints); slabGridVisible.current = showSlabsAndJoints
   const [rulerActive, setRulerActive] = useState<boolean>(false)
   const [rulerPoints, setRulerPoints] = useState<[number, number][]>([])

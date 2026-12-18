@@ -41,6 +41,17 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
   onSelect: (row: AiCandidateOperationsItemDto) => void; onSourceUnavailable: (error: unknown) => void
 }) {
   const [time, setTime] = useState<number>()
+const defectCodeLabels: Record<string, string> = {
+  ALLIGATOR_CRACK: 'Nứt mạng lưới (da cá sấu)',
+  LONGITUDINAL_CRACK: 'Nứt dọc mặt đường',
+  OBLIQUE_CRACK: 'Nứt xiên',
+  POTHOLE: 'Ổ gà mặt đường',
+  REPAIR_PATCH: 'Vết vá',
+  TRANSVERSE_CRACK: 'Nứt ngang mặt đường',
+}
+
+  const typeLabel = (code?: string | null) =>
+    (code && defectCodeLabels[code]) || flightText(code) || 'Ứng viên AI'
   const [mapOpen, setMapOpen] = useState(false)
   const [brokenPhoto, setBrokenPhoto] = useState(false)
   const mapId = useId()
@@ -153,7 +164,7 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
               onClick={() => onSelect(item)}>
                 <Thumbnail session={session} projectId={projectId} trace={item.trace!} />
                 <span><strong>{flightTime(item.trace!.timestampMs! / 1000)}</strong>
-                <small>{flightText(item.code) || 'AI'}</small></span>
+                <small>{typeLabel(item.code)}</small></span>
               </button>)}
             </div>
           </div>}
@@ -162,7 +173,7 @@ export function FlightCandidateEvidence({ row, rows, session, projectId, mode, s
     <aside className="panel pm-flight-panel ai-verdict" aria-label="Quyết định thẩm định">
       <div className="border-b border-[var(--line)] pb-3">
         <p className="pm-flight-meta tabular-nums">Ứng viên {rows.indexOf(row) + 1}</p>
-        <h2 className="text-lg font-semibold">{row.code === 'REPAIR_PATCH' ? 'Vết vá' : flightText(row.code) || 'Ứng viên AI'}</h2>
+        <h2 className="text-lg font-semibold">{typeLabel(row.code)}</h2>
       </div>
       {!source.isError && row.sourceStatus === 'READY' && source.data?.tag ? <FlightCandidateDecision key={row.version} row={row} session={session} projectId={projectId}
         tag={source.data.tag} refreshing={source.isFetching} updateDraft={updateDraft} onSourceUnavailable={onSourceUnavailable} />

@@ -190,6 +190,7 @@ const router = createBrowserRouter(createRoutesFromElements(
     {/* Supervisor routes */}
     <Route element={<ProtectedRoute allowedRole={RoleCode.SUPERVISOR} />}>
       <Route path="/sup" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><SupLayout /></React.Suspense>}>
+        <Route path="cases" element={<DispatchPage />} />
         <Route path="cases/:caseId?" element={<DispatchPage />} />
         <Route path="ai-inbox" element={<DispatchPage />} />
         <Route index element={<Navigate to="/sup/dashboard" replace />} />

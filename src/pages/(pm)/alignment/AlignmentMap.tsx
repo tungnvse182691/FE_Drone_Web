@@ -4,7 +4,6 @@ import React, { useEffect } from 'react'
 import { Layers, Plus, Minus, Scan } from 'lucide-react'
 import type { SegmentItem, BranchItem } from './types'
 import { calculateCoordsLengthKm } from './alignmentGeometryHelpers'
-import { summarizePavementPreview, type PavementPreview } from './alignmentPavementDisplay'
 
 export interface AlignmentMapProps {
   routeAction?: React.ReactNode
@@ -18,8 +17,6 @@ export interface AlignmentMapProps {
   mapRef: React.RefObject<any>
   mapLayer: 'SATELLITE' | 'VECTOR'
   onSetMapLayer: (layer: 'SATELLITE' | 'VECTOR') => void
-  showSlabsAndJoints: boolean
-  onToggleSlabsAndJoints: () => void
   cursorPos: { lat: number; lng: number; elevation: string; station: string }
   rulerActive: boolean
   onToggleRuler: () => void
@@ -27,8 +24,6 @@ export interface AlignmentMapProps {
   selectedSegmentId: string | null
   segments: SegmentItem[]
   importedLengthKm: number
-  pavementStatus?: string
-  pavementPreview?: PavementPreview
   // Props cho tuyến nhánh và phân đoạn kích hoạt
   currentBranch?: BranchItem | null
   // Props cho chế độ chấm điểm tim tuyến trên bản đồ
@@ -54,16 +49,12 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   mapRef,
   mapLayer,
   onSetMapLayer,
-  showSlabsAndJoints,
-  onToggleSlabsAndJoints,
   cursorPos,
   rulerActive,
   onToggleRuler,
   onSelectAllRoute,
   selectedSegmentId,
   importedLengthKm,
-  pavementPreview,
-  pavementStatus,
   currentBranch = null,
   isPickingOnMap = false,
   pickedCoords = [],
@@ -101,7 +92,6 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
 
   const selected = (currentBranch?.segments || segments).find(row => row.id === selectedSegmentId)
   const pickedWidth = widthRows.find(row => row.id === selectedWidthId)
-  const summary = summarizePavementPreview(pavementPreview, selectedSegmentId === 'ALL' ? undefined : selected?.id, !!currentBranch)
   return (
     <section className="panel rg-geo-panel rg-geo-map-panel" data-map-expanded={expanded || undefined}>
       <div className="rg-geo-panel-head"><h2>Hình học tuyến</h2>{routeAction}</div>
@@ -145,16 +135,14 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         <summary>Đo đạc và thông số mặt cắt</summary>
         <div className="alignment-actions">
           <button className="btn" aria-pressed={rulerActive} onClick={onToggleRuler}>Thước đo</button>
-          <button className="btn" aria-pressed={showSlabsAndJoints} onClick={onToggleSlabsAndJoints}>Tấm và khe bê tông</button>
           <button className="btn" onClick={onSelectAllRoute}>Chọn toàn tuyến</button>
         </div>
-        <p>{cursorPos.lng}°, {cursorPos.lat}° · {cursorPos.elevation} · {cursorPos.station}</p>
+        <p>{Number.isFinite(cursorPos.lng) && Number.isFinite(cursorPos.lat)
+          ? `${cursorPos.lng}°, ${cursorPos.lat}° · ${cursorPos.elevation} · ${cursorPos.station}`
+          : 'Di chuyển chuột trên bản đồ để xem tọa độ · Chưa có dữ liệu lý trình'}</p>
         <span className="alignment-status" data-testid="alignment-route-type-badge">{currentBranch ? 'Tuyến nhánh' : 'Trục chính'}</span>
         <p>{selected?.code || currentBranch?.name || 'Toàn tuyến'} · {formatQuantity((selected?.lengthKm ?? currentBranch?.lengthKm ?? importedLengthKm) * 1000)} m</p>
         {selected && Number.isFinite(selected.roadWidthM) && <p>Mỗi mép cách tim {formatQuantity(selected.roadWidthM / 2)} m</p>}
-        <p>{pavementStatus}</p>
-        <p>Tấm: {summary.slabCount ?? summary.slabMissing.join(', ')} · {summary.dimensions}</p>
-        <p>Khe co: {summary.contractionCount ?? summary.contractionMissing.join(', ')} · Khe giãn: {summary.expansionCount ?? summary.expansionMissing.join(', ')}</p>
       </details>
     </section>
   )

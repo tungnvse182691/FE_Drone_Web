@@ -18,6 +18,7 @@ import { verificationCaseService } from '../../../api/services/verificationCaseS
 
 import { useAuthStore } from '../../../store/authStore'
 import { flightRouteLabel, flightText } from '../surveys/flightLabels'
+import { RouteSetupDialog } from '../alignment/RouteSetupDialog'
 
 type DraftGuard = { busy: boolean; dirty: boolean; uncertain: boolean }
 const emptyGuard: DraftGuard = { busy: false, dirty: false, uncertain: false }
@@ -103,6 +104,7 @@ function CreateProjectFlight({ projectId, session, requestedRoute, target, proje
   const [routeId, setRouteId] = useState(requestedRoute)
   const routes = useQuery({ queryKey: ['b6-routes', ...session, projectId], retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
     queryFn: ({ signal }) => listFlightRoutes(projectId, signal) })
+  const [routeSetupTarget, setRouteSetupTarget] = useState<{ routeId?: string } | null>(null)
   const activeRoute = routes.data?.some(route => route.routeId === routeId) ? routeId : ''
   const route = useQuery({ queryKey: ['b6-route', ...session, projectId, activeRoute], retry: false, enabled: !!activeRoute,
     queryFn: ({ signal }) => readFlightRoute(projectId, activeRoute, signal) })
@@ -120,11 +122,30 @@ function CreateProjectFlight({ projectId, session, requestedRoute, target, proje
     {routes.isPending || route.isLoading ? <p role="status">Đang đọc tuyến…</p> : null}
     {routes.isError && <ErrorState title="Không đọc được danh sách tuyến" message={flightError(routes.error)} onRetry={() => void routes.refetch()} />}
     {route.isError && <ErrorState title="Không đọc được hình học tuyến" message={flightError(route.error)} onRetry={() => void route.refetch()} />}
-    {routes.isSuccess && !routes.data.length && <p className="rg-empty">Dự án chưa có tuyến để giao bay.</p>}
+    {routes.isSuccess && !routes.data.length && <div className="rg-empty flex flex-wrap items-center gap-3">
+      <span>Dự án chưa có tuyến để giao bay.</span>
+      <button type="button" className="btn" onClick={() => setRouteSetupTarget({})}>Thiết lập tuyến vận hành</button>
+    </div>}
+    {route.data?.sourceCurrent === false && activeRoute && <div role="status" className="panel flex flex-wrap items-center justify-between gap-2 p-3 text-sm text-[var(--brand)]">
+      <span>Nguồn hình học của tuyến này đã thay đổi. Hãy cập nhật tuyến trước khi giao bay mới.</span>
+      <button type="button" className="btn" onClick={() => setRouteSetupTarget({ routeId: activeRoute })}>Cập nhật tuyến</button>
+    </div>}
     {target && routes.isSuccess && !activeRoute && <p role="alert">Tuyến của điểm xác minh chưa có trong danh sách tuyến.</p>}
     {target && <p className="text-sm break-all">Đã đối chiếu điểm xác minh</p>}
     {route.data && activeRoute && <FlightDraft setGuard={scope.setGuard} onCommitted={scope.onCommitted} key={activeRoute} projectId={projectId} route={route.data} session={session}
       target={target} onRefreshRoute={async () => { await route.refetch() }} />}
+    {routeSetupTarget && (
+      <RouteSetupDialog
+        projectId={projectId}
+        routeId={routeSetupTarget.routeId}
+        onClose={() => setRouteSetupTarget(null)}
+        onSaved={(savedRouteId) => {
+          void routes.refetch()
+          if (savedRouteId) setRouteId(savedRouteId)
+          void route.refetch()
+        }}
+      />
+    )}
   </div>
 }
 

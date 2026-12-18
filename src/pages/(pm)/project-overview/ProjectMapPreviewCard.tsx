@@ -20,6 +20,7 @@ import { filteredDensityQuery, versionedDensityQuery, viewportPinsQuery, viewpor
 import { isInViewport, type ViewportBounds } from '../../../utils/operationsViewport'
 import { mapReadDenied } from './ViewportOperationsMap'
 import { OperationsMapCanvas } from './OperationsMapCanvas'
+import { RouteSetupDialog } from '../alignment/RouteSetupDialog'
 
 const DefectSourcesPanel = lazy(() =>
   import('../defect-verify/DefectSourcesPanel').then(module => ({ default: module.DefectSourcesPanel })))
@@ -86,6 +87,8 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, layout = 'm
   const denied = mapReadDenied(routesRead.error) || mapReadDenied(routeRead.error)
 
   const routeNames = new Map(availableRoutes.flatMap(item => item.routeId ? [[item.routeId, routeLabel(item)]] : []))
+  const isPM = session?.[2] === RoleCode.PROJECT_MANAGER
+  const [routeSetupTarget, setRouteSetupTarget] = useState<{ routeId?: string; routeName?: string } | null>(null)
   const routeList = <section className="map-results" aria-label="Tuyến bảo hành">
 
       <form key={JSON.stringify(routeFilter)} className="rg-geo-filters" onSubmit={event => {
@@ -122,7 +125,12 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, layout = 'm
         Không tải được danh sách tuyến.
         <MapToolButton onClick={() => void routesRead.refetch()}>Thử lại</MapToolButton>
       </p>}
-      {routesRead.isSuccess && !availableRoutes.length && <p role="status" className="text-sm">Không có tuyến phù hợp.</p>}
+      {routesRead.isSuccess && !availableRoutes.length && <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
+        Không có tuyến phù hợp.
+        {isPM && unfiltered && (
+          <MapToolButton onClick={() => setRouteSetupTarget({})}>Thiết lập tuyến vận hành</MapToolButton>
+        )}
+      </p>}
     <div className="rg-geo-panel-head"><span>{availableRoutes.length} tuyến đã tải</span>
       {!showProjectDefects && <MapToolButton onClick={() => setSelectedRouteId('')}>Toàn dự án</MapToolButton>}
     </div>
@@ -174,11 +182,31 @@ function ProjectOperationsMap({ projectId, session, onOpenAlignment, layout = 'm
         Không tải được hình học tuyến.
         <MapToolButton onClick={() => { void routesRead.refetch(); void routeRead.refetch() }}>Tải lại tuyến</MapToolButton>
       </p>}
-      {geometry?.sourceCurrent === false && <p role="status" className="text-sm text-[var(--brand)]">Nguồn hình học đã thay đổi. Bản đồ đang hiển thị phiên bản tuyến đã lưu.</p>}
+      {geometry?.sourceCurrent === false && <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-[var(--brand)]">
+        Nguồn hình học đã thay đổi. Bản đồ đang hiển thị phiên bản tuyến đã lưu.
+        {isPM && route?.routeId && (
+          <MapToolButton onClick={() => setRouteSetupTarget({ routeId: route.routeId, routeName: routeLabel(route) })}>
+            Cập nhật tuyến
+          </MapToolButton>
+        )}
+      </p>}
         </>}
         selection={selection}
         onSelectionChange={onSelectionChange}
       /> : routeList)}
+      {isPM && routeSetupTarget && (
+        <RouteSetupDialog
+          projectId={projectId}
+          routeId={routeSetupTarget.routeId}
+          routeName={routeSetupTarget.routeName}
+          onClose={() => setRouteSetupTarget(null)}
+          onSaved={(savedRouteId) => {
+            void routesRead.refetch()
+            void routeRead.refetch()
+            if (savedRouteId) setSelectedRouteId(savedRouteId)
+          }}
+        />
+      )}
     </section>
   )
 }

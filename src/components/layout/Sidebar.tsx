@@ -116,7 +116,7 @@ export function Sidebar({ collapsed }: SidebarProps) {
     <nav className="rg-v2-nav" ref={navRef} id="roadguard-navigation" aria-label={`Chức năng ${roleLabel.toLocaleLowerCase("vi")}`}>
       {navGroups.map(({ id, title, directPath, items, icon: Icon }) => {
         const open = openGroup === id
-        const label = id === 'cases' ? 'Phản ánh' : title
+        const label = title
         if (collapsed && items) return (
           <div className="rg-v2-nav-group" key={id} data-active={activeGroupId === id || undefined}>
             <Dropdown.Root modal={false} open={openFlyoutId === id} onOpenChange={next => setOpenFlyoutId(next ? id : null)}>
@@ -131,7 +131,7 @@ export function Sidebar({ collapsed }: SidebarProps) {
                   {items.map(item => (
                     <Dropdown.Item key={item.id} asChild>
                       <Link to={scopePath(item.path)} {...linkEvents(item.path)} aria-current={activeItem === item ? 'page' : undefined}>
-                        {item.id === 'sup-cases' ? 'Điều phối phản ánh' : item.label}
+                        {item.label}
                       </Link>
                     </Dropdown.Item>
                   ))}
@@ -156,7 +156,7 @@ export function Sidebar({ collapsed }: SidebarProps) {
               {items.map(item => (
                 <li key={item.id}>
                   <Link to={scopePath(item.path)} {...linkEvents(item.path)} aria-current={activeItem === item ? 'page' : undefined}>
-                    {item.id === 'sup-cases' ? 'Điều phối phản ánh' : item.label}
+                    {item.label}
                   </Link>
                 </li>
               ))}

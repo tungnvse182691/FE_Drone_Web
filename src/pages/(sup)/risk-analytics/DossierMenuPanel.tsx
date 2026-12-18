@@ -250,7 +250,7 @@ export function DossierMenuPanel({ projectId, epoch, scope, geometry }: {
               <span aria-label="Số thứ tự">{currentPage * pageSize + index + 1}</span>
               <div className="min-w-0 space-y-1">
                 <p className="font-semibold">Hồ sơ {row.format} · {reportTime(row.createdAt)}</p>
-                <p className="break-all text-xs text-[var(--muted)]">{row.id}</p>
+                <p className="text-xs text-[var(--muted)] tabular-nums">Mã tác vụ: {row.id.length > 10 ? `${row.id.slice(0, 4)}…${row.id.slice(-4)}` : row.id}</p>
                 <ExportStatus job={row} />
               </div>
               <Link className="btn" id={'export-row-' + row.id} state={{ exportList: true }}
