@@ -6,6 +6,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { readPm12, type Pm12Input } from '../../../api/pm12'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
+import { projectService } from '../../../api/services/projectService'
+import { hasProjectDossierAccess } from '../../../features/reporting-v2/dossierAccess'
 import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { metricLabels, projectReportingService, type Metric, type ReportingFilters, type ReportingGeometry } from '../../../api/services/projectReportingService'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/arc/dialog/dialog'
@@ -235,6 +237,13 @@ export function ReportingMenu() {
     queryFn: ({ signal }) => projectReportingService.geometry(projectId, signal),
     enabled: allowed && !!projectId, retry: false,
   })
+  const membership = useQuery({
+    queryKey: ['project-dossier-access', epoch, user?.id, user?.role, projectId],
+    queryFn: async ({ signal }) => hasProjectDossierAccess(
+      await projectService.fetchProjectMembers(projectId, false, signal), user?.id),
+    enabled: allowed && exportsPage && !!projectId && !!user?.id,
+    retry: false, gcTime: 0, staleTime: 0,
+  })
   const title = exportsPage ? 'Xuất hồ sơ' : 'Chỉ số báo cáo'
   const setProject = (id: string) => setParams(current => {
     const next = reportScopeSearch(current, id)
@@ -269,8 +278,18 @@ export function ReportingMenu() {
         title={exportsPage ? 'Kỳ và phạm vi xuất' : 'Kỳ và phạm vi tuyến'}
         onApply={next => setParams(current => writeReportScope(current, next))} />
       {exportsPage
-        ? <section className="sup-reports-export-form" aria-label="Tác vụ xuất hồ sơ"><DossierMenuPanel key={JSON.stringify([epoch, projectId])} projectId={projectId} epoch={epoch}
-          scope={scope} geometry={geometry.isSuccess ? geometry.data : undefined} /></section>
+        ? <section className="sup-reports-export-form" aria-label="Tác vụ xuất hồ sơ">
+          {membership.isError ? <div className="office-reporting-panel p-4">
+            <Feedback error="Không kiểm tra được quyền xuất hồ sơ của dự án." />
+            <PanelButton onClick={() => void membership.refetch()}>Tải lại</PanelButton>
+          </div> : !membership.isSuccess ? <Loading>Đang kiểm tra quyền xuất hồ sơ…</Loading>
+            : !membership.data ? <div className="office-reporting-panel p-4" role="status">
+              <h2>Chưa có quyền xuất hồ sơ toàn dự án</h2>
+              <p>Tài khoản cần là thành viên đang hoạt động của dự án. Nếu được giao nghiệm thu, bạn có thể xuất từng hạng mục đủ điều kiện trong hồ sơ nghiệm thu.</p>
+              <PanelButton disabled={membership.isFetching} onClick={() => void membership.refetch()}>Kiểm tra lại quyền</PanelButton>
+            </div> : <DossierMenuPanel key={JSON.stringify([epoch, projectId])} projectId={projectId} epoch={epoch}
+          scope={scope} geometry={geometry.isSuccess ? geometry.data : undefined} />}
+        </section>
         : <ProjectReport key={JSON.stringify([epoch, projectId])} projectId={projectId} isPM={isPM} epoch={epoch}
           geometry={geometry.isSuccess ? geometry.data : undefined} />}
     </>}

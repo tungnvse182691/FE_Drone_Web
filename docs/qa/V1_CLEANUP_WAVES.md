@@ -6,37 +6,47 @@
 
 |Lane|Màn hình|Route|HTML 1-1|Playwright|Phạm vi kiểm chứng và hợp đồng|
 |---|---|---|---|---|---|
-|A|PM Gói sửa chữa|/pm/proposals|Chờ đối chiếu|Chờ QA|W25 trả 422 plan_invalid trên CKVG4|
-|A|SUP Duyệt kế hoạch|/sup/proposals|Chờ đối chiếu|Chờ QA|Chưa có kế hoạch để thử W27|
-|A|PM Nghiệm thu sửa chữa|/pm/acceptance|Chờ đối chiếu|Chờ QA|Chưa có lần nộp Crew để thử W30|
-|A|SUP Nghiệm thu|/sup/acceptance|Chờ đối chiếu|Chờ QA|Chưa có bằng chứng W35 và hồ sơ đủ điều kiện W31|
-|A|SUP Lịch sử sửa chữa|/sup/closed|Chờ đối chiếu|Chờ QA|Chưa có gói CLOSED|
-|B|PM Công bố tiến độ|/pm/publication|Chờ đối chiếu|Chờ QA|Chưa tạo phản ánh người dân trên dự án QA|
-|B|PM Báo cáo chỉ số|/pm/reports|Chờ đối chiếu|Chờ QA|Dùng summary, giữ PARTIAL/UNAVAILABLE|
-|B|SUP Báo cáo chỉ số|/sup/reports|Chờ đối chiếu|Chờ QA|Dùng summary và items theo dự án|
-|B|SUP Xuất hồ sơ|/sup/exports|Chờ đối chiếu|Chờ QA|Không phát hành hồ sơ trong lượt kiểm tra chỉ đọc|
-|B|PM Thực nghiệm AI|/pm/research-validation|Chờ đối chiếu|Chờ QA|Ứng viên W12 không thay thế tập thực nghiệm|
-|B|SUP Kiểm định|/sup/research-validation|Chờ đối chiếu|Chờ QA|Cần phiên kiểm định để xem chi tiết|
-|B|PM Nhật ký hoạt động|/pm/audit-trail|Chờ đối chiếu|Chờ QA|Đọc timeline của dự án|
-|B|SUP Nhật ký hoạt động|/sup/audit-trail|Chờ đối chiếu|Chờ QA|Đọc timeline của dự án|
-|C|PM Lưu trữ hồ sơ|/pm/retention|Chờ đối chiếu|Chờ QA|Không thay đổi chính sách lưu trữ|
-|C|SUP Lưu trữ hồ sơ|/sup/system-control?tab=retention-legal-hold|Chờ đối chiếu|Chờ QA|Không thay đổi trạng thái giữ hồ sơ|
-|C|SUP Tài khoản|/sup/personnel|Chờ đối chiếu|Chờ QA|Không thay đổi tài khoản|
-|C|SUP Thiết bị Drone|/sup/drones|Chờ đối chiếu|Chờ QA|Không thay đổi thiết bị|
-|C|SUP Danh mục lỗi|/sup/system-control?tab=defect-catalog|Chờ đối chiếu|Chờ QA|Chỉ GET, POST và PUT bị chặn 403 theo mã BE|
-|C|PM Hồ sơ cá nhân|/pm/profile|Chờ đối chiếu|Chờ QA|Không đổi mật khẩu hoặc cập nhật tài khoản|
-|C|SUP Hồ sơ cá nhân|/sup/profile|Chờ đối chiếu|Chờ QA|Không đổi mật khẩu hoặc cập nhật tài khoản|
-|D|PM Tổng quan|/pm/dashboard|Chờ đối chiếu|Chờ QA|Chỉ dùng chỉ số từ API|
-|D|SUP Tổng quan|/sup/dashboard|Chờ đối chiếu|Chờ QA|Chỉ dùng chỉ số từ API|
-|D|PM Thông báo|/pm/notifications|Chờ đối chiếu|Chờ QA|Không đánh dấu đã đọc trong QA|
-|D|SUP Thông báo|/sup/notifications|Chờ đối chiếu|Chờ QA|Không đánh dấu đã đọc trong QA|
+|A|PM Gói sửa chữa|/pm/proposals|Khung danh sách và xem nhanh|Rỗng|W25 trả 422 plan_invalid trên CKVG4|
+|A|SUP Duyệt kế hoạch|/sup/proposals|Hàng chờ|Rỗng|Chưa có kế hoạch để thử W27|
+|A|PM Nghiệm thu sửa chữa|/pm/acceptance|Bộ lọc|Rỗng|Chưa có lần nộp Crew để thử W30|
+|A|SUP Nghiệm thu|/sup/acceptance|Hàng chờ|Rỗng|Chưa có bằng chứng W35 và hồ sơ đủ điều kiện W31|
+|A|SUP Lịch sử sửa chữa|/sup/closed|Bộ lọc|Rỗng|Chưa có gói CLOSED|
+|B|PM Công bố tiến độ|/pm/publication|Tìm kiếm và phân trang|Rỗng|Chưa tạo phản ánh người dân trên dự án QA|
+|B|PM Báo cáo chỉ số|/pm/reports|Khác nhóm chỉ số|Đạt, không còn UUID|Dùng summary, giữ PARTIAL/UNAVAILABLE|
+|B|SUP Báo cáo chỉ số|/sup/reports|Khác số thẻ|Đạt, không còn UUID|Dùng summary và items theo dự án|
+|B|SUP Xuất hồ sơ|/sup/exports|Chờ đối chiếu|Chờ QA|Tài khoản SUP toàn cục không có tư cách thành viên dự án|
+|B|PM Thực nghiệm AI|/pm/research-validation|Có khối mẫu và nhãn|Thiếu bộ khảo sát|Ứng viên W12 không thay thế tập thực nghiệm|
+|B|SUP Kiểm định|/sup/research-validation|Có phiên và đối chiếu|Thiếu phiên|Cần phiên kiểm định để xem chi tiết|
+|B|PM Nhật ký hoạt động|/pm/audit-trail|Timeline chia ngày|Đã mở và lọc|Đọc timeline của dự án|
+|B|SUP Nhật ký hoạt động|/sup/audit-trail|Khác thanh lọc|Đã mở|Đọc timeline của dự án|
+|C|PM Lưu trữ hồ sơ|/pm/retention|Thẻ dự án|Chưa có đợt đánh giá|Không thay đổi chính sách lưu trữ|
+|C|SUP Lưu trữ hồ sơ|/sup/system-control?tab=retention-legal-hold|Khác bố cục tệp và lệnh giữ|Đã mở|Không thay đổi trạng thái giữ hồ sơ|
+|C|SUP Tài khoản|/sup/personnel|Bảng và modal|Lọc, xóa lọc, hai modal đạt|Không thay đổi tài khoản|
+|C|SUP Thiết bị Drone|/sup/drones|Bảng thiết bị|Hai dòng, modal và Esc|Không thay đổi thiết bị|
+|C|SUP Danh mục lỗi|/sup/system-control?tab=defect-catalog|Tên loại theo BE|GET 200, sáu loại|Chỉ GET, POST và PUT bị chặn 403 theo mã BE|
+|C|PM Hồ sơ cá nhân|/pm/profile|Thẻ hồ sơ|Đã mở|Không đổi mật khẩu hoặc cập nhật tài khoản|
+|C|SUP Hồ sơ cá nhân|/sup/profile|Khác form mẫu SUP|Đã mở|Không đổi mật khẩu hoặc cập nhật tài khoản|
+|D|PM Tổng quan|/pm/dashboard|Khác phạm vi portfolio|Một lỗi xác nhận|Chỉ dùng chỉ số từ API|
+|D|SUP Tổng quan|/sup/dashboard|Bốn KPI và bản đồ|Đã mở|Chỉ dùng chỉ số từ API|
+|D|PM Thông báo|/pm/notifications|Chỉ đối chiếu hộp thư|GET 200, 0 chưa đọc|Không đánh dấu đã đọc trong QA|
+|D|SUP Thông báo|/sup/notifications|Chỉ đối chiếu hộp thư|GET 200, 0 chưa đọc|Không đánh dấu đã đọc trong QA|
+
+### Kiểm định độc lập ở 1280×720
+
+- Đợt đầu kiểm tra 23/24 màn Wave 6–10 và 7 màn hồi quy. S1 không tính thay cho Xuất hồ sơ. Không thấy tràn ngang toàn trang. Chặn chéo trên UI đạt 6/6 lượt, chưa kiểm tra riêng phản hồi 403 của API.
+- PDF mở trang 1/1. Y63KM phát và tua sau giây 100, nhận ba phản hồi 206. MapLibre mở rộng 582×346 → 1254×694, Esc khôi phục, canvas thay đổi theo viewport. Chưa xác nhận kéo mép, đo khoảng cách hai nét hay chuyển bề rộng trên tuyến thực tế chỉ rộng 3 m.
+- Bản 056fd94 gặp React #185 tại Tài khoản SUP, UUID trong báo cáo và lỗi 400 khi nhập mã S1 sai. Bản 5a772d7 ổn định bộ chọn phiên, tra tên phân đoạn và kiểm tra mã theo NormalizeIdSearch. Không suy từ kiểm tra giao diện sang xác nhận thao tác ghi.
+- Hộp thư có phần phụ ngoài dự án bị chặn trong QA. Không gửi lệnh đọc tất cả. Thiếu dữ liệu để kiểm chứng toàn bộ W26–W31, W35, W07–W09 và các chỉ số nhiều trang.
+
+- Kiểm lại trên 5a772d7 đạt Tài khoản (cả hai phạm vi), báo cáo PM/SUP và S1. Mã sai bị chặn trước khi gọi API, ZZZZZ trả 200. Màn thứ 24 là /sup/exports. Khoảng thời gian đảo ngược được chặn nhưng GET lịch sử trả 403 access_forbidden.
+- BE 54bf8afa, ExportService.AuthorizeAsync và ExportRepository.SourceAuthority yêu cầu tư cách thành viên hiện hành cho hồ sơ chung. StaffReadRepository.MembersAsync với includeHistory=false kiểm tra ngày Việt Nam, trạng thái và vai trò. FE đọc đủ các trang thành viên trước khi mở chức năng. Xuất theo hạng mục ở chi tiết nghiệm thu có phạm vi quyền riêng (ExportRepository.ResourceAuthority).
 
 ### Tích hợp và kiểm tra
 
 - Preview [bản tích hợp 056fd94](https://roadguard-fe11-review-hoang-anh21.vercel.app) trả HTTP 200 tại / và /pm/dashboard khi chưa đăng nhập. Hai phiên SUP và PM đăng nhập thành công. Chưa xác nhận độc lập mã commit của BE đang chạy.
 
 - Merge A a62fd81, B 9a10f22, C 47b54e9, D daa2370. Lane C từng sửa App.tsx trong a277a68, đã hoàn nguyên ở bcf9adb trước merge. Diff cuối giữa các lane không trùng và không vượt phạm vi. Luồng chính nối /sup/personnel, giữ /sup/team và nhân sự PM.
-- TypeScript và build đạt, 598/598 node:test đạt, Vitest chạy qua một bộ chuyển tiếp tạm vì repo không có Vitest. S1 đạt 7 ánh xạ và 4 ca âm.
+- TypeScript và build đạt, 601/601 node:test đạt, Vitest chạy qua một bộ chuyển tiếp tạm vì repo không có Vitest. S1 đạt 7 ánh xạ và 4 ca âm.
 - Bỏ đếm phát hiện AI từ các trang, bỏ giây ở nhật ký và nghiệm thu, dọn nhánh LegacyProposalApprovalDetail, LegacyAcceptanceList. Crew, hồ sơ phản ánh và ngoại tuyến vẫn dùng các rule còn hiệu lực trong crewScreens.css, caseWorkspace.css, officeSupport.css. Đã loại rule hồ sơ và thông báo cũ, chuyển rule báo cáo đang dùng ra khỏi records.css.
 - Ràng buộc W25 và dữ liệu thực tế xem [Lane DATA](lanes/LANE_DATA_REPORT.md). Không có quyền ghi danh mục lỗi theo controller 54bf8afa. Không tạo số tổng khi BE không cung cấp.
 
