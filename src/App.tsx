@@ -85,7 +85,6 @@ const ResearchWorkspace = lazy(() => import('./pages/(sup)/research/ResearchWork
 const AuditTrail = lazy(() => import('./pages/(sup)/AuditTrail').then(module => ({ default: module.AuditTrail })))
 const SystemControl = lazy(() => import('./pages/(sup)/SystemControl').then(module => ({ default: module.SystemControl })))
 const PersonnelManagement = lazy(() => import('./pages/(sup)/PersonnelManagement').then(module => ({ default: module.PersonnelManagement })))
-const AdminAccountsPage = lazy(() => import('./features/admin-v2/AdminAccountsPage').then(module => ({ default: module.AdminAccountsPage })))
 const ProfilePage = lazy(() => import('./pages/(pm)/ProfilePage').then(module => ({ default: module.ProfilePage })))
 
 const SYSTEM_LAB_ENABLED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_SYSTEM_LAB === 'true'
@@ -240,7 +239,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="retention" element={<SystemControl />} />
         <Route path="wf-12" element={<SystemControl />} />
         <Route path="legal-hold" element={<SystemControl />} />
-        <Route path="personnel" element={<AdminAccountsPage />} />
+        <Route path="personnel" element={<PersonnelManagement />} />
         <Route path="team" element={<PersonnelManagement />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="signoff" element={<Navigate to="/sup/acceptance" replace />} />
