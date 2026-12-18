@@ -1,13 +1,16 @@
 import { useToastStore } from '../../store/toastStore'
 import { projectExportService } from '../../api/services/projectExportService'
 import React, { useState, useMemo, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { selectPm12Session } from '../../api/pm12'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { RepairTrackType, ItemReviewStatus, CaseItem } from './evidence-closeout/types'
 import { CloseoutHeader } from './evidence-closeout/CloseoutHeader'
-import { ComparisonViewer } from './evidence-closeout/ComparisonViewer'
+import { AcceptanceProofPair } from '../../features/repairs-v2/AcceptanceProofPair'
+import { PmAcceptanceDetail } from '../../features/repairs-v2/PmAcceptanceDetail'
 import { TechnicalCriteriaCard } from './evidence-closeout/TechnicalCriteriaCard'
 import { CloseoutModals } from './evidence-closeout/CloseoutModals'
 import { DefectClosurePanel } from './evidence-closeout/DefectClosurePanel'
@@ -30,10 +33,14 @@ export const EvidenceCloseoutDetail: React.FC = () => {
   const requestedProject = params.get('projectId')
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
+  const session = useAuthStore(useShallow(selectPm12Session))
   const packageId = batchId || id || ''
   const scope = JSON.stringify([authEpoch, user?.id, user?.role, packageId, requestedProject, requestedItem])
-  if (params.get('source') === 'r4') {
-    return <SupervisorPackageDetail project={requestedProject} id={packageId} screen="closeout" />
+  if (params.get('source') === 'r4' && !(session?.[2] === RoleCode.PROJECT_MANAGER && params.get('legacy') === '1')) {
+    if (session?.[2] === RoleCode.PROJECT_MANAGER) {
+      return <PmAcceptanceDetail key={scope} session={session} project={requestedProject} id={packageId} />
+    }
+    return <div className="repairs-evidence"><SupervisorPackageDetail project={requestedProject} id={packageId} screen="closeout" /></div>
   }
   return <CloseoutDetail key={scope} packageId={packageId} requestedProject={requestedProject} requestedItem={requestedItem} />
 }
@@ -65,7 +72,6 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
   const isPMView = user?.role === RoleCode.PROJECT_MANAGER
   const basePath = isSupervisorView ? '/sup' : '/pm'
 
-  // Package & Items State được đồng bộ từ Async Mock API Service (Zero localStorage)
   const [currentPackage, setCurrentPackage] = useState<AcceptancePackage | null>(null)
   const [{ items: caseItems, lineageSources }, setCloseoutRead] = useState<CloseoutItemsRead>({ items: [], lineageSources: new Map() })
   const [isLoading, setIsLoading] = useState<boolean>(true)
@@ -143,10 +149,6 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
     if (!caseItems.length) return null
     return caseItems.find((it) => it.id === selectedItemId) || caseItems[0]
   }, [caseItems, selectedItemId])
-
-  // View mode comparison: Side-by-side vs Slider
-  const [viewMode, setViewMode] = useState<'side' | 'slider'>('side')
-  const [sliderPosition, setSliderPosition] = useState<number>(50)
 
   // Modals state
   const [isReworkModalOpen, setIsReworkModalOpen] = useState(false)
@@ -408,19 +410,12 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
           pathname: `${basePath}/acceptance`,
           search: typeof locationState?.acceptanceListSearch === 'string'
             ? locationState.acceptanceListSearch
-            : isSupervisorView ? 'source=legacy' : '',
+            : currentPackage?.project_id ? new URLSearchParams({ projectId: currentPackage.project_id }).toString() : '',
         })}
       />
 
       {/* Before / After Inspection Viewer */}
-      <ComparisonViewer
-        currentItem={currentItem}
-        viewMode={viewMode}
-        setViewMode={setViewMode}
-        sliderPosition={sliderPosition}
-        setSliderPosition={setSliderPosition}
-        isPMView={isPMView}
-      />
+      <AcceptanceProofPair key={currentItem.id + ':' + (currentItem.submission_id ?? '')} item={currentItem} />
 
       <div className="grid min-w-0 items-start gap-4 grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0">

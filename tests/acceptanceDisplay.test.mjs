@@ -5,8 +5,8 @@ import { transform } from 'esbuild'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-async function loadComponent(name, dependencies) {
-  const source = await readFile(new URL(`../src/pages/(sup)/evidence-closeout/${name}.tsx`, import.meta.url), 'utf8')
+async function loadComponent(name, dependencies, folder = 'pages/(sup)/evidence-closeout') {
+  const source = await readFile(new URL(`../src/${folder}/${name}.tsx`, import.meta.url), 'utf8')
   const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 'tsx', format: 'cjs' })
   const module = { exports: {} }
   new Function('module', 'React', 'useState', ...Object.keys(dependencies), code)(
@@ -58,42 +58,57 @@ test('acceptance cards render an unopened evidence disclosure without mounting p
   assert.doesNotMatch(html, /<img|Đang tải ảnh/)
 })
 
-test('acceptance list distinguishes loading, failed and empty reads', async () => {
-  const path = new URL('../src/pages/(sup)/AcceptanceList.tsx', import.meta.url)
-  const source = await readFile(path, 'utf8')
-  const { code } = await transform(source.replace(/^import[\s\S]*?from ['"][^'"]+['"]$/gm, ''), { loader: 'tsx', format: 'cjs' })
-  const module = { exports: {} }
-  let query
-  new Function('module', 'React', 'useMemo', 'useQuery', 'useAuthStore', 'useNavigate', 'useSearchParams', 'useLocation',
-    'RoleCode', 'Icon', 'projectCatalogQuery', 'repairPackageRowsQuery', code)(
-    module, React, React.useMemo, ({ queryKey }) => queryKey[0] === 'acceptance-packages' ? query : { data: [] },
-    selector => {
-      const state = { user: { id: 'actor', role: 'PROJECT_MANAGER' }, authEpoch: 1 }
-      return selector ? selector(state) : state
+test('acceptance queue distinguishes loading, failed, filtered and empty reads', async () => {
+  const RepairQueue = await loadComponent('RepairQueue', {
+    useSearchParams: () => [params, () => {}],
+    useLocation: () => ({ pathname: '/pm/acceptance' }),
+    useRef: React.useRef,
+    useLayoutEffect: () => {},
+    repairId: value => typeof value === 'string' && value === project,
+    pm12QueryOptions: (_session, _operation, input) => ({ input }),
+    useQuery: options => {
+      if (!options.input) return {}
+      input = options.input
+      return query
     },
-    () => () => {}, () => [new URLSearchParams(), () => {}], () => ({ pathname: '/pm/acceptance' }), { SUPERVISOR: 'SUPERVISOR' }, () => null,
-    () => ({ queryKey: ['project-catalog'] }), () => ({ queryKey: ['repair-packages'] }),
-  )
-  const List = module.exports.AcceptanceList
-  query = { isLoading: true }
-  let html = render(List)
-  assert.match(html, /Đang tải danh sách gói nghiệm thu/)
-  assert.doesNotMatch(html, />0<|Không tìm thấy gói/)
-  query = { isError: true, error: new Error('HTTP 500 debug-only') }
-  html = render(List)
-  assert.match(html, /Không thể tải danh sách nghiệm thu/)
-  assert.match(html, /Thử lại/)
-  assert.doesNotMatch(html, /HTTP 500|debug-only|Không tìm thấy gói/)
-  query = { isSuccess: true, data: [] }
-  html = render(List)
-  assert.match(html, />0</)
-  assert.match(html, /Chưa có gói nghiệm thu/)
-  query = { isFetching: true, data: [] }
-  html = render(List)
-  assert.match(html, /Chưa có gói nghiệm thu/)
-  assert.doesNotMatch(html, /Đang tải danh sách gói nghiệm thu/)
-  query = { isError: true, error: new Error('HTTP 503'), data: [] }
-  html = render(List)
-  assert.match(html, /Đang hiển thị dữ liệu lần tải trước/)
-  assert.match(html, /Chưa có gói nghiệm thu/)
+    createPmCursor: () => ({}),
+    resetPmCursor: state => state,
+    readPackageSort: () => undefined,
+    PackageSortSelect: () => null,
+    Failure: ({ error }) => React.createElement('p', { role: 'alert' }, error.message),
+    NoSearchResultsState: () => React.createElement('p', null, 'Không tìm thấy gói phù hợp'),
+    EmptyState: ({ title }) => React.createElement('p', null, title),
+    PmCursorPagination: () => null,
+    control: '',
+  }, 'features/repairs-v2')
+  const project = '00000000-0000-4000-8000-000000000001'
+  const params = new URLSearchParams({ projectId: project })
+  const props = { view: 'acceptance', session: [1, 'pm', 'PROJECT_MANAGER'] }
+  let query = { isPending: true }
+  let input
+  let html = render(RepairQueue, props)
+  assert.equal(input.state, 'DISPATCHED')
+  assert.equal(input.kind, 'NORMAL')
+  assert.match(html, /Đang tải gói sửa chữa/)
+  assert.doesNotMatch(html, /Chưa có|Không tìm thấy/)
+  query = { isError: true, error: new Error('HTTP 500') }
+  html = render(RepairQueue, props)
+  assert.match(html, /role="alert"/)
+  assert.doesNotMatch(html, /Chưa có|Không tìm thấy/)
+  query = { isSuccess: true, data: { items: [] } }
+  assert.match(render(RepairQueue, props), /Dự án chưa có gói chờ nghiệm thu/)
+  params.set('search', 'K7M3P')
+  html = render(RepairQueue, props)
+  assert.match(html, /Không tìm thấy gói phù hợp/)
+  assert.doesNotMatch(html, /Dự án chưa có/)
+  params.delete('search')
+  const sup = { ...props, session: [1, 'sup', 'SUPERVISOR'] }
+  render(RepairQueue, sup)
+  assert.equal(input.queue, 'pendingAcceptance')
+  params.set('state', 'SUBMITTED')
+  render(RepairQueue, sup)
+  assert.equal(input.queue, undefined)
+  assert.equal(input.kind, 'FAST_TRACK_ONLY')
+  render(RepairQueue, { ...sup, view: 'history' })
+  assert.equal(input.state, 'CLOSED')
 })

@@ -1,12 +1,10 @@
-.supervisor-plan-list .repair-section-head {
-  padding: 15px 20px;
+.repair-filters :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
 }
-
-.supervisor-plan-list .repair-filters {
-  flex: 1 1 400px;
-  max-width: 620px;
-}
-
-.supervisor-plan-list .repair-table .repair-record { width: 30%; }
-
-.supervisor-plan-list .repair-table .plan-scope { width: auto; }
+.repair-approval [role="dialog"] li, .repair-approval .repair-technical,
+.repair-approval .repair-round li { overflow-wrap: anywhere; }
+.repair-approval textarea { min-height: 82px; resize: vertical; }
