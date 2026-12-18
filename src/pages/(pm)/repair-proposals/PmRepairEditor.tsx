@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/arc/button/button'
 import { pm12InfiniteQueryOptions, readPm12 } from '../../../api/pm12'
-import { pmRepairPackageService, proposalBody, repairId, type PlanItem, type PmRepairPlan } from '../../../api/services/pmRepairPackageService'
+import { pmRepairPackageService, planAnchorIssue, proposalBody, repairId, type PlanItem, type PmRepairPlan } from '../../../api/services/pmRepairPackageService'
 import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 import { control, displayCode, Evidence, Failure, Heading, mono, muted, panel, type RepairScope, useRepairWrite } from './pmRepairControls'
 
@@ -28,6 +28,12 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
   const candidates = useInfiniteQuery(pm12InfiniteQueryOptions(route && !previous ? session : null, 'SearchOperationsResults', {
     projectId: project, routeId: route, canReview: false, limit: 25,
   }))
+  const registry = useInfiniteQuery(pm12InfiniteQueryOptions(route && !previous ? session : null, 'SearchOperationsDefects', {
+    projectId: project, routeId: route, status: 'VERIFIED', limit: 25,
+  }))
+  const points = new Map((registry.data?.pages.flatMap(page => page.items ?? []) ?? [])
+    .filter(row => row.projectId === project && repairId(row.defectId))
+    .map(row => [row.defectId!, row]))
   const rows = candidates.data?.pages.flatMap(page => page.items ?? []).filter(row =>
     row.projectId === project && row.routeId === route && repairId(row.resultId)) ?? []
   const normal = Array.from(new Map(rows.filter(row => repairId(row.defectId) &&
@@ -63,6 +69,7 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
       if (body.items.some(item => !item.checkIds.includes('PROOF'))) throw new Error('Xác nhận đã đối chiếu bằng chứng của từng lỗi.')
       const command = { body, key: crypto.randomUUID() }
       void write.run({
+        prepare: () => pmRepairPackageService.checkPlanAnchors(session, project, body),
         send: () => pmRepairPackageService.propose(session, project, command),
         verify: async receipt => {
           if (!repairId(receipt?.packageId) || !repairId(receipt.planRevisionId) ||
@@ -78,7 +85,7 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
 
   const selectedItems = Object.values(items)
   const normalIds = previous ? selectedItems.map(item => item.defectId)
-    : [...new Set([...normal.map(row => row.defectId!), ...selectedItems.map(item => item.defectId)])]
+    : [...new Set([...points.keys(), ...normal.map(row => row.defectId!), ...selectedItems.map(item => item.defectId)])]
   const blocked = write.busy || (write.interrupted && !write.readbackOnly)
   const cancel = () => { if (!previous || !dirty || window.confirm('Bỏ nội dung đang nhập?')) onCancel() }
   return <div className="repair-stack">
@@ -102,10 +109,10 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
             setRoute(value); setItems({}); setFast({}); setDirty(false)
           }}>
             <option value="">{routes.isLoading ? 'Đang tải tuyến…' : 'Chọn tuyến'}</option>
-            {route && !routes.data?.pages.some(page => page.items?.some(row => row.routeId === route)) && <option value={route}>{route}</option>}
+            {route && !routes.data?.pages.some(page => page.items?.some(row => row.routeId === route)) && <option value={route}>Tuyến đang chọn</option>}
             {Array.from(new Map(routes.data?.pages.flatMap(page => page.items ?? [])
               .filter(row => row.projectId === project && repairId(row.routeId)).map(row => [row.routeId!, row])).values()).map(row =>
-              <option key={row.routeId} value={row.routeId}>{row.sections?.map(section => section.name || section.code).filter(Boolean).join(' · ') || row.routeId}</option>)}
+              <option key={row.routeId} value={row.routeId}>{row.routeName || row.sections?.map(section => section.name || section.code).filter(Boolean).join(' · ') || 'Tuyến chưa có tên'}</option>)}
           </select></label>
           {routes.hasNextPage && <Button type="button" variant="secondary" disabled={routes.isFetching}
             onClick={() => void routes.fetchNextPage()}>Tải thêm tuyến</Button>}
@@ -115,7 +122,7 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
           {candidates.error && <Failure error={candidates.error} retry={() => void candidates.refetch()} />}
           {candidates.isLoading && <p role="status">Đang tải kết quả…</p>}
           {!candidates.isFetching && !candidates.error && !normal.length && !fastTrack.length &&
-            <p className={muted}>Chưa có kết quả phù hợp trong các trang đã tải.</p>}
+            <p className={muted}>Chưa có kết quả đội phù hợp trong các trang đã tải.</p>}
           {fastTrack.map(row => <label key={row.resultId} className="flex items-start gap-3">
             <input type="checkbox" className="mt-1" checked={!!fast[row.resultId!]} onChange={event => {
               setDirty(true); setFast({ ...fast, [row.resultId!]: event.target.checked })
@@ -125,6 +132,8 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
           {candidates.hasNextPage && <Button type="button" variant="secondary" disabled={candidates.isFetching}
             onClick={() => void candidates.fetchNextPage()}>Tải thêm kết quả</Button>}
         </section>}
+        {registry.error && <Failure error={registry.error} retry={() => void registry.refetch()} />}
+        {registry.isLoading && <p role="status">Đang đọc điểm lỗi đã xác minh…</p>}
         {normalIds.length > 0 && <section className="repair-panel">
           <div className="repair-section-head"><h2>Phương án kỹ thuật</h2><span className="repair-muted">{selectedItems.length} lỗi đã chọn</span></div>
           <div className="repair-sequence">STT</div>
@@ -132,7 +141,9 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
             const item = items[id]
             const defect = previous?.defects.find(row => row.defectId === id)
             const source = normal.find(row => row.defectId === id)
-            const code = defect?.code || source?.code
+            const point = points.get(id)
+            const issue = point && planAnchorIssue(point, project, route)
+            const code = displayCode(point?.defectCode) || displayCode(defect?.code) || displayCode(source?.code)
             const resultCode = displayCode(source?.resultCode)
             return <article className="repair-item repair-stack" key={id}>
               <div className="repair-between">
@@ -140,11 +151,14 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
                   <span className="repair-stt pm-stt">{String(index + 1).padStart(2, '0')}</span>
                   <div>
                     <h3 className="repair-id">{code || 'Lỗi hiện trạng'}</h3>
+                    {point && <a className="underline" target="_blank" rel="noreferrer"
+                      href={'/pm/defects?' + new URLSearchParams({ projectId: project, defectId: id, search: point.defectCode || '' })}>Xem điểm lỗi</a>}
+                    {issue && <p className="text-[var(--bad)]">{issue}</p>}
                     {resultCode && <p className="repair-muted">Kết quả {resultCode}</p>}
                   </div>
                 </div>
                 {!previous && <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={!!item} onChange={event =>
+                  <input type="checkbox" checked={!!item} disabled={!!issue && !item} onChange={event =>
                     setItem(id, event.target.checked ? { defectId: id, method: '', feasible: false, checkIds: [] } : undefined)} />
                   Đưa vào gói
                 </label>}
@@ -168,6 +182,8 @@ export function PmRepairEditor({ session, project, previous, onCancel, onSuccess
             </article>
           })}
         </section>}
+        {registry.hasNextPage && <Button type="button" variant="secondary" disabled={registry.isFetching}
+          onClick={() => void registry.fetchNextPage()}>Tải thêm điểm lỗi</Button>}
         {previous?.fastTrackResultIds.length ? <p className={muted}>Giữ {previous.fastTrackResultIds.length} kết quả sửa nhanh đã trình.</p> : null}
       </fieldset>
       <section className={panel} aria-label="Trình kế hoạch sửa chữa">

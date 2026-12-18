@@ -20,6 +20,7 @@ const session = [3, uuid(90), 'PROJECT_MANAGER']
 let currentSession = session
 let calls = []
 let response
+let defectPages = []
 const servicePath = '../src/api/services/pmRepairPackageService.ts'
 const { pmRepairPackageService: api, proposalBody, reviewVersion, reviewBody } = await load(servicePath, {
   axios: { isAxiosError: error => error.isAxiosError },
@@ -31,6 +32,7 @@ const { pmRepairPackageService: api, proposalBody, reviewVersion, reviewBody } =
     selectPm12Session: () => currentSession,
     readPm12: async (operation, input) => {
       calls.push([operation, input])
+      if (operation === 'SearchOperationsDefects') return defectPages.shift()
       return { items: [{ projectId: project, routeId: route, locked: false }] }
     },
   },
@@ -54,6 +56,32 @@ test('W25 trims methods, preserves the entire returned roster and permits fast-t
   assert.deepEqual(proposalBody({ routeId: route, items: [], fastTrackResultIds: [fast] }), {
     routeId: route, items: [], fastTrackResultIds: [fast],
   })
+})
+
+test('W25 requires a projected point even when the verified AI defect already has a segment', async () => {
+  currentSession = session
+  const row = { defectId: defect, projectId: project, roadSectionVersionId: revision, routeIds: [route],
+    segmentIds: [uuid(22)], typeCode: 'LONGITUDINAL_CRACK', status: 'VERIFIED', coordinates: null }
+  for (const [change, reason] of [
+    [{}, /tọa độ/], [{ coordinates: [106, 120] }, /tọa độ/],
+    [{ routeIds: [] }, /tuyến/], [{ typeCode: 'REPAIR_PATCH' }, /vá/],
+  ]) {
+    defectPages = [{ items: [{ ...row, ...change }] }]
+    await assert.rejects(api.checkPlanAnchors(session, project, plan), reason)
+  }
+  calls = []
+  defectPages = [{ items: [], nextCursor: 'next' }, { items: [{ ...row, coordinates: [106, 10] }] }]
+  await api.checkPlanAnchors(session, project, plan)
+  assert.equal(calls[1][1].cursor, 'next')
+  assert.equal(calls[0][1].routeId, route)
+  await api.checkPlanAnchors(session, project, { ...plan, items: [] })
+  assert.equal(calls.length, 2)
+})
+
+test('W25 rejects empty and duplicate checks locally', () => {
+  for (const checkIds of [[], [' '], ['PROOF', ' PROOF']]) {
+    assert.throws(() => proposalBody({ ...plan, items: [{ ...item, checkIds }] }), /hợp lệ/)
+  }
 })
 
 test('W30 takes the current reviewable attempt version and applies one set of quotes', () => {

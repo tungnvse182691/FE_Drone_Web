@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios'
 import { apiClient } from '../client'
-import { readPm12, selectPm12Session, type Pm12Session } from '../pm12'
+import { readPm12, selectPm12Session, type Pm12Session, type OperationsDefect } from '../pm12'
 import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { crewTaskService } from './crewTaskService'
@@ -71,7 +71,9 @@ export function proposalBody(input: PlanInput, previous?: PmRepairPlan): PlanInp
   const items = input.items.map(row => ({ ...row, method: row.method.trim() }))
   const defects = new Set(items.map(row => row.defectId))
   if (!repairId(input.routeId) || (!items.length && !input.fastTrackResultIds.length) || defects.size !== items.length ||
-      items.some(row => !repairId(row.defectId) || !row.method || row.method.length > 2000 || !row.feasible) ||
+      items.some(row => !repairId(row.defectId) || !row.method || row.method.length > 2000 || !row.feasible ||
+        !row.checkIds?.length || row.checkIds.some(check => !check.trim()) ||
+        new Set(row.checkIds.map(check => check.trim())).size !== row.checkIds.length) ||
       input.fastTrackResultIds.some(id => !repairId(id)) ||
       new Set(input.fastTrackResultIds).size !== input.fastTrackResultIds.length) {
     throw new Error('Chọn kết quả hợp lệ và xác nhận phương án khả thi cho từng lỗi.')
@@ -102,14 +104,51 @@ export function pmRepairProblem(error: unknown) {
   const problem = response?.data as { code?: string; detail?: string; title?: string; correlationId?: string } | undefined
   const status = response?.status
   return {
+    correlationId: problem?.correlationId,
     uncertain: isAxiosError(error) && (status == null || status === 408 || status === 429 || status >= 500 || /idempotenc/i.test(problem?.code ?? '')),
-    message: [status === 412 ? 'Phiên bản đã thay đổi. Kiểm tra bản mới trước khi gửi lại.'
+    message: [status === 422 && problem?.code === 'plan_invalid'
+      ? 'Kế hoạch chưa hợp lệ. Kiểm tra vị trí lỗi trên tuyến, phương án và các mục đối chiếu.'
+      : status === 412 ? 'Phiên bản đã thay đổi. Kiểm tra bản mới trước khi gửi lại.'
       : problem?.detail || problem?.title || (error instanceof Error ? error.message : 'Không thể hoàn tất thao tác.'),
-    status, problem?.code, problem?.correlationId].filter(Boolean).join(' · '),
+    status, problem?.code].filter(Boolean).join(' · '),
   }
 }
 
+export function planAnchorIssue(row: OperationsDefect, project: string, route: string) {
+  if (row.projectId !== project || !row.routeIds?.includes(route) || !row.roadSectionVersionId)
+    return 'Lỗi không thuộc phiên bản tuyến đã chọn.'
+  if (row.status !== 'VERIFIED') return 'Lỗi chưa được xác minh hoặc đã thay đổi trạng thái.'
+  if (row.typeCode === 'REPAIR_PATCH') return 'Không thể lập phương án cho vết vá.'
+  const point = row.coordinates
+  if (!point || point.length !== 2 || !point.every(Number.isFinite) || Math.abs(point[0]) > 180 || Math.abs(point[1]) > 90)
+    return 'Thiếu tọa độ hợp lệ của điểm lỗi. Cần xác minh vị trí tại hiện trường trước khi trình.'
+  return null
+}
+
 export const pmRepairPackageService = {
+  async checkPlanAnchors(session: Pm12Session, project: string, body: PlanInput) {
+    const missing = new Set(body.items.map(item => item.defectId))
+    const seen = new Set<string>()
+    let cursor: string | undefined
+    while (missing.size) {
+      requirePm(session)
+      const page = await readPm12('SearchOperationsDefects', {
+        projectId: project, routeId: body.routeId, status: 'VERIFIED', limit: 100, cursor,
+      })
+      requirePm(session)
+      for (const row of page.items ?? []) {
+        if (!row.defectId || !missing.has(row.defectId)) continue
+        const issue = planAnchorIssue(row, project, body.routeId)
+        if (issue) throw new Error(issue)
+        missing.delete(row.defectId)
+      }
+      if (!missing.size) return
+      if (!page.nextCursor || seen.has(page.nextCursor))
+        throw new Error('Không xác minh được đầy đủ điểm lỗi trên tuyến. Tải lại danh sách trước khi trình.')
+      cursor = page.nextCursor
+      seen.add(cursor)
+    }
+  },
   async plan(session: Pm12Session, project: string, id: string, signal?: AbortSignal): Promise<PmRepairPlan> {
     requirePm(session)
     const { data, headers } = await apiClient.get<Omit<PmRepairPlan, 'etag'>>(packagePath(project, id), { signal })
