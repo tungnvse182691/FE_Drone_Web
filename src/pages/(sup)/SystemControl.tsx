@@ -1,5 +1,4 @@
-import '../records.css'
-import '../(pm)/officeSupport.css'
+import '../../features/admin-v2/admin.css'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import React from 'react'
@@ -8,8 +7,8 @@ import { useAuthStore } from '../../store/authStore'
 import { OfflineRetentionEvaluations } from '../(pm)/OfflineRetentionEvaluations'
 import { pm12InfiniteQueryOptions, selectPm12Session } from '../../api/pm12'
 import { RoleCode } from '../../types/enums'
-import { DefectCatalogTab } from './system-control/DefectCatalogTab'
-import { RetentionLegalHoldTab } from './system-control/RetentionLegalHoldTab'
+import { DefectCatalog } from '../../features/admin-v2/DefectCatalog'
+import { ArchiveList } from '../../features/admin-v2/ArchiveList'
 import { SystemControlHeader } from './system-control/SystemControlHeader'
 import { ProjectRetentionDetailModal } from './system-control/ProjectRetentionDetailModal'
 import { LegalHoldModal } from './system-control/LegalHoldModal'
@@ -45,22 +44,22 @@ const SystemControlWorkspace: React.FC = () => {
   }
 
   return (
-    <div className="office-support rg-retention">
+    <div className="lane-admin rg-retention">
       <SystemControlHeader isSupervisor={isSupervisor} activeTab={activeTab} />
       {(isSupervisor || isPM) && (
-        <nav className="flex flex-wrap gap-2" aria-label="Kiểm soát hệ thống">
-          {isSupervisor && <Link className="office-support-link" to="/sup/personnel">Tài khoản</Link>}
+        <nav className="lane-actions" aria-label="Kiểm soát hệ thống">
+          {isSupervisor && <Link className="lane-tab" to="/sup/personnel">Tài khoản</Link>}
           {([['retention', 'Lưu trữ hồ sơ'], ['catalog', 'Danh mục lỗi']] as const).map(([value, label]) => {
             const next = new URLSearchParams(params)
             next.set('tab', isSupervisor ? (value === 'catalog' ? 'defect-catalog' : 'retention-legal-hold') : value)
             next.delete('code')
-            return <Link key={value} className="office-support-link" aria-current={activeTab === value ? 'page' : undefined}
+            return <Link key={value} className="lane-tab" aria-current={activeTab === value ? 'page' : undefined}
               to={{ search: next.toString() }}>{label}</Link>
           })}
         </nav>
       )}
       {activeTab === 'catalog'
-        ? <DefectCatalogTab />
+        ? <DefectCatalog isSupervisor={isSupervisor} />
         : <RetentionWorkspace user={user} isSupervisor={isSupervisor} />}
     </div>
   )
@@ -124,6 +123,14 @@ function RetentionWorkspace({ user, isSupervisor }: {
         )}
         {!s.readError && !s.isLoading && (
           <div className="space-y-5">
+            <ArchiveList projects={scopedProjects} scoped={hasProjectFilter}
+              key={selectedProject || 'all'} isSupervisor={isSupervisor}
+              onHold={s.handleOpenLegalHoldModal}
+              onDetail={project => {
+                setEvaluationId(undefined)
+                s.handleViewProjectDetail(project)
+              }}
+            />
             {projectInScope && (
               <OfflineRetentionEvaluations key={projectInScope.project_id}
                 projectId={projectInScope.project_id} session={session}
@@ -132,16 +139,6 @@ function RetentionWorkspace({ user, isSupervisor }: {
                   s.handleViewProjectDetail(projectInScope)
                 }} />
             )}
-            <RetentionLegalHoldTab
-              legalHoldProjects={scopedProjects}
-              isSupervisor={isSupervisor}
-              handleToggleLegalHold={s.handleToggleLegalHold}
-              onOpenLegalHoldModal={s.handleOpenLegalHoldModal}
-              onViewProjectDetail={project => {
-                setEvaluationId(undefined)
-                s.handleViewProjectDetail(project)
-              }}
-            />
           </div>
         )}
 
