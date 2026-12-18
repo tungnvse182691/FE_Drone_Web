@@ -38,5 +38,5 @@ The script selects the full MP4 and never uploads 100 m clips, the RAR, or other
 ## Giới hạn
 
 - Tạo upload lần đầu trả 422 vì tên tệp kèm thư mục. Đã sửa và nộp đúng một clip. Preview READY và yêu cầu Range bytes=0-1023 trả 206, video/mp4, tổng 85586392 byte. W12 có 20 ứng viên trước W13.
-- W25 trả 422 plan_invalid khi trình gói chỉ có CKVG4. GET operations/defects trả đúng tuyến, đoạn e197121e-de0d-4847-ad97-f221c4408325 nhưng coordinates=null. BE yêu cầu điểm hợp lệ trong ReadNormalPlanAnchorsAsync. Chưa xác định nguyên nhân chính xác. Không tạo tọa độ thay thế. Chưa có gói, bằng chứng Crew, phản ánh người dân hoặc xác nhận dải.
+- W25 trả 422 plan_invalid khi trình gói chỉ có CKVG4. GET operations/defects trả đúng tuyến, đoạn e197121e-de0d-4847-ad97-f221c4408325 nhưng coordinates=null. BE yêu cầu điểm hợp lệ trong ReadNormalPlanAnchorsAsync. Nguồn AI trả location.status UNKNOWN. KeepNew truyền null vào CreateFromAi tại 54bf8afa. Xem [hồ sơ W13 → W25](../BE_W13_W25_CKVG4.md). Không tạo tọa độ thay thế. Chưa có gói, bằng chứng Crew, phản ánh người dân hoặc xác nhận dải.
 - Trước và sau nạp, cả hai vai trò thấy 8 dự án [TEST-TAY] với SHA-256 danh sách đã sắp xếp b2d155bd48945eb70e8a95a445dac4078d7e0512ac746125627a3d49390c7d9e. Không gửi lệnh ghi vào các dự án này. Đối chiếu không bao phủ mọi bản ghi con.

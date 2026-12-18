@@ -6,7 +6,7 @@
 
 |Lane|Màn hình|Route|HTML 1-1|Playwright|Phạm vi kiểm chứng và hợp đồng|
 |---|---|---|---|---|---|
-|A|PM Gói sửa chữa|/pm/proposals|Khung danh sách và xem nhanh|Rỗng|W25 trả 422 plan_invalid trên CKVG4|
+|A|PM Gói sửa chữa|/pm/proposals|Danh sách và lập kế hoạch|Đã kiểm tra khóa CKVG4 trên Preview, chưa có gói thành công|[W25 bị chặn do CKVG4 thiếu điểm](BE_W13_W25_CKVG4.md)|
 |A|SUP Duyệt kế hoạch|/sup/proposals|Hàng chờ|Rỗng|Chưa có kế hoạch để thử W27|
 |A|PM Nghiệm thu sửa chữa|/pm/acceptance|Bộ lọc|Rỗng|Chưa có lần nộp Crew để thử W30|
 |A|SUP Nghiệm thu|/sup/acceptance|Hàng chờ|Rỗng|Chưa có bằng chứng W35 và hồ sơ đủ điều kiện W31|
