@@ -39,3 +39,5 @@ scratch/
 
 # dữ liệu tiến độ của tools/seed-test-data.mjs
 tools/.seed-state.json
+.vercel
+.env*
