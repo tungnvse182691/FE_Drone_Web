@@ -13,7 +13,6 @@ import { getNavGroups, isDirectPathActive, isSubItemActive } from '../../config/
 
 export interface SidebarProps {
   collapsed: boolean
-  dispatch?: boolean
 }
 
 function activeSidebarRoute(location: string) {
@@ -43,7 +42,7 @@ function activeSidebarRoute(location: string) {
   return { path }
 }
 
-export function Sidebar({ collapsed, dispatch = false }: SidebarProps) {
+export function Sidebar({ collapsed }: SidebarProps) {
   const user = useAuthStore((s) => s.user)
   const queryClient = useQueryClient()
   const { pathname, search, hash, key: locationKey } = useLocation()
@@ -95,7 +94,7 @@ export function Sidebar({ collapsed, dispatch = false }: SidebarProps) {
   }, [activeGroupId, activeItem, collapsed, openGroup])
 
   const linkEvents = (path: string) => {
-    const prefetch = dispatch ? undefined : () => prefetchRouteIntent(path, queryClient)
+    const prefetch = () => prefetchRouteIntent(path, queryClient)
     return {
       onPointerDown: prefetch,
       onMouseEnter: prefetch,
@@ -166,7 +165,6 @@ export function Sidebar({ collapsed, dispatch = false }: SidebarProps) {
         )
       })}
     </nav>
-    {!dispatch && (
       <footer className="rg-office-sidebar-footer">
         <SidebarTooltip label={collapsed ? `Hồ sơ cá nhân – ${displayName}` : undefined}>
           <NavLink
@@ -181,6 +179,5 @@ export function Sidebar({ collapsed, dispatch = false }: SidebarProps) {
           </NavLink>
         </SidebarTooltip>
       </footer>
-    )}
   </>
 }

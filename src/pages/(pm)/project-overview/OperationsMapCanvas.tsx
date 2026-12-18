@@ -3,7 +3,7 @@ import { Layers, LocateFixed } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import * as maplibre from 'maplibre-gl'
 import type { FeatureCollection, LineString } from 'geojson'
-import { getMapLibreStyle, addStandardControls, DEFAULT_MAP_CENTER, SATELLITE_LAYER_ID, OSM_LAYER_ID } from '../../../utils/maplibre'
+import { trackMapIdle, getMapLibreStyle, addStandardControls, DEFAULT_MAP_CENTER, SATELLITE_LAYER_ID, OSM_LAYER_ID } from '../../../utils/maplibre'
 import { MapToolButton } from '../../../components/ui/MapWorkspaceBar'
 import { isMapPosition, type MapPosition } from '../alignment/operationsMapGeometry'
 import { viewportBounds, type ViewportBounds } from '../../../utils/operationsViewport'
@@ -78,6 +78,7 @@ export function OperationsMapCanvas({ data, focusLine, initialFocus, revealPoint
     }
     map.current = instance
     addStandardControls(instance, { showCompass: true })
+    trackMapIdle(instance)
     instance.on('error', event => {
       const sourceId = 'sourceId' in event ? event.sourceId : undefined
       if (sourceId === 'google-satellite' || sourceId === 'streets-tiles') setTileError(true)

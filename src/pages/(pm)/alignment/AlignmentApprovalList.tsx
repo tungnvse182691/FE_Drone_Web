@@ -41,7 +41,9 @@ export const AlignmentApprovalList: React.FC = () => {
   const submissions = useQueries({
     queries: projects.map((project) => ({
       ...projectSubmissionQuery(epoch, project.id),
-      enabled: !!user,
+      // A missing singleton returns 404. Even SUBMITTED and REJECTED
+      // projects may have zero routes. Never infer review state from counts.
+      enabled: false,
     })),
   })
 
@@ -147,7 +149,11 @@ export const AlignmentApprovalList: React.FC = () => {
                         )}
                       </td>
                       <td>
-                        {subQuery?.isPending ? (
+                        {subQuery?.isPending && !subQuery.isFetching ? (
+                          <button type="button" className="btn" onClick={() => void subQuery.refetch()}>
+                            Kiểm tra hồ sơ
+                          </button>
+                        ) : subQuery?.isPending ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--soft)] text-[var(--muted)] border border-[var(--line)]">
                             Đang kiểm tra...
                           </span>
@@ -181,7 +187,7 @@ export const AlignmentApprovalList: React.FC = () => {
                           size="sm"
                           onClick={() => navigate(`/sup/projects/${prj.id}/alignment`)}
                         >
-                          <span>{isPending ? 'Thẩm duyệt tim tuyến' : 'Xem bản đồ GIS'}</span>
+                          <span>{isPending ? 'Thẩm duyệt tim tuyến' : 'Mở hồ sơ'}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </ArcButton>
                       </td>

@@ -177,9 +177,9 @@ const router = createBrowserRouter(createRoutesFromElements(
 
     {/* Supervisor routes */}
     <Route element={<ProtectedRoute allowedRole={RoleCode.SUPERVISOR} />}>
-      <Route path="/sup/cases/:caseId?" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><RouteErrorBoundary><DispatchPage /></RouteErrorBoundary></React.Suspense>} />
-      <Route path="/sup/ai-inbox" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><RouteErrorBoundary><DispatchPage /></RouteErrorBoundary></React.Suspense>} />
       <Route path="/sup" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><SupLayout /></React.Suspense>}>
+        <Route path="cases/:caseId?" element={<DispatchPage />} />
+        <Route path="ai-inbox" element={<DispatchPage />} />
         <Route index element={<Navigate to="/sup/dashboard" replace />} />
         <Route path="dashboard" element={<OfficeDashboardRoute role="sup"><SupDashboard /></OfficeDashboardRoute>} />
         <Route path="calendar" element={<OfficeCalendarPage role="sup" />} />

@@ -55,7 +55,7 @@ export function getMapLibreStyle(
         // Khi đặt maxzoom: 18, MapLibre sẽ tự động overscale (phóng to sắc nét) từ tầng 18 lên 22-24
         // giúp bản đồ KHÔNG BAO GIỜ bị mất hoặc hiện nền xám lỗi!
         maxzoom: 18,
-        attribution: '&copy; Google Satellite Imagery | MapLibre'
+        attribution: '&copy; Google Satellite Imagery'
       },
 
       'streets-tiles': {
@@ -68,7 +68,7 @@ export function getMapLibreStyle(
         ],
         tileSize: 256,
         maxzoom: 19,
-        attribution: '&copy; Google Roads | MapLibre'
+        attribution: '&copy; Google Roads'
       }
     },
     layers: [
@@ -145,4 +145,15 @@ export function addStandardControls(
     }),
     'bottom-left'
   )
+}
+
+// Expose readiness without storing a map instance on the DOM.
+export function trackMapIdle(map: maplibregl.Map) {
+  const canvas = map.getCanvas()
+  const pending = () => { delete canvas.dataset.mapIdle }
+  map.on('movestart', pending)
+  map.on('dataloading', pending)
+  map.on('idle', () => {
+    if (map.areTilesLoaded()) canvas.dataset.mapIdle = 'true'
+  })
 }

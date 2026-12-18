@@ -2,7 +2,7 @@ import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from 're
 import { Maximize2, Minimize2, Minus, Plus } from 'lucide-react'
 import type { GeoJSONSource, LineLayerSpecification, LngLatBounds } from 'maplibre-gl'
 import type { FeatureCollection, LineString } from 'geojson'
-import { getMapLibreStyle, Map, Marker } from '../../utils/maplibre'
+import { trackMapIdle, getMapLibreStyle, Map, Marker } from '../../utils/maplibre'
 import './RoadMap.css'
 
 const roadSource = 'road-map-roads'
@@ -70,6 +70,7 @@ export function RoadMap({
         onViewportChange(instance.getBounds())
       }, viewportDebounceMs)
     }
+    trackMapIdle(instance)
     instance.on('moveend', scheduleViewportChange)
     instance.on('zoom', () => setZoom(instance.getZoom()))
     instance.on('error', () => onStatusChange('error'))

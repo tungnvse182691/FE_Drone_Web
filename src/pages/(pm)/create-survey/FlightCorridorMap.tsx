@@ -2,7 +2,7 @@ import { surveyBandDisplay } from './surveyBandDisplay'
 import React, { useRef, useEffect } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { getMapLibreStyle } from '../../../utils/maplibre'
+import { trackMapIdle, getMapLibreStyle } from '../../../utils/maplibre'
 import { Card } from '../../../components/ui/Card'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectRouteConfig } from './types'
@@ -51,6 +51,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
       pitch: 32
     })
 
+    trackMapIdle(map)
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
 
     map.on('load', () => {

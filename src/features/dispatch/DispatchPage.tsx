@@ -9,7 +9,6 @@ import { caseProblemCode, isCaseId } from '@/api/services/verificationCaseServic
 import { inboxSortOptions } from '@/pages/(pm)/ai-review/caseSortOptions'
 import { useAuthStore } from '@/store/authStore'
 import { DispatchDetail } from './DispatchDetail'
-import { DispatchShell } from './DispatchShell'
 import { DispatchInboxTable } from './dispatchInboxTable'
 import { dispatchRoute, hrefWithSearch, inboxInput, inboxPath, inboxRows, reportHref, reportKey } from './dispatchInbox'
 import './dispatch.css'
@@ -20,7 +19,7 @@ export function DispatchPage() {
   const [params] = useSearchParams()
   const route = dispatchRoute(pathname, caseId, params)
   if ('redirect' in route) return <Navigate to={route.redirect} replace />
-  return <DispatchShell><DispatchInbox caseId={route.caseId} reportId={route.reportId} filters={route.filters} /></DispatchShell>
+  return <DispatchInbox caseId={route.caseId} reportId={route.reportId} filters={route.filters} />
 }
 
 function DispatchInbox({ caseId, reportId, filters }: {
