@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+﻿import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PanelButton, PanelShell } from '../../components/ui/PanelKit'
 import { ArrowLeft } from 'lucide-react'
@@ -16,8 +16,8 @@ import { ResponsibilityItemPanel } from './repair-proposals/ResponsibilityItemPa
 import type { ProjectChoice } from './repair-proposals/ProjectSelect'
 import { useRepairProposalsState } from './repair-proposals/useRepairProposalsState'
 import { selectPm12Session } from '../../api/pm12'
+import { RepairQueue } from '../../features/repairs-v2/RepairQueue'
 import { PmRepairWorkspace } from './repair-proposals/PmRepairWorkspace'
-import { SupervisorPlanList } from '../(sup)/proposal-approval/SupervisorPlanList'
 import type {
   ProposalWorkPackage,
   UnassignedDefectItem,
@@ -86,13 +86,14 @@ export const RepairProposals: React.FC = () => {
   const [params] = useSearchParams()
   const session = selectPm12Session({ authEpoch, user, isAuthenticated, status, mustChangePassword })
   const pmWorkspace = session?.[2] === 'PROJECT_MANAGER' && params.get('legacy') !== '1'
-  const supWorkspace = /^\/sup\/proposals\/?$/i.test(pathname) && user?.role === 'SUPERVISOR' &&
+  const supWorkspace = /^\/sup\/(proposals|work-packages|repair-batches)\/?$/i.test(pathname) && user?.role === 'SUPERVISOR' &&
     params.get('legacy') !== '1' && params.get('source') !== 'legacy' && !params.get('repairPackageId')
 
-  if (supWorkspace) return <SupervisorPlanList />
+  if (supWorkspace && session) return <RepairQueue key={session.join(':')} session={session} view="approval" />
 
   return <CaseNavigationGuard recordParameter="repairPackageId">
-    {pmWorkspace ? <PmRepairWorkspace key={session.join(':')} session={session} /> : <RepairProposalsContent />}
+    {pmWorkspace && !params.get('repairPackageId') ? <RepairQueue key={session.join(':')} session={session} view="packages" />
+      : pmWorkspace ? <PmRepairWorkspace key={session.join(':')} session={session} /> : <RepairProposalsContent />}
   </CaseNavigationGuard>
 }
 

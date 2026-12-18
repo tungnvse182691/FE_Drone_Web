@@ -12,6 +12,7 @@ import { ApprovalModals } from './proposal-approval/ApprovalModals'
 import { useProposalApprovalState } from './proposal-approval/useProposalApprovalState'
 
 import { SupervisorPackageDetail } from './proposal-approval/SupervisorPackageDetail'
+import './proposal-approval/supervisorPlanList.css'
 
 export type { ItemApprovalStatus, RepairItemDetail }
 
@@ -19,7 +20,9 @@ export const ProposalApprovalDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const [params] = useSearchParams()
   if (params.get('source') === 'r4') {
-    return <SupervisorPackageDetail project={params.get('projectId')} id={id ?? ''} screen="approval" />
+    return <div className="repair-approval">
+      <SupervisorPackageDetail project={params.get('projectId')} id={id ?? ''} screen="approval" />
+    </div>
   }
   return <LegacyProposalApprovalDetail />
 }
