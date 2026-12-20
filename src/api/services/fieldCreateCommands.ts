@@ -16,7 +16,7 @@ import {formatFieldDueAt,parseFieldDueAt} from '../../utils/fieldDueAt'
 export class FieldInputError extends Error{constructor(message:string){super(message);this.name='FieldInputError'}}
 export interface FieldDefectOption {id:string;code:string;project_id:string;defect_type:string;severity:string|null;status:string;version:string;route_version_id:string}
 export interface FieldCreateChoice {defectId:string;defectVersion:string;assignedToUserId:string;requiredMeasurementType:number;measurementScope?:string;instructions:string;proposedLocation?:ProposedLocation;dueAt:string;routeVersionId?:string;pins?:TriageGeometryPins}
-interface Intent {projectId:string;input:FieldCreateChoice;body:{defectId:string;defectVersion:string;routeVersionId:string;segmentSetId?:string;crsProfileRevisionId?:string|null;layoutRevisionId?:null;slabId?:null;mapPublicationId?:null;purpose:string;requiredMeasurementType:number;measurementScope:string;instructions:string;assignedToUserId:string;dueAt:string;sourceKind:string;surveyId?:string};key:string;received?:boolean;receipt?:FieldTaskDetail}
+interface Intent {projectId:string;input:FieldCreateChoice;body:{defectId:string;defectVersion:string;routeVersionId:string;segmentSetId?:string;crsProfileRevisionId?:string|null;layoutRevisionId?:null;slabId?:null;mapPublicationId?:null;purpose:string;requiredMeasurementType:number;measurementScope:string;instructions:string;assignedToUserId:string;dueAt:string;sourceKind:string;surveyId?:string;fieldDiscoveryId?:string};key:string;received?:boolean;receipt?:FieldTaskDetail}
 const busy=new Set<string>(),journal=(p:string)=>`rg_field_create_${useAuthStore.getState().user?.id}_${p}`
 function actor(){const s=useAuthStore.getState();if(s.user?.role!==RoleCode.PROJECT_MANAGER)throw new Error('Chỉ PM được tạo FIELD từ Defect đã ghi nhận.');return `${s.authEpoch}:${s.user.id}`}
 function active(s:string,signal?:AbortSignal){if(signal?.aborted||s!==actor())throw new Error('Phiên tạo FIELD đã thay đổi.')}
@@ -32,13 +32,22 @@ export const fieldCreateCommands={
  },
  async crews(project:string,signal?:AbortSignal){const s=actor(),rows=await projectService.fetchProjectMembers(project,false,signal);active(s,signal);return rows.filter(r=>r.role==='CREW'&&r.status==='ACTIVE').map(r=>({id:r.userId,name:taskAssigneeDisplayName(r.displayName)}))},
  /** Resolve the accepted source from server facts; never assume every Defect came from a Report. */
- async source(project:string,defectId:string):Promise<{sourceKind:'REPORTER'|'SURVEY';surveyId?:string}>{
+ async source(project:string,defectId:string):Promise<{sourceKind:'REPORTER'|'SURVEY'|'FIELD_OBSERVATION';surveyId?:string;fieldDiscoveryId?:string}>{
   const s = actor()
   const sources = await defectSourcesService.allSources(project, defectId)
   active(s)
   const creators: DefectSourceItem[] = []
   for (const source of sources) {
-   if (source.sourceKind === 'FIELD_OBSERVATION') continue
+   if (source.sourceKind === 'FIELD_OBSERVATION') {
+    const { data: observation } = await apiClient.get<{ id: string; projectId: string; defectId?: string; state: string }>(
+      '/projects/' + encodeURIComponent(project) + '/field-observations/' + encodeURIComponent(source.sourceId)
+    )
+    active(s)
+    if (observation.id !== source.sourceId || observation.projectId !== project || observation.defectId !== defectId)
+     throw new Error('Nguồn Crew không còn liên kết với khiếm khuyết đã chọn.')
+    if (['KEEP_NEW', 'FAST_TRACK_READY'].includes(observation.state)) creators.push(source)
+    continue
+   }
    const decision = await surveyService.getCurrentCandidateDecision(project, source.sourceKind, source.sourceId)
    active(s)
    // Nguồn AI cũ có thể được BE liệt kê theo SourceAIDetectionId dù chưa có quyết định.
@@ -52,6 +61,7 @@ export const fieldCreateCommands={
   if (creators.length > 1) throw new Error('Có nhiều nguồn KEEP_NEW. Máy chủ chưa xác định duy nhất nguồn tạo khiếm khuyết.')
   const [creator] = creators
   if (creator.sourceKind === 'REPORT') return { sourceKind: 'REPORTER' }
+  if (creator.sourceKind === 'FIELD_OBSERVATION') return { sourceKind: 'FIELD_OBSERVATION', fieldDiscoveryId: creator.sourceId }
   // KEEP_NEW in the backend creates the AI Defect with this detection as SourceAIDetectionId.
   const facts = await surveyService.getAiCandidateFacts(project, creator.sourceId)
   active(s)
@@ -100,8 +110,8 @@ export const fieldCreateCommands={
    // Never rewrite an existing unknown command, even if its original scope was invalid.
    if(!c.received){let scope:unknown;try{scope=JSON.parse(c.body.measurementScope)}catch{throw new Error('Journal cũ chứa measurementScope không hợp lệ; giữ nguyên body/key để đối chiếu, không POST lại.')};if(!scope||typeof scope!=='object'||Array.isArray(scope))throw new Error('Journal cũ không chứa scope object; giữ nguyên body/key để đối chiếu.')}
    if(!c.received){const r=await apiClient.post(`/projects/${project}/field-inspection-tasks`,c.body,{headers:{'Idempotency-Key':c.key},transformRequest:[(body:unknown)=>{active(s);return JSON.stringify(body)}]});active(s);c.received=true;c.receipt=r.data;sessionStorage.setItem(k,JSON.stringify(c))}
-   const receipt=c.receipt;if(!receipt?.id||receipt.projectId!==project||receipt.defectId!==input.defectId||receipt.assignedToUserId!==input.assignedToUserId||receipt.routeVersionId!==c.body.routeVersionId||(receipt.segmentSetId??null)!==(c.body.segmentSetId??null)||(receipt.crsProfileRevisionId??null)!==(c.body.crsProfileRevisionId??null)||receipt.requiredMeasurementType!==input.requiredMeasurementType||Date.parse(receipt.dueAt||'')!==Date.parse(c.body.dueAt)||!receipt.version)throw new Error('Receipt tạo FIELD sai reference; giữ receipt để đối chiếu GET.')
-   const task=await fieldTaskReadService.detail(project,receipt.id);active(s);if(task.defectId!==receipt.defectId||task.assignedToUserId!==receipt.assignedToUserId||task.version!==receipt.version||task.routeVersionId!==receipt.routeVersionId||(task.segmentSetId??null)!==(receipt.segmentSetId??null)||(task.crsProfileRevisionId??null)!==(receipt.crsProfileRevisionId??null)||task.requiredMeasurementType!==receipt.requiredMeasurementType)throw new Error('GET FIELD chưa khớp receipt; chỉ đọc lại, không POST mới.');if(parseTaskLocation(c.body.instructions,'MEASURE_ONLY').location && task.instructions!==c.body.instructions)throw new Error('Chỉ dẫn vị trí đọc lại không khớp; giữ receipt để đối chiếu.');sessionStorage.removeItem(k);return task
+   const receipt=c.receipt;if(!receipt?.id||receipt.projectId!==project||receipt.defectId!==input.defectId||receipt.assignedToUserId!==input.assignedToUserId||receipt.routeVersionId!==c.body.routeVersionId||(receipt.segmentSetId??null)!==(c.body.segmentSetId??null)||(receipt.crsProfileRevisionId??null)!==(c.body.crsProfileRevisionId??null)||receipt.requiredMeasurementType!==input.requiredMeasurementType||Date.parse(receipt.dueAt||'')!==Date.parse(c.body.dueAt)||c.body.fieldDiscoveryId&&receipt.fieldDiscoveryId!==c.body.fieldDiscoveryId||!receipt.version)throw new Error('Receipt tạo FIELD sai reference; giữ receipt để đối chiếu GET.')
+   const task=await fieldTaskReadService.detail(project,receipt.id);active(s);if(task.defectId!==receipt.defectId||task.assignedToUserId!==receipt.assignedToUserId||task.version!==receipt.version||task.routeVersionId!==receipt.routeVersionId||(task.segmentSetId??null)!==(receipt.segmentSetId??null)||(task.crsProfileRevisionId??null)!==(receipt.crsProfileRevisionId??null)||task.requiredMeasurementType!==receipt.requiredMeasurementType||receipt.fieldDiscoveryId&&task.fieldDiscoveryId!==receipt.fieldDiscoveryId)throw new Error('GET FIELD chưa khớp receipt; chỉ đọc lại, không POST mới.');if(parseTaskLocation(c.body.instructions,'MEASURE_ONLY').location && task.instructions!==c.body.instructions)throw new Error('Chỉ dẫn vị trí đọc lại không khớp; giữ receipt để đối chiếu.');sessionStorage.removeItem(k);return task
   }catch(error){
    active(s)
    if(c && !c.received && dueAtValidationMessage(error))sessionStorage.removeItem(k)

@@ -33,6 +33,7 @@ import { fieldTime } from './FieldSubmissionBlock'
 export interface FieldObservationGrantsPanelProps {
   projectId: string
   taskId: string
+  pointExecution?: boolean
   taskCode?: string | null
   taskStatus?: string | null
   taskDueAt?: string | null
@@ -121,6 +122,7 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
   projectId,
   taskId,
   taskCode,
+  pointExecution = false,
   taskStatus,
   taskDueAt,
   taskRouteVersionId,
@@ -137,10 +139,10 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
   const { names: typeNames } = useDefectTypeNames()
 
   const draftKey = `rg_grant_draft:${user?.id || 'anon'}:${projectId}:${taskId}`
-  const grantsKey = ['field-observation-grants', epoch, user?.id, user?.role, projectId, taskId] as const
+  const grantsKey = [pointExecution ? 'point-execution-grants' : 'field-observation-grants', epoch, user?.id, user?.role, projectId, taskId] as const
   const grantsQuery = useQuery({
     queryKey: grantsKey,
-    queryFn: ({ signal }) => fieldObservationGrantService.list(projectId, taskId, signal),
+    queryFn: ({ signal }) => fieldObservationGrantService.list(projectId, taskId, signal, pointExecution),
     enabled: !!projectId && !!taskId,
     staleTime: 0,
     retry: false,
@@ -398,6 +400,7 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
           assignedAt: selectedAssignment.assignedAt,
           dueAt: taskDueAt,
         },
+        pointExecution,
       )
       if (useAuthStore.getState().authEpoch !== epoch) return
       try {

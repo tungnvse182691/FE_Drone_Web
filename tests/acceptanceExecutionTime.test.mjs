@@ -189,7 +189,7 @@ test('classifyExecutionPattern distinguishes Normal Online/Offline and Fast Trac
   assert.equal(unknown.determinable, false)
 })
 
-test('Acceptance & Field UI removes redundant notes, hides execution pattern UI & grant panel, and preserves Late Claims & taskCode search', async () => {
+test('Acceptance & Field UI removes redundant notes, hides execution pattern UI and limits point grants to PM, and preserves Late Claims & taskCode search', async () => {
   const [svcSrc, histSrc, listSrc, techSrc, afterSrc, blockSrc, taskSrc] = await Promise.all([
     readFile(new URL('../src/api/services/acceptanceService.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/(sup)/evidence-closeout/SubmissionHistoryPanel.tsx', import.meta.url), 'utf8'),
@@ -217,7 +217,8 @@ test('Acceptance & Field UI removes redundant notes, hides execution pattern UI 
 
   // Redundant submission/task notes removed
   assert.doesNotMatch(blockSrc, /Tình trạng dữ liệu lúc tiếp nhận|Ảnh sau chưa được đối chiếu với lượt sửa chữa/)
-  assert.doesNotMatch(taskSrc, /không thao tác ở đây|FieldObservationGrantsPanel/)
+  assert.doesNotMatch(taskSrc, /không thao tác ở đây/)
+  assert.match(taskSrc, /role === 'PROJECT_MANAGER' && taskOpen && <FieldObservationGrantsPanel pointExecution/)
   // Fast Track Late Claims preserved!
   assert.match(taskSrc, /RepairLateClaimsPanel/)
 })

@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios'
+import { strongVersion, taskPath } from './unifiedFieldService'
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -270,17 +271,17 @@ function normalizeGrantRow(row: FieldObservationGrantDto, etagHeader?: string): 
 }
 
 export const fieldObservationGrantService = {
-  async list(projectId: string, taskId: string, signal?: AbortSignal): Promise<FieldObservationGrantDto[]> {
+  async list(projectId: string, taskId: string, signal?: AbortSignal, pointExecution = false): Promise<FieldObservationGrantDto[]> {
     const s = useAuthStore.getState()
     if (!s.isAuthenticated || !s.user?.id) throw new Error('Phiên đăng nhập không còn hiệu lực.')
     const expected = { authEpoch: s.authEpoch, userId: s.user.id, role: s.user.role }
-    const { data } = await apiClient.get<FieldObservationGrantDto[] | { items?: FieldObservationGrantDto[] }>(
-      `/projects/${projectId}/field-inspection-tasks/${taskId}/observation-grants`,
+    const { data } = await apiClient.get<FieldObservationGrantDto[] | { items?: FieldObservationGrantDto[] } | { grant: FieldObservationGrantDto }[]>(
+      taskPath(projectId, taskId) + (pointExecution ? '/point-execution-grants' : '/observation-grants'),
       { signal },
     )
     assertSameActor(expected, signal)
     const rows = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
-    return rows.map(row => normalizeGrantRow(row))
+    return rows.map(row => normalizeGrantRow('grant' in row ? row.grant : row))
   },
 
   async create(
@@ -289,6 +290,7 @@ export const fieldObservationGrantService = {
     input: CreateFieldObservationGrantInput,
     idempotencyKey?: string,
     bounds?: { min?: number | null; max?: number | null; assignedAt?: string | null; dueAt?: string | null },
+    pointExecution = false,
   ): Promise<FieldObservationGrantDto> {
     const scope = assertPmActor()
     const payload = validateCreateGrantInput(input, bounds)
@@ -300,16 +302,40 @@ export const fieldObservationGrantService = {
       headers['X-CSRF-TOKEN'] = await useAuthStore.getState().ensureCsrfToken()
     }
     assertSameActor(scope)
-    const response = await apiClient.post<FieldObservationGrantDto>(
-      `/projects/${projectId}/field-inspection-tasks/${taskId}/observation-grants`,
+    const path = taskPath(projectId, taskId)
+    const journal = 'rg_point_grant:' + useAuthStore.getState().user?.id + ':' + path
+    const saved = pointExecution ? sessionStorage.getItem(journal) : null
+    if (pointExecution) {
+      if (saved) {
+        const previous = JSON.parse(saved) as { body: typeof payload; key: string; etag: string }
+        if (JSON.stringify(previous.body) !== JSON.stringify(payload)) {
+          throw new Error('Đã có yêu cầu cấp quyền đang chờ đối soát. Giữ nguyên các giá trị đã gửi và thử lại.')
+        }
+        headers['Idempotency-Key'] = previous.key
+        headers['If-Match'] = strongVersion(previous.etag)
+      } else {
+        const task = await apiClient.get(path)
+        assertSameActor(scope)
+        headers['If-Match'] = strongVersion(task.headers.etag)
+        sessionStorage.setItem(journal, JSON.stringify({ body: payload, key: headers['Idempotency-Key'], etag: headers['If-Match'] }))
+      }
+    }
+    const response = await apiClient.post<FieldObservationGrantDto | { grant: FieldObservationGrantDto }>(
+      path + (pointExecution ? '/point-execution-grants' : '/observation-grants'),
       payload,
       { headers },
-    )
+    ).catch(error => {
+      if (pointExecution && !saved && isAxiosError(error) && [400, 403, 404, 409, 412, 422, 428].includes(error.response?.status ?? 0)) {
+        sessionStorage.removeItem(journal)
+      }
+      throw error
+    })
+    if (pointExecution && [200, 201].includes(response.status)) sessionStorage.removeItem(journal)
     assertSameActor(scope)
     if (response.status !== 200 && response.status !== 201) {
       throw new Error(`Phản hồi cấp quyền không đúng hợp đồng (HTTP ${response.status}).`)
     }
-    return normalizeGrantRow(response.data, response.headers?.etag as string | undefined)
+    return normalizeGrantRow('grant' in response.data ? response.data.grant : response.data, response.headers?.etag as string | undefined)
   },
 
   async revoke(

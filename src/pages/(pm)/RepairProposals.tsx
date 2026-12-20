@@ -7,6 +7,7 @@ import { Button as ArcButton } from '@/components/arc/button/button'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { useAuthStore } from '../../store/authStore'
+import { NormalDispatchGroups } from './repair-proposals/NormalDispatchGroups'
 import { ProposalHeader } from './repair-proposals/ProposalHeader'
 import { ProposalStats } from './repair-proposals/ProposalStats'
 import { ProposalTable } from './repair-proposals/ProposalTable'
@@ -261,6 +262,8 @@ function RepairProposalsContent() {
           showToast('Đã đặt lại tất cả bộ lọc.')
         }}
       />
+
+      {(isPM || isSupervisor) && <NormalDispatchGroups key={`normal:${authEpoch}:${advRoute}`} projects={projects} initialProjectId={advRoute === 'ALL' ? undefined : advRoute} />}
 
       {(isPM || isSupervisor) && <RepairTransferSection key={`${authEpoch}:${advRoute}`}
         projects={projects} initialProjectId={advRoute === 'ALL' ? undefined : advRoute} />}

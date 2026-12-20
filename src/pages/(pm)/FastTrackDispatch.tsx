@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 
+import { FieldRepairPoints } from './field-tasks/FieldRepairPoints'
 import { PolicySection } from './fast-track/PolicySection'
 import { DispatchSection } from './fast-track/DispatchSection'
 import { FastTrackModals } from './fast-track/FastTrackModals'
@@ -74,6 +75,7 @@ export const FastTrackDispatch: React.FC = () => {
     <div className="space-y-6">
       {/* 1. BREADCRUMB & HEADER SECTION */}
       <FastTrackHeader />
+      {selectedProjectId && <FieldRepairPoints key={authEpoch + ':' + selectedProjectId} projectId={selectedProjectId} />}
 
       {(projectError || policyError || coverageError || dispatchError) && <p role="alert" className="text-sm text-[var(--danger)] bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-3">{[projectError,policyError,coverageError,dispatchError].filter(Boolean).join(' · ')}</p>}
       {/* 2. SECTION A: QUY CHUẨN CHÍNH SÁCH XỬ LÝ NHANH ÁP DỤNG & ĐỘ PHỦ TUYẾN (API-175, API-176) */}

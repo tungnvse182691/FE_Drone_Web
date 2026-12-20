@@ -127,7 +127,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
             { value: 'FAST_TRACK_READY', label: 'Đạt chuẩn Fast Track' },
             { value: 'KEEP_NEW', label: 'Đã tạo khiếm khuyết mới' },
             { value: 'LINK_EXISTING', label: 'Đã liên kết khiếm khuyết' },
-            { value: 'REJECTED', label: 'Đã từ chối' },
+            { value: 'REJECT', label: 'Đã từ chối' },
           ]}
         />
         <label className="block space-y-1 text-xs">

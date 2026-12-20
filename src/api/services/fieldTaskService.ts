@@ -124,7 +124,7 @@ export const fieldTaskService = {
   /**
    * Lấy danh sách nhiệm vụ đo đạc hiện trường từ CSDL Backend (GET /api/v1/projects/{projectId}/field-inspection-tasks)
    */
-  async getTaskPage(project: HubProject, filters: FieldTaskFilterParams, signal?: AbortSignal): Promise<{items: FieldTask[]; nextCursor: string | null}> {
+  async getTaskPage(project: Pick<HubProject, 'id' | 'name'>, filters: FieldTaskFilterParams, signal?: AbortSignal): Promise<{items: FieldTask[]; nextCursor: string | null}> {
     const search = filters.search?.trim()
     if (search && search.length > 80) throw new Error('Mã tìm kiếm tối đa 80 ký tự.')
     const { data } = await apiClient.get<{ items: BackendFieldTaskViewFact[]; nextCursor: string | null }>(

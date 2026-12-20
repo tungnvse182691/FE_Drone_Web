@@ -27,6 +27,9 @@ import {beErrorText,REPAIR_ITEM_STATE_LABEL} from '../../(sup)/evidence-closeout
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { extractServerFieldErrors } from '../../../utils/serverValidation'
 import { evaluateTaskDeadline } from '../../../utils/taskDeadline'
+import { FieldObservationGrantsPanel } from './FieldObservationGrantsPanel'
+import { FieldRepairPoints } from './FieldRepairPoints'
+
 export type FieldRead=Awaited<ReturnType<typeof fieldTaskReadService.read>>
 const taskLabels: Record<string, string> = {
  NEWASSIGNED:'Đã giao', ASSIGNED:'Đã giao', ACCEPTED:'Đã nhận việc', REASSIGNED:'Đã giao lại',
@@ -235,10 +238,11 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    setActFields(extractServerFieldErrors(error,{crew:['assignedToUserId'],portion:['performedPortionState','handover.performedPortionState'],reason:['reason','summary','handover.summary']}))
    const review = isAxiosError(error) && error.response?.status === 409 &&
     error.response.data?.code === 'field_submission_review_required'
-   setActError(review ? 'Hãy đánh giá bản nộp hiện hành trước khi giao lại.'
+   const pendingPoint = isAxiosError(error) && error.response?.status === 409 && error.response.data?.code === 'field_point_work_pending'
+   setActError(pendingPoint ? 'Nhiệm vụ còn điểm sửa chữa đang mở. Hãy xem mục Điểm phát hiện trong nhiệm vụ trước khi tiếp tục.' : review ? 'Hãy đánh giá bản nộp hiện hành trước khi giao lại.'
     : error instanceof FieldTaskReadbackPending ? 'Nhiệm vụ đã thay đổi sau khi nhận biên nhận. Chưa đủ căn cứ để đối soát yêu cầu.'
     : 'Chưa xác nhận được kết quả cập nhật nhiệm vụ.')
-   if (review) reloadDetail()
+   if (review || pendingPoint) reloadDetail()
   } finally {
    actGuard.release()
    if (latest.current === start) setActBusy(false)
@@ -340,6 +344,10 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
      </div>}
     </div>
    </div>
+   {role === 'PROJECT_MANAGER' && <FieldRepairPoints key={scope} projectId={projectId} taskId={taskId} />}
+   {role === 'PROJECT_MANAGER' && taskOpen && <FieldObservationGrantsPanel pointExecution key={scope} projectId={projectId} taskId={taskId}
+     taskCode={current.task.taskCode} taskStatus={current.task.status} taskDueAt={current.task.dueAt}
+     taskRouteVersionId={current.task.routeVersionId} taskSegmentSetId={current.task.segmentSetId} assignments={current.history.assignments} />}
    <FieldSubmissionSummary submission={current.submission} phase={fieldMeasurementPhase(current.task.purpose)} />
    <details className="group/history rounded-lg border border-[var(--border)] p-3 space-y-2">
     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">

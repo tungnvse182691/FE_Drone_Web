@@ -12,6 +12,7 @@ export type FieldObservationState =
   | 'KEEP_NEW'
   | 'LINK_EXISTING'
   | 'REJECTED'
+  | 'REJECT'
 
 export type FieldObservationDecisionKind =
   | 'REQUEST_SUPPLEMENT'
@@ -67,12 +68,14 @@ export interface FieldObservationHistoryEntryDto {
   reason?: string | null
   recordedAt?: string | null
   reasonCodes?: string[]
+  payload?: { defectTypeCode?: string; severity?: number; observedAt?: string; description?: string; evidence?: FieldObservationEvidenceDto[]; scope?: FieldObservationScopeDto }
 }
 
 export interface FieldObservationListItemDto {
   id: string
   projectId?: string
   taskId?: string | null
+  parentTaskId?: string | null
   crewId?: string | null
   grantId?: string | null
   description?: string | null
@@ -109,6 +112,8 @@ export interface FieldObservationDecisionRequest {
   decision: FieldObservationDecisionKind
   reason: string
   defectId?: string | null
+  defectVersion?: string
+  previousPointConfirmationId?: string
 }
 
 export interface FieldObservationPendingJournal {
@@ -134,6 +139,7 @@ export const FIELD_OBSERVATION_STATE_LABEL: Record<FieldObservationState, string
   KEEP_NEW: 'Đã ghi nhận khiếm khuyết mới',
   LINK_EXISTING: 'Đã liên kết khiếm khuyết hiện có',
   REJECTED: 'Đã từ chối hồ sơ phát sinh',
+  REJECT: 'Đã từ chối hồ sơ phát sinh',
 }
 
 export const FIELD_OBSERVATION_SEVERITY_LABEL: Record<number, string> = {
@@ -209,6 +215,7 @@ export function buildFieldObservationDecisionBody(input: FieldObservationDecisio
       decision: 'LINK_EXISTING',
       reason,
       defectId,
+      ...(input.defectVersion ? { defectVersion: input.defectVersion } : {}),
     }
   }
   if (['REQUEST_SUPPLEMENT', 'KEEP_NEW', 'REJECT'].includes(input.decision)) {
@@ -216,6 +223,7 @@ export function buildFieldObservationDecisionBody(input: FieldObservationDecisio
       originId,
       decision: input.decision,
       reason,
+      ...(input.decision === 'KEEP_NEW' && input.previousPointConfirmationId ? { previousPointConfirmationId: input.previousPointConfirmationId } : {}),
     }
   }
   throw new Error('Loại quyết định lỗi phát sinh không hợp lệ.')
@@ -303,8 +311,16 @@ export const fieldObservationService = {
       throw new Error('Chi tiết lỗi phát sinh hiện trường sai contract.')
     }
     const etag = normalizeStrongEtag(response.headers?.etag, raw.version)
+    const latest = Array.isArray(raw.history) ? raw.history.filter(entry => entry.kind === 'SUBMISSION').at(-1)?.payload : undefined
     return {
       ...raw,
+      taskId: raw.taskId ?? raw.parentTaskId,
+      description: raw.description ?? latest?.description,
+      defectTypeCode: raw.defectTypeCode ?? latest?.defectTypeCode,
+      severity: raw.severity ?? latest?.severity,
+      observedAt: raw.observedAt ?? latest?.observedAt,
+      evidence: raw.evidence ?? latest?.evidence,
+      scope: raw.scope ?? latest?.scope,
       reasonCodes: Array.isArray(raw.reasonCodes) ? raw.reasonCodes : [],
       history: Array.isArray(raw.history) ? raw.history : [],
       repair: raw.repair ?? null,
@@ -332,6 +348,7 @@ export const fieldObservationService = {
       if (held.conflict) throw new Error('Hồ sơ đã xung đột phiên bản (409); cần tải lại và xác nhận ý định mới.')
       journal = held
     } else {
+      if (held) throw new Error('Hồ sơ có quyết định đang chờ đối soát. Hoàn tất yêu cầu cũ trước khi gửi quyết định mới.')
       const strongEtag = normalizeStrongEtag(observationEtag)
       const originId = input.originId || crypto.randomUUID()
       const bodyObj = buildFieldObservationDecisionBody(input, originId)
@@ -353,6 +370,12 @@ export const fieldObservationService = {
     activeDecisionWrites.add(storeKey)
     try {
       sessionStorage.setItem(storeKey, JSON.stringify(journal))
+      if (journal.received) {
+        const fresh = await this.detail(projectId, observationId)
+        assertSameActor(scope)
+        sessionStorage.removeItem(storeKey)
+        return { detail: fresh, replayed: true }
+      }
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         'Idempotency-Key': journal.key,

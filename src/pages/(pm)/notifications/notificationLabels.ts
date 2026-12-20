@@ -25,6 +25,15 @@ const eventLabels: Record<string, string> = {
   'project.handling_renewed.v1': 'Đã gia hạn xử lý dự án',
   'field.observation.review_required.v1': 'Lỗi phát sinh cần xem xét',
   'field.observation.pending_pm.v1': 'Lỗi phát sinh cần xem xét',
+  'field.observation.submitted.v1': 'Nguồn Crew chờ xác minh',
+  'field.observation.reviewed.v1': 'Đã cập nhật quyết định nguồn Crew',
+  'field.point.submitted.v1': 'Điểm sửa nhanh chờ hậu kiểm',
+  'field.point.supplement_requested.v1': 'Điểm sửa nhanh cần bổ sung',
+  'field.point.stopped.v1': 'Đã yêu cầu dừng sửa tại điểm',
+  'field.point.incident.v1': 'Đã báo sự cố tại điểm',
+  'field.point.result_rejected.v1': 'Đã từ chối kết quả tại điểm',
+  'field.point.disposition.v1': 'Đã xử lý sự cố tại điểm',
+  'field.point.confirmed.v1': 'Đã xác nhận hoàn tất điểm sửa nhanh',
 }
 
 export const notificationTitle = (scope?: NotificationIdentity & { sourceKind?: string | null }) =>
@@ -143,6 +152,7 @@ const sourceLabels: Record<string, string> = {
   FieldTask: 'Nhiệm vụ hiện trường',
   FieldInspectionTask: 'Nhiệm vụ hiện trường',
   FieldObservation: 'Lỗi phát sinh hiện trường',
+  FieldRepairPoint: 'Điểm sửa nhanh hiện trường',
   RepairWork: 'Hạng mục sửa chữa',
   TemporarySafetyMeasure: 'Biện pháp an toàn tạm thời',
   ReviewDigest: 'Bản tóm tắt tuần',
@@ -160,7 +170,11 @@ export function notificationClockLink(basePath: string, projectId: string, clock
 }
 
 export function notificationLink(scope: NotificationScopeDto | undefined, basePath: string) {
-  if (scope?.sourceKind === 'FieldObservation' && scope.sourceId) {
+  if (scope?.sourceKind === 'FieldRepairPoint' && scope.sourceId && scope.projectId &&
+    (basePath === '/pm' || basePath === '/sup' && scope.eventCode === 'field.point.confirmed.v1')) {
+    return basePath + '/fast-track?' + new URLSearchParams({ projectId: scope.projectId, pointId: scope.sourceId })
+  }
+  if (basePath === '/pm' && scope?.sourceKind === 'FieldObservation' && scope.sourceId) {
     const params = new URLSearchParams({ tab: 'field-observations', observationId: scope.sourceId })
     if (scope.projectId) params.set('projectId', scope.projectId)
     return `${basePath}/ai-inbox?${params}`

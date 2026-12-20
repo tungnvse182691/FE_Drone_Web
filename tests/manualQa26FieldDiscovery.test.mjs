@@ -44,6 +44,7 @@ test('MANUAL-QA-26 behavior: computeGrantStatus and validateCreateGrantInput enf
     '../../store/authStore': fakeAuth,
     '../../types/enums': fakeEnums,
     './repairLateClaimService': lateSvc,
+    './unifiedFieldService': { strongVersion: value => value },
   })
 
   const now = Date.parse('2026-12-07T10:00:00Z')
@@ -141,6 +142,42 @@ test('MANUAL-QA-26 behavior: buildFieldObservationDecisionBody & formatObservati
   }
 })
 
+test('a received source decision reconciles with GET and protects the pending intent', async t => {
+  const entries = new Map()
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, value),
+    removeItem: key => entries.delete(key),
+  } })
+  t.after(() => oldStorage
+    ? Object.defineProperty(globalThis, 'sessionStorage', oldStorage)
+    : Reflect.deleteProperty(globalThis, 'sessionStorage'))
+
+  let writes = 0
+  let reads = 0
+  const apiClient = {
+    post: async () => { writes++; return { status: 201, headers: {} } },
+    get: async () => {
+      if (++reads === 1) throw new Error('Read unavailable after commit')
+      return { data: { id: 'obs-1', state: 'KEEP_NEW', version: 'v2' }, headers: { etag: '"v2"' } }
+    },
+  }
+  const deps = { axios: fakeAxios, '../client': { apiClient }, '../../store/authStore': fakeAuth, '../../types/enums': fakeEnums }
+  const lateSvc = await loadTsModule('../src/api/services/repairLateClaimService.ts', deps)
+  const { fieldObservationService } = await loadTsModule('../src/api/services/fieldObservationService.ts',
+    { ...deps, './repairLateClaimService': lateSvc })
+  const input = { decision: 'KEEP_NEW', reason: 'Xác minh lỗi hiện trường' }
+
+  await assert.rejects(fieldObservationService.decide('p', 'obs-1', input, '"v1"'), /Read unavailable after commit/)
+  await assert.rejects(fieldObservationService.decide('p', 'obs-1', input, '"v1"'), /đang chờ đối soát/)
+  const result = await fieldObservationService.decide('p', 'obs-1', input, '"v1"', { replayPending: true })
+  assert.equal(result.detail.version, 'v2')
+  assert.equal(result.replayed, true)
+  assert.equal(writes, 1)
+  assert.equal(entries.size, 0)
+})
+
 test('MANUAL-QA-26 behavior: Notification FieldObservation deep link & DefectSources FIELD_OBSERVATION support', async () => {
   const notifLabels = await loadTsModule('../src/pages/(pm)/notifications/notificationLabels.ts', {})
   assert.equal(notifLabels.notificationTitle({ sourceKind: 'FieldObservation' }), 'Lỗi phát sinh cần xem xét')
@@ -170,7 +207,7 @@ test('MANUAL-QA-26 architecture: integrated into PM AI Inbox & FieldTaskReadDeta
 
   assert.ok(inboxSrc.includes('Lỗi phát sinh hiện trường'))
   assert.ok(inboxSrc.includes('FieldObservationsTab'))
-  assert.ok(!fieldSrc.includes('FieldObservationGrantsPanel'))
+  assert.match(fieldSrc, /role === 'PROJECT_MANAGER' && taskOpen && <FieldObservationGrantsPanel pointExecution/)
   assert.ok(fieldSrc.includes('field-discovery-backlink'))
   assert.ok(obsDetailSrc.includes('observation-fast-track-ready'))
   assert.ok(obsDetailSrc.includes('execution-start trực tuyến'))

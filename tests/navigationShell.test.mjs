@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
+import ts from 'typescript'
 
 const source = await readFile(new URL('../src/config/navigationCore.ts', import.meta.url), 'utf8')
 const { code } = await transform(source, { loader: 'ts', format: 'esm' })
@@ -58,23 +59,30 @@ test('AI experimentation deep links remain available without navigation commands
 
 test('100% of rendered /pm and /sup routes in App.tsx map to an explicit ROUTE_REGISTRY node', async () => {
   const appSrc = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
-  const pmSection = appSrc.slice(appSrc.indexOf('path="/pm"'), appSrc.indexOf('path="/sup"'))
-  const supSection = appSrc.slice(appSrc.indexOf('path="/sup"'), appSrc.indexOf('{/* Default route */}'))
-
-  const extractRoutes = (section, prefix) => {
-    const routes = []
-    const regex = /<Route\s+path="([^"]+)"\s+element=\{([^}]+)\}/g
-    let m
-    while ((m = regex.exec(section)) !== null) {
-      const [, relPath, el] = m
-      if (el.includes('<Navigate')) continue
-      routes.push(`${prefix}/${relPath}`)
+  const app = ts.createSourceFile('App.tsx', appSrc, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const routes = []
+  function visit(node, role) {
+    const opening = ts.isJsxElement(node) ? node.openingElement : ts.isJsxSelfClosingElement(node) ? node : null
+    if (opening?.tagName.getText(app) === 'Route') {
+      const attributes = opening.attributes.properties.filter(ts.isJsxAttribute)
+      const path = attributes.find(item => item.name.getText(app) === 'path')?.initializer
+      const element = attributes.find(item => item.name.getText(app) === 'element')?.initializer
+      if (path && ts.isStringLiteral(path)) {
+        if (path.text === '/pm' || path.text === '/sup') role = path.text
+        else if (!element?.getText(app).includes('<Navigate')) routes.push({ role, path: path.text })
+      }
+      if (ts.isJsxElement(node)) node.children.forEach(child => visit(child, role))
+      return
     }
-    return routes
+    ts.forEachChild(node, child => visit(child, role))
   }
-
-  const pmRoutes = extractRoutes(pmSection, '/pm')
-  const supRoutes = extractRoutes(supSection, '/sup')
+  visit(app)
+  assert.deepEqual(routes.filter(route => route.path.endsWith('/landing') || route.path === 'landing'), [
+    { role: undefined, path: '/landing' },
+  ])
+  const scopedRoutes = role => routes.filter(route => route.role === role).map(route => role + '/' + route.path)
+  const pmRoutes = scopedRoutes('/pm')
+  const supRoutes = scopedRoutes('/sup')
 
   assert.ok(pmRoutes.length >= 40, `Expected >=40 PM routes, got ${pmRoutes.length}`)
   assert.ok(supRoutes.length >= 40, `Expected >=40 SUP routes, got ${supRoutes.length}`)

@@ -108,6 +108,77 @@ export interface AssignableRepairItem {
   mode: string
 }
 
+type NormalAssignmentInput = {
+    projectId: string
+    packageId: string
+    itemId: string
+    defectId: string
+    crewId: string
+    crewName: string
+    dueAt: string
+    instructions: string
+    sourceKind: 'REPORTER' | 'SURVEY' | 'FIELD_OBSERVATION'
+    surveyId?: string
+    fieldDiscoveryId?: string
+    requiredMeasurementType?: number
+    /** Bộ pin dựng từ nguồn BE (fastTrackFormSources.derive): khớp locationVersion của nghĩa vụ. Thiếu thì dùng bộ phân đoạn công bố của tuyến. */
+    pins?: { segmentSetId: string | null; layoutRevisionId: string | null; slabId: string | null; mapPublicationId: string | null; crsProfileRevisionId: string | null }
+}
+
+async function prepareNormalAssignment(input: NormalAssignmentInput, active: () => void) {
+  const { projectId, itemId } = input
+  const defect = await apiClient.get<any>(`/projects/${projectId}/defects/${input.defectId}`)
+  active()
+  let segmentSetId = input.pins?.segmentSetId ?? null
+  if (!input.pins) {
+    const wp = await apiClient.get<any>(`/projects/${projectId}/work-package`)
+    active()
+    const section = (wp.data?.roadSections || []).find((s: any) => s.currentVersionId === defect.data?.roadSectionVersionId)
+    if (!section) throw new Error('Không tìm thấy tuyến hiện hành chứa khuyết tật của hạng mục.')
+    const sets = await apiClient.get<any>(
+      `/projects/${projectId}/road-sections/${section.roadSectionId}/versions/${section.currentVersionId}/segment-sets`
+    )
+    active()
+    const set = (sets.data?.items || []).find((s: any) => s.status === 'PUBLISHED')
+    if (!set) throw new Error('Tuyến chưa có bộ phân đoạn đã công bố để giao việc.')
+    segmentSetId = set.id
+  }
+  const item = await apiClient.get<RepairItemSummaryDto>(normalAssignmentPath(input))
+  active()
+  const version = verifiedVersionEtag(item.headers?.etag, item.data?.version)
+  if (!version) throw new Error('Chưa đọc được phiên bản hạng mục để giao việc.')
+  const { obligationId } = item.data
+  if (item.data.id !== itemId || item.data.projectId !== projectId || item.data.mode !== 'Normal' ||
+    item.data.state !== 'ReadyToAssign' || item.data.defectId !== input.defectId || !obligationId) {
+    throw new Error('Hạng mục đã thay đổi hoặc không còn chờ giao việc.')
+  }
+  const due = parseFieldDueAt(input.dueAt)
+  if (!Number.isFinite(due)) throw new Error('Hạn hoàn thành không hợp lệ.')
+  const location = await readRepairLocation(projectId, itemId, obligationId, { ...input.pins, routeVersionId: defect.data.roadSectionVersionId, segmentSetId })
+  active()
+  const instructions = serializeTaskLocation(location.location, input.instructions)
+  const body = {
+    task: {
+      defectId: defect.data.id,
+      defectVersion: defect.data.version,
+      sourceKind: input.sourceKind,
+      ...(input.sourceKind === 'SURVEY' && input.surveyId ? { surveyId: input.surveyId } : {}),
+      ...(input.sourceKind === 'FIELD_OBSERVATION' && input.fieldDiscoveryId ? { fieldDiscoveryId: input.fieldDiscoveryId } : {}),
+      routeVersionId: defect.data.roadSectionVersionId,
+      segmentSetId,
+      ...(input.pins ? { layoutRevisionId: input.pins.layoutRevisionId, slabId: input.pins.slabId, mapPublicationId: input.pins.mapPublicationId, crsProfileRevisionId: input.pins.crsProfileRevisionId } : {}),
+      purpose: 'POST_REPAIR',
+      requiredMeasurementType: input.requiredMeasurementType ?? 1,
+      measurementScope: '{}',
+      instructions,
+      assignedToUserId: input.crewId,
+      dueAt: formatFieldDueAt(input.dueAt),
+    },
+    reason: input.instructions,
+  }
+  return { obligationId, body, version, itemVersion: item.data.version }
+}
+
 type NormalAssignmentScope = Pick<AssignableRepairItem, 'projectId' | 'packageId' | 'itemId'>
 type NormalAssignmentReceipt = { itemId: string; obligationId: string; taskId: string; assignmentId: string }
 type NormalAssignmentCommand = NormalAssignmentScope & {
@@ -622,71 +693,21 @@ export const repairService = {
    * POST .../repair-packages/{pkg}/items/{item}/assign { task, reason } (Idempotency-Key, If-Match = version hạng mục).
    * Tuyến/bộ phân đoạn lấy từ BE: routeVersionId = phiên bản tuyến của khuyết tật, segmentSetId = bộ phân đoạn đã công bố.
    */
-  async assignNormalItem(input: {
-    projectId: string
-    packageId: string
-    itemId: string
-    defectId: string
-    crewId: string
-    crewName: string
-    dueAt: string
-    instructions: string
-    sourceKind: 'REPORTER' | 'SURVEY'
-    surveyId?: string
-    /** Bộ pin dựng từ nguồn BE (fastTrackFormSources.derive): khớp locationVersion của nghĩa vụ. Thiếu thì dùng bộ phân đoạn công bố của tuyến. */
-    pins?: { segmentSetId: string | null; layoutRevisionId: string | null; slabId: string | null; mapPublicationId: string | null; crsProfileRevisionId: string | null }
-  }) {
+  async prepareGroupMemberAssignment(input: NormalAssignmentInput) {
+    const auth = useAuthStore.getState()
+    const active = () => {
+      const current = useAuthStore.getState()
+      if (auth.user?.role !== 'PROJECT_MANAGER' || current.authEpoch !== auth.authEpoch) throw new Error('Phiên điều phối đã thay đổi.')
+    }
+    active()
+    return prepareNormalAssignment(input, active)
+  },
+
+  async assignNormalItem(input: NormalAssignmentInput) {
     const { projectId, packageId, itemId, crewName } = input
     return runNormalAssignment(input, async (storage, active) => {
       if (sessionStorage.getItem(storage) !== null) throw new Error('Hạng mục có lệnh đang chờ. Bấm “Đối chiếu lại”.')
-      const defect = await apiClient.get<any>(`/projects/${projectId}/defects/${input.defectId}`)
-      active()
-      let segmentSetId = input.pins?.segmentSetId ?? null
-      if (!input.pins) {
-        const wp = await apiClient.get<any>(`/projects/${projectId}/work-package`)
-        active()
-        const section = (wp.data?.roadSections || []).find((s: any) => s.currentVersionId === defect.data?.roadSectionVersionId)
-        if (!section) throw new Error('Không tìm thấy tuyến hiện hành chứa khuyết tật của hạng mục.')
-        const sets = await apiClient.get<any>(
-          `/projects/${projectId}/road-sections/${section.roadSectionId}/versions/${section.currentVersionId}/segment-sets`
-        )
-        active()
-        const set = (sets.data?.items || []).find((s: any) => s.status === 'PUBLISHED')
-        if (!set) throw new Error('Tuyến chưa có bộ phân đoạn đã công bố để giao việc.')
-        segmentSetId = set.id
-      }
-      const item = await apiClient.get<RepairItemSummaryDto>(normalAssignmentPath(input))
-      active()
-      const version = verifiedVersionEtag(item.headers?.etag, item.data?.version)
-      if (!version) throw new Error('Chưa đọc được phiên bản hạng mục để giao việc.')
-      const { obligationId } = item.data
-      if (item.data.id !== itemId || item.data.projectId !== projectId || item.data.mode !== 'Normal' ||
-        item.data.state !== 'ReadyToAssign' || item.data.defectId !== input.defectId || !obligationId) {
-        throw new Error('Hạng mục đã thay đổi hoặc không còn chờ giao việc.')
-      }
-      const due = parseFieldDueAt(input.dueAt)
-      if (!Number.isFinite(due)) throw new Error('Hạn hoàn thành không hợp lệ.')
-      const location = await readRepairLocation(projectId, itemId, obligationId, { ...input.pins, routeVersionId: defect.data.roadSectionVersionId, segmentSetId })
-      active()
-      const instructions = serializeTaskLocation(location.location, input.instructions)
-      const body = {
-        task: {
-          defectId: defect.data.id,
-          defectVersion: defect.data.version,
-          sourceKind: input.sourceKind,
-          ...(input.sourceKind === 'SURVEY' && input.surveyId ? { surveyId: input.surveyId } : {}),
-          routeVersionId: defect.data.roadSectionVersionId,
-          segmentSetId,
-          ...(input.pins ? { layoutRevisionId: input.pins.layoutRevisionId, slabId: input.pins.slabId, mapPublicationId: input.pins.mapPublicationId, crsProfileRevisionId: input.pins.crsProfileRevisionId } : {}),
-          purpose: 'POST_REPAIR',
-          requiredMeasurementType: 1,
-          measurementScope: '{}',
-          instructions,
-          assignedToUserId: input.crewId,
-          dueAt: formatFieldDueAt(input.dueAt),
-        },
-        reason: input.instructions,
-      }
+      const { obligationId, body, version } = await prepareNormalAssignment(input, active)
       const command = { projectId, packageId, itemId, crewName, obligationId, body, version, key: crypto.randomUUID() }
       sessionStorage.setItem(storage, JSON.stringify(command))
       return finishNormalAssignment(command, storage, active, false)

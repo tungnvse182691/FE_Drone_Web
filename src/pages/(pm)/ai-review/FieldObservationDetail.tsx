@@ -12,6 +12,10 @@ import { useToastStore } from '../../../store/toastStore'
 import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { RoleCode } from '../../../types/enums'
 import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
+import { surveyService } from '../../../api/services/surveyService'
+import { unifiedField } from '../../../api/services/unifiedFieldService'
+import { PointRecurrencePicker } from './PointRecurrencePicker'
+import { CrewMatchingCandidates } from './CrewMatchingCandidates'
 import { workflowCollection } from '../../../api/services/workflowCollection'
 import {
   FIELD_OBSERVATION_SEVERITY_LABEL,
@@ -138,6 +142,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
   const [decisionOpen, setDecisionOpen] = useState(false)
   const [decision, setDecision] = useState<FieldObservationDecisionKind | ''>('')
   const [reason, setReason] = useState('')
+  const [previousConfirmation, setPreviousConfirmation] = useState('')
   const [linkDefectId, setLinkDefectId] = useState('')
   const [busy, setBusy] = useState(false)
   const [submitError, setSubmitError] = useState('')
@@ -150,6 +155,8 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
     setDecision('')
     setReason('')
     setLinkDefectId('')
+    setPreviousConfirmation('')
+    setTargetVersion(undefined)
     setSubmitError('')
     setSubmitNotice('')
     setSubmitAttempted(false)
@@ -164,8 +171,10 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
         defectCode?: string
         defectTypeCode?: string
         status?: string
+        version?: string
       }>(`/projects/${projectId}/defects`, projectId, signal),
     enabled: isPM && decision === 'LINK_EXISTING' && !!projectId,
+
     staleTime: 60_000,
     retry: false,
   })
@@ -177,6 +186,13 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
   )
 
   const detail = detailQuery.data
+  const [targetVersion, setTargetVersion] = useState<string>()
+  const matching = useQuery({
+    queryKey: ['unified-field-candidates', epoch, user?.id, user?.role, projectId, observationId, detail?.version],
+    queryFn: ({ signal }) => unifiedField.candidates(projectId, observationId, undefined, signal),
+    enabled: isPM && detail?.state === 'PENDING_PM',
+    retry: false,
+  })
   const canDecide = isPM && detail?.state === 'PENDING_PM'
   // Chỉ chặn trước khi máy chủ trả mảng evidence rỗng tường minh; nếu response thiếu field evidence (undefined) thì để BE kiểm tra và bắt 409 field_observation_before_photo_required.
   const missingBeforePhotoForKeepNew = decision === 'KEEP_NEW' && Array.isArray(detail?.evidence) && detail.evidence.length === 0
@@ -227,12 +243,21 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
     setSubmitError('')
     setSubmitNotice('')
     try {
+      let linkVersion = targetVersion
+      if (!replayPending && decision === 'LINK_EXISTING' && !linkVersion) {
+        const { defect } = await surveyService.getDefectById(projectId, linkDefectId)
+        if (!defect.version) throw new Error('Khiếm khuyết thiếu phiên bản. Chưa gửi quyết định liên kết.')
+        linkVersion = defect.version
+      }
+      if (!current()) return
       const result = await fieldObservationService.decide(
         projectId,
         observationId,
         {
           decision: (replayPending && pending ? pending.decision : decision) as FieldObservationDecisionKind,
           reason: replayPending && pending ? pending.reason : reason,
+          previousPointConfirmationId: decision === 'KEEP_NEW' ? previousConfirmation || undefined : undefined,
+          defectVersion: decision === 'LINK_EXISTING' ? linkVersion : undefined,
           defectId: replayPending && pending ? pending.defectId : decision === 'LINK_EXISTING' ? linkDefectId : undefined,
         },
         detail.etag,
@@ -241,6 +266,9 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
       if (!current()) return
       queryClient.setQueryData(detailKey, result.detail)
       void queryClient.invalidateQueries({ queryKey: ['field-observations-list', epoch, user?.id, user?.role, projectId] })
+      for (const key of ['unified-points', 'unified-point', 'unified-point-history']) {
+        void queryClient.invalidateQueries({ queryKey: [key, epoch, user?.id, user?.role, projectId] })
+      }
       invalidateRepairWorkflow(queryClient, epoch, user?.id, user?.role, projectId)
       const msg = result.replayed
         ? 'Đã đối chiếu kết quả thao tác trước (replay) và cập nhật trạng thái hiện hành.'
@@ -292,6 +320,12 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
 
       {detail && (
         <>
+          {isPM && detail.state === 'PENDING_PM' && <CrewMatchingCandidates key={observationId + detail.version} projectId={projectId} sourceId={observationId} matching={matching} selected={linkDefectId} select={(id, version) => {
+            setLinkDefectId(id)
+            setTargetVersion(version)
+            setDecision(id ? 'LINK_EXISTING' : '')
+            if (id) setDecisionOpen(true)
+          }} />}
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-[var(--foreground)] font-mono">
@@ -523,6 +557,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                       const nextDecision = v as FieldObservationDecisionKind
                       setDecision(nextDecision)
                       if (nextDecision !== 'LINK_EXISTING') setLinkDefectId('')
+                      setTargetVersion(undefined)
                       setBeforePhotoError(false)
                       setSubmitError('')
                     }}
@@ -547,15 +582,17 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                             : 'Dự án chưa có khiếm khuyết hợp lệ để liên kết'
                       }
                       value={linkDefectId}
-                      disabled={busy || !defectsQuery.data?.length}
-                      onValueChange={setLinkDefectId}
-                      options={(defectsQuery.data ?? []).map(d => ({
+                      disabled={busy || (!defectsQuery.data?.length && !linkDefectId)}
+                      onValueChange={id => { setLinkDefectId(id); setTargetVersion(defectsQuery.data?.find(d => d.id === id)?.version) }}
+                      options={[...(linkDefectId && !defectsQuery.data?.some(d => d.id === linkDefectId) ? [{ value: linkDefectId, label: 'Khiếm khuyết từ gợi ý đã chọn' }] : []), ...(defectsQuery.data ?? []).map(d => ({
                         value: d.id,
                         label: `${d.defectCode || `DEF-${d.id.slice(0, 8).toUpperCase()}`} · ${d.defectTypeCode ? drawerDefectType(d.defectTypeCode, d.defectTypeCode) : 'Khiếm khuyết'}`,
-                      }))}
+                      }))]}
                     />
                   )}
 
+                  {decision === 'KEEP_NEW' && <PointRecurrencePicker projectId={projectId} sourceId={observationId}
+                    selected={previousConfirmation} onSelect={setPreviousConfirmation} />}
                   <RgTextarea
                     label="Lý do quyết định"
                     required
