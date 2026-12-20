@@ -1,4 +1,5 @@
 import React from 'react'
+import { Button } from '../../../components/arc/button/button'
 import { surveyService } from '../../../api/services'
 import { RgSelect } from '../../../components/ui/FormControls'
 import type { AIDetectionItem } from './types'
@@ -77,7 +78,15 @@ export function MissionTriageList({
   const filtered = filterDetections(detections, statusFilter)
   const pinned = prioritySelectedItem && !detections.some(item => item.id === prioritySelectedItem.id)
     ? prioritySelectedItem : null
-  const visibleIds = filtered.map(item => item.id).join('|')
+  const pageSize = 3
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const pageScope = JSON.stringify([detectionScope, statusFilter, selectedDetectionId])
+  const [paging, setPaging] = React.useState<{ scope: string; page: number }>()
+  const selectedIndex = filtered.findIndex(item => item.id === selectedDetectionId)
+  const selectionPage = Math.floor(Math.max(0, selectedIndex) / pageSize)
+  const page = Math.min(paging?.scope === pageScope ? paging.page : selectionPage, pageCount - 1)
+  const visible = filtered.slice(page * pageSize, (page + 1) * pageSize)
+  const visibleIds = visible.map(item => item.id).join('|')
   React.useEffect(() => {
     const root = railRef.current
     if (!root || !onVisibleDetection) return
@@ -171,7 +180,7 @@ export function MissionTriageList({
           </p>
         )}
         <div className="space-y-1.5">
-          {filtered.map(item => {
+          {visible.map(item => {
             const selected = item.id === selectedDetectionId
             const detailReady = item.detailState === 'ready'
             const pending = !!item.projectId && surveyService.hasPendingCandidate(item.projectId, item.id)
@@ -218,6 +227,13 @@ export function MissionTriageList({
           })}
         </div>
       </div>
+      {pageCount > 1 && (
+        <nav className="mt-auto flex flex-wrap items-center justify-between gap-1" aria-label="Phân trang phát hiện AI">
+          <Button size="sm" variant="secondary" disabled={page === 0} onClick={() => setPaging({ scope: pageScope, page: page - 1 })}>Trước</Button>
+          <span className="text-xs tabular-nums text-[var(--text-secondary)]" role="status">{page + 1}/{pageCount}</span>
+          <Button size="sm" variant="secondary" disabled={page + 1 === pageCount} onClick={() => setPaging({ scope: pageScope, page: page + 1 })}>Sau</Button>
+        </nav>
+      )}
     </section>
   )
 }

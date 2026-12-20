@@ -125,8 +125,8 @@ export const timelineRoutes = {
 
   fieldObservationList(ctx: TimelineRouteContext): string | null {
     const base = roleBasePath(ctx.role)
-    if (!base || !ctx.projectId) return null
-    return buildQuery(`${base}/ai-inbox`, { projectId: ctx.projectId, tab: 'field-observations' })
+    if (base !== '/pm' || !ctx.projectId) return null
+    return buildQuery('/pm/defect-stock', { projectId: ctx.projectId, tab: 'pending' })
   },
 
   defectDetail(ctx: TimelineRouteContext, defectId?: string | null): string | null {

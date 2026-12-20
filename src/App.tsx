@@ -39,6 +39,7 @@ const ProjectOverview = lazy(() => import('./pages/(pm)/ProjectOverview').then(m
 const AlignmentSegments = lazy(() => import('./pages/(pm)/AlignmentSegments').then(module => ({ default: module.AlignmentSegments })))
 const SurveyRequests = lazy(() => import('./pages/(pm)/SurveyRequests').then(module => ({ default: module.SurveyRequests })))
 const CreateSurvey = lazy(() => import('./pages/(pm)/CreateSurvey').then(module => ({ default: module.CreateSurvey })))
+const DefectStock = lazy(() => import('./pages/(pm)/DefectStock'))
 const AIReviewInbox = lazy(() => import('./pages/(pm)/AIReviewInbox').then(module => ({ default: module.AIReviewInbox })))
 function lazyWithRetry<T extends React.ComponentType<any>>(factory: () => Promise<{ default: T }>) {
   return lazy(async () => {
@@ -132,6 +133,8 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
         <Route path="ai-inbox" element={<AIReviewInbox />} />
         <Route path="ai-inbox/defects/:id" element={<DefectDetailVerify />} />
+        <Route path="defect-stock" element={<DefectStock />} />
+        <Route path="defect-stock/:id" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify-a" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify-b" element={<DefectDetailVerify />} />

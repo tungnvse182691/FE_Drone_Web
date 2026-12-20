@@ -1,5 +1,5 @@
 const scopedLists = new Set([
-  'alignment', 'surveys', 'drone-mission', 'ai-inbox', 'cases', 'field-tasks',
+  'alignment', 'surveys', 'drone-mission', 'ai-inbox', 'cases', 'defect-stock', 'field-tasks',
   'dispatch', 'fast-track', 'proposals', 'work-packages', 'repair-batches',
   'repair-batches/assign', 'acceptance', 'reports', 'risk-analytics',
   'project-timeline', 'audit-trail', 'rpt-10',
@@ -8,7 +8,7 @@ const scopedLists = new Set([
 const recordParams = [
   'caseId', 'reportId', 'observationId', 'defectId', 'taskId', 'taskProjectId',
   'submissionId', 'revisionId', 'surveyRecordId', 'highlightCode', 'repairPackageId',
-  'packageId', 'itemId', 'pointId', 'run', 'work', 'job', 'dataset', 'det',
+  'packageId', 'itemId', 'pointId', 'run', 'work', 'job', 'dataset', 'det', 'groupId', 'batchId', 'addTo',
 ]
 
 export function officeProjectRoute(pathname: string, search: string) {
@@ -19,7 +19,7 @@ export function officeProjectRoute(pathname: string, search: string) {
   const alignmentId = path.match(/^projects\/([^/]+)\/alignment$/)?.[1]
   if (role === 'sup' && path === 'alignment') return null
   const list = scopedLists.has(path) || path === 'surveys/create'
-  const detail = path.match(/^(surveys|drone-mission|proposals|work-packages|repair-batches|approvals|acceptance|evidence-closeout|work-orders|ai-inbox|defects)\/.+/)?.[1]
+  const detail = path.match(/^(surveys|drone-mission|proposals|work-packages|repair-batches|approvals|acceptance|evidence-closeout|work-orders|ai-inbox|defect-stock|defects)\/.+/)?.[1]
   const listPath = list ? path : alignmentId ? 'alignment' :
     detail === 'defects' ? 'ai-inbox' :
     detail === 'drone-mission' ? 'surveys' :

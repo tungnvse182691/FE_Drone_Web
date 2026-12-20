@@ -183,7 +183,7 @@ test('MANUAL-QA-26 behavior: Notification FieldObservation deep link & DefectSou
   assert.equal(notifLabels.notificationTitle({ sourceKind: 'FieldObservation' }), 'Lỗi phát sinh cần xem xét')
   assert.equal(
     notifLabels.notificationLink({ notificationId: 'n1', sourceKind: 'FieldObservation', sourceId: 'obs-123', projectId: 'proj-9' }, '/pm'),
-    '/pm/ai-inbox?tab=field-observations&observationId=obs-123&projectId=proj-9',
+    '/pm/defect-stock?tab=pending&observationId=obs-123&projectId=proj-9',
   )
 
   const defectSources = await loadTsModule('../src/api/services/defectSourcesService.ts', {
@@ -200,18 +200,22 @@ test('MANUAL-QA-26 behavior: Notification FieldObservation deep link & DefectSou
   )
 })
 
-test('MANUAL-QA-26 architecture: integrated into PM AI Inbox & FieldTaskReadDetails with ZERO Sidebar menu additions', async () => {
+test('MANUAL-QA-26 architecture: uses Kho loi for field observations and preserves the task detail entry point', async () => {
   const inboxSrc = await readFile(new URL('../src/pages/(pm)/AIReviewInbox.tsx', import.meta.url), 'utf8')
   const fieldSrc = await readFile(new URL('../src/pages/(pm)/field-tasks/FieldTaskReadDetails.tsx', import.meta.url), 'utf8')
   const obsDetailSrc = await readFile(new URL('../src/pages/(pm)/ai-review/FieldObservationDetail.tsx', import.meta.url), 'utf8')
 
-  assert.ok(inboxSrc.includes('Lỗi phát sinh hiện trường'))
-  assert.ok(inboxSrc.includes('FieldObservationsTab'))
+  const stockSrc = await readFile(new URL('../src/pages/(pm)/DefectStock.tsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(inboxSrc, /<FieldObservationsTab/)
+  assert.match(inboxSrc, /current\.get\('tab'\) === 'field-observations'/)
+  assert.match(inboxSrc, /<Navigate replace to=\{'\/pm\/defect-stock\?'/)
+  assert.match(stockSrc, /Lỗi phát sinh hiện trường/)
+  assert.match(stockSrc, /stockStage="pending"/)
   assert.match(fieldSrc, /role === 'PROJECT_MANAGER' && taskOpen && <FieldObservationGrantsPanel pointExecution/)
   assert.ok(fieldSrc.includes('field-discovery-backlink'))
   assert.ok(obsDetailSrc.includes('observation-fast-track-ready'))
   assert.ok(obsDetailSrc.includes('execution-start trực tuyến'))
-  assert.ok(obsDetailSrc.includes('/pm/ai-inbox/defects/'))
+  assert.ok(obsDetailSrc.includes('/pm/defect-stock/'))
   assert.ok(!obsDetailSrc.includes('/verify-a?project='))
 
   const grantPanelSrc = await readFile(new URL('../src/pages/(pm)/field-tasks/FieldObservationGrantsPanel.tsx', import.meta.url), 'utf8')

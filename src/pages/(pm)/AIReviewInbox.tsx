@@ -3,13 +3,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRecordProject } from '../../components/layout/OfficeProject'
 import { scrollMainTo } from '../../utils/mainScroll'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Skeleton as ArcSkeleton } from '@/components/arc/skeleton/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
 import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
-import { FieldObservationsTab } from './ai-review/FieldObservationsTab'
 import { useAuthStore } from '../../store/authStore'
 import { useToastStore } from '../../store/toastStore'
 import { RoleCode } from '../../types/enums'
@@ -26,9 +24,20 @@ import { CaseReportMediaProvider } from './ai-review/useCaseReportMedia'
 
 export type { TriageCase } from './ai-review/types'
 
-export const AIReviewInbox: React.FC = () => (
-  <CaseNavigationGuard><InboxContent /></CaseNavigationGuard>
-)
+export const AIReviewInbox: React.FC = () => {
+  const location = useLocation()
+  const role = useAuthStore(state => state.user?.role)
+  const current = new URLSearchParams(location.search)
+  if (role === RoleCode.PROJECT_MANAGER && current.get('tab') === 'field-observations') {
+    const search = new URLSearchParams({ tab: 'pending' })
+    const projectId = current.get('projectId')
+    const observationId = current.get('observationId')
+    if (projectId && projectId !== 'ALL' && projectId !== 'UNASSIGNED') search.set('projectId', projectId)
+    if (observationId) search.set('observationId', observationId)
+    return <Navigate replace to={'/pm/defect-stock?' + search} state={location.state} />
+  }
+  return <CaseNavigationGuard><InboxContent /></CaseNavigationGuard>
+}
 
 function InboxContent() {
   const user = useAuthStore((s) => s.user)
@@ -37,24 +46,6 @@ function InboxContent() {
 
   const state = useAIReviewState()
   const { state: navigation } = useLocation()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const inboxTab = !isSupervisor && searchParams.get('tab') === 'field-observations' ? 'field-observations' : 'cases'
-  const obsProjectParam = searchParams.get('projectId') || ''
-  const obsIdParam = searchParams.get('observationId') || ''
-  const switchInboxTab = (next: 'cases' | 'field-observations') => {
-    setSearchParams(prev => {
-      const copy = new URLSearchParams(prev)
-      if (next === 'field-observations') {
-        copy.set('tab', 'field-observations')
-        copy.delete('caseId')
-        if (['ALL', 'UNASSIGNED'].includes(copy.get('projectId') ?? '')) copy.delete('projectId')
-      } else {
-        copy.delete('tab')
-        copy.delete('observationId')
-      }
-      return copy
-    }, { replace: true })
-  }
   const caseId = state.intake.caseId
   const [isRequestSurveyModalOpen, setIsRequestSurveyModalOpen] = useState(false)
   const listScroll = useRef((navigation as { caseInboxScroll?: number } | null)?.caseInboxScroll ?? 0)
@@ -102,17 +93,6 @@ function InboxContent() {
     setSelectedCaseId('')
   }, [setSelectedCaseId])
 
-  const exitObservationDetail = useCallback(() => {
-    setSearchParams(
-      (prev) => {
-        const copy = new URLSearchParams(prev)
-        copy.delete('observationId')
-        return copy
-      },
-      { replace: true },
-    )
-  }, [setSearchParams])
-
   useRecordProject(caseId && selectedCase?.id === caseId ? selectedCase.project_id : undefined)
   const inboxTrail = useMemo(() => {
     if (caseId) {
@@ -124,14 +104,8 @@ function InboxContent() {
             : 'Chi tiết hồ sơ tiếp nhận'
       return { trailExtension: [{ label: caseLabel }], onExitTrailExtension: exitCaseDetail }
     }
-    if (inboxTab === 'field-observations' && obsIdParam) {
-      return {
-        trailExtension: [{ label: 'Chi tiết ghi nhận hiện trường' }],
-        onExitTrailExtension: exitObservationDetail,
-      }
-    }
     return null
-  }, [caseId, selectedCase?.id, selectedCase?.code, state.intake.detailError, exitCaseDetail, inboxTab, obsIdParam, exitObservationDetail])
+  }, [caseId, selectedCase?.id, selectedCase?.code, state.intake.detailError, exitCaseDetail])
 
   useRouteBreadcrumb(inboxTrail)
 
@@ -159,35 +133,6 @@ function InboxContent() {
             showToast={showToast}
           />
 
-          {!isSupervisor && (
-            <Tabs value={inboxTab} onValueChange={v => switchInboxTab(v as 'cases' | 'field-observations')}>
-              <TabsList>
-                <TabsTrigger value="cases" data-testid="inbox-tab-cases">
-                  Phản ánh người dân
-                </TabsTrigger>
-                <TabsTrigger value="field-observations" data-testid="inbox-tab-field-observations">
-                  Lỗi phát sinh hiện trường
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          )}
-
-          {inboxTab === 'field-observations' ? (
-            <FieldObservationsTab
-              initialProjectId={obsProjectParam}
-              initialObservationId={obsIdParam}
-              onSelectObservationUrl={(pid, oid) => {
-                setSearchParams(prev => {
-                  const copy = new URLSearchParams(prev)
-                  copy.set('tab', 'field-observations')
-                  if (pid) copy.set('projectId', pid)
-                  if (oid) copy.set('observationId', oid)
-                  else copy.delete('observationId')
-                  return copy
-                }, { replace: true })
-              }}
-            />
-          ) : (
           <div className="min-w-0 space-y-4">
             <section aria-label="Bộ lọc hồ sơ" className="min-w-0">
               <ReviewFilterBar
@@ -259,7 +204,6 @@ function InboxContent() {
               )}
             </section>
           </div>
-          )}
         </div>
 
         {caseId && (

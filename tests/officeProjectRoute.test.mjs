@@ -68,3 +68,12 @@ test('PM and SUP report routes share the header project scope', () => {
     }
   }
 })
+
+test('the stock dossier pins its project and switches projects through Kho lỗi', () => {
+  const route = officeProjectRoute('/pm/defect-stock/defect-1', '?projectId=project-1')
+  assert.equal(route.pinned, true)
+  assert.equal(route.projectRef, 'project-1')
+  assert.deepEqual(officeProjectDestination(route, 'project-2'), {
+    pathname: '/pm/defect-stock', search: 'projectId=project-2',
+  })
+})

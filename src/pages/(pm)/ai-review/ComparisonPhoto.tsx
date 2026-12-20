@@ -22,18 +22,19 @@ export function useComparisonReportPhoto(caseId: string, reportId: string, evide
   }
 }
 
-export function ComparisonPhoto({ title, url, loading, error, onRetry, imageOnly = false }: {
-  title: string; url?: string; loading?: boolean; error?: string | false; onRetry?: () => void; imageOnly?: boolean
+export function ComparisonPhoto({ title, url, loading, error, onRetry, imageOnly = false, large = false }: {
+  title: string; url?: string; loading?: boolean; error?: string | false; onRetry?: () => void; imageOnly?: boolean; large?: boolean
 }) {
   const [zoom, setZoom] = useState(false)
   const [failedUrl, setFailedUrl] = useState('')
   const trigger = useRef<HTMLButtonElement>(null)
+  const size = large ? 'aspect-video' : 'h-36'
   if (!url || failedUrl === url) {
     const message = error || (failedUrl && failedUrl === url ? 'Không hiển thị được ảnh.' : '')
     return (
       <div
         data-testid="comparison-photo-box"
-        className="flex h-36 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3 text-center text-xs text-[var(--text-secondary)]"
+        className={`flex ${size} w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3 text-center text-xs text-[var(--text-secondary)]`}
         role={message ? 'alert' : 'status'}
       >
         {loading && !message ? (
@@ -64,10 +65,10 @@ export function ComparisonPhoto({ title, url, loading, error, onRetry, imageOnly
       type="button"
       data-testid="comparison-photo-box"
       aria-label={`Phóng to ${title.toLowerCase()}`}
-      className="flex h-36 w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]"
+      className={`relative flex ${size} w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]`}
       onClick={() => setZoom(true)}
     >
-      <img src={url} alt={title} className="mx-auto max-h-36 max-w-full object-contain" onError={() => setFailedUrl(url)} />
+      <img src={url} alt={title} className={large ? 'absolute inset-0 h-full w-full object-contain' : 'mx-auto max-h-36 max-w-full object-contain'} onError={() => setFailedUrl(url)} />
     </button>
     {zoom && createPortal(<div onKeyDown={event => {
       if (event.key === 'Escape') { event.preventDefault(); setZoom(false) }

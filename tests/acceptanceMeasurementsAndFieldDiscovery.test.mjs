@@ -119,14 +119,15 @@ test('Field Discovery KEEP_NEW invalidation, child Fast Track visibility, notifi
     true,
   )
 
-  // FieldObservationDetail invalidates repair workflow after KEEP_NEW/LINK_EXISTING and links to /pm/ai-inbox/defects/
+  // FieldObservationDetail invalidates repair workflow after KEEP_NEW/LINK_EXISTING and links to the stock dossier
   assert.match(obsDetailSrc, /invalidateRepairWorkflow/)
-  assert.match(obsDetailSrc, /\/pm\/ai-inbox\/defects\//)
+  assert.match(obsDetailSrc, /\/pm\/defect-stock\//)
   assert.match(obsDetailSrc, /from=field-observations&observationId=/)
 
   // DefectDetailVerify returns directly to the originating FieldObservationDetail
   assert.match(verifySrc, /detailParams\.get\('from'\) === 'field-observations'/)
-  assert.match(verifySrc, /tab: 'field-observations'/)
+  assert.match(verifySrc, /\/pm\/defect-stock/)
+  assert.match(verifySrc, /tab: 'pending'/)
 
   // FastTrackDispatch keeps distinct sibling keys (no duplicate PolicySection regression)
   assert.match(ftPageSrc, /key=\{`policy:\$\{authEpoch\}:\$\{selectedProjectId\}`\}/)

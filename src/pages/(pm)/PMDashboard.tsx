@@ -523,8 +523,8 @@ export const PMDashboard: React.FC = () => {
                         size="sm"
                         onClick={() =>
                           navigate(
-                            `/pm/ai-inbox?${new URLSearchParams({
-                              tab: 'field-observations',
+                            `/pm/defect-stock?${new URLSearchParams({
+                              tab: 'pending',
                               projectId: obs.projectId,
                               observationId: obs.id,
                             }).toString()}`,

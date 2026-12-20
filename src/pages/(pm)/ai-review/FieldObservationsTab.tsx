@@ -19,6 +19,7 @@ import { drawerDefectType } from './drawerPresentation'
 export interface FieldObservationsTabProps {
   initialProjectId?: string
   initialObservationId?: string
+  stockStage?: 'pending' | 'history'
   onSelectObservationUrl?: (projectId: string, observationId: string) => void
 }
 
@@ -26,6 +27,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
   initialProjectId = '',
   initialObservationId = '',
   onSelectObservationUrl,
+  stockStage,
 }) => {
   const epoch = useAuthStore(s => s.authEpoch)
   const user = useAuthStore(s => s.user)
@@ -39,9 +41,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
 
 
   useEffect(() => {
-    if (initialObservationId) {
-      setSelectedObservationId(initialObservationId)
-    }
+    setSelectedObservationId(initialObservationId)
   }, [initialObservationId])
 
   const scopeKey = `${epoch}:${user?.id}:${user?.role}:${selectedProjectId}:${stateFilter}`
@@ -97,9 +97,13 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
     return <p className="text-sm text-[var(--text-secondary)]" role="status">Liên kết chưa xác định dự án của hồ sơ hiện trường.</p>
   }
 
+  const pendingStates: FieldObservationState[] = ['DRAFT', 'PENDING_PM', 'SUPPLEMENT_REQUIRED', 'FAST_TRACK_READY']
+  const historyStates: FieldObservationState[] = ['KEEP_NEW', 'LINK_EXISTING', 'REJECT', 'REJECTED']
+  const stageStates = stockStage === 'pending' ? pendingStates : historyStates
+  const stageItems = stockStage ? accumulated.filter(item => stageStates.includes(item.state)) : accumulated
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const visibleItems = normalizedQuery
-    ? accumulated.filter(item => {
+    ? stageItems.filter(item => {
         const shortCode = `obs-${item.id.slice(0, 8)}`.toLowerCase()
         const typeLabel = item.defectTypeCode ? drawerDefectType(item.defectTypeCode, item.defectTypeCode).toLowerCase() : ''
         return (
@@ -111,7 +115,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
           (item.description || '').toLowerCase().includes(normalizedQuery)
         )
       })
-    : accumulated
+    : stageItems
 
   return (
     <section data-testid="field-observations-tab" className="space-y-4">
@@ -122,12 +126,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
           onValueChange={val => setStateFilter(val as FieldObservationState | 'ALL')}
           options={[
             { value: 'ALL', label: 'Tất cả trạng thái' },
-            { value: 'PENDING_PM', label: 'Chờ PM xem xét' },
-            { value: 'SUPPLEMENT_REQUIRED', label: 'Cần đội hiện trường bổ sung' },
-            { value: 'FAST_TRACK_READY', label: 'Đạt chuẩn Fast Track' },
-            { value: 'KEEP_NEW', label: 'Đã tạo khiếm khuyết mới' },
-            { value: 'LINK_EXISTING', label: 'Đã liên kết khiếm khuyết' },
-            { value: 'REJECT', label: 'Đã từ chối' },
+            ...stageStates.map(value => ({ value, label: FIELD_OBSERVATION_STATE_LABEL[value] })),
           ]}
         />
         <label className="block space-y-1 text-xs">
@@ -185,7 +184,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
 
       {accumulated.length > 0 && visibleItems.length === 0 && (
         <EmptyState
-          title="Không tìm thấy hồ sơ phát sinh khớp từ khóa"
+          title={normalizedQuery ? 'Không tìm thấy ghi nhận khớp từ khóa' : 'Chưa có ghi nhận ở trạng thái này'}
           description="Thử tìm theo mã OBS, mã đầy đủ, loại khiếm khuyết hoặc từ khóa mô tả."
           icon="search_off"
         />
@@ -247,19 +246,20 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
             ))}
           </div>
 
-          {listQuery.data?.nextAfterId && (
-            <div className="flex justify-center">
-              <ArcButton
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={listQuery.isFetching}
-                onClick={() => setAfterId(listQuery.data!.nextAfterId)}
-              >
-                {listQuery.isFetching ? 'Đang tải thêm...' : 'Tải trang tiếp theo'}
-              </ArcButton>
-            </div>
-          )}
+        </div>
+      )}
+
+      {listQuery.data?.nextAfterId && (
+        <div className="flex justify-center">
+          <ArcButton
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={listQuery.isFetching}
+            onClick={() => setAfterId(listQuery.data!.nextAfterId)}
+          >
+            {listQuery.isFetching ? 'Đang tải thêm...' : 'Tải trang tiếp theo'}
+          </ArcButton>
         </div>
       )}
     </section>

@@ -32,24 +32,24 @@ export const fieldCreateCommands={
  },
  async crews(project:string,signal?:AbortSignal){const s=actor(),rows=await projectService.fetchProjectMembers(project,false,signal);active(s,signal);return rows.filter(r=>r.role==='CREW'&&r.status==='ACTIVE').map(r=>({id:r.userId,name:taskAssigneeDisplayName(r.displayName)}))},
  /** Resolve the accepted source from server facts; never assume every Defect came from a Report. */
- async source(project:string,defectId:string):Promise<{sourceKind:'REPORTER'|'SURVEY'|'FIELD_OBSERVATION';surveyId?:string;fieldDiscoveryId?:string}>{
+ async source(project:string,defectId:string,signal?:AbortSignal):Promise<{sourceKind:'REPORTER'|'SURVEY'|'FIELD_OBSERVATION';surveyId?:string;fieldDiscoveryId?:string}>{
   const s = actor()
-  const sources = await defectSourcesService.allSources(project, defectId)
-  active(s)
+  const sources = await defectSourcesService.allSources(project, defectId, signal)
+  active(s,signal)
   const creators: DefectSourceItem[] = []
   for (const source of sources) {
    if (source.sourceKind === 'FIELD_OBSERVATION') {
     const { data: observation } = await apiClient.get<{ id: string; projectId: string; defectId?: string; state: string }>(
-      '/projects/' + encodeURIComponent(project) + '/field-observations/' + encodeURIComponent(source.sourceId)
+      '/projects/' + encodeURIComponent(project) + '/field-observations/' + encodeURIComponent(source.sourceId), { signal }
     )
-    active(s)
+    active(s,signal)
     if (observation.id !== source.sourceId || observation.projectId !== project || observation.defectId !== defectId)
      throw new Error('Nguồn Crew không còn liên kết với khiếm khuyết đã chọn.')
     if (['KEEP_NEW', 'FAST_TRACK_READY'].includes(observation.state)) creators.push(source)
     continue
    }
-   const decision = await surveyService.getCurrentCandidateDecision(project, source.sourceKind, source.sourceId)
-   active(s)
+   const decision = await surveyService.getCurrentCandidateDecision(project, source.sourceKind, source.sourceId, signal)
+   active(s,signal)
    // Nguồn AI cũ có thể được BE liệt kê theo SourceAIDetectionId dù chưa có quyết định.
    if (!decision && source.sourceKind === 'AI_DETECTION') continue
    if (!decision || decision.sourceKind !== source.sourceKind || decision.sourceId !== source.sourceId || decision.defectId !== defectId) {
@@ -63,15 +63,15 @@ export const fieldCreateCommands={
   if (creator.sourceKind === 'REPORT') return { sourceKind: 'REPORTER' }
   if (creator.sourceKind === 'FIELD_OBSERVATION') return { sourceKind: 'FIELD_OBSERVATION', fieldDiscoveryId: creator.sourceId }
   // KEEP_NEW in the backend creates the AI Defect with this detection as SourceAIDetectionId.
-  const facts = await surveyService.getAiCandidateFacts(project, creator.sourceId)
-  active(s)
+  const facts = await surveyService.getAiCandidateFacts(project, creator.sourceId, signal)
+  active(s,signal)
   if (facts?.projectId !== project || facts.detectionId !== creator.sourceId || !facts.datasetVersionId) {
    throw new Error('Ứng viên AI sai dự án, sai phát hiện hoặc thiếu datasetVersionId.')
   }
   const { data: dataset } = await apiClient.get<{ id: string; projectId: string; dataVersionId: string; surveyId?: string | null }>(
-   `/datasets/${encodeURIComponent(facts.datasetVersionId)}`
+   `/datasets/${encodeURIComponent(facts.datasetVersionId)}`, { signal }
   )
-  active(s)
+  active(s,signal)
   if (dataset?.id !== facts.datasetVersionId || dataset.projectId !== project || dataset.dataVersionId !== facts.datasetVersionId) {
    throw new Error('Dataset không khớp dự án hoặc phiên bản dữ liệu của phát hiện AI.')
   }

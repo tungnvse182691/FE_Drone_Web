@@ -205,9 +205,6 @@ export const DroneMissionAIReview: React.FC = () => {
     if (target) handleSelectDetection(target)
   }
   const projectId = currentSurvey?.project_id
-  const verifyParams = new URLSearchParams(searchParams)
-  verifyParams.delete('det')
-  if (selectedItem?.projectId) verifyParams.set('project', selectedItem.projectId)
   const baseline = useQuery({
     queryKey: [...surveyBaselineKey(authEpoch, projectId), id, datasetId],
     enabled: !!(projectId && id && datasetId && currentSurvey?.reviewDataset?.id === datasetId),
@@ -576,30 +573,6 @@ export const DroneMissionAIReview: React.FC = () => {
                 <p className="text-xs text-[var(--text-secondary)]">Chọn một phát hiện trong danh sách để xem chi tiết và thẩm định.</p>
               )}
             </div>
-          )}
-          {!isSupervisor && selectedItem?.detailState === 'ready' && selectedItem.projectId && (
-            <Link
-              to={basePath + '/defects/' + encodeURIComponent(selectedItem.id) + '/verify-a?' + verifyParams.toString()}
-              state={{ from: window.location.pathname + '?' + searchParams.toString() }}
-              onClick={event => {
-                if (decisionBusy.current) {
-                  event.preventDefault()
-                  return
-                }
-                if (draft.current) {
-                  event.preventDefault()
-                  const dest = basePath + '/defects/' + encodeURIComponent(selectedItem.id) + '/verify-a?' + verifyParams.toString()
-                  const from = window.location.pathname + '?' + searchParams.toString()
-                  setPendingDiscardAction(() => () => {
-                    onDraftChange(false)
-                    navigate(dest, { state: { from } })
-                  })
-                }
-              }}
-              className="inline-block px-2 text-xs text-[var(--accent-ink)] underline"
-            >
-              Mở chi tiết và ảnh đa kỳ
-            </Link>
           )}
         </aside>
       </div>

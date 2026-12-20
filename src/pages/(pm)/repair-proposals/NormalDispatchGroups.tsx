@@ -29,7 +29,7 @@ export function NormalDispatchGroups({ projects, initialProjectId }: { projects:
   </section>
 }
 
-function GroupWorkspace({ projectId }: { projectId: string }) {
+export function GroupWorkspace({ projectId }: { projectId: string }) {
   const scope = useFieldScope()
   const pm = scope[2] === 'PROJECT_MANAGER'
   const [cursor, setCursor] = useState<string>()

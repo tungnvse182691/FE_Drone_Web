@@ -193,18 +193,26 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const queryClient = useQueryClient()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
+  const isStockDetail = !workspace && location.pathname.startsWith('/pm/defect-stock/')
+  const isRecordedDefectRoute = isStockDetail || location.pathname.includes('/ai-inbox/defects/')
   const detailParams = new URLSearchParams(location.search)
+  const defectFromPath = typeof (location.state as { from?: string } | null)?.from === 'string'
+    ? (location.state as { from: string }).from
+    : ''
+  const fromStockList = defectFromPath === '/pm/defect-stock' || defectFromPath.startsWith('/pm/defect-stock?')
   const fromFieldObservation = !isSupervisor && detailParams.get('from') === 'field-observations' && detailParams.get('observationId')
   const detailProjectParam = detailParams.get('project') || detailParams.get('projectId') || ''
   const fallbackReturnUrl = fromFieldObservation
-    ? `/pm/ai-inbox?${new URLSearchParams({
-        tab: 'field-observations',
+    ? `/pm/defect-stock?${new URLSearchParams({
+        tab: 'pending',
         ...(detailProjectParam ? { projectId: detailProjectParam } : {}),
         observationId: fromFieldObservation,
       }).toString()}`
-    : isSupervisor ? '/sup/ai-inbox' : '/pm/ai-inbox'
+    : isStockDetail
+      ? '/pm/defect-stock' + (detailProjectParam ? '?' + new URLSearchParams({ projectId: detailProjectParam }) : '')
+      : isSupervisor ? '/sup/ai-inbox' : '/pm/ai-inbox'
   const detailDatasetId = detailParams.get('dataset') || ''
-  const detailProjectId = detailParams.get('project') || ''
+  const detailProjectId = isStockDetail ? detailProjectParam : detailParams.get('project') || ''
   const detailScope = JSON.stringify([authEpoch, id, detailDatasetId, detailProjectId])
   const latestDetailScope = useRef(detailScope)
   latestDetailScope.current = detailScope
@@ -212,7 +220,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     () => latestDetailScope.current === detailScope && useAuthStore.getState().authEpoch === authEpoch,
     [detailScope, authEpoch],
   )
-  const returnUrl = (location.state as any)?.from || fallbackReturnUrl
+  const returnUrl = isStockDetail && !fromStockList ? fallbackReturnUrl : defectFromPath || fallbackReturnUrl
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
@@ -245,8 +253,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     setApiError(null)
     setAllDetections([]); setAllDefects([])
     try {
-      const isInboxDefectRoute = location.pathname.includes('/ai-inbox/defects/')
-      if (isInboxDefectRoute && detailProjectId && id) {
+      if (isRecordedDefectRoute && detailProjectId && id) {
         const [{ data: dto }, projects] = await Promise.all([
           apiClient.get<BackendDefectDto>(`/projects/${detailProjectId}/defects/${id}`, { signal }),
           queryClient.fetchQuery(projectCatalogQuery(authEpoch, user?.id, user?.role)).catch(() => []),
@@ -401,7 +408,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     } finally {
       if (current()) setIsLoading(false)
     }
-  }, [id, isSupervisor, user, detailDatasetId, detailProjectId, isDetailCurrent])
+  }, [id, isSupervisor, user, detailDatasetId, detailProjectId, isDetailCurrent, isRecordedDefectRoute])
 
   useEffect(() => {
     if (workspace) return
@@ -480,13 +487,11 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const typeCatalogName = effectiveTypeCode ? formatDefectTypeLabel(effectiveTypeCode) : undefined
 
   const [retrying, setRetrying] = useState(false)
-  const [comparisonOpen, setComparisonOpen] = useState(false)
 
   // Phát hiện AI đang xem: nếu không đọc được trạng thái thẩm định (khác "chưa có quyết định") thì khóa mọi thao tác ghi.
   const detectionItem = workspace?.item ?? (activeRecord?.kind === 'AI_DETECTION' && defect
     ? allDetections.find((d) => d.item.id.toLowerCase() === defect.id.toLowerCase())?.item
     : undefined)
-  const comparisonFrame = useDetectionFrame(workspace?.item, comparisonOpen)
   const droneTelemetry = useQuery({
     queryKey: ['verify-drone-telemetry', authEpoch, detectionItem?.projectId, detectionItem?.workId, detectionItem?.attemptId],
     enabled: !workspace && user?.role === RoleCode.PROJECT_MANAGER && !!detectionItem?.projectId && !!detectionItem.workId &&
@@ -600,9 +605,6 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
 
   const matchScope = JSON.stringify([authEpoch, id, detailProjectId, detailDatasetId, defect?.project_id, defect?.id])
 
-  const defectFromPath = typeof (location.state as { from?: string } | null)?.from === 'string'
-    ? (location.state as { from: string }).from
-    : ''
   const defectExtraAncestors = useMemo<BreadcrumbTrailCrumb[] | undefined>(() => {
     if (workspace) return undefined
     if (defectFromPath.startsWith('/pm/surveys/') || defectFromPath.startsWith('/pm/drone-mission/')) {
@@ -610,8 +612,9 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     }
     return undefined
   }, [workspace, defectFromPath])
+  const fromStock = !isSupervisor && (isStockDetail || fromStockList || !!fromFieldObservation)
   const hasSourceBreadcrumb = !workspace &&
-    (defectFromPath.startsWith('/pm/ai-inbox') || Boolean(defectExtraAncestors?.length))
+    (fromStock || defectFromPath.startsWith('/pm/ai-inbox') || Boolean(defectExtraAncestors?.length))
   const defectBreadcrumbLabel = !workspace
     ? defect?.code || (!isLoading && !defect ? 'Không tìm thấy khiếm khuyết' : undefined)
     : undefined
@@ -620,16 +623,18 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       ? null
       : {
           currentLabel: defectBreadcrumbLabel,
-          parentOverride: defectFromPath.startsWith('/pm/ai-inbox')
-            ? { label: 'Hộp thư tiếp nhận lỗi', href: defectFromPath }
-            : undefined,
+          parentOverride: fromStock
+            ? { label: 'Kho lỗi', href: returnUrl }
+            : defectFromPath.startsWith('/pm/ai-inbox')
+              ? { label: 'Hộp thư tiếp nhận lỗi', href: defectFromPath }
+              : undefined,
           extraAncestors: defectExtraAncestors,
         },
   )
   const candidates = useQuery({
     queryKey: ['ai-defect-matches', matchScope, detectionItem?.sourceVersion],
     enabled: user?.role === RoleCode.PROJECT_MANAGER && defect?.source_kind === 'AI_DETECTION' &&
-      !defect.decision_kind && !writeLocked && !!defect.project_id && (!workspace || comparisonOpen),
+      !defect.decision_kind && !writeLocked && !!defect.project_id && !workspace,
     queryFn: ({ signal }) => surveyService.listCandidateMatches(defect!.project_id, 'AI_DETECTION', defect!.id, signal),
     retry: false,
     gcTime: workspace ? 60_000 : 0,
@@ -874,7 +879,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
 
   if (isRecordedDefect) {
     return (
-      <div className="space-y-5" data-testid="recorded-defect-dossier">
+      <div className={isStockDetail ? "mx-auto w-full max-w-6xl space-y-5" : "space-y-5"} data-testid="recorded-defect-dossier">
         {apiError && (
           <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-800 dark:text-rose-200 flex items-start justify-between gap-3 text-xs">
             <div className="flex items-start gap-2.5">
@@ -888,14 +893,14 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
         )}
 
         <div className="relative rg-holo-card rounded-[20px] p-5 overflow-hidden flex items-center justify-between gap-4 flex-wrap">
-          <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />
-          <div className="flex items-center gap-3 min-w-0">
+          {!isStockDetail && <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />}
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               type="button"
               onClick={() => navigate(returnUrl)}
               className={`p-2 bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] rounded-xl text-[var(--text-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer border border-[var(--border)] shrink-0${hasSourceBreadcrumb ? ' md:hidden' : ''}`}
-              title="Quay lại hồ sơ nguồn"
-              aria-label="Quay lại hồ sơ nguồn"
+              title={fromStock ? 'Quay lại Kho lỗi' : 'Quay lại hồ sơ nguồn'}
+              aria-label={fromStock ? 'Quay lại Kho lỗi' : 'Quay lại hồ sơ nguồn'}
             >
               <Icon name="arrow_back" size={18} />
             </button>
@@ -936,19 +941,17 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <div className="lg:col-span-2 space-y-4 min-w-0">
+        <div className={isStockDetail ? "min-w-0" : "grid grid-cols-1 lg:grid-cols-3 gap-6 items-start"}>
+          <div className={isStockDetail ? "min-w-0" : "lg:col-span-2 space-y-4 min-w-0"}>
             {defect.project_id && (
               <Card className="p-5">
-                <DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} />
+                <DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} inlinePhotos={isStockDetail} />
               </Card>
             )}
           </div>
-          <div className="space-y-4 min-w-0">
-            {defect.project_id && (
-              <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
-            )}
-          </div>
+          {!isStockDetail && defect.project_id && (
+            <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
+          )}
         </div>
       </div>
     )
@@ -959,7 +962,6 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       key={matchScope}
       defect={defect}
       compact={!!workspace}
-      onComparisonOpen={workspace ? setComparisonOpen : undefined}
       currentType={effectiveTypeCode}
       onTypeChange={setCustomDefectType}
       aiTypeCode={detectionItem?.rawTypeCode}
@@ -980,16 +982,16 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       decisionErrors={decisionErrors}
       clearDecisionError={field => setDecisionErrors(previous => previous[field] ? { ...previous, [field]: undefined } : previous)}
       onVerify={handleVerify}
-      onLinkRecurrence={handleLinkRecurrence}
-      sourcePhotoUrl={workspace ? comparisonFrame.data : resolvedImageUrl || undefined}
-      sourcePhotoError={workspace ? (comparisonFrame.error && !comparisonFrame.data ? 'Không tải được ảnh khung hình từ máy chủ.' : undefined) : imageError || undefined}
+      onLinkRecurrence={workspace ? undefined : handleLinkRecurrence}
+      sourcePhotoUrl={workspace ? undefined : resolvedImageUrl || undefined}
+      sourcePhotoError={workspace ? undefined : imageError || undefined}
       candidateMatches={candidates.isSuccess && !candidates.isFetching ? candidates.data.items : []}
       matchesLoading={candidates.isFetching}
       matchesError={candidates.isError ? aiApiErrorText(candidates.error, 'Không tải được đề xuất') : undefined}
       onRetryMatches={() => void candidates.refetch()}
       isSubmitting={isSubmitting || writeLocked}
       isSupervisor={isSupervisor}
-      recurrenceAction={user?.role === RoleCode.PROJECT_MANAGER && defect.source_kind === 'AI_DETECTION' && defect.project_id && !defect.decision_kind && !writeLocked && (
+      recurrenceAction={!workspace && user?.role === RoleCode.PROJECT_MANAGER && defect.source_kind === 'AI_DETECTION' && defect.project_id && !defect.decision_kind && !writeLocked && (
         <DefectRecurrenceForm key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} busy={isSubmitting || writeLocked} onSubmit={input => { void handleVerify(DefectStatus.VERIFIED, input) }} />
       )}
     />

@@ -326,7 +326,7 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
         <dt className="text-[var(--text-muted)]">Hồ sơ lỗi phát sinh nguồn</dt>
         <dd>
          <Link
-          to={`/pm/ai-inbox?tab=field-observations&projectId=${encodeURIComponent(projectId)}&observationId=${encodeURIComponent((current.task as { fieldDiscoveryId?: string }).fieldDiscoveryId!)}`}
+          to={`/pm/defect-stock?tab=pending&projectId=${encodeURIComponent(projectId)}&observationId=${encodeURIComponent((current.task as { fieldDiscoveryId?: string }).fieldDiscoveryId!)}`}
           data-testid="field-discovery-backlink"
           className="font-semibold underline text-[var(--accent-ink)]"
          >

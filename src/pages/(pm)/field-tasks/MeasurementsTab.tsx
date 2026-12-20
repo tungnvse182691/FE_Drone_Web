@@ -23,6 +23,7 @@ import { useToastStore } from '../../../store/toastStore'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
 import React, { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Card } from '../../../components/ui/Card'
 import { Icon } from '../../../components/ui/Icon'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
@@ -274,16 +275,18 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   // Xử lý tạo nhiệm vụ mới qua API
   const handleCreateTask = async (e:React.FormEvent)=>{
     e.preventDefault();if(isSubmittingCreate||isSupervisor)return
-    const context=createContext.current,current=()=>context.active&&createContext.current===context
+    const context=createContext.current,current=()=>context.active&&createContext.current===context&&useAuthStore.getState().authEpoch===authEpoch
     setCreateModalError(null);setCreateDueError('');setIsSubmittingCreate(true)
     try{
       if(selectedProjectId==='ALL')throw new Error('Chọn dự án cụ thể; không tự lấy dự án đầu tiên.')
       const target=availableDefects.find(d=>d.id===selectedDefectId)
       if(!heldCreate){const missing:string[]=[];if(!target)missing.push('Khiếm khuyết');else if(!isSelectedDefectEligible)missing.push('Khiếm khuyết phải ở trạng thái OPEN');if(createScope.project!==selectedProjectId||!createScope.pins||createScope.pins.routeVersionId!==target?.route_version_id)missing.push('Phạm vi hình học đã công bố (PUBLISHED)');if(missing.length)throw new FieldInputError('Chưa nhập hoặc nhập sai: '+missing.join('; ')+'.');const due=validateFutureDueAt(newDueAt);if(due){setCreateDueError(due);return}}
       const choice=heldCreate?.input||{defectId:target!.id,defectVersion:target!.version,routeVersionId:target!.route_version_id,assignedToUserId:selectedCrewId,requiredMeasurementType:newMeasurementType,instructions:newNotes,...(proposedLocation?{proposedLocation}:{}),dueAt:newDueAt,...(createScope.pins?{pins:createScope.pins}:{})}
-      await fieldCreateCommands.request(selectedProjectId,choice)
+      await fieldCreateCommands.request(selectedProjectId, choice)
       if(!current())return
-      setIsCreateModalOpen(false);await onRefreshTasks();if(current())showCreateToast('success', 'Đã tạo nhiệm vụ đo đạc.', 'amber')
+      setIsCreateModalOpen(false)
+      if(current())showCreateToast('success', 'Đã tạo nhiệm vụ đo đạc.', 'amber')
+      await Promise.resolve(onRefreshTasks()).catch(() => notify('Không tải lại được danh sách nhiệm vụ.', 'error'))
     }catch(e:any){
       if(!current())return
       const dueError = dueAtValidationMessage(e)
@@ -779,6 +782,10 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   ]}
                 />
 
+                {!heldCreate && <Link className="rg-link mt-2 inline-block text-sm"
+                  to={'/pm/defect-stock?' + new URLSearchParams({ projectId: selectedProjectId, tab: 'stock' })}>
+                  Chọn nhiều lỗi để giao theo lô
+                </Link>}
                 {!catalogPending && selectedDefect && (
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs shadow-2xs">
                     <div className="min-w-0 space-y-1">

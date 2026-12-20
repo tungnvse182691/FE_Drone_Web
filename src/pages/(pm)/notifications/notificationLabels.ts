@@ -175,9 +175,9 @@ export function notificationLink(scope: NotificationScopeDto | undefined, basePa
     return basePath + '/fast-track?' + new URLSearchParams({ projectId: scope.projectId, pointId: scope.sourceId })
   }
   if (basePath === '/pm' && scope?.sourceKind === 'FieldObservation' && scope.sourceId) {
-    const params = new URLSearchParams({ tab: 'field-observations', observationId: scope.sourceId })
+    const params = new URLSearchParams({ tab: 'pending', observationId: scope.sourceId })
     if (scope.projectId) params.set('projectId', scope.projectId)
-    return `${basePath}/ai-inbox?${params}`
+    return `${basePath}/defect-stock?${params}`
   }
   if (scope?.eventCode === 'deadline.breached.v1' && scope.sourceKind === 'DeadlineClock' && scope.projectId) {
     return notificationClockLink(basePath, scope.projectId, scope.sourceId)

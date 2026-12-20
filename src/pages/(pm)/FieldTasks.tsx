@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
-import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
+import { Link, useSearchParams, useNavigate, useLocation } from 'react-router-dom'
+import { DefectGroupsWorkspace } from './field-tasks/DefectGroupsWorkspace'
+import { RgSelect } from '@/components/ui/FormControls'
+import { EmptyState, ErrorState, SkeletonLayout } from '@/components/ui/StateBlocks'
 import { getMainScrollTop, scrollMainTo } from '../../utils/mainScroll'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -32,6 +35,7 @@ export const FieldTasks: React.FC = () => {
   const queryClient = useQueryClient()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const isPM = user?.role === RoleCode.PROJECT_MANAGER
+  const showGroups = isSupervisor && tabParam === 'GROUPS' && !detailOpen
 
   const navigate = useNavigate()
   const location = useLocation()
@@ -126,7 +130,7 @@ export const FieldTasks: React.FC = () => {
   const tasks = useQuery({
     queryKey: [...taskPrefix, project?.id, filterStatus, searchCode, page.afterId],
     queryFn: ({ signal }) => fieldTaskService.getTaskPage(project!, { status: filterStatus, search: searchCode, afterId: page.afterId }, signal),
-    enabled: !!project && !detailOpen && !searching && searchCode.length <= 80,
+    enabled: !!project && !detailOpen && !showGroups && !searching && searchCode.length <= 80,
   })
   const fieldTasks = searching ? [] : tasks.data?.items ?? []
   const nextCursor = tasks.data?.nextCursor ?? null
@@ -171,8 +175,38 @@ export const FieldTasks: React.FC = () => {
   }
 
 
+  const groupView = (projectId: string, groupId?: string, batchId?: string) => {
+    const next = new URLSearchParams({ projectId, tab: 'GROUPS' })
+    if (groupId) next.set('groupId', groupId)
+    if (batchId) next.set('batchId', batchId)
+    setSearchParams(next)
+  }
+  if (showGroups) {
+    const accessible = availableProjects.some(item => item.id === selectedProjectId)
+    return <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Nhóm lỗi và lô đo</h1>
+      <Link className="rg-link" to={'/sup/field-tasks?' + new URLSearchParams({ projectId: selectedProjectId })}>Về nhiệm vụ đo đạc</Link>
+      {catalog.isPending && <SkeletonLayout />}
+      {catalog.isError && <ErrorState message="Không tải được danh sách dự án." onRetry={() => void catalog.refetch()} />}
+      {catalog.isSuccess && availableProjects.length > 0 && <div className="max-w-sm">
+        <RgSelect label="Dự án" value={accessible ? selectedProjectId : ''} onValueChange={value => groupView(value)}
+          options={availableProjects.map(item => ({ value: item.id, label: item.name }))} />
+      </div>}
+      {catalog.isSuccess && !accessible && <EmptyState title={availableProjects.length ? "Chọn dự án để xem nhóm lỗi" : "Chưa có dự án được phân quyền"} />}
+      {accessible && <DefectGroupsWorkspace projectId={selectedProjectId}
+        key={[actorScope, selectedProjectId, searchParams.get('groupId')].join(':')}
+        groupId={searchParams.get('groupId') || undefined} batchId={searchParams.get('batchId') || undefined}
+        onSelection={(groupId, batchId) => groupView(selectedProjectId, groupId, batchId)} />}
+    </div>
+  }
+
   return (
     <div className="space-y-4">
+      {!detailOpen && (isSupervisor || isPM) && <button type="button" className="rg-link" onClick={() => navigate(isSupervisor
+        ? '/sup/field-tasks?' + new URLSearchParams({ projectId: selectedProjectId, tab: 'GROUPS' })
+        : '/pm/defect-stock?' + new URLSearchParams({ tab: 'measurement', ...(selectedProjectId !== 'ALL' && { projectId: selectedProjectId }) }))}>
+        Nhóm lỗi và lô đo
+      </button>}
       {/* Toast Notification */}
       {toast && (
         <div

@@ -198,7 +198,7 @@ function PointDetail({ projectId, pointId, close }: { projectId: string; pointId
       {isPm && <div className="space-y-3">
         <div className="flex flex-wrap gap-3 text-sm">
           <Link className="text-[var(--accent)]" to={'/pm/field-tasks?' + new URLSearchParams({ projectId, taskId: p.parentTaskId })}>Nhiệm vụ gốc</Link>
-          <Link className="text-[var(--accent)]" to={'/pm/ai-inbox?' + new URLSearchParams({ projectId, observationId: pointId, tab: 'field-observations' })}>Nguồn Crew</Link>
+          <Link className="text-[var(--accent)]" to={'/pm/defect-stock?' + new URLSearchParams({ projectId, observationId: pointId, tab: 'pending' })}>Nguồn Crew</Link>
         </div>
         {history.isPending && <p role="status">Đang tải lịch sử điểm…</p>}
         {history.isError && <ErrorState message={unifiedError(history.error)} onRetry={() => void history.refetch()} />}

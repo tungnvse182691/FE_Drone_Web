@@ -29,8 +29,8 @@ const selectionKey = (evidence: DefectSourceEvidence, source?: DefectSourceItem)
   ? JSON.stringify([source.sourceKind, source.sourceId, identity(evidence)])
   : JSON.stringify([evidence.taskId, evidence.submissionId, evidence.kind, identity(evidence)])
 
-function SourcePhoto({ projectId, evidence, source }: {
-  projectId: string; evidence: DefectSourceEvidence; source?: DefectSourceItem
+function SourcePhoto({ projectId, evidence, source, inline }: {
+  projectId: string; evidence: DefectSourceEvidence; source?: DefectSourceItem; inline: boolean
 }) {
   const epoch = useAuthStore(state => state.authEpoch)
   const photo = useQuery({
@@ -52,15 +52,15 @@ function SourcePhoto({ projectId, evidence, source }: {
   const url = useBlobUrl(photo.data)
   return <div className="space-y-1">
     <ComparisonPhoto imageOnly={evidence.kind === 'AI_FRAME'} title={evidenceLabel(evidence)} url={url}
-      loading={photo.isFetching} error={photo.isError && aiApiErrorText(photo.error, 'Không tải được ảnh minh chứng')} />
+      large={inline} loading={photo.isFetching} error={photo.isError && aiApiErrorText(photo.error, 'Không tải được ảnh minh chứng')} />
     {metadata.data?.originalName && <p className="break-all text-[var(--text-muted)]">{metadata.data.originalName}</p>}
     {metadata.error && <p role="alert" className="text-[var(--danger)]">{aiApiErrorText(metadata.error, 'Không đọc được tên tệp')}</p>}
     {photo.isError && <button type="button" className="underline text-[var(--accent-ink)]" onClick={() => void photo.refetch()}>Thử lại ảnh</button>}
   </div>
 }
 
-export function DefectSourcesPanel({ projectId, defectId, compare = false, onDroneGps }: {
-  projectId: string; defectId: string; compare?: boolean; onDroneGps?: (gps?: string) => void
+export function DefectSourcesPanel({ projectId, defectId, compare = false, inlinePhotos = false, onDroneGps }: {
+  projectId: string; defectId: string; compare?: boolean; inlinePhotos?: boolean; onDroneGps?: (gps?: string) => void
 }) {
   const epoch = useAuthStore(state => state.authEpoch)
   const isPm = useAuthStore(state => state.user?.role === 'PROJECT_MANAGER')
@@ -98,15 +98,18 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, onDro
   const gps = droneGps || (first && defectSourceGps(first.location))
   const repeatedCursor = result.data && pages.at(-1)?.nextCursor && result.data.pageParams.includes(pages.at(-1)!.nextCursor!)
 
+  const evidenceGrid = (count: number) => inlinePhotos
+    ? count > 1 ? 'grid gap-4 sm:grid-cols-2' : 'mx-auto w-full max-w-3xl'
+    : 'space-y-1.5'
   const evidenceRow = (evidence: DefectSourceEvidence, index: number, source?: DefectSourceItem) => {
     const key = selectionKey(evidence, source)
     const gps = sourceGpsText(evidence.gps)
     const captured = evidence.kind === 'AI_FRAME' ? undefined : formatTime(evidence.capturedAt)
     const supplement = source?.supplements?.find(item => item.id === evidence.supplementId)
-    return <li key={identity(evidence) ?? index} className="space-y-1 border-t border-[var(--border-subtle)] pt-1.5">
+    return <li key={identity(evidence) ?? index} className="min-w-0 space-y-1 border-t border-[var(--border-subtle)] pt-1.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-[var(--foreground)]">{evidenceLabel(evidence)} {index + 1}</span>
-        {evidence.contentPath && <button type="button" aria-pressed={activeKey === key}
+        {!inlinePhotos && evidence.contentPath && <button type="button" aria-pressed={activeKey === key}
           className="font-medium text-[var(--accent-ink)] hover:underline cursor-pointer" onClick={() => setSelection({ scope, key: activeKey === key ? '' : key })}>
           {activeKey === key ? 'Ẩn ảnh' : 'Xem ảnh'}
         </button>}
@@ -118,7 +121,8 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, onDro
         <p className="text-[var(--text-muted)]">Mốc video · {(evidence.timestampMs / 1000).toLocaleString('vi-VN')} giây</p>}
       {gps && <p className="text-[var(--text-muted)]">{evidence.gps?.source.startsWith('DRONE_REFERENCE_') ? 'GPS Drone' : 'GPS ảnh'} · {gps}
         {typeof evidence.gps?.accuracyMeters === 'number' && ` (±${evidence.gps.accuracyMeters} m)`}</p>}
-      {activeKey === key && <SourcePhoto projectId={projectId} evidence={evidence} source={source} />}
+      {evidence.contentPath && (inlinePhotos || activeKey === key) &&
+        <SourcePhoto projectId={projectId} evidence={evidence} source={source} inline={inlinePhotos} />}
     </li>
   }
   return <section aria-label="Nguồn phát hiện và minh chứng" className="min-w-0 space-y-2.5 text-xs">
@@ -148,7 +152,7 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, onDro
           <p className="text-[var(--text-muted)]">Bổ sung {formatTime(item.receivedAt)}</p>
           {item.description && <p className="whitespace-pre-wrap break-words text-[var(--text-secondary)]">{item.description}</p>}
         </div>)}
-      {!!source.evidence?.length && <ul className="space-y-1.5">{source.evidence.map((evidence, index) => evidenceRow(evidence, index, source))}</ul>}
+      {!!source.evidence?.length && <ul className={evidenceGrid(source.evidence.length)}>{source.evidence.map((evidence, index) => evidenceRow(evidence, index, source))}</ul>}
     </article>)}
     {!!measurement.length && <article className="space-y-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5">
       <h5 className="font-semibold text-[var(--foreground)]">Minh chứng đo đạc</h5>
@@ -160,7 +164,7 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, onDro
             evidenceLabel(rows[0]),
           ].filter(Boolean).join(' · ')}
         </p>
-        <ul className="space-y-1.5">{rows.map((evidence, index) => evidenceRow(evidence, index))}</ul>
+        <ul className={evidenceGrid(rows.length)}>{rows.map((evidence, index) => evidenceRow(evidence, index))}</ul>
       </div>)}
     </article>}
     {result.hasNextPage && <button type="button" className="rg-btn" disabled={result.isFetching} onClick={() => void result.fetchNextPage()}>

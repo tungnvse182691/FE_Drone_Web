@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 
 async function loadTsModule(relativePath) {
-  const filePath = new URL(relativePath, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+  const filePath = fileURLToPath(new URL(relativePath, import.meta.url))
   const result = await build({
     entryPoints: [filePath],
     bundle: true,
@@ -148,6 +149,9 @@ test('timelineRoutes builds verified RBAC-safe URLs and refuses missing IDs or u
   assert.equal(routesMod.timelineRoutes.caseDetail(pmCtx, 'case-1'), '/pm/ai-inbox?projectId=proj-123&caseId=case-1')
   assert.equal(routesMod.timelineRoutes.repairPackageDetail(pmCtx, 'pkg-1'), '/pm/proposals?projectId=proj-123&repairPackageId=pkg-1')
   assert.equal(routesMod.timelineRoutes.acceptanceBatch(supCtx, 'pkg-1'), '/sup/acceptance/pkg-1')
+
+  assert.equal(routesMod.timelineRoutes.fieldObservationList(pmCtx), '/pm/defect-stock?projectId=proj-123&tab=pending')
+  assert.equal(routesMod.timelineRoutes.fieldObservationList(supCtx), null)
 
   // Missing ID or unauthorized role must return null
   assert.equal(routesMod.timelineRoutes.surveyPlan(pmCtx, ''), null)

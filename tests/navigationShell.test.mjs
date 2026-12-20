@@ -46,6 +46,22 @@ test('PM and SUP list projects under Tổng quan and keep alignment as a standal
   }
 })
 
+test('Kho lỗi opens the dossier directly and owns its sidebar entry and breadcrumb', async () => {
+  const path = '/pm/defect-stock/defect-1'
+  const role = 'PROJECT_MANAGER'
+  const items = nav.getNavGroupsData(role).flatMap(group => group.items ?? [])
+  const stock = items.find(item => item.id === 'pm-defect-stock')
+  const inbox = items.find(item => item.id === 'pm-ai-inbox')
+  assert.equal(nav.matchRouteNode(path, role)?.node.parentId, 'pm-defect-stock')
+  assert.ok(nav.isSubItemActive(path, stock))
+  assert.ok(!nav.isSubItemActive(path, inbox))
+  assert.equal(nav.matchRouteNode(path, 'SUPERVISOR'), null)
+
+  const stockSrc = await readFile(new URL('../src/pages/(pm)/DefectStock.tsx', import.meta.url), 'utf8')
+  assert.ok(stockSrc.includes("to={'/pm/defect-stock/' + encodeURIComponent(item.id)"))
+  assert.doesNotMatch(stockSrc, /<AppDialog|<AppDrawer|\/pm\/ai-inbox\/defects\//)
+})
+
 test('AI experimentation deep links remain available without navigation commands', () => {
   for (const [role, base] of [['PROJECT_MANAGER', '/pm'], ['SUPERVISOR', '/sup']]) {
     for (const path of [`${base}/research-validation`, `${base}/rpt-09`]) {

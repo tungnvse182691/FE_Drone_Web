@@ -377,7 +377,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 <p className="font-mono text-[11px] text-[var(--foreground)]" title={detail.defectId}>DEF-{detail.defectId.slice(0, 8).toUpperCase()}</p>
               </div>
               <Link
-                to={`/pm/ai-inbox/defects/${encodeURIComponent(detail.defectId)}?project=${encodeURIComponent(projectId)}&from=field-observations&observationId=${encodeURIComponent(observationId)}`}
+                to={`/pm/defect-stock/${encodeURIComponent(detail.defectId)}?projectId=${encodeURIComponent(projectId)}&from=field-observations&observationId=${encodeURIComponent(observationId)}`}
                 className="font-semibold underline text-[var(--accent-ink)]"
               >
                 Mở chi tiết khiếm khuyết →
