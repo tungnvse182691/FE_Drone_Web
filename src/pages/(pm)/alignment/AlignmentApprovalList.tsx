@@ -5,6 +5,7 @@ import { ArrowRight, Check, FolderOpen, XCircle } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { TableCellTitle } from '../../../components/ui/DataTable'
+import { TruncatedText } from '../../../components/ui/TruncatedText'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import {
   applyProjectOverviewToHub,
@@ -108,12 +109,14 @@ export const AlignmentApprovalList: React.FC = () => {
                           onClick={() => navigate(`/sup/projects/${prj.id}/alignment`)}
                         />
                       </td>
-                      <td>
-                        <div className="font-semibold text-xs text-[var(--rg-text)]">
-                          {prj.pm_name}
-                        </div>
+                      <td className="min-w-0 max-w-[200px]">
+                        <TruncatedText
+                          text={prj.pm_name}
+                          compactName
+                          className="font-semibold text-xs text-[var(--rg-text)]"
+                        />
                         {prj.pm_email && (
-                          <div className="font-mono text-[11px] text-[var(--rg-text-muted)] mt-0.5">
+                          <div className="font-mono text-[11px] text-[var(--rg-text-muted)] mt-0.5 truncate">
                             {prj.pm_email}
                           </div>
                         )}

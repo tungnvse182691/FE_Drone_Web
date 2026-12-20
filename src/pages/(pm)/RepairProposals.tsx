@@ -9,7 +9,6 @@ import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { useAuthStore } from '../../store/authStore'
 import { NormalDispatchGroups } from './repair-proposals/NormalDispatchGroups'
 import { ProposalHeader } from './repair-proposals/ProposalHeader'
-import { ProposalStats } from './repair-proposals/ProposalStats'
 import { ProposalTable } from './repair-proposals/ProposalTable'
 import { ProposalModals } from './repair-proposals/ProposalModals'
 import { ProposalDetailModal } from './repair-proposals/ProposalDetailModal'
@@ -202,27 +201,7 @@ function RepairProposalsContent() {
         projectCode={currentProject?.code}
       />
 
-      {/* 2. STATS SUMMARY CARDS (reserve exact height during initial load to prevent CLS) */}
-      {loading && !apiError ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-hidden="true">
-          {[0, 1, 2, 3].map((idx) => (
-            <div
-              key={idx}
-              className="h-[136px] rounded-[18px] border border-[var(--border)] bg-[var(--surface-subtle)] animate-pulse"
-            />
-          ))}
-        </div>
-      ) : (
-        !apiError && (
-          <ProposalStats
-            stats={stats}
-            activeFilterTab={activeFilterTab}
-            onTabChange={handleTabChange}
-          />
-        )
-      )}
-
-      {/* 3. PACKAGES TABLE & ACTION HUB */}
+      {/* 2. PACKAGES TABLE & COMPACT STATUS BAR */}
       <ProposalTable
         loading={loading || searchLoading}
         hasList={hasList}

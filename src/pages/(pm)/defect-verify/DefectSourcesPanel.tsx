@@ -59,8 +59,8 @@ function SourcePhoto({ projectId, evidence, source, inline }: {
   </div>
 }
 
-export function DefectSourcesPanel({ projectId, defectId, compare = false, inlinePhotos = false, onDroneGps }: {
-  projectId: string; defectId: string; compare?: boolean; inlinePhotos?: boolean; onDroneGps?: (gps?: string) => void
+export function DefectSourcesPanel({ projectId, defectId, compare = false, inlinePhotos = false, stockLayout = false, onDroneGps }: {
+  projectId: string; defectId: string; compare?: boolean; inlinePhotos?: boolean; stockLayout?: boolean; onDroneGps?: (gps?: string) => void
 }) {
   const epoch = useAuthStore(state => state.authEpoch)
   const isPm = useAuthStore(state => state.user?.role === 'PROJECT_MANAGER')
@@ -103,9 +103,87 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, inlin
     : 'space-y-1.5'
   const evidenceRow = (evidence: DefectSourceEvidence, index: number, source?: DefectSourceItem) => {
     const key = selectionKey(evidence, source)
-    const gps = sourceGpsText(evidence.gps)
+    const evGps = sourceGpsText(evidence.gps)
     const captured = evidence.kind === 'AI_FRAME' ? undefined : formatTime(evidence.capturedAt)
     const supplement = source?.supplements?.find(item => item.id === evidence.supplementId)
+    const videoTimestamp = evidence.kind === 'AI_FRAME' && typeof evidence.timestampMs === 'number' && Number.isFinite(evidence.timestampMs) && evidence.timestampMs >= 0
+      ? `${(evidence.timestampMs / 1000).toLocaleString('vi-VN')} giây`
+      : undefined
+    const hasTechnicalIds = Boolean(evidence.evidenceId || evidence.fileId || source?.sourceId)
+
+    if (stockLayout) {
+      return <li key={identity(evidence) ?? index} className="min-w-0 py-3 first:pt-1 last:pb-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-4 items-start">
+          <div className="min-w-0">
+            {evidence.contentPath ? (
+              <SourcePhoto projectId={projectId} evidence={evidence} source={source} inline />
+            ) : (
+              <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-subtle)] p-6 text-center text-xs text-[var(--text-muted)]">
+                Chưa có tệp ảnh minh chứng cho mục này.
+              </div>
+            )}
+          </div>
+          <div className="min-w-0 space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--rg-list-divider)]">
+              <span className="font-semibold text-sm text-[var(--foreground)]">{evidenceLabel(evidence)} #{index + 1}</span>
+              {source && (
+                <span className="text-[11px] font-mono text-[var(--accent-ink)]">
+                  {source.sourceKind === 'REPORT'
+                    ? `Phản ánh ${source.sourceId.slice(0, 8).toUpperCase()}`
+                    : source.sourceKind === 'FIELD_OBSERVATION'
+                      ? `OBS-${source.sourceId.slice(0, 8).toUpperCase()}`
+                      : detectionDisplayCode(source.sourceId)}
+                </span>
+              )}
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 text-xs">
+              {videoTimestamp && (
+                <div>
+                  <dt className="text-[11px] text-[var(--text-muted)]">Mốc video</dt>
+                  <dd className="font-mono font-semibold text-[var(--foreground)]">{videoTimestamp}</dd>
+                </div>
+              )}
+              {captured && (
+                <div>
+                  <dt className="text-[11px] text-[var(--text-muted)]">Thời gian chụp</dt>
+                  <dd className="font-mono text-[var(--foreground)]">{captured}</dd>
+                </div>
+              )}
+              {evGps && (
+                <div>
+                  <dt className="text-[11px] text-[var(--text-muted)]">{evidence.gps?.source.startsWith('DRONE_REFERENCE_') ? 'GPS Drone' : 'GPS ảnh'}</dt>
+                  <dd className="font-mono font-semibold text-[var(--foreground)] select-all">
+                    {evGps}{typeof evidence.gps?.accuracyMeters === 'number' ? ` (±${evidence.gps.accuracyMeters} m)` : ''}
+                  </dd>
+                </div>
+              )}
+              {supplement && formatTime(supplement.receivedAt) && (
+                <div>
+                  <dt className="text-[11px] text-[var(--text-muted)]">Bổ sung lúc</dt>
+                  <dd className="font-mono text-[var(--foreground)]">{formatTime(supplement.receivedAt)}</dd>
+                </div>
+              )}
+            </dl>
+            {supplement?.description && (
+              <p className="whitespace-pre-wrap break-words text-xs text-[var(--text-secondary)] pt-1 border-t border-[var(--border-subtle)]">
+                {supplement.description}
+              </p>
+            )}
+            {hasTechnicalIds && (
+              <details className="pt-1 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+                <summary className="cursor-pointer font-medium hover:text-[var(--foreground)]">Mã kỹ thuật</summary>
+                <div className="mt-1.5 space-y-1 font-mono break-all select-all">
+                  {source?.sourceId && <p>Source: {source.sourceId}</p>}
+                  {evidence.evidenceId && <p>Evidence: {evidence.evidenceId}</p>}
+                  {evidence.fileId && <p>File: {evidence.fileId}</p>}
+                </div>
+              </details>
+            )}
+          </div>
+        </div>
+      </li>
+    }
+
     return <li key={identity(evidence) ?? index} className="min-w-0 space-y-1 border-t border-[var(--border-subtle)] pt-1.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-[var(--foreground)]">{evidenceLabel(evidence)} {index + 1}</span>
@@ -117,9 +195,9 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, inlin
       {supplement?.description && <p className="whitespace-pre-wrap break-words text-[var(--text-secondary)]">{supplement.description}</p>}
       {supplement && formatTime(supplement.receivedAt) && <p className="text-[var(--text-muted)]">Bổ sung lúc {formatTime(supplement.receivedAt)}</p>}
       {captured && <p className="text-[var(--text-muted)]">Chụp lúc {captured}</p>}
-      {evidence.kind === 'AI_FRAME' && typeof evidence.timestampMs === 'number' && Number.isFinite(evidence.timestampMs) && evidence.timestampMs >= 0 &&
-        <p className="text-[var(--text-muted)]">Mốc video · {(evidence.timestampMs / 1000).toLocaleString('vi-VN')} giây</p>}
-      {gps && <p className="text-[var(--text-muted)]">{evidence.gps?.source.startsWith('DRONE_REFERENCE_') ? 'GPS Drone' : 'GPS ảnh'} · {gps}
+      {videoTimestamp &&
+        <p className="text-[var(--text-muted)]">Mốc video · {videoTimestamp}</p>}
+      {evGps && <p className="text-[var(--text-muted)]">{evidence.gps?.source.startsWith('DRONE_REFERENCE_') ? 'GPS Drone' : 'GPS ảnh'} · {evGps}
         {typeof evidence.gps?.accuracyMeters === 'number' && ` (±${evidence.gps.accuracyMeters} m)`}</p>}
       {evidence.contentPath && (inlinePhotos || activeKey === key) &&
         <SourcePhoto projectId={projectId} evidence={evidence} source={source} inline={inlinePhotos} />}
@@ -152,7 +230,7 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, inlin
           <p className="text-[var(--text-muted)]">Bổ sung {formatTime(item.receivedAt)}</p>
           {item.description && <p className="whitespace-pre-wrap break-words text-[var(--text-secondary)]">{item.description}</p>}
         </div>)}
-      {!!source.evidence?.length && <ul className={evidenceGrid(source.evidence.length)}>{source.evidence.map((evidence, index) => evidenceRow(evidence, index, source))}</ul>}
+      {!!source.evidence?.length && <ul className={stockLayout ? 'rg-list-divide' : evidenceGrid(source.evidence.length)}>{source.evidence.map((evidence, index) => evidenceRow(evidence, index, source))}</ul>}
     </article>)}
     {!!measurement.length && <article className="space-y-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5">
       <h5 className="font-semibold text-[var(--foreground)]">Minh chứng đo đạc</h5>
@@ -164,7 +242,7 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, inlin
             evidenceLabel(rows[0]),
           ].filter(Boolean).join(' · ')}
         </p>
-        <ul className={evidenceGrid(rows.length)}>{rows.map((evidence, index) => evidenceRow(evidence, index))}</ul>
+        <ul className={stockLayout ? 'rg-list-divide' : evidenceGrid(rows.length)}>{rows.map((evidence, index) => evidenceRow(evidence, index))}</ul>
       </div>)}
     </article>}
     {result.hasNextPage && <button type="button" className="rg-btn" disabled={result.isFetching} onClick={() => void result.fetchNextPage()}>

@@ -32,6 +32,8 @@ function load(apiClient) {
     '@/types/enums': { RoleCode: { PROJECT_MANAGER: 'PROJECT_MANAGER' } },
     '@/utils/fieldDueAt': { parseFieldDueAt: Date.parse },
     '@/utils/mapConcurrent': { mapConcurrent: (items, _limit, read) => Promise.all(items.map(read)) },
+    '@/utils/taskLocationInstructions': { serializeTaskLocation: (_loc, human) => human },
+    '@/utils/proposalMapChainage': { chainageReference: () => null, chainageAtStation: () => null },
     './fieldCreateCommands': {},
     './triageGeometryService': {},
     './fieldMeasurementTypes': {},

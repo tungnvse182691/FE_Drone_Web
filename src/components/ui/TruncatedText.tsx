@@ -5,6 +5,8 @@ export interface TruncatedTextProps {
   text: string | null | undefined
   maxWidth?: string | number
   lines?: number
+  compactName?: boolean
+  focusable?: boolean
   className?: string
   tooltipPosition?: 'top' | 'bottom' | 'left' | 'right'
 }
@@ -13,6 +15,8 @@ export const TruncatedText: React.FC<TruncatedTextProps> = ({
   text,
   maxWidth,
   lines = 1,
+  compactName = false,
+  focusable = true,
   className = '',
   tooltipPosition = 'top'
 }) => {
@@ -34,14 +38,18 @@ export const TruncatedText: React.FC<TruncatedTextProps> = ({
   const isMultiLine = lines > 1
   const truncationClasses = isMultiLine
     ? `${lineClampClasses[lines] || 'line-clamp-2'} overflow-hidden text-ellipsis break-words`
+    : compactName
+    ? 'rg-name-clip'
     : 'truncate inline-block align-bottom max-w-full'
 
   return (
-    <Tooltip content={text} position={tooltipPosition} className="max-w-full">
+    <Tooltip content={text} position={tooltipPosition} className={compactName ? 'block w-full min-w-0 max-w-full' : 'max-w-full min-w-0'}>
       <span
         style={style}
-        className={`${truncationClasses} cursor-help ${className}`}
-        title="" // Xóa title mặc định của browser
+        tabIndex={focusable ? 0 : undefined}
+        aria-label={text}
+        className={`${truncationClasses} focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2 rounded-xs ${className}`}
+        title="" // Xóa title mặc định của browser để dùng portal tooltip không bị che
       >
         {text}
       </span>

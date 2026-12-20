@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { TruncatedText } from '../../components/ui/TruncatedText'
 import { PageHeader } from '../../components/ui/PageHeader'
 import {
   BackgroundRefreshPill,
@@ -448,17 +449,17 @@ export const PMDashboard: React.FC = () => {
                   description="Tất cả kết quả đo đạc, hồ sơ sửa chữa và lỗi phát sinh hiện trường đã được xử lý."
                 />
               ) : (
-                <div className="space-y-2.5">
+                <div className="rg-list-divide -mx-2">
                   {(workQueue?.pendingRepairReviews ?? []).slice(0, 4).map((item) => (
                     <div
                       key={item.itemId}
-                      className="p-3 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-2"
+                      className="px-3 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-[var(--rg-row-hover)] transition-colors rounded-lg"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="font-semibold text-[var(--rg-text)]">
                           Hồ sơ sửa chữa chờ PM thẩm định ({item.mode === 'FastTrack' ? 'Xử lý nhanh' : 'Thông thường'})
                         </div>
-                        <div className="text-[11px] text-[var(--rg-text-muted)] truncate">{item.projectName}</div>
+                        <TruncatedText text={item.projectName} compactName className="text-[11px] text-[var(--rg-text-muted)]" />
                       </div>
                       <ArcButton
                         variant="secondary"
@@ -479,7 +480,7 @@ export const PMDashboard: React.FC = () => {
                   {(workQueue?.pendingMeasureReviews ?? []).slice(0, 4).map((task) => (
                     <div
                       key={task.taskId}
-                      className="p-3 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] flex items-center justify-between gap-3"
+                      className="px-3 py-3 flex items-center justify-between gap-3 hover:bg-[var(--rg-row-hover)] transition-colors rounded-lg"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="font-semibold text-[var(--rg-text)] truncate" title={task.taskCode}>
@@ -488,7 +489,7 @@ export const PMDashboard: React.FC = () => {
                             {task.taskCode.length > 18 ? `${task.taskCode.slice(0, 14)}…` : task.taskCode}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[var(--rg-text-muted)] truncate">{task.projectName}</div>
+                        <TruncatedText text={task.projectName} compactName className="text-[11px] text-[var(--rg-text-muted)]" />
                       </div>
                       <ArcButton
                         variant="secondary"
@@ -510,13 +511,13 @@ export const PMDashboard: React.FC = () => {
                   {(workQueue?.pendingObservations ?? []).slice(0, 4).map((obs) => (
                     <div
                       key={obs.id}
-                      className="p-3 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-2"
+                      className="px-3 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-[var(--rg-row-hover)] transition-colors rounded-lg"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="font-semibold text-[var(--rg-text)]">
                           Lỗi phát sinh hiện trường chờ xem xét
                         </div>
-                        <div className="text-[11px] text-[var(--rg-text-muted)] truncate">{obs.projectName}</div>
+                        <TruncatedText text={obs.projectName} compactName className="text-[11px] text-[var(--rg-text-muted)]" />
                       </div>
                       <ArcButton
                         variant="secondary"
@@ -655,11 +656,11 @@ export const PMDashboard: React.FC = () => {
                   description="Hiện chưa có phản ánh mới cần chỉ huy trưởng kết luận."
                 />
               ) : (
-                <div className="divide-y divide-[var(--rg-border)]">
+                <div className="rg-list-divide">
                   {citizenCases.slice(0, expandedInbox ? undefined : 3).map((item) => (
                     <div
                       key={item.id}
-                      className="py-3.5 flex flex-wrap items-center justify-between gap-3 px-1.5 rounded-xl transition-colors"
+                      className="py-3.5 flex flex-wrap items-center justify-between gap-3 px-1.5 rounded-xl hover:bg-[var(--rg-row-hover)] transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         {item.image_url && (
@@ -670,17 +671,19 @@ export const PMDashboard: React.FC = () => {
                             className="w-12 h-12 rounded-xl object-cover border border-[var(--rg-border)] shrink-0"
                           />
                         )}
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-xs font-bold text-[#f97316]">
                               {item.code}
                             </span>
                             {renderSeverityBadge(item.severity)}
                           </div>
-                          <div className="mt-1 space-y-0.5 text-xs">
-                            <div className="font-medium text-[var(--foreground)] truncate" title={item.reporter_name}>
-                              {item.reporter_name}
-                            </div>
+                          <div className="mt-1 space-y-0.5 text-xs min-w-0">
+                            <TruncatedText
+                              text={item.reporter_name}
+                              compactName
+                              className="font-medium text-[var(--foreground)]"
+                            />
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
                               {item.stationing && item.stationing !== 'Chưa có dữ liệu lý trình' && (
                                 <span>Lý trình: {item.stationing}</span>
@@ -762,11 +765,11 @@ export const PMDashboard: React.FC = () => {
                   description="Tạo hoặc trình duyệt gói đề xuất để theo dõi tiến độ tại đây."
                 />
               ) : (
-                <div className="space-y-3">
+                <div className="rg-list-divide">
                   {repairBatches.slice(0, expandedRepairs ? undefined : 3).map((batch) => (
                     <div
                       key={batch.id}
-                      className="p-4 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-center hover:border-[#f97316]/45 transition-colors"
+                      className="py-3.5 px-2 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-center hover:bg-[var(--rg-row-hover)] transition-colors rounded-lg"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 xl:col-span-2">
                         <div className="flex items-center gap-2">
@@ -777,8 +780,8 @@ export const PMDashboard: React.FC = () => {
                         </div>
                         {renderBatchStatusBadge(batch.status)}
                       </div>
-                      <div className="text-sm text-[var(--rg-text)] font-medium min-w-0 break-words">
-                        {batch.name}
+                      <div className="text-sm text-[var(--rg-text)] font-medium min-w-0">
+                        <TruncatedText text={batch.name} compactName />
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--rg-text-secondary)]">
                         <span>Quy mô kỹ thuật:</span>

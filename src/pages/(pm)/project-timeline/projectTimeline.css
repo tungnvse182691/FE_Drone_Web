@@ -172,6 +172,24 @@
   right: 100%;
 }
 
+.pt-step.pt-done .pt-card {
+  background: var(--accent-subtle);
+  border-color: var(--accent-border);
+}
+
+.pt-step.pt-done .pt-card::after {
+  border-top-color: var(--accent-border);
+}
+
+.pt-step.pt-done .pt-card:hover {
+  background: color-mix(in oklab, var(--accent-subtle) 78%, var(--accent) 22%);
+  border-color: var(--accent);
+}
+
+.pt-step.pt-done .pt-card-title {
+  color: var(--accent-ink);
+}
+
 .pt-step.pt-blocked .pt-card {
   border-color: var(--danger-border);
 }

@@ -944,9 +944,15 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
         <div className={isStockDetail ? "min-w-0" : "grid grid-cols-1 lg:grid-cols-3 gap-6 items-start"}>
           <div className={isStockDetail ? "min-w-0" : "lg:col-span-2 space-y-4 min-w-0"}>
             {defect.project_id && (
-              <Card className="p-5">
-                <DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} inlinePhotos={isStockDetail} />
-              </Card>
+              isStockDetail ? (
+                <div className="rg-holo-card rounded-2xl p-3.5 sm:p-4">
+                  <DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} inlinePhotos stockLayout />
+                </div>
+              ) : (
+                <Card className="p-5">
+                  <DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} />
+                </Card>
+              )
             )}
           </div>
           {!isStockDetail && defect.project_id && (

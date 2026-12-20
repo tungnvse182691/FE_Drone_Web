@@ -2,6 +2,7 @@ import React from 'react'
 import { Archive, ExternalLink, Lock, MapPin, Pencil } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { TableCellTitle, TablePagination } from '../../../components/ui/DataTable'
+import { TruncatedText } from '../../../components/ui/TruncatedText'
 import { hasWarrantyData } from '../../../utils/projectWarranty'
 import { ProjectLegalHoldBadge } from './ProjectLegalHoldBadge'
 import { HubProject } from './types'
@@ -65,12 +66,14 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                       }
                     />
                   </td>
-                  <td>
+                  <td className="min-w-0 max-w-[200px]">
                     {prj.is_assigned ? (
-                      <div className="space-y-0.5">
-                        <div className="font-semibold text-xs text-[var(--rg-text)]">
-                          {prj.pm_name}
-                        </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <TruncatedText
+                          text={prj.pm_name}
+                          compactName
+                          className="font-semibold text-xs text-[var(--rg-text)]"
+                        />
                         <span className="inline-block text-[10px] px-1.5 py-0.5 rounded bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-muted)] font-mono">
                           {prj.pm_role_badge}
                         </span>

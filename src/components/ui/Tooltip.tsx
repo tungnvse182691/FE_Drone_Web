@@ -172,7 +172,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
             ref={tooltipRef}
             role="tooltip"
             style={positionStyles}
-            className="px-3 py-1.5 text-xs font-medium leading-snug text-[#f5f1eb] bg-[#1b1614]/95 backdrop-blur-md rounded-lg shadow-2xl border border-white/12 w-max max-w-sm sm:max-w-md transition-opacity duration-150 animate-in fade-in-0 zoom-in-95 text-center break-words select-none"
+            className="px-3 py-1.5 text-xs font-medium leading-snug text-[#f5f1eb] bg-[#1b1614]/95 backdrop-blur-md rounded-lg shadow-2xl border border-[#f97316]/35 w-max max-w-[min(440px,calc(100vw-24px))] transition-opacity duration-150 animate-in fade-in-0 zoom-in-95 text-left [overflow-wrap:anywhere] select-none"
           >
             {content}
             <div className={`absolute w-0 h-0 border-solid ${arrowClasses}`} />

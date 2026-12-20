@@ -21,18 +21,26 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
   const currentMedia = media?.caseId === selectedCase.id ? media : null
   const ev = currentMedia?.selected?.evidence
   const gps = evidenceGps(ev)
-  const [showInfo, setShowInfo] = useState(true)
   const [loadedUrl, setLoadedUrl] = useState('')
   const imageReady = Boolean(currentMedia?.url && currentMedia.url === loadedUrl)
-  const rows = (ev ? [
-    ['Nguồn GPS', drawerGpsSource(ev.locationSource)],
-    ['Sai số GPS', typeof ev.location?.accuracyMeters === 'number' && Number.isFinite(ev.location.accuracyMeters) ? `${formatQuantity(ev.location.accuracyMeters)} m` : null]
-  ] : []).filter((row): row is [string, string] => row[1] != null)
-  return (
-    <section className="min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3">
-      <h2 className="text-sm font-semibold text-[var(--foreground)]">Ảnh chụp hiện trường</h2>
+  const capturedLabel = ev?.capturedAt && Number.isFinite(Date.parse(ev.capturedAt))
+    ? new Date(ev.capturedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+    : null
+  const accuracyLabel = typeof ev?.location?.accuracyMeters === 'number' && Number.isFinite(ev.location.accuracyMeters)
+    ? `±${formatQuantity(ev.location.accuracyMeters)} m`
+    : null
+  const gpsSourceLabel = ev ? drawerGpsSource(ev.locationSource) : null
 
-      {/* Photo Viewport with Telemetry HUD */}
+  return (
+    <section className="min-w-0 space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-[var(--foreground)]">Ảnh chụp hiện trường</h2>
+        <span className="text-[11px] font-medium text-[var(--text-muted)]">
+          {ev ? (ev.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc') : sourceLabel}
+        </span>
+      </div>
+
+      {/* Photo Viewport — clean without GPS text blocking the image */}
       <div className="relative h-64 w-full overflow-hidden rounded-xl bg-[var(--surface-muted)] lg:h-72">
         <CaseReportImage caseId={selectedCase.id} alt={selectedCase.defect_title}
           onLoad={event => setLoadedUrl(event.currentTarget.src)}
@@ -45,53 +53,56 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
             </span>
           </button>
         )}
-        {/* Top-left GPS ảnh/bằng chứng đang xem */}
-        {gps.located && <div data-testid="evidence-gps-overlay" className="pointer-events-none absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)] bg-slate-950/80 backdrop-blur-md px-3 py-1 rounded-full text-white font-mono text-[10px] flex items-center gap-2 shadow-md border border-white/10">
-          <div className="flex items-center gap-1 font-semibold">
-            <Icon name="location_on" size={12} />
-            <span>GPS ảnh/bằng chứng: {gps.text}</span>
-          </div>
-          {selectedCase.source === 'DRONE_AI' && selectedCase.gps.altitude_m > 0 && (
-            <>
-              <span className="opacity-40">•</span>
-              <span className="opacity-90">Alt: {selectedCase.gps.altitude_m}m</span>
-            </>
-          )}
-          {selectedCase.source === 'DRONE_AI' && selectedCase.gps.resolution_cm_px > 0 && (
-            <>
-              <span className="opacity-40">•</span>
-              <span className="opacity-90">Res: {selectedCase.gps.resolution_cm_px}cm/px</span>
-            </>
-          )}
-          {selectedCase.source === 'PATROL' && (
-            <>
-              <span className="opacity-40">•</span>
-              <span className="opacity-90 text-amber-300">Ghi nhận từ thiết bị tuần tra</span>
-            </>
-          )}
-        </div>}
-
-        {rows.length > 0 && <div className="pointer-events-none absolute top-11 left-2.5 max-w-[calc(100%-1.25rem)] text-white">
-          <button type="button" aria-expanded={showInfo} onClick={() => setShowInfo(v => !v)} className="pointer-events-auto bg-slate-950/80 border border-white/10 rounded-full px-2.5 py-0.5 text-[10px] font-semibold cursor-pointer">{showInfo ? 'Ẩn bảng thông tin ảnh' : 'Hiện bảng thông tin ảnh'}</button>
-          {showInfo && <table data-testid="evidence-info-table" className="mt-1 bg-slate-950/80 backdrop-blur-md border border-white/10 rounded-lg text-xs"><tbody>{rows.map(([k, v]) => <tr key={k}><th className="text-left font-semibold text-slate-300 px-2 py-0.5 whitespace-nowrap">{k}</th><td className="px-2 py-0.5 break-all">{v}</td></tr>)}</tbody></table>}
-        </div>}
 
         {/* Bottom-left Information Tag */}
-        {selectedCase.source === 'DRONE_AI' && selectedCase.ai_confidence > 0 ? (
+        {selectedCase.source === 'DRONE_AI' && selectedCase.ai_confidence > 0 && (
           <div className="pointer-events-none absolute bottom-2.5 left-2.5 bg-red-600/95 text-white px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 shadow-md border border-white/20">
             <span className="w-2 h-2 rounded-full bg-white"></span>
             <span>
               Độ tin cậy AI: {selectedCase.ai_confidence}% • {selectedCase.defect_title}
             </span>
           </div>
-        ) : (
-          <div className="pointer-events-none absolute bottom-2.5 left-2.5 bg-slate-900/90 text-white px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 shadow-md border border-white/20">
-            <Icon name="engineering" size={13} className="text-amber-400" />
-            <span>{sourceLabel}</span>
-          </div>
         )}
       </div>
-      <PhotoMapButton />
+
+      {/* Single consolidated GPS & evidence metadata block */}
+      <div
+        data-testid="evidence-gps-summary"
+        className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-xs space-y-1.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Icon name="location_on" size={14} className={gps.located ? 'text-[var(--accent-ink)] shrink-0' : 'text-[var(--text-muted)] shrink-0'} />
+            {gps.located ? (
+              <span className="font-mono font-semibold text-[var(--foreground)] select-all">
+                {gps.text}
+              </span>
+            ) : (
+              <span className="text-[var(--text-muted)]">
+                {ev ? 'Ảnh đang chọn chưa có tọa độ GPS' : 'Chưa chọn ảnh bằng chứng'}
+              </span>
+            )}
+            {gps.located && accuracyLabel && (
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">({accuracyLabel})</span>
+            )}
+          </div>
+          <PhotoMapButton />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+          {gpsSourceLabel && <span>Nguồn GPS: <strong className="font-medium text-[var(--foreground)]">{gpsSourceLabel}</strong></span>}
+          {capturedLabel && <span>Chụp lúc: <strong className="font-mono font-medium text-[var(--foreground)]">{capturedLabel}</strong></span>}
+          {selectedCase.source === 'DRONE_AI' && selectedCase.gps.altitude_m > 0 && (
+            <span className="font-mono">Độ cao: {selectedCase.gps.altitude_m}m</span>
+          )}
+          {selectedCase.source === 'DRONE_AI' && selectedCase.gps.resolution_cm_px > 0 && (
+            <span className="font-mono">Độ phân giải: {selectedCase.gps.resolution_cm_px}cm/px</span>
+          )}
+          {selectedCase.source === 'PATROL' && (
+            <span className="text-amber-600 dark:text-amber-400 font-medium">Ghi nhận từ thiết bị tuần tra</span>
+          )}
+        </div>
+      </div>
     </section>
   )
 }

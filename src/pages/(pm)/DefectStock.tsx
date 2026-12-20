@@ -10,6 +10,7 @@ import { Button } from '@/components/arc/button/button'
 import { Icon } from '@/components/ui/Icon'
 import { RgSelect } from '@/components/ui/FormControls'
 import { EmptyState, ErrorState, SkeletonLayout } from '@/components/ui/StateBlocks'
+import { TruncatedText } from '@/components/ui/TruncatedText'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
 import { useAuthStore } from '@/store/authStore'
 import { DefectStatus, RoleCode } from '@/types/enums'
@@ -256,9 +257,9 @@ function StockDefects({ projectId, tab, initialStatus = '', grouping }: {
       <EmptyState embedded title="Không có lỗi phù hợp trong danh sách đã tải" />}
     {rows.length > 0 && <>
       <p className="text-sm text-[var(--text-secondary)]" role="status">{rows.length} hồ sơ phù hợp</p>
-      <div className="overflow-x-auto rounded-lg border border-[var(--border)]" tabIndex={0} aria-label="Bảng hồ sơ lỗi">
-        <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
-          <thead className="bg-[var(--surface-subtle)] text-[var(--text-secondary)]">
+      <div className="rg-table-wrap overflow-x-auto" tabIndex={0} aria-label="Bảng hồ sơ lỗi">
+        <table className="rg-table w-full min-w-[42rem] text-left text-sm">
+          <thead>
             <tr>{grouping && <th scope="col" className="px-3 py-2.5">Chọn</th>}{['Hồ sơ', 'Đoạn tuyến', 'Nguồn', 'Trạng thái', 'Mức độ'].map(label =>
               <th key={label} scope="col" className="px-4 py-2.5 font-semibold">{label}</th>)}</tr>
           </thead>
@@ -267,7 +268,7 @@ function StockDefects({ projectId, tab, initialStatus = '', grouping }: {
               const sources = [...new Set(fact.data?.map(entry => sourceLabels[entry.sourceKind]) ?? [])]
               const groups = activeMemberships?.get(item.id.toLowerCase()) ?? []
               const checked = eligiblePicked.some(row => row.id === item.id)
-              return <tr key={item.id} className="border-t border-[var(--border)]">
+              return <tr key={item.id}>
                 {grouping && <td className="px-3 py-3"><input type="checkbox" aria-label={'Chọn hồ sơ ' + item.id.slice(0, 8)}
                   checked={checked} disabled={!canPick || groups.length > 0 || !item.version || (!checked && eligiblePicked.length >= 100)}
                   title={groups.length ? 'Lỗi đã thuộc nhóm đang theo dõi' : undefined}
@@ -275,19 +276,19 @@ function StockDefects({ projectId, tab, initialStatus = '', grouping }: {
                     const include = event.target.checked
                     setPicked(old => include ? [...old, item] : old.filter(row => row.id !== item.id))
                   }} /></td>}
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <td className="px-4 py-3 min-w-0 max-w-[260px]">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                     {groups.map(group => <Link key={group.id}
                       to={'/pm/defect-stock?' + new URLSearchParams({ projectId, tab: 'measurement', groupId: group.id })}
                       title={group.displayName}
                       aria-label={'Mở nhóm ' + group.displayName + ' (' + group.id.slice(0, 8).toUpperCase() + ')'}
-                      className="rounded border border-[var(--accent-border)] bg-[var(--accent-subtle)] px-1.5 py-0.5 text-xs font-semibold text-[var(--accent-ink)] hover:underline">
+                      className="rounded border border-[var(--accent-border)] bg-[var(--accent-subtle)] px-1.5 py-0.5 text-xs font-semibold text-[var(--accent-ink)] hover:underline shrink-0">
                       Nhóm {group.id.slice(0, 8).toUpperCase()}
                     </Link>)}
-                    <Link className="rg-link font-semibold"
+                    <Link className="rg-link font-semibold min-w-0 flex-1"
                       to={'/pm/defect-stock/' + encodeURIComponent(item.id) + '?' + new URLSearchParams({ projectId })}
                       state={{ from: returnTo }}>
-                      {DEFECT_TYPE_LABELS[item.defectTypeCode] || item.defectTypeCode}
+                      <TruncatedText text={DEFECT_TYPE_LABELS[item.defectTypeCode] || item.defectTypeCode} compactName focusable={false} />
                     </Link>
                   </div>
                   <span className="block text-xs text-[var(--text-secondary)]" title={item.id}>Mã hồ sơ {item.id.slice(0, 8).toUpperCase()}</span>

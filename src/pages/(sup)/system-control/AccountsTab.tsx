@@ -3,6 +3,7 @@ import * as Popover from '@radix-ui/react-popover'
 import { Ban, Eye, KeyRound, Mail, Pencil, Phone, RotateCcw, Users } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
+import { TruncatedText } from '../../../components/ui/TruncatedText'
 import { RgSearchField, RgSelect } from '../../../components/ui/FormControls'
 import { RoleCode } from '../../../types/enums'
 import { SystemUserAccount } from '../../../types/domain'
@@ -184,14 +185,15 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         >
                           {(u.full_name || 'U').substring(0, 2).toUpperCase()}
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span
-                              className={`font-semibold text-[13px] text-[var(--foreground)] truncate ${isSuspended ? 'line-through opacity-55' : ''}`}
-                              title={u.full_name}
-                            >
-                              {u.full_name}
-                            </span>
+                            <div className="min-w-0 flex-1">
+                              <TruncatedText
+                                text={u.full_name}
+                                compactName
+                                className={`font-semibold text-[13px] text-[var(--foreground)] ${isSuspended ? 'line-through opacity-55' : ''}`}
+                              />
+                            </div>
                             {isCurrent && (
                               <span className="shrink-0 rounded-full bg-[var(--accent-subtle)] border border-[var(--accent-border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-ink)]">
                                 Chính bạn
@@ -225,21 +227,29 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                       </span>
                     </td>
 
-                    {/* Dự án phụ trách (gọn 1-2 dòng + Popover xem toàn bộ) */}
-                    <td className="min-w-0 max-w-[210px]">
+                    {/* Dự án phụ trách (gọn 1 dòng 75% + Popover xem toàn bộ) */}
+                    <td className="min-w-0 max-w-[220px]">
                       {scopeInfo.kind === 'label' ? (
-                        <span className="text-xs text-[var(--text-muted)] truncate block" title={scopeInfo.text}>
-                          {scopeInfo.text}
-                        </span>
+                        <TruncatedText
+                          text={scopeInfo.text}
+                          compactName
+                          className="text-xs text-[var(--text-muted)]"
+                        />
                       ) : scopeInfo.items.length === 1 ? (
-                        <span className="text-xs font-medium text-[var(--foreground)] truncate block" title={scopeInfo.items[0]}>
-                          {scopeInfo.items[0]}
-                        </span>
+                        <TruncatedText
+                          text={scopeInfo.items[0]}
+                          compactName
+                          className="text-xs font-medium text-[var(--foreground)]"
+                        />
                       ) : (
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-xs font-medium text-[var(--foreground)] truncate" title={scopeInfo.items[0]}>
-                            {scopeInfo.items[0]}
-                          </span>
+                          <div className="min-w-0 flex-1">
+                            <TruncatedText
+                              text={scopeInfo.items[0]}
+                              compactName
+                              className="text-xs font-medium text-[var(--foreground)]"
+                            />
+                          </div>
                           <Popover.Root>
                             <Popover.Trigger asChild>
                               <button

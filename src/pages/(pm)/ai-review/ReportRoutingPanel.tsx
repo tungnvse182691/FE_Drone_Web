@@ -63,7 +63,7 @@ export function ReportRoutingPanel({ caseId, caseVersion, caseStatus, routingDis
     </div>
     {!ready && <p role="status" className="text-[var(--text-secondary)]">{media?.reportsError || 'Đang đọc phản ánh để chọn ảnh…'}</p>}
     {ready && !target && <p className="text-[var(--text-secondary)]">{reports.length ? 'Hãy chọn một ảnh/bằng chứng của phản ánh để đối chiếu.' : 'Hồ sơ chưa có phản ánh để đối chiếu.'}</p>}
-    {target && <p data-testid="routing-target" className="break-all text-[var(--foreground)]">Đang đối chiếu: {drawerReportLabel(reports, target.reportId)} · {gps.located ? 'Tọa độ ảnh: ' + gps.text : target.evidenceId ? 'Ảnh chưa có tọa độ' : 'Chưa có ảnh'}</p>}
+    {target && <p data-testid="routing-target" className="break-all text-[var(--text-secondary)]">Đang đối chiếu: <span className="font-medium text-[var(--foreground)]">{drawerReportLabel(reports, target.reportId)}</span>{!gps.located ? (target.evidenceId ? ' · Ảnh chưa có tọa độ' : ' · Chưa có ảnh') : ''}</p>}
     {cur.error && <p role="alert" className="text-[var(--danger)]">{cur.error} <button type="button" className="underline cursor-pointer" onClick={() => setReloadC(n => n + 1)}>Thử lại</button></p>}
   </section>
   return children(map, isSup && <RoutingDecisionBlock key={JSON.stringify([epoch, caseId, caseVersion])} caseId={caseId} caseVersion={caseVersion || ''} caseStatus={caseStatus} routingDisposition={routingDisposition} target={target} evaluationVersion={cur.data?.evaluationVersion} onCaseChanged={onCaseChanged} onNotify={onNotify} />)
@@ -176,7 +176,7 @@ function RoutingDecisionBlock({ caseId, caseVersion, caseStatus, routingDisposit
   }
   const effective = routingDisposition
   return <section className="min-w-0 break-words rounded-xl border border-[var(--border)] p-3 space-y-2 text-xs" data-testid="routing-decisions">
-    <h4 className="font-semibold text-[var(--foreground)]">Quyết định tiếp nhận nội bộ (Giám sát)</h4>
+    <h4 className="font-semibold text-[var(--foreground)]">Quyết định tiếp nhận nội bộ</h4>
     <p data-testid="decision-current">Hiệu lực hiện tại: {effective?.state === 'REVIEW_REQUIRED' ? 'Cần xét lại (nguồn đã đổi)'
       : effective ? `${effective.outcome ? OUTCOME_LABEL[effective.outcome] : 'Chưa có kết quả'} — ${STATE_LABEL[effective.state] || 'Chưa xác định'}`
       : effective === null ? 'Chưa có quyết định tiếp nhận.' : 'Chưa đọc được hiệu lực từ hồ sơ.'}</p>
@@ -189,7 +189,7 @@ function RoutingDecisionBlock({ caseId, caseVersion, caseStatus, routingDisposit
     {pending && !pending.error && <div className="p-2 rounded bg-amber-500/12 border border-amber-500/30 space-y-1" data-testid="routing-pending">
       <p>{pending.rejected ? 'Lệnh tiếp nhận bị máy chủ từ chối; không tự gửi lại. Đọc lại hồ sơ rồi lập ý định mới.' : 'Có lệnh tiếp nhận chưa rõ kết quả. Chỉ gửi lại đúng yêu cầu đã lưu hoặc đọc lại hồ sơ để đối chiếu.'}</p>
       <div className="flex flex-wrap gap-2">{!pending.rejected && <button type="button" disabled={busy} onClick={() => submit(true)} className="rg-btn">Gửi lại nguyên vẹn</button>}<button type="button" disabled={busy} onClick={() => { setReload(n => n + 1); onCaseChanged?.() }} className="rg-btn">Đọc lại hồ sơ/lịch sử</button>{pending.rejected && <button type="button" disabled={busy} onClick={() => { routingMapService.discardRejected(caseId); setPendingTick(n => n + 1) }} className="rg-btn">Bỏ lệnh bị từ chối</button>}</div></div>}
-    {!unassigned && <p className="text-[var(--text-muted)]">Hồ sơ đã phân dự án hoặc đã có kết luận: Giám sát chỉ xem lịch sử, không ghi quyết định tiếp nhận mới.</p>}
+    {!unassigned && <p className="text-[var(--text-muted)]">Hồ sơ đã phân dự án hoặc đã có kết luận — chỉ xem lịch sử.</p>}
     {unassigned && !pending && <fieldset disabled={busy} className="space-y-2 min-w-0 border-0 p-0 m-0">
       <p className="text-[var(--text-secondary)]">Hai kết quả này chỉ là quyết định tiếp nhận nội bộ. Để điều phối vào dự án dùng nút "Điều phối" ở Thông tin hồ sơ. Thiếu GPS không phải ngoài phạm vi.</p>
       <RgSelect

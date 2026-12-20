@@ -6,7 +6,7 @@ import type { GeoJSONSource } from 'maplibre-gl'
 import { exportError } from '../../api/services/projectExportService'
 import { chainageReference, selectedMetricLine, stationKmLabel, type ChainageSelection } from '../../utils/proposalMapChainage'
 export type RouteGpsMarker = { point: [number,number]; label: string; defect?: boolean; crew?: boolean; color?: string; active?: boolean; onClick?: () => void }
-export function RouteMap({ singlePoint, coords, segments, markers, sourcesReady, reference, start, end, onPick, readOnly = false, navigation }: {
+export function RouteMap({ singlePoint, coords, segments, markers, sourcesReady, reference, start, end, onPick, readOnly = false, pinOnlyMode = false, navigation }: {
   singlePoint: boolean
   coords: [number, number][]
   segments: SegmentGeometry[]
@@ -14,6 +14,7 @@ export function RouteMap({ singlePoint, coords, segments, markers, sourcesReady,
   markers: RouteGpsMarker[]; start: ChainageSelection | null; end: ChainageSelection | null
   navigation?: { points: [number, number][] }
   readOnly?: boolean
+  pinOnlyMode?: boolean
   onPick: (point: [number, number]) => void
 }) {
   const container = useRef<HTMLDivElement>(null)
@@ -66,14 +67,14 @@ export function RouteMap({ singlePoint, coords, segments, markers, sourcesReady,
       if (!readOnly && coords.length) map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 40, maxZoom: 19, duration: 0 })
     })
     map.on('click', 'route-hit', event => {
-      if (readOnly) return
+      if (readOnly || pinOnlyMode) return
       if (event.lngLat.lng < 102 || event.lngLat.lng > 108 || event.lngLat.lat < 0 || event.lngLat.lat > 84) return
       const p = wgs84ToUtm48N(event.lngLat.lng, event.lngLat.lat)
       pickRef.current([p.x, p.y])
     })
     const observer = new ResizeObserver(() => map.resize()); observer.observe(container.current)
     return () => { observer.disconnect(); mapRef.current = null; map.remove() }
-  }, [coords, segments, revision, readOnly])
+  }, [coords, segments, revision, readOnly, pinOnlyMode])
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready || loadedMap.current !== map || !sourcesReady || focused.current) return
@@ -125,14 +126,22 @@ export function RouteMap({ singlePoint, coords, segments, markers, sourcesReady,
       const element = document.createElement('div')
       element.className = 'flex flex-col items-center gap-1'
       for (const m of group) {
-        const sourceDot = !readOnly && !m.defect && !m.crew
+        const sourceDot = !readOnly && !pinOnlyMode && !m.defect && !m.crew
         const el = document.createElement(sourceDot || m.onClick ? 'button' : 'span')
         if (el instanceof HTMLButtonElement) el.type = 'button'
-        el.textContent = readOnly ? m.label : m.defect ? 'Khiếm khuyết' : m.crew ? 'Crew đo — tham khảo' : 'GPS nguồn — tham khảo'
+        el.textContent = pinOnlyMode ? m.label : readOnly ? m.label : m.defect ? 'Khiếm khuyết' : m.crew ? 'Crew đo — tham khảo' : 'GPS nguồn — tham khảo'
         el.title = m.label
-        el.className = 'rounded border bg-[var(--surface-raised)] text-[var(--foreground)] px-2 py-1 text-xs shadow'
-        if (m.color) { el.style.borderColor = m.color; el.style.borderWidth = '3px'; el.style.borderLeftWidth = '8px' }
-        if (m.active) { el.style.outline = `3px solid ${m.color ?? '#2563eb'}`; el.style.outlineOffset = '3px'; el.setAttribute('aria-pressed','true') }
+        el.className = pinOnlyMode
+          ? m.active
+            ? 'cursor-pointer rounded-full border-2 border-white bg-[#f97316] text-white px-3 py-1 text-xs font-bold shadow-md focus-visible:outline-2 focus-visible:outline-[#f97316] focus-visible:outline-offset-2'
+            : 'cursor-pointer rounded-full border-2 border-[#f97316] bg-[var(--surface-raised)] text-[var(--foreground)] px-3 py-1 text-xs font-semibold shadow-md hover:bg-[var(--accent-subtle)] focus-visible:outline-2 focus-visible:outline-[#f97316] focus-visible:outline-offset-2'
+          : 'rounded border bg-[var(--surface-raised)] text-[var(--foreground)] px-2 py-1 text-xs shadow'
+        if (!pinOnlyMode && m.color) { el.style.borderColor = m.color; el.style.borderWidth = '3px'; el.style.borderLeftWidth = '8px' }
+        if (!pinOnlyMode && m.active) { el.style.outline = `3px solid ${m.color ?? '#2563eb'}`; el.style.outlineOffset = '3px'; el.setAttribute('aria-pressed','true') }
+        if (pinOnlyMode && el instanceof HTMLButtonElement) {
+          el.setAttribute('aria-pressed', m.active ? 'true' : 'false')
+          el.setAttribute('data-testid', 'batch-defect-gps-pin')
+        }
         if (sourceDot) {
           el.textContent = ''
           el.removeAttribute('title')
@@ -157,8 +166,10 @@ export function RouteMap({ singlePoint, coords, segments, markers, sourcesReady,
       }
       return new Marker({ element }).setLngLat(group[0].point).addTo(map)
     })
-    for (const [label, point] of [[singlePoint ? 'Vị trí cần đo' : 'Đầu', start], ['Cuối', end]] as const) if (point) { const el = document.createElement('span'); el.textContent = label + ' · ' + stationKmLabel(point.stationMeters); el.className = 'rounded bg-[var(--foreground)] text-[var(--surface-raised)] px-2 py-1 text-xs'; items.push(new Marker({ element: el }).setLngLat(utm48NToWgs84(...point.metricPoint)).addTo(map)) }
+    if (!pinOnlyMode) {
+      for (const [label, point] of [[singlePoint ? 'Vị trí cần đo' : 'Đầu', start], ['Cuối', end]] as const) if (point) { const el = document.createElement('span'); el.textContent = label + ' · ' + stationKmLabel(point.stationMeters); el.className = 'rounded bg-[var(--foreground)] text-[var(--surface-raised)] px-2 py-1 text-xs'; items.push(new Marker({ element: el }).setLngLat(utm48NToWgs84(...point.metricPoint)).addTo(map)) }
+    }
     return () => { popups.forEach(p => p.remove()); items.forEach(m => m.remove()) }
-  }, [singlePoint, markers, start, end, coords, segments, revision])
+  }, [singlePoint, pinOnlyMode, markers, start, end, coords, segments, revision])
   return <div className="space-y-2"><div ref={container} aria-label={readOnly ? "Bản đồ vị trí nhiệm vụ" : "Bản đồ chọn phạm vi lý trình"} className="h-[360px] w-full rounded-xl border border-[var(--border)]" />{mapError && <p role="alert">{mapError} <button type="button" className="underline" onClick={() => { setMapError(''); setRevision(n => n + 1) }}>Thử lại bản đồ</button></p>}</div>
 }

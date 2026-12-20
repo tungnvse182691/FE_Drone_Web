@@ -257,6 +257,7 @@ export const FieldTasks: React.FC = () => {
       <MeasurementsTab
         key={`${actorScope}:${selectedProjectId}`}
         fieldTasks={fieldTasks}
+        taskPageReady={!!tasks.data}
         onRefreshTasks={refreshTasks}
         onTaskChanged={refreshTasks}
         detailOpen={detailOpen}

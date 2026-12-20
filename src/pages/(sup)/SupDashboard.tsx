@@ -10,6 +10,7 @@ import { DashboardTopMetrics } from './dashboard/DashboardTopMetrics'
 import { DashboardRightCards } from './dashboard/DashboardRightCards'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { BackgroundRefreshPill, EmptyState, ErrorState, PartialFailureBanner, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { TruncatedText } from '../../components/ui/TruncatedText'
 import { truncateKmDisplay } from '../../utils/projectDistanceDisplay'
 
 export const SupDashboard: React.FC = () => {
@@ -23,10 +24,8 @@ export const SupDashboard: React.FC = () => {
     isLoading,
     loadError,
     selectedProject,
-    setSelectedProject,
     isRefreshing,
     handleRefresh,
-    resetFilters,
   } = useSupDashboardState()
 
   // Toàn bộ số liệu lấy từ BE, lọc theo dự án đang chọn.
@@ -141,12 +140,9 @@ export const SupDashboard: React.FC = () => {
       )}
 
       <DashboardHeader
-        projects={projects}
         asOfText={asOfText}
         isLoading={isLoading}
-        onResetFilters={resetFilters}
         selectedProject={selectedProject}
-        setSelectedProject={setSelectedProject}
         isRefreshing={isRefreshing}
         handleRefresh={handleRefresh}
       />
@@ -195,20 +191,23 @@ export const SupDashboard: React.FC = () => {
               description="Các đề xuất Normal chờ phê duyệt, hồ sơ Normal chờ nghiệm thu và nghĩa vụ quá hạn đều đã hoàn tất."
             />
           ) : (
-            <div className="space-y-2.5 text-xs">
+            <div className="rg-list-divide text-xs -mx-2">
               {(scopedApprovals ?? []).slice(0, 5).map((item) => (
                 <div
                   key={`approve-${item.itemId}`}
-                  className="p-3 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3"
+                  className="px-3 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-[var(--rg-row-hover)] transition-colors rounded-lg"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <CheckSquare className="w-4 h-4 text-[#f97316] shrink-0" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="font-semibold text-[var(--rg-text)]">
                         Phê duyệt hạng mục sửa chữa thông thường
                       </div>
-                      <div className="text-[11px] text-[var(--rg-text-muted)] truncate">
-                        {item.projectName} · <span className="font-mono">{item.projectCode}</span>
+                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--rg-text-muted)] min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <TruncatedText text={item.projectName} compactName className="text-[11px] text-[var(--rg-text-muted)]" />
+                        </div>
+                        <span className="font-mono shrink-0">{item.projectCode}</span>
                       </div>
                     </div>
                   </div>
@@ -232,16 +231,19 @@ export const SupDashboard: React.FC = () => {
               {(scopedAcceptances ?? []).slice(0, 5).map((item) => (
                 <div
                   key={`accept-${item.itemId}`}
-                  className="p-3 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3"
+                  className="px-3 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-[var(--rg-row-hover)] transition-colors rounded-lg"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <ClipboardCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="font-semibold text-[var(--rg-text)]">
                         Xác nhận nghiệm thu cuối (Normal)
                       </div>
-                      <div className="text-[11px] text-[var(--rg-text-muted)] truncate">
-                        {item.projectName} · <span className="font-mono">{item.projectCode}</span>
+                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--rg-text-muted)] min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <TruncatedText text={item.projectName} compactName className="text-[11px] text-[var(--rg-text-muted)]" />
+                        </div>
+                        <span className="font-mono shrink-0">{item.projectCode}</span>
                       </div>
                     </div>
                   </div>
@@ -265,18 +267,21 @@ export const SupDashboard: React.FC = () => {
               {(scopedOverdueClocks ?? []).slice(0, 5).map((clock) => (
                 <div
                   key={`clock-${clock.id}`}
-                  className="p-3 rounded-xl bg-rose-500/8 border border-rose-500/25 flex flex-wrap items-center justify-between gap-3"
+                  className="px-3 py-3 bg-rose-500/8 flex flex-wrap items-center justify-between gap-3 rounded-lg"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <AlarmClock className="w-4 h-4 text-rose-500 shrink-0" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="font-semibold text-[var(--rg-text)]">
                         {clock.kind === 'SupervisorInitialApproval'
                           ? 'Quá hạn phê duyệt ban đầu (Normal)'
                           : 'Quá hạn xác nhận nghiệm thu cuối (Normal)'}
                       </div>
-                      <div className="text-[11px] text-[var(--rg-text-muted)] truncate">
-                        {clock.projectName} · Hạn: {new Date(clock.currentDueAt).toLocaleString('vi-VN', { hour12: false })}
+                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--rg-text-muted)] min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <TruncatedText text={clock.projectName} compactName className="text-[11px] text-[var(--rg-text-muted)]" />
+                        </div>
+                        <span className="font-mono shrink-0">Hạn: {new Date(clock.currentDueAt).toLocaleString('vi-VN', { hour12: false })}</span>
                       </div>
                     </div>
                   </div>

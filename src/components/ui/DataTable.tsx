@@ -1,6 +1,7 @@
 import React from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { ButtonGroup, type ButtonGroupItem } from '@/components/arc/button-group/button-group'
+import { Tooltip } from './Tooltip'
 
 export interface SortableThProps {
   label: string
@@ -63,25 +64,40 @@ export const TableCellTitle: React.FC<TableCellTitleProps> = ({
   meta,
   onClick,
   titleAttr,
-}) => (
-  <div className="min-w-[220px] py-0.5">
-    {onClick ? (
-      <button
-        type="button"
-        onClick={onClick}
-        title={titleAttr}
-        className="rg-row-title text-left hover:text-[#f97316] transition-colors cursor-pointer"
-      >
-        {title}
-      </button>
-    ) : (
-      <span className="rg-row-title" title={titleAttr}>
-        {title}
-      </span>
-    )}
-    {meta && <div className="rg-row-meta">{meta}</div>}
-  </div>
-)
+}) => {
+  const fullTitle = titleAttr ?? (typeof title === 'string' ? title : undefined)
+  const titleNode = onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={fullTitle}
+      className="rg-row-title text-left hover:text-[#f97316] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2 rounded-xs"
+    >
+      {title}
+    </button>
+  ) : (
+    <span
+      tabIndex={fullTitle ? 0 : undefined}
+      aria-label={fullTitle}
+      className="rg-row-title focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2 rounded-xs"
+    >
+      {title}
+    </span>
+  )
+
+  return (
+    <div className="min-w-0 py-0.5">
+      {fullTitle ? (
+        <Tooltip content={fullTitle} className="block w-full min-w-0 max-w-full">
+          {titleNode}
+        </Tooltip>
+      ) : (
+        titleNode
+      )}
+      {meta && <div className="rg-row-meta min-w-0">{meta}</div>}
+    </div>
+  )
+}
 
 export interface TablePaginationProps {
   currentPage: number

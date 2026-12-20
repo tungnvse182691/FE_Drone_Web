@@ -5,6 +5,9 @@ import { useAuthStore } from '@/store/authStore'
 import { RoleCode } from '@/types/enums'
 import { formatFieldDueAt, parseFieldDueAt } from '@/utils/fieldDueAt'
 import { mapConcurrent } from '@/utils/mapConcurrent'
+import { serializeTaskLocation, type ProposedLocation } from '@/utils/taskLocationInstructions'
+import { chainageAtStation, chainageReference } from '@/utils/proposalMapChainage'
+import type { RoadGeometryVersionView } from './alignmentService'
 import { fieldCreateCommands } from './fieldCreateCommands'
 import { triageGeometryService, type TriageGeometryPins } from './triageGeometryService'
 import { isFieldMeasurementCode } from './fieldMeasurementTypes'
@@ -42,6 +45,8 @@ export interface PointChoice extends DefectRef {
   requiredMeasurementType: number
   purpose: 'PRE_MEASUREMENT' | 'POST_REPAIR' | 'VERIFICATION'
   instructions: string
+  proposedLocation?: ProposedLocation | null
+  proposedLocationPinKey?: string
 }
 interface BatchPoint extends DefectRef {
   routeVersionId: string
@@ -264,25 +269,26 @@ export const defectGroupService = {
     if ((input.instructions?.trim().length ?? 0) > 2000) throw new Error('Hướng dẫn chung tối đa 2000 ký tự.')
     const [crews, roads] = await Promise.all([fieldCreateCommands.crews(project, signal), triageGeometryService.routes(project, signal)])
     if (!crews.some(crew => crew.id === input.assignedToUserId)) throw new Error('Tổ đo đạc không còn thuộc dự án.')
-    const geometryBySet = new Map<string, Promise<{ crs: string | null; hash: string }>>()
+    const geometryBySet = new Map<string, Promise<{ crs: string | null; hash: string; routeGeometry: RoadGeometryVersionView }>>()
     const items = await mapConcurrent(choices, 3, async (choice): Promise<BatchPoint> => {
       try {
         const { pins, defectId, defectVersion, purpose, requiredMeasurementType } = choice
-        if (!pins || !isFieldMeasurementCode(requiredMeasurementType) || choice.instructions.trim().length > 1000)
+        const humanInstructions = choice.instructions.trim()
+        if (!pins || !isFieldMeasurementCode(requiredMeasurementType) || humanInstructions.length > 1000)
           throw new Error('Chọn chỉ số đo, bộ phân đoạn đã công bố và ghi chú tối đa 1000 ký tự.')
         const road = roads.find(r => r.currentVersionId === pins.routeVersionId)
         if (!road) throw new Error('Tuyến đã thay đổi. Hãy chọn lại phạm vi đo.')
         const geometryKey = pins.routeVersionId + ':' + pins.segmentSetId
         if (!geometryBySet.has(geometryKey)) {
           geometryBySet.set(geometryKey, Promise.all([
-            apiClient.get<{ projectId: string; routeVersionId: string; crsProfileRevisionId?: string | null }>(
+            apiClient.get<RoadGeometryVersionView & { projectId: string; routeVersionId: string; crsProfileRevisionId?: string | null }>(
               path(project) + '/road-sections/' + road.roadSectionId + '/versions/' + pins.routeVersionId + '/geometry', { signal }),
             triageGeometryService.package(project, road, pins.segmentSetId, signal),
           ]).then(([route, pkg]) => {
             const crs = route.data.crsProfileRevisionId
             if (route.data.projectId !== project || route.data.routeVersionId !== pins.routeVersionId ||
               (crs !== null && (typeof crs !== 'string' || !uuid.test(crs)))) throw new Error('Không xác minh được hệ tọa độ của tuyến.')
-            return { crs, hash: pkg.geometryVersion }
+            return { crs, hash: pkg.geometryVersion, routeGeometry: route.data }
           }))
         }
         const [{ defect }, geometry] = await Promise.all([
@@ -291,11 +297,26 @@ export const defectGroupService = {
         if (defect.projectId !== project || defect.id !== defectId || defect.version !== defectVersion ||
           defect.roadSectionVersionId !== pins.routeVersionId || geometry.hash !== pins.geometryVersion)
           throw new Error('Lỗi hoặc phạm vi đo đã thay đổi. Hãy tải lại nhóm và chọn lại phạm vi.')
+        const proposed = choice.proposedLocation ?? null
+        if (proposed) {
+          const expectedPinKey = `${pins.routeVersionId}:${pins.segmentSetId}:${pins.geometryVersion}`
+          if (choice.proposedLocationPinKey && choice.proposedLocationPinKey !== expectedPinKey) {
+            throw new Error('Vị trí đề xuất không khớp phạm vi tuyến/phân đoạn hiện tại. Hãy chọn lại vị trí.')
+          }
+          if (geometry.routeGeometry?.metricCenterline) {
+            const ref = chainageReference(geometry.routeGeometry)
+            const verified = chainageAtStation(ref, proposed.stationMeters)
+            if (Math.abs(verified.geometricOffsetMeters - proposed.geometricOffsetMeters) > 1e-3) {
+              throw new Error('Vị trí đề xuất không khớp tham chiếu lý trình hiện hành của tuyến. Hãy chọn lại.')
+            }
+          }
+        }
+        const serializedInstructions = serializeTaskLocation(proposed, humanInstructions)
         if (signal?.aborted || actor().epoch !== scope.epoch) throw new Error('Phiên đo đạc đã thay đổi.')
         const source = await fieldCreateCommands.source(project, defectId, signal)
         return { defectId, defectVersion, purpose, requiredMeasurementType, routeVersionId: pins.routeVersionId,
           segmentSetId: pins.segmentSetId, crsProfileRevisionId: geometry.crs, measurementScope: '{}',
-          instructions: choice.instructions.trim() || null, ...source }
+          instructions: serializedInstructions || null, ...source }
       } catch (error) {
         throw new Error('Điểm ' + choice.defectId.slice(0, 8) + '. ' + groupError(error))
       }

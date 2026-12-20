@@ -18,7 +18,8 @@ export function officeProjectRoute(pathname: string, search: string) {
   const params = new URLSearchParams(search)
   const alignmentId = path.match(/^projects\/([^/]+)\/alignment$/)?.[1]
   if (role === 'sup' && path === 'alignment') return null
-  const list = scopedLists.has(path) || path === 'surveys/create'
+  const dashboardAll = role === 'sup' && path === 'dashboard'
+  const list = scopedLists.has(path) || path === 'surveys/create' || dashboardAll
   const detail = path.match(/^(surveys|drone-mission|proposals|work-packages|repair-batches|approvals|acceptance|evidence-closeout|work-orders|ai-inbox|defect-stock|defects)\/.+/)?.[1]
   const listPath = list ? path : alignmentId ? 'alignment' :
     detail === 'defects' ? 'ai-inbox' :
@@ -33,8 +34,9 @@ export function officeProjectRoute(pathname: string, search: string) {
   const triage = inbox && (value === 'ALL' || value === 'UNASSIGNED')
   const legacyAll = value === 'ALL' && !inbox
   return {
-    path, role, listPath, inbox, triage, scopeRef: value,
-    projectRef: triage || legacyAll ? null : value,
+    path, role, listPath, inbox, triage, dashboardAll,
+    scopeRef: dashboardAll ? (value || 'ALL') : value,
+    projectRef: triage || legacyAll || (dashboardAll && (!value || value === 'ALL')) ? null : value,
     pinned: !list && !alignmentId || recordParams.some(key => params.has(key)),
   }
 }
@@ -51,6 +53,10 @@ export function officeProjectDestination(
     return { pathname: `/${route.role}/projects/${project}/alignment`, search: params.toString() }
   }
   if (route.listPath === 'surveys') params.delete('flightProject')
-  params.set('projectId', projectId)
+  if (route.dashboardAll && projectId === 'ALL') {
+    params.delete('projectId')
+  } else {
+    params.set('projectId', projectId)
+  }
   return { pathname: `/${route.role}/${route.listPath}`, search: params.toString() }
 }

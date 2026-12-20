@@ -152,77 +152,53 @@ export const AcceptanceList: React.FC = () => {
             </div>
           </div>
         </div>
-
-        {list.data && (
-          <div className="space-y-2 pt-1">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#f97316]" />
-                  <span className="text-[11px] text-[var(--rg-text-muted)] font-bold uppercase tracking-wider">Tổng số gói thi công</span>
-                </div>
-                <div className="text-2xl font-extrabold text-[var(--rg-text)] font-display pt-1">{stats.total}</div>
-              </div>
-
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                  <span className="text-[11px] text-amber-600 dark:text-amber-400 font-bold uppercase tracking-wider">Chờ nghiệm thu</span>
-                </div>
-                <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 font-display pt-1">{stats.pending}</div>
-                <div data-testid="acceptance-pending-breakdown" className="text-[11px] text-[var(--rg-text-secondary)] flex flex-wrap gap-x-2.5 gap-y-0.5">
-                  <span>Chờ PM: <strong>{stats.pendingPm}</strong></span>
-                  <span>Chờ Giám sát: <strong>{stats.pendingSup}</strong></span>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                  <span className="text-[11px] text-rose-600 dark:text-rose-400 font-bold uppercase tracking-wider">Yêu cầu sửa lại</span>
-                </div>
-                <div className="text-2xl font-extrabold text-rose-600 dark:text-rose-400 font-display pt-1">{stats.rework}</div>
-              </div>
-
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">Đã nghiệm thu xong</span>
-                </div>
-                <div className="flex items-baseline gap-2 pt-1">
-                  <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-display">{stats.passed + stats.closed}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </section>
 
-      {/* FILTER & TOOLBAR */}
-      <section className="rg-holo-card rounded-2xl p-4 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* COMPACT STATUS BAR & TOOLBAR */}
+      <section className="rg-holo-card rounded-2xl p-3.5 space-y-2.5">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           {/* Status Pills */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
             {[
-              { id: 'ALL', label: 'Tất cả' },
-              { id: 'PENDING_INSPECTION', label: 'Chờ nghiệm thu' },
-              { id: 'REWORK_REQUIRED', label: 'Cần sửa lại' },
-              { id: 'PASSED', label: 'Đã nghiệm thu xong' }
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter('status', tab.id)}
-                aria-pressed={selectedStatus === tab.id}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border ${
-                  selectedStatus === tab.id
-                    ? 'bg-[#f97316] text-white border-[#ea580c] shadow-xs'
-                    : 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)] hover:border-[#f97316]/50'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+              { id: 'ALL', label: 'Tất cả', count: list.data ? stats.total : undefined },
+              { id: 'PENDING_INSPECTION', label: 'Chờ nghiệm thu', dot: 'bg-amber-500', count: list.data ? stats.pending : undefined },
+              { id: 'REWORK_REQUIRED', label: 'Yêu cầu sửa lại', dot: 'bg-rose-500', count: list.data ? stats.rework : undefined },
+              { id: 'PASSED', label: 'Đã nghiệm thu xong', dot: 'bg-emerald-500', count: list.data ? stats.passed + stats.closed : undefined },
+            ].map((tab) => {
+              const active = selectedStatus === tab.id || (tab.id === 'PASSED' && selectedStatus === 'CLOSED')
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter('status', tab.id)}
+                  aria-pressed={active}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 shrink-0 transition cursor-pointer border ${
+                    active
+                      ? 'bg-[#f97316] text-white border-[#ea580c] shadow-xs'
+                      : 'bg-[var(--rg-surface-subtle)] hover:bg-[var(--rg-brand-soft)] text-[var(--rg-text-secondary)] border-[var(--rg-border)]'
+                  }`}
+                >
+                  {tab.dot && <span className={`w-2 h-2 rounded-full ${active ? 'bg-white' : tab.dot}`} />}
+                  <span>{tab.label}</span>
+                  {tab.count !== undefined && (
+                    <span
+                      className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono font-bold ${
+                        active
+                          ? 'bg-white/20 text-white'
+                          : 'bg-[var(--rg-surface)] text-[var(--rg-text-muted)]'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+            {selectedStatus === 'CLOSED' && (
+              <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                Đang lọc: Đã đóng ({list.data ? stats.closed : '…'})
+              </span>
+            )}
           </div>
 
           {/* Search & Filters */}
@@ -250,9 +226,16 @@ export const AcceptanceList: React.FC = () => {
               <option value="Normal">Sửa chữa thông thường</option>
               <option value="FastTrack">Xử lý nhanh</option>
             </select>
-
           </div>
         </div>
+
+        {list.data && (
+          <div data-testid="acceptance-pending-breakdown" className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 border-t border-[var(--rg-list-divider)] text-[11px] text-[var(--rg-text-secondary)]">
+            <span className="font-semibold text-[var(--rg-text-muted)]">Chi tiết chờ xử lý:</span>
+            <span>Chờ PM: <strong className="font-mono text-[var(--rg-text)]">{stats.pendingPm}</strong></span>
+            <span>Chờ Giám sát: <strong className="font-mono text-[var(--rg-text)]">{stats.pendingSup}</strong></span>
+          </div>
+        )}
       </section>
 
       {/* LƯỚI THẺ NGHIỆM THU (GRID 3 CỘT THAY CHO BẢNG) */}

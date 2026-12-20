@@ -1,4 +1,5 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
@@ -27,7 +28,23 @@ export function useSupDashboardState() {
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const queryClient = useQueryClient()
-  const [selectedProject, setSelectedProject] = useState('ALL')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawProjectId = searchParams.get('projectId')
+  const selectedProject = rawProjectId && rawProjectId !== 'ALL' ? rawProjectId : 'ALL'
+  const setSelectedProject = useCallback(
+    (projectId: string) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (!projectId || projectId === 'ALL') next.delete('projectId')
+          else next.set('projectId', projectId)
+          return next
+        },
+        { replace: false },
+      )
+    },
+    [setSearchParams],
+  )
 
   const enabled = !!user
   const scopeKey = ['sup-dashboard', authEpoch, user?.id, user?.role] as const
@@ -157,7 +174,7 @@ export function useSupDashboardState() {
 
   const resetFilters = useCallback(() => {
     setSelectedProject('ALL')
-  }, [])
+  }, [setSelectedProject])
 
   return {
     dashboardData,

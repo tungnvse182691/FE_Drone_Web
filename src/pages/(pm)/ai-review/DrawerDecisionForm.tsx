@@ -98,19 +98,6 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
 
   return (
     <div className="space-y-3.5">
-      {/* Supervisor Read-only Banner */}
-      {isSupervisor && (
-        <div className="bg-[var(--surface-muted)] border border-[var(--border)] rounded-lg p-2.5 flex items-start gap-2 text-[var(--foreground)] text-xs">
-          <Icon name="visibility" size={16} className="text-[var(--text-secondary)] shrink-0 mt-0.5" />
-          <div>
-            <div className="font-bold text-[12px] text-[var(--foreground)]">Chế độ Giám sát (Chỉ đọc)</div>
-            <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-              Hồ sơ khiếm khuyết do Chỉ huy trưởng (PM) phụ trách thẩm định, phân loại kỹ thuật và lập đề xuất sửa chữa.
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Thông số kỹ thuật từ CSDL Candidate3 */}
       <div className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-3.5 grid grid-cols-2 gap-3 text-xs shadow-xs">
         <div>

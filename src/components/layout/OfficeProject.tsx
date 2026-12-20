@@ -58,7 +58,7 @@ export function useOfficeProject() {
   const [record, setRecord] = useState<{ scope: string; projectId: string } | null>(null)
   const route = officeProjectRoute(location.pathname, location.search)
   // A list's in-page filters must not clear the identity of a mounted detail.
-  const scope = JSON.stringify([epoch, actor, location.pathname, route?.scopeRef])
+  const scope = JSON.stringify([epoch, actor, location.pathname, route?.dashboardAll ? 'dashboard' : route?.scopeRef])
   const publish = useMemo(() => (projectId: string) => {
     const next = { scope, projectId }
     setRecord(next)
@@ -70,7 +70,7 @@ export function useOfficeProject() {
       ? projects.find(p => p.code === ref) : undefined)
   const preferred = preference?.actor === actor
     ? projects?.find(p => p.id === preference.projectId) : undefined
-  const selected = ref ? explicit : route?.pinned || route?.triage ? undefined : preferred ?? projects?.[0]
+  const selected = ref ? explicit : route?.pinned || route?.triage || route?.dashboardAll ? undefined : preferred ?? projects?.[0]
 
   useEffect(() => {
     if (!user?.id || !projects) return
@@ -88,7 +88,8 @@ export function useOfficeProject() {
   const choose = (projectId: string) => {
     if (!projects?.some(p => p.id === projectId) || selected?.id === projectId) return
     if (route) {
-      navigate(officeProjectDestination(route, projectId))
+      const existing = route.dashboardAll ? new URLSearchParams(location.search) : undefined
+      navigate(officeProjectDestination(route, projectId, existing))
       return
     }
     const next = { actor, projectId }
@@ -96,11 +97,17 @@ export function useOfficeProject() {
     writePreference(next)
   }
 
+  const chooseDashboardAll = () => {
+    if (route?.dashboardAll && route.scopeRef !== 'ALL') {
+      navigate(officeProjectDestination(route, 'ALL', new URLSearchParams(location.search)))
+    }
+  }
+
   const chooseInboxScope = (projectId: 'ALL' | 'UNASSIGNED') => {
     if (route?.inbox && route.scopeRef !== projectId) navigate(officeProjectDestination(route, projectId))
   }
 
-  return { location, scope, route, ref, selected, catalog, publish, choose, chooseInboxScope }
+  return { location, scope, route, ref, selected, catalog, publish, choose, chooseDashboardAll, chooseInboxScope }
 }
 
 type OfficeProject = ReturnType<typeof useOfficeProject>
@@ -116,7 +123,8 @@ export function OfficeProjectSelect({ workspace }: { workspace: OfficeProject })
     value: project.id,
     label: project.code ? `${project.name} · ${project.code}` : project.name,
   })), [catalog.data])
-  const label = selected?.name || (route?.triage ? inboxScopeLabel(route.scopeRef) : catalog.isPending ? 'Đang tải dự án…' :
+  const isDashboardAll = Boolean(route?.dashboardAll && !selected && !route.projectRef)
+  const label = selected?.name || (isDashboardAll ? 'Tất cả dự án' : route?.triage ? inboxScopeLabel(route.scopeRef) : catalog.isPending ? 'Đang tải dự án…' :
     !catalog.data && catalog.isError ? 'Lỗi tải dự án' :
     !options.length ? 'Chưa có dự án' : 'Chọn dự án')
 
@@ -130,6 +138,21 @@ export function OfficeProjectSelect({ workspace }: { workspace: OfficeProject })
       </PopoverTrigger>
     </Tooltip>
     <PopoverContent align="end" className="rg-project-selector-popover w-[min(22rem,calc(100vw-20px))]" aria-label="Dự án đang làm việc">
+      {route?.dashboardAll && <div className="mb-2 pb-2 border-b border-[var(--rg-list-divider)]">
+        <button
+          type="button"
+          aria-pressed={isDashboardAll}
+          onClick={() => { workspace.chooseDashboardAll(); setOpen(false) }}
+          className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
+            isDashboardAll
+              ? 'bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]'
+              : 'text-[var(--foreground)] hover:bg-[var(--hover-bg)] border border-transparent'
+          }`}
+        >
+          <span>Tất cả dự án</span>
+          {isDashboardAll && <span className="text-[11px] font-bold">✓</span>}
+        </button>
+      </div>}
       {catalog.isError && <div className="mb-2 flex items-center justify-between gap-2 text-xs" role="alert">
         <span>Không tải được danh mục dự án.</span>
         <ArcButton size="sm" variant="secondary" onClick={() => void catalog.refetch()}>Thử lại</ArcButton>
@@ -166,12 +189,12 @@ export function OfficeProjectOutlet({ workspace }: { workspace: OfficeProject })
   if (route && (!route.pinned || route.projectRef)) {
     const message = !catalog.data ? (catalog.isError ? 'Không tải được danh mục dự án.' : 'Đang tải danh mục dự án…') :
       ref && !selected ? 'Dự án trong liên kết không thuộc phạm vi truy cập của tài khoản.' :
-      !catalog.data.length && !route.triage ? 'Tài khoản chưa có dự án được cấp quyền.' : null
+      !catalog.data.length && !route.triage && !route.dashboardAll ? 'Tài khoản chưa có dự án được cấp quyền.' : null
     if (message) return <div className="p-4 text-sm text-[var(--text-secondary)]" role={catalog.isError ? 'alert' : 'status'}>
       {message}
     </div>
 
-    if (selected && !route.pinned && !route.triage && !route.projectRef) {
+    if (selected && !route.pinned && !route.triage && !route.dashboardAll && !route.projectRef) {
       return <Navigate
         replace
         to={{ ...officeProjectDestination(route, selected.id, new URLSearchParams(location.search)), hash: location.hash }}

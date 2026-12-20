@@ -518,7 +518,7 @@ test('Inbox UI/UX Information Simplification removes fake pagination, internal j
   assert.match(obsDetailSrc, /execution-start trực tuyến/)
   assert.match(obsTabSrc, /field-observation-search/)
   assert.match(triageSrc, /formatKmTrunc2/)
-  assert.match(triageSrc, /formatRoutingMissingReason/)
+  assert.match(triageSrc, /Dữ liệu chưa đầy đủ/)
   assert.match(routingSrc, /formatCaseDate\(d\.decidedAt\)/)
   assert.match(routingSrc, /formatRoutingMissingReason/)
   assert.doesNotMatch(mergeSrc, /Sẽ gộp ảnh/)

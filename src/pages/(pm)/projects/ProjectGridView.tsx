@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { StaggerReveal } from '../../../components/ui/StateBlocks'
+import { TruncatedText } from '../../../components/ui/TruncatedText'
 import { displayKm } from '../../../utils/projectDistanceDisplay'
 import { hasWarrantyData } from '../../../utils/projectWarranty'
 import { ProjectLegalHoldBadge } from './ProjectLegalHoldBadge'
@@ -46,7 +47,7 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
 
         return (
           <StaggerReveal key={prj.id} index={idx}>
-            <div className="rg-holo-card flex flex-col overflow-hidden group relative h-full hover:border-[#f97316]/55 transition-all">
+            <div className="rg-holo-card rg-list-card flex flex-col overflow-hidden group relative h-full hover:border-[#f97316]/55 transition-colors">
               {isRestrictedForCurrentPM && (
                 <div className="absolute inset-0 z-30 bg-black/80 backdrop-blur-sm p-5 flex flex-col items-center justify-center text-center gap-3 select-none">
                   <div className="w-11 h-11 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center">
@@ -68,7 +69,7 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
 
               {/* Banner */}
               <div
-                className={`relative flex flex-col justify-between gap-2 px-3 py-2.5 border-b border-[var(--rg-border)] overflow-hidden ${
+                className={`relative flex flex-col justify-between gap-2 px-3 py-2.5 border-b border-[var(--rg-list-divider)] overflow-hidden ${
                   prj.image_url ? 'min-h-32 bg-black/40' : 'bg-[var(--rg-surface-subtle)]'
                 }`}
               >
@@ -110,9 +111,9 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
               {/* Body */}
               <div className="p-4 flex flex-col flex-1 justify-between gap-3.5">
                 <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-display font-bold text-sm text-[var(--rg-text)] group-hover:text-[#f97316] transition-colors leading-snug">
-                      {prj.name}
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <h3 className="flex-1 min-w-0 font-display font-bold text-sm text-[var(--rg-text)] group-hover:text-[#f97316] transition-colors leading-snug">
+                      <TruncatedText text={prj.name} compactName />
                     </h3>
                     {isSupervisor && onOpenEditModal && (
                       <ArcButton
@@ -126,20 +127,22 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-xs text-[var(--rg-text-secondary)]">
+                  <div className="flex items-center gap-1.5 text-xs text-[var(--rg-text-secondary)] min-w-0">
                     <MapPin className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
-                    <span className="truncate">
-                      Địa bàn:{' '}
-                      <strong
-                        className={
-                          prj.region || prj.location_detail
-                            ? 'text-[var(--rg-text)] font-semibold'
-                            : 'text-[var(--rg-text-muted)] font-normal italic'
-                        }
-                      >
-                        {prj.region || prj.location_detail || 'Chưa thiết lập địa bàn'}
-                      </strong>
-                    </span>
+                    <span className="shrink-0">Địa bàn:</span>
+                    <div className="min-w-0 flex-1">
+                      {prj.region || prj.location_detail ? (
+                        <TruncatedText
+                          text={prj.region || prj.location_detail}
+                          compactName
+                          className="text-[var(--rg-text)] font-semibold"
+                        />
+                      ) : (
+                        <span className="text-[var(--rg-text-muted)] font-normal italic">
+                          Chưa thiết lập địa bàn
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* PM block */}
@@ -157,10 +160,12 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                             {prj.pm_name.substring(0, 2).toUpperCase()}
                           </div>
                         )}
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-xs text-[var(--rg-text)] truncate font-semibold">
-                            {prj.pm_name}
-                          </span>
+                        <div className="flex flex-col min-w-0 flex-1">
+                          <TruncatedText
+                            text={prj.pm_name}
+                            compactName
+                            className="text-xs text-[var(--rg-text)] font-semibold"
+                          />
                           <span className="text-[10px] text-[var(--rg-text-muted)] truncate font-mono">
                             {prj.pm_email}
                           </span>
