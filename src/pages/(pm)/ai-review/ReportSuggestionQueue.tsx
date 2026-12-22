@@ -130,6 +130,7 @@ export function ReportSuggestionQueue({ projectId, onLinked }: { projectId: stri
     {!!rows.length && !query.error && <Button size="sm" onClick={() => { setNotice(''); setActive(sideKey(groups[0][0])) }}>Đối chiếu</Button>}
     {!rows.length && more}
     {sides.length > 0 && <AppDialog open title={`Đối chiếu ${sides.length} phản ánh nghi trùng`} size="xl" preventClose={busy} onOpenChange={open => { if (!open) close() }}
+      className="!h-[min(52rem,calc(100dvh-2rem))] [&>div:last-child]:flex [&>div:last-child]:flex-col [&>div:last-child]:flex-1 [&>div:last-child>div:first-child]:flex-1 [&>div:last-child>div:last-child]:shrink-0"
       footer={<>
         <Button variant="secondary" disabled={busy} onClick={close}>Đóng</Button>
         <Button loading={busy} disabled={busy || (!pending && !canLink)}
@@ -157,7 +158,12 @@ export function ReportSuggestionQueue({ projectId, onLinked }: { projectId: stri
           return <div key={sideKey(side)} className={`flex min-w-0 flex-col gap-3 rounded-xl border p-3 ${home || checked ? 'border-[var(--accent)] bg-[var(--selected-bg)]' : 'border-[var(--border)]'}`}>
             {view.data ? <ReportComparisonCard inDialog title={`Phản ánh ${i + 1}`} report={view.data.report} evidenceId={side.evidenceId} /> :
               view.error ? <p role="alert">{caseIntakeError(view.error)} <button className="underline" onClick={() => void view.refetch()}>Thử lại</button></p> :
-              <p role="status">Đang tải phản ánh…</p>}
+              <div role="status" className="space-y-3 rounded-lg border border-[var(--border)] p-3 motion-safe:animate-pulse">
+                <p>Đang tải phản ánh…</p>
+                <div className="h-36 rounded-lg bg-[var(--surface-muted)]" />
+                <div className="h-4 w-3/4 rounded bg-[var(--surface-muted)]" />
+                <div className="h-4 w-2/3 rounded bg-[var(--surface-muted)]" />
+              </div>}
             <div className="mt-auto space-y-2">
               {pair && <p className="text-xs text-[var(--text-secondary)]">Cách ảnh chính {pair.distanceMeters.toLocaleString('vi-VN')} m · Gửi cách nhau {Math.round(pair.timeDeltaSeconds)} giây
                 {pair.reasonCodes.includes('ACCURACY_UNAVAILABLE') && ' · Chưa có độ chính xác GPS của ảnh'}</p>}

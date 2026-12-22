@@ -3,6 +3,11 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/api/v1/cases/:caseId",
+      "has": [{ "type": "header", "key": "x-case-review", "value": "1" }],
+      "destination": "/api/case-review?caseId=:caseId"
+    },
+    {
       "source": "/api/v1/:path*",
       "destination": "https://roadguardsystem.tail79aea8.ts.net/api/v1/:path*"
     },

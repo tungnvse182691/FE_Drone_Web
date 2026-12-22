@@ -763,12 +763,15 @@ export const triageService = {
       if (!reportIds.length || new Set(reportIds).size !== reportIds.length || secondaryIds.includes(masterId) || !reason || reason.length > 1000) {
         throw new Error('Chọn phản ánh từ hồ sơ khác và nhập lý do liên kết hợp lệ.')
       }
-      const master = await apiClient.get<InternalCaseDto>(`/cases/${masterId}`)
+      const master = await apiClient.get<InternalCaseDto>(`/cases/${masterId}`, review ? {
+        headers: { 'X-Case-Review': '1' }, signal: review.signal,
+      } : undefined)
+      const masterTag = (review && master.headers?.['x-case-origin-etag']) || master.headers?.etag
       const sources = await mapConcurrent(secondaryIds, 4, id => apiClient.get<InternalCaseDto>(`/cases/${id}`, { signal: review?.signal }), review?.signal)
       if (review) {
         await review.verify([master.data, ...sources.map(source => source.data)])
         review.signal.throwIfAborted()
-        if (master.headers?.etag !== caseVersionEtag(master.headers?.etag, master.data.version)) {
+        if (!masterTag || masterTag !== caseVersionEtag(masterTag, master.data.version)) {
           throw new Error('Không xác minh được phiên bản hồ sơ chính. Chưa gửi liên kết.')
         }
       }
@@ -779,7 +782,7 @@ export const triageService = {
       })) throw new Error('Phản ánh không còn thuộc hồ sơ đã chọn, thiếu phiên bản hoặc khác dự án.')
       return {
         body: { reportIds, sourceCaseVersions: Object.fromEntries(sources.map(({ data }) => [data.id, data.version])), reason },
-        version: caseCommandVersion(master.headers?.etag, master.data.version)
+        version: caseCommandVersion(masterTag, master.data.version)
       }
     })
     if (receipt.data?.id !== masterId || !caseVersionEtag(receipt.etag, receipt.data.version)) throw new Error('Receipt liên kết sai Case; giữ identity để đối chiếu.')

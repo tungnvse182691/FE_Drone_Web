@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react'
-import { Lock, Send, Trash2, Upload, Verified } from 'lucide-react'
+import { ExternalLink, Lock, Send, Trash2, Upload, Verified } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { AppDialog } from '../../../components/ui/OverlayKit'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
@@ -150,6 +150,13 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           </div>
         )}
         <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
+            {!isSupervisor && (
+              <a className={alignmentControl} href="https://roadguard-cad-parser-frontend.vercel.app/studio"
+                target="_blank" rel="noopener noreferrer" aria-label="Chuyển CAD sang GeoJSON (mở tab mới)">
+                Chuyển CAD sang GeoJSON
+                <ExternalLink className="size-3.5" aria-hidden="true" />
+              </a>
+            )}
             {!isSupervisor && onOpenImportModal && (
               <ArcButton variant="primary" onClick={onOpenImportModal}>
                 <Upload className="w-3.5 h-3.5" />
