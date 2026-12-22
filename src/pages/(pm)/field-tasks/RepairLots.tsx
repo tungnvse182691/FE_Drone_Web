@@ -1,3 +1,5 @@
+import { formatDefectTypeLabel } from '@/api/services/surveyService'
+import { normalLotChoices, type NormalLotOption as Option } from './normalLotChoices'
 import { useState } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { mapConcurrent } from '@/utils/mapConcurrent'
@@ -10,7 +12,6 @@ import { triageGeometryService } from '@/api/services/triageGeometryService'
 import { unifiedError, type PointPhoto } from '@/api/services/unifiedFieldService'
 import { FieldCommandDialog, FieldPhotoButton, fieldCode, fieldDate, fieldPanel, fieldText, useFieldScope } from './UnifiedFieldUi'
 
-type Option = { roadPart: string; roadPartLabel: string; methodCode: string; methodLabel: string; checklistVersion: string; defectTypeCode: string }
 type Plan = Pick<Option, 'roadPart' | 'methodCode' | 'checklistVersion'> & { repairPlan: string; isUrgent: boolean }
 type Scope = { physicalRoadId: string; routeVersionId: string; segmentSetId?: string | null; layoutRevisionId?: string | null; slabId?: string | null
   fromMeters: number; toMeters: number; offsetFromMeters: number; offsetToMeters: number }
@@ -28,7 +29,7 @@ type Lot = { lotId: string; name: string; revision: number; state: string; measu
 const states: Record<string,string> = { PENDING_APPROVAL: 'Chờ SUP duyệt', REVISION_REQUIRED: 'Cần chỉnh sửa', READY_TO_DISPATCH: 'Sẵn sàng giao Crew',
   IN_PROGRESS: 'Đang thi công', DISPATCHED: 'Đã điều phối', CANCELLED: 'Đã hủy', COMPLETION_INVALIDATED: 'Cần kiểm tra lại kết quả', COMPLETED: 'Đã hoàn tất' }
 const base = (project: string) => '/projects/' + project + '/normal-repair-lots'
-const optionText = (o: Option) => [o.defectTypeCode, o.roadPartLabel, o.methodLabel, o.checklistVersion].join(' · ')
+const optionText = (o: Option) => [formatDefectTypeLabel(o.defectTypeCode), o.roadPartLabel, o.methodLabel, o.checklistVersion].join(' · ')
 function Problems({ rows }: { rows: Problem[] }) {
   return rows.length ? <ul role="alert" className="text-sm text-[var(--danger)]">{rows.map((r,i) => <li key={i}>{r.memberId ? 'Điểm ' + fieldCode(r.memberId) : 'Cả lô'} · {r.code}</li>)}</ul> : null
 }
@@ -167,21 +168,25 @@ function LotEditor({ project, batch, lot, etag, done }: { project: string; batch
         apiClient.get<Option[]>(root + '/normal-repair-options', { signal }),
         apiClient.get<Preview>(root + '/measurement-batches/' + batch + '/normal-reconciliation', { signal }),
       ])
-      return { options: catalog.data, ...reconciliation.data }
+      return { ...reconciliation.data, catalog: normalLotChoices(catalog.data) }
     } })
-  const options = read.data?.options || []
+  const catalog = read.data?.catalog ?? []
   const rows = read.data?.diagnostics || []
-  const choices = options.map((o,i) => ({ value: String(i), label: optionText(o) }))
+  const choices = catalog.map(({ value, label, types }) => ({
+    value, label: label + ' · ' + (types.length === 1 ? formatDefectTypeLabel(types[0]) : types.length + ' loại lỗi'),
+  }))
+  const chosen = catalog.find(o => o.value === common)
+  const staleOverride = selected.some(id => edits[id]?.option && !catalog.some(o => o.value === edits[id].option))
   const stamp = JSON.stringify([read.dataUpdatedAt, name, plan, common, ranges, selected, edits, etag])
-  const current = preview?.stamp === stamp && read.isSuccess ? preview : undefined
+  const current = preview?.stamp === stamp && read.isSuccess && !read.isFetching && chosen && !staleOverride ? preview : undefined
   const path = base(project) + (lot ? '/' + lot.lotId + '/revisions' : '')
   const sourceFor = (row: Diagnostic) => {
     const id = edits[row.batchItemId]?.source ?? lot?.members.find(m => m.batchItemId === row.batchItemId)?.source.id
     return id ? row.sources.find(s => s.id === id) : row.sources.length === 1 ? row.sources[0] : undefined
   }
-  function buildPlan(index: string, text: string): Plan {
-    const o = options[Number(index)]
-    if (!index || !o || !text.trim()) throw new Error('Chọn phương pháp và nhập phương án sửa chữa.')
+  function buildPlan(value: string, text: string): Plan {
+    const o = catalog.find(entry => entry.value === value)?.option
+    if (!o || !text.trim()) throw new Error('Chọn phương pháp và nhập phương án sửa chữa.')
     return { roadPart: o.roadPart, methodCode: o.methodCode, checklistVersion: o.checklistVersion, repairPlan: text.trim(), isUrgent: false }
   }
   async function check() {
@@ -231,8 +236,12 @@ function LotEditor({ project, batch, lot, etag, done }: { project: string; batch
   if (read.error) return <p role="alert">{unifiedError(read.error)} <Button variant="secondary" onClick={() => void read.refetch()}>Đọc lại</Button></p>
   return <div className="space-y-4">
     <RgInput label="Tên lô sửa chữa" maxLength={200} value={name} onValueChange={rename} />
-    {!options.length && <p role="alert">Dự án chưa có phương án sửa chữa đang hiệu lực. Cần cấu hình danh mục trước khi trình SUP.</p>}
-    <RgSelect label="Phần đường, phương pháp và checklist chung" options={choices} value={common} onValueChange={choose} />
+    <RgSelect label="Phần đường, phương pháp và checklist chung" options={choices} value={chosen?.value ?? ''}
+      disabled={!choices.length || read.isFetching} onValueChange={choose}
+      description={chosen?.types.map(type => formatDefectTypeLabel(type)).join(', ')} />
+    {!choices.length ? <p role="alert">Dự án chưa có phương án sửa chữa đang hiệu lực.</p>
+      : common && !chosen && <p role="alert">Danh mục đã thay đổi. Vui lòng chọn lại phương án chung.</p>}
+    <Button variant="secondary" disabled={busy || read.isFetching} onClick={() => { submit(false); show(undefined); void read.refetch() }}>Tải lại phương án</Button>
     <RgTextarea label="Phương án chung" maxLength={2000} value={plan} onValueChange={change} />
     <p className={fieldText}>Phạm vi quanh lý trình từng điểm khi bản đo chưa có phạm vi. Điểm đã có nghĩa vụ giữ nguyên phạm vi đã duyệt.</p>
     {meters(ranges,range)}
@@ -249,15 +258,17 @@ function LotEditor({ project, batch, lot, etag, done }: { project: string; batch
         <Problems rows={read.data.blockingReasons.filter(p => p.memberId === id && !['GROUPING_CONTEXT_MISSING','METHOD_OR_ROAD_PART_MISSING'].includes(p.code))} />
         {r.sources.length > 1 && <RgSelect label="Bản đo" value={source?.id || ''} options={r.sources.map(s => ({ value: s.id, label: s.kind + ' · ' + fieldCode(s.id) }))} onValueChange={v => update({ source: v })} />}
         {source && <Evidence source={source} project={project} />}
+        {selected.includes(id) && input.option && !catalog.some(o => o.value === input.option) &&
+          <p role="alert">Phương pháp đã thay đổi. Mở “Chỉnh riêng điểm này” để chọn lại.</p>}
         {selected.includes(id) && <details><summary>Chỉnh riêng điểm này</summary>
-          <RgSelect label="Phương pháp" value={input.option || 'COMMON'} options={[{ value: 'COMMON', label: 'Dùng chung' }, ...choices]} onValueChange={v => update({ option: v === 'COMMON' ? '' : v })} />
+          <RgSelect label="Phương pháp" disabled={!choices.length || read.isFetching} value={input.option ? catalog.find(o => o.value === input.option)?.value ?? '' : 'COMMON'} options={[{ value: 'COMMON', label: 'Dùng chung' }, ...choices]} onValueChange={v => update({ option: v === 'COMMON' ? '' : v })} />
           <RgInput label="Phương án riêng" value={input.plan || ''} maxLength={2000} onValueChange={v => update({ plan: v })} />
           {!r.itemId && meters(input.bounds ?? ranges, v => update({ bounds: v }))}
         </details>}
       </article>
     })}
     {error && <p role="alert">{error}</p>}
-    <Button variant="secondary" loading={busy} disabled={busy || !name.trim() || !common || !plan.trim() || selected.length < 2 || selected.length > 100} onClick={() => void check()}>Kiểm tra lô trước khi trình</Button>
+    <Button variant="secondary" loading={busy} disabled={busy || read.isFetching || !name.trim() || !chosen || staleOverride || !plan.trim() || selected.length < 2 || selected.length > 100} onClick={() => void check()}>Kiểm tra lô trước khi trình</Button>
     {current && <>
       <Problems rows={current.result.blockingReasons} />
       {current.result.suggestedPartitions?.map((ids,i) => ids.length >= 2 && <Button key={i} variant="secondary" onClick={() => select(ids)}>Chọn nhóm đề xuất {i+1} · {ids.length} điểm</Button>)}
