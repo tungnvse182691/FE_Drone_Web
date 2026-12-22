@@ -13,7 +13,9 @@ const presentation = await load('src/pages/(pm)/fast-track/defectPresentation.ts
 test('Fast Track translates all six English catalog labels from saved plans', () => {
   const labels = ['Alligator crack', 'Longitudinal crack', 'Oblique crack', 'Pothole', 'Repair patch', 'Transverse crack']
   assert.deepEqual(labels.map(name => presentation.fastTrackTypeName('type', { type: name })),
-    ['Nứt da cá', 'Nứt dọc', 'Nứt xiên', 'Ổ gà', 'Dấu đã vá', 'Nứt ngang'])
+    ['Nứt da cá sấu', 'Nứt dọc', 'Nứt xiên', 'Ổ gà', 'Dấu đã vá', 'Nứt ngang'])
+  assert.equal(presentation.fastTrackTypeName('type', {type:' Aligator  crack '}), 'Nứt da cá sấu')
+  assert.equal(presentation.fastTrackTypeName('ALLIGATOR_CRACK', {}), 'Nứt da cá sấu')
 })
 test('eligibility reasons are distinct readable lines and synonymous trial reasons collapse', () => {
   const notice = presentation.defectNotice('COVERAGE_MAPPING_UNKNOWN; SOURCE_STALE; TEST_ONLY_MAPPING; TEST_ONLY_SOURCE_NOT_EXECUTABLE; FIRST_START_NOT_VERIFIED; EXECUTION_WINDOW_EXPIRED')

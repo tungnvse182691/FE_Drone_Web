@@ -54,10 +54,11 @@ export const fastTrackTypeName = (code: string | null | undefined, names: Record
   const label = code ? names[code]?.trim() : undefined
   const translated: Record<string, string> = {
     pothole: 'Ổ gà', 'transverse crack': 'Nứt ngang', 'longitudinal crack': 'Nứt dọc',
-    'alligator crack': 'Nứt da cá', 'oblique crack': 'Nứt xiên', 'repair patch': 'Dấu đã vá',
+    'alligator crack': 'Nứt da cá sấu', 'aligator crack': 'Nứt da cá sấu', 'oblique crack': 'Nứt xiên', 'repair patch': 'Dấu đã vá',
   }
   const name = label && label !== code ? label : undefined
-  return translated[name?.toLowerCase() || ''] || translated[code?.toLowerCase().replace(/_/g, ' ') || ''] ||
+  const normalize = (value?: string | null) => value?.trim().toLowerCase().replace(/[\s_-]+/g, ' ') || ''
+  return translated[normalize(name)] || translated[normalize(code)] ||
     name || 'Chưa có thông tin tên loại'
 }
 

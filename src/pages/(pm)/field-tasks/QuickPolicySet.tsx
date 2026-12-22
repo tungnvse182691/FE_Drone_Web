@@ -13,10 +13,8 @@ import { fieldDate, fieldPanel, fieldText, useFieldScope } from './UnifiedFieldU
 
 import { fastTrackTypeName } from '../fast-track/defectPresentation'
 
-function readPlan(saved: string): Plan {
-  const plan: Plan = JSON.parse(saved)
-  for (const entry of plan.entries) entry.name = fastTrackTypeName(entry.code, { [entry.code]: entry.name })
-  return plan
+function typeLabel({ code, name }: Pick<Entry, 'code' | 'name'>) {
+  return fastTrackTypeName(code, { [code]: name })
 }
 
 const metricNames: Record<string,string> = { Area:'Diện tích', DepressionDepth:'Độ sâu', SlabFaultingHeight:'Chênh cao tấm', ShoulderErosionExtent:'Mức xói lở lề' }
@@ -28,7 +26,7 @@ export function QuickPolicySet({ project, done }: { project:string; done:(id:str
   const scope = useFieldScope()
   const client = useQueryClient()
   const key = fastTrackStorage(project,'set-plan')
-  const [plan, hold] = useState<Plan | null>(() => { const saved = localStorage.getItem(key); return saved ? readPlan(saved) : null })
+  const [plan, hold] = useState<Plan | null>(() => JSON.parse(localStorage.getItem(key) || 'null'))
   const [step, progress] = useState('')
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -63,7 +61,7 @@ export function QuickPolicySet({ project, done }: { project:string; done:(id:str
     const options = (policies.data ?? []).filter(p=>p.defectTypeCode===t.code && p.state==='PUBLISHED' && p.revision!=null && p.measurements.length)
     const choice = choices[t.code] ?? {}
     const id = choice.id ?? (options.length===1 ? options[0].id : options.length ? '' : 'new')
-    return {...t,name:fastTrackTypeName(t.code,{[t.code]:t.name}),options,choice,id,current:options.find(p=>p.id===id),checked:selected.includes(t.code)}
+    return {...t,name:typeLabel(t),options,choice,id,current:options.find(p=>p.id===id),checked:selected.includes(t.code)}
   })
   const picked = rows.filter(r=>r.checked)
   const fresh = picked.filter(r=>r.id==='new')
@@ -99,7 +97,8 @@ export function QuickPolicySet({ project, done }: { project:string; done:(id:str
     try {
       const saved = localStorage.getItem(key)
       if ((plan && !saved) || (saved && JSON.parse(saved).originId!==plan?.originId)) throw new Error('Có bộ khác đang xử lý. Mở lại biểu mẫu để tiếp tục.')
-      const job:Plan = saved ? readPlan(saved) : prepare()
+      const job:Plan = saved ? JSON.parse(saved) : prepare()
+      job.entries = job.entries.map(e => ({ ...e, name: typeLabel(e) }))
       setBusy(true)
       hold(job)
       const id = await publishFieldSet(project,job,()=>{
@@ -117,7 +116,7 @@ export function QuickPolicySet({ project, done }: { project:string; done:(id:str
   if (plan) return <div className={fieldPanel}>
     <strong>{plan.name} · {plan.entries.length} loại lỗi · {plan.ranges.length} đoạn</strong>
     <p className={fieldText}>{fieldDate(plan.effectiveFrom)} – {fieldDate(plan.effectiveTo)}</p>
-    {plan.entries.map(e=><p key={e.code}>{e.name} · {e.revision ? 'Đã có chính sách' : e.draft ? 'Đã tạo dự thảo' : 'Chờ tạo'}</p>)}
+    {plan.entries.map(e=><p key={e.code}>{typeLabel(e)} · {e.revision ? 'Đã có chính sách' : e.draft ? 'Đã tạo dự thảo' : 'Chờ tạo'}</p>)}
     <p role="status">{step || 'Có lần phát hành chưa hoàn tất.'}</p>
     {error && <p role="alert" className="text-[var(--danger)]">{error}</p>}
     {!busy && <div className="flex flex-wrap gap-3">
