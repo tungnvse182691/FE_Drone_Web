@@ -17,6 +17,13 @@ const project = id(90)
 const side = n => ({ caseId: id(n), reportId: id(n+10), evidenceId: id(n+20), reportVersion: 'r1', caseVersion: 'v1' })
 const pair = { source: side(1), candidate: side(2), suggestionId: id(30), distanceMeters: 0, timeDeltaSeconds: 10, reasonCodes: [] }
 const sides = [pair.source, pair.candidate]
+test('comparison shows each report once and separates unrelated suggestions without inventing links', () => {
+  const edge = (a, b) => ({ ...pair, source: side(a), candidate: side(b) })
+  const rows = [pair, edge(3, 2), edge(4, 5)]
+  assert.deepEqual(mod.exports.comparisonGroups(rows), [[side(1), side(2), side(3)], [side(4), side(5)]])
+  assert.equal(rows.length, 3)
+  assert.deepEqual(mod.exports.comparisonGroups([pair, edge(1, 3), edge(2, 3)]), [[side(1), side(2), side(3)]])
+})
 const cases = sides.map(s => ({ id: s.caseId, projectId: project, version: s.caseVersion, reportIds: [s.reportId] }))
 let reviewed
 test.beforeEach(() => {

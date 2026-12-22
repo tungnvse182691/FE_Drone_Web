@@ -39,7 +39,7 @@ export function ReportComparisonCard({ title, report, evidenceId, submittedAt, i
   const gps = evidenceGps(evidence)
   const sentAt = submittedAt ?? report.receivedAt
   return <section className="min-w-0 space-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 [overflow-wrap:anywhere]">
-    <h4 className="font-semibold">{title} · RPT-{report.reportId.slice(0, 8).toUpperCase()}</h4>
+    <h4 className="font-semibold">{title}{!inDialog && ' · RPT-' + report.reportId.slice(0, 8).toUpperCase()}</h4>
     <ComparisonPhoto inDialog={inDialog} key={evidenceId} title={`Ảnh ${title.toLowerCase()}`} {...photo} />
     {report.reporterDisplayName && <p>Người gửi: {report.reporterDisplayName}</p>}
     {sentAt && Number.isFinite(Date.parse(sentAt)) && <p>Thời gian gửi: {new Date(sentAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}

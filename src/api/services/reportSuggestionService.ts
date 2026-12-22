@@ -53,10 +53,30 @@ export function matchedReport(reports: CaseReportDetail[], side: SuggestionSide)
   return { report, evidence, file: JSON.stringify([evidence.fileId, evidence.fileVersion, evidence.contentPath]) }
 }
 
+export const sideKey = (s: SuggestionSide) => JSON.stringify([s.caseId, s.reportId, s.evidenceId, s.caseVersion, s.reportVersion])
+
+// A connected group is for viewing only. Only direct edges can be selected.
+export function comparisonGroups(rows: ReportSuggestion[]) {
+  const remaining = new Set(rows)
+  const groups: SuggestionSide[][] = []
+  for (const first of remaining) {
+    const sides = new Map([[sideKey(first.source), first.source]])
+    for (const key of sides.keys()) {
+      for (const row of remaining) {
+        if (sideKey(row.source) !== key && sideKey(row.candidate) !== key) continue
+        remaining.delete(row)
+        sides.set(sideKey(row.source), row.source)
+        sides.set(sideKey(row.candidate), row.candidate)
+      }
+    }
+    groups.push([...sides.values()])
+  }
+  return groups
+}
+
 // Direction and row ID may change between reads. Only the two reviewed pins identify the pair.
 export function pairKey(pair: ReportSuggestion) {
-  return JSON.stringify([pair.source, pair.candidate].map(s =>
-    JSON.stringify([s.caseId, s.reportId, s.evidenceId, s.caseVersion, s.reportVersion])).sort())
+  return JSON.stringify([pair.source, pair.candidate].map(sideKey).sort())
 }
 
 export async function verifySuggestions(projectId: string, reviewed: ReviewedPair[], cases: InternalCaseDto[], signal: AbortSignal) {
