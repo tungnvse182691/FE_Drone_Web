@@ -1,3 +1,4 @@
+import { fastTrackTypeName } from '../fast-track/defectPresentation'
 import { QuickPolicySet } from './QuickPolicySet'
 import { defectTypeCatalog } from '@/api/services/defectTypeCatalog'
 import { fastTrackStorage } from '@/api/services/fastTrackJournal'
@@ -55,7 +56,7 @@ function Coverage({project,set}:{project:string;set:PolicySet}) {
       const [types, revisions] = await Promise.all([defectTypeCatalog.read(signal),
         Promise.all(ids.map(id=>fastTrackService.getPolicyRevision(project,id,signal)))])
       const codes = new Set(revisions.filter(r=>r.state==='PUBLISHED' && r.measurements.length).map(r=>r.defectTypeCode))
-      return {names:types.filter(t=>codes.has(t.code)).map(t=>t.name),total:types.length,invalid:revisions.some(r=>r.state!=='PUBLISHED'||!r.measurements.length)}
+      return {names:types.filter(t=>codes.has(t.code)).map(t=>fastTrackTypeName(t.code,{[t.code]:t.name})),total:types.length,invalid:revisions.some(r=>r.state!=='PUBLISHED'||!r.measurements.length)}
     }})
   const segments = new Set(set.rules.map(r=>r.segmentId))
   return <div className="sm:col-span-2 rounded-xl bg-[var(--surface-subtle)] p-3 text-sm">

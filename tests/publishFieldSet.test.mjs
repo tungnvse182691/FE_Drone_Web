@@ -14,6 +14,10 @@ function setup() {
   }
   let payload
   const deps = {
+    './triageGeometryService':{triageGeometryService:{
+      routes:async()=>[{currentVersionId:'route'}],sets:async()=>[{id:'published'}],
+      package:async()=>({segments:parts})
+    }},
     './fastTrackService':{fastTrackService:service},
     './fastTrackJournal':{fastTrackStorage:(_,op)=>op,fastTrackPending:(_,op)=>saved.get(op),
       fastTrackCommand:async (_,op,path,body,pre,read)=>{
@@ -25,8 +29,8 @@ function setup() {
   const mod={exports:{}}
   const {code}=transformSync(readFileSync('src/api/services/publishFieldSet.ts','utf8'),{loader:'ts',format:'cjs'})
   new Function('module','require','localStorage',code)(mod,n=>deps[n],localStorage)
-  const parts = [0,1].map(i=>({id:'s'+i,startStationMeters:100*i,endStationMeters:100*(i+1)}))
-  const plan={name:'Test',originId:'origin',effectiveFrom:'2027-01-01',effectiveTo:'2027-02-01',
+  const parts = [0,1].map(i=>({id:'s'+i,startStationMeters:100*i+1,endStationMeters:100*(i+1)+1,fromOffsetMeters:100*i,toOffsetMeters:100*(i+1)}))
+  const plan={rangeBasis:'offset',name:'Test',originId:'origin',effectiveFrom:'2027-01-01',effectiveTo:'2027-02-01',
     entries:[{code:'A',revision:'rev-A'},...['B','C'].map(code=>({code,input:{defectTypeCode:code,reason:'test'}}))],
     ranges:mod.exports.buildRanges('route',parts,'-1','2')}
   const send=()=>mod.exports.publishFieldSet('project',JSON.parse(saved.get('set-plan')||JSON.stringify(plan)),()=>{},()=>{})
@@ -35,7 +39,7 @@ function setup() {
 test('build ranges from actual segments and reject empty, duplicate or incomplete scope',()=>{
   const {buildRanges,parts,plan}=setup()
   assert.deepEqual(plan.ranges.map(r=>[r.fromMeters,r.toMeters]),[[0,100],[100,200]])
-  for(const bad of [[],[parts[0],parts[0]],[{...parts[0],startStationMeters:null}]])assert.throws(()=>buildRanges('route',bad,'0','2'))
+  for(const bad of [[],[parts[0],parts[0]],[{...parts[0],fromOffsetMeters:null}]])assert.throws(()=>buildRanges('route',bad,'0','2'))
   assert.throws(()=>buildRanges('route',parts,'','2'))
   assert.throws(()=>buildRanges('route',parts,'2','2'))
 })
@@ -72,13 +76,33 @@ test('failed set readback retries receipt only',async()=>{
 })
 test('station bounds stay inside the segment at millimetre precision',()=>{
   const {buildRanges}=setup()
-  const range=(a,b,left='-1')=>buildRanges('route',[{id:'s',startStationMeters:a,endStationMeters:b}],left,'2')[0]
+  const range=(a,b,left='-1')=>buildRanges('route',[{id:'s',fromOffsetMeters:a,toOffsetMeters:b}],left,'2')[0]
   assert.equal(range(1200,1312.8523824269614).toMeters,1312.852)
   assert.equal(range(1.00001,2.00099).fromMeters,1.001)
   assert.equal(range(1.001,2.00099).toMeters,2)
   assert.equal(range(1.001,2.003).fromMeters,1.001)
   assert.throws(()=>range(1.0001,1.0009))
   assert.throws(()=>range(0,1,'-1.0001'))
+})
+test('resume old station-based plan with six published policies and six matching offsets',async()=>{
+  const {plan,parts,saved,send,body,calls}=setup()
+  delete plan.rangeBasis
+  plan.entries=Array.from('ABCDEF',code=>({code,revision:'rev-'+code}))
+  parts.splice(0,parts.length,...Array.from({length:6},(_,i)=>({id:'s'+i,fromOffsetMeters:100*i,toOffsetMeters:i===5?548.4609459872689:100*(i+1)})))
+  plan.ranges=parts.map(p=>({...plan.ranges[0],segmentId:p.id,fromMeters:p.fromOffsetMeters+1,toMeters:p.toOffsetMeters+1}))
+  saved.set('set-plan',JSON.stringify(plan))
+  await send()
+  assert.deepEqual(calls,['set'])
+  assert.equal(body().rules.length,36)
+  assert.deepEqual(body().rules.slice(0,6).map(r=>[r.fromMeters,r.toMeters]),[[0,100],[100,200],[200,300],[300,400],[400,500],[500,548.46]])
+})
+test('stop before writing if a saved segment disappeared',async()=>{
+  const {plan,parts,saved,send,calls}=setup()
+  delete plan.rangeBasis
+  saved.set('set-plan',JSON.stringify(plan))
+  parts.pop()
+  await assert.rejects(send(),/phân đoạn/i)
+  assert.deepEqual(calls,[])
 })
 test('resume rejected 6 × 5 set with original revisions and corrected final station',async()=>{
   const {plan,saved,send,body,calls}=setup()

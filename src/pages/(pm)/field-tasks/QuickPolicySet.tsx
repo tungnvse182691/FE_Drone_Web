@@ -11,6 +11,14 @@ import { triageGeometryService as geometry } from '@/api/services/triageGeometry
 import { unifiedError } from '@/api/services/unifiedFieldService'
 import { fieldDate, fieldPanel, fieldText, useFieldScope } from './UnifiedFieldUi'
 
+import { fastTrackTypeName } from '../fast-track/defectPresentation'
+
+function readPlan(saved: string): Plan {
+  const plan: Plan = JSON.parse(saved)
+  for (const entry of plan.entries) entry.name = fastTrackTypeName(entry.code, { [entry.code]: entry.name })
+  return plan
+}
+
 const metricNames: Record<string,string> = { Area:'Diện tích', DepressionDepth:'Độ sâu', SlabFaultingHeight:'Chênh cao tấm', ShoulderErosionExtent:'Mức xói lở lề' }
 function thresholds(row: RepairPolicyView) {
   return row.measurements.map(m => (metricNames[m.code] || m.code) + ' ' + m.minimum + '–' + m.maximum + ' ' + m.unit).join(' · ')
@@ -20,7 +28,7 @@ export function QuickPolicySet({ project, done }: { project:string; done:(id:str
   const scope = useFieldScope()
   const client = useQueryClient()
   const key = fastTrackStorage(project,'set-plan')
-  const [plan, hold] = useState<Plan | null>(() => JSON.parse(localStorage.getItem(key) || 'null'))
+  const [plan, hold] = useState<Plan | null>(() => { const saved = localStorage.getItem(key); return saved ? readPlan(saved) : null })
   const [step, progress] = useState('')
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -55,7 +63,7 @@ export function QuickPolicySet({ project, done }: { project:string; done:(id:str
     const options = (policies.data ?? []).filter(p=>p.defectTypeCode===t.code && p.state==='PUBLISHED' && p.revision!=null && p.measurements.length)
     const choice = choices[t.code] ?? {}
     const id = choice.id ?? (options.length===1 ? options[0].id : options.length ? '' : 'new')
-    return {...t,options,choice,id,current:options.find(p=>p.id===id),checked:selected.includes(t.code)}
+    return {...t,name:fastTrackTypeName(t.code,{[t.code]:t.name}),options,choice,id,current:options.find(p=>p.id===id),checked:selected.includes(t.code)}
   })
   const picked = rows.filter(r=>r.checked)
   const fresh = picked.filter(r=>r.id==='new')
@@ -82,7 +90,7 @@ export function QuickPolicySet({ project, done }: { project:string; done:(id:str
       assertPolicyRules(measurements)
       return {code,name,input:{defectTypeCode:code,checklistVersion:checklist.trim(),reason:reason.trim(),measurements,stopConditions:[]}}
     })
-    return {originId:crypto.randomUUID(),name:name.trim(),effectiveFrom:new Date(from).toISOString(),effectiveTo:new Date(to).toISOString(),entries,ranges}
+    return {rangeBasis:'offset',originId:crypto.randomUUID(),name:name.trim(),effectiveFrom:new Date(from).toISOString(),effectiveTo:new Date(to).toISOString(),entries,ranges}
   }
   async function send() {
     if (running.current) return
@@ -91,7 +99,7 @@ export function QuickPolicySet({ project, done }: { project:string; done:(id:str
     try {
       const saved = localStorage.getItem(key)
       if ((plan && !saved) || (saved && JSON.parse(saved).originId!==plan?.originId)) throw new Error('Có bộ khác đang xử lý. Mở lại biểu mẫu để tiếp tục.')
-      const job:Plan = saved ? JSON.parse(saved) : prepare()
+      const job:Plan = saved ? readPlan(saved) : prepare()
       setBusy(true)
       hold(job)
       const id = await publishFieldSet(project,job,()=>{

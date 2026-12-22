@@ -1,7 +1,7 @@
 import { fastTrackCommand, fastTrackPending, fastTrackStorage } from './fastTrackJournal'
 import { fastTrackService, type RepairPolicyDefinitionInput } from './fastTrackService'
 import { readSet, setsPath, type Rule } from './fieldPolicyR2'
-import type { TriageSegment } from './triageGeometryService'
+import { triageGeometryService as geometry, type TriageSegment } from './triageGeometryService'
 
 export type Entry = {
   code: string; name: string; revision?: string; input?: RepairPolicyDefinitionInput
@@ -9,6 +9,7 @@ export type Entry = {
 }
 export type Plan = {
   originId: string; name: string; effectiveFrom: string; effectiveTo: string
+  rangeBasis?: 'offset'
   ranges: Omit<Rule, 'policyRevisionId'>[]; entries: Entry[]
 }
 
@@ -34,13 +35,28 @@ export function buildRanges(routeVersionId: string, parts: TriageSegment[], left
   if (![left,right].every(v => v.trim() && Number.isFinite(Number(v))) || offsetFromMeters >= offsetToMeters)
     throw new Error('Nhập khoảng ngang hợp lệ, từ nhỏ đến lớn (m).')
   const seen = new Set<string>()
-  return parts.map(({ id: segmentId, startStationMeters: fromMeters, endStationMeters: toMeters }) => {
+  return parts.map(({ id: segmentId, fromOffsetMeters: fromMeters, toOffsetMeters: toMeters }) => {
     if (!segmentId || seen.has(segmentId) || fromMeters == null || toMeters == null ||
       !Number.isFinite(fromMeters) || !Number.isFinite(toMeters) || fromMeters >= toMeters)
-      throw new Error('Phân đoạn bị trùng hoặc thiếu lý trình hợp lệ.')
+      throw new Error('Phân đoạn bị trùng hoặc thiếu khoảng cách hợp lệ từ đầu tuyến.')
     seen.add(segmentId)
     return boundedRange({ routeVersionId, segmentId, fromMeters, toMeters, offsetFromMeters, offsetToMeters })
   })
+}
+
+// Older saved plans used station labels. Recover only the original segments on the same route.
+async function restoreOffsets(project: string, ranges: Plan['ranges']) {
+  const first = ranges[0]
+  const road = (await geometry.routes(project)).find(r => r.currentVersionId === first?.routeVersionId)
+  if (road && ranges.every(r => r.routeVersionId === first.routeVersionId)) {
+    for (const set of await geometry.sets(project, road)) {
+      const { segments } = await geometry.package(project, road, set.id)
+      const parts = ranges.map(r => segments?.find(s => s.id === r.segmentId))
+      if (parts.every((p): p is TriageSegment => !!p))
+        return buildRanges(first.routeVersionId, parts, String(first.offsetFromMeters), String(first.offsetToMeters))
+    }
+  }
+  throw new Error('Không tìm thấy đủ phân đoạn đã chọn trên tuyến hiện hành. Hãy thiết lập lại phạm vi.')
 }
 
 function operation(plan: Plan, entry: Entry) {
@@ -62,10 +78,14 @@ export async function publishFieldSet(project: string, plan: Plan, active: () =>
   const last = 'policy-set:' + plan.originId
   active()
   const pending = fastTrackPending(project, last)
-  // A rejected 400 leaves the plan but no pending command. Never alter an ambiguous retry.
+  // A rejected request leaves the plan but no pending command. Never alter an ambiguous retry.
   if (!pending) {
     if (plan.entries.length * plan.ranges.length > 100)
       throw new Error('Một bộ chỉ được có tối đa 100 quy tắc. Hãy giảm số loại lỗi hoặc phân đoạn.')
+    if (!plan.rangeBasis) {
+      plan.ranges = await restoreOffsets(project, plan.ranges)
+      plan.rangeBasis = 'offset'
+    }
     plan.ranges = plan.ranges.map(boundedRange)
   }
   save()
