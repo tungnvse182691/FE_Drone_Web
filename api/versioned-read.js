@@ -13,7 +13,13 @@ export default async function versionedRead(req, res) {
   const headers = { accept: 'application/json', 'accept-encoding': 'identity' }
   if (req.headers.cookie) headers.cookie = req.headers.cookie
   try {
-    const upstream = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(14000) })
+    const signal = AbortSignal.timeout(14000)
+    const read = () => fetch(url, { headers, redirect: 'error', signal })
+    const upstream = await read().catch(error => {
+      // A cold connection can fail before any HTTP response. Share the original deadline.
+      if (signal.aborted || !['UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN'].includes(error.cause?.code)) throw error
+      return read()
+    })
     const body = Buffer.from(await upstream.arrayBuffer())
     const tag = originTag(upstream.headers.get('etag'))
     if (upstream.status === 200 && tag) res.setHeader('X-RG-Origin-ETag', tag)

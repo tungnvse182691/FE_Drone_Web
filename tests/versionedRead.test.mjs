@@ -64,8 +64,26 @@ for (const [status, etag] of [[200, tag], [200, 'W/' + tag], [200, null], [401, 
     assert.equal(config.headers['accept-encoding'], 'identity')
     assert.equal(config.redirect, 'error')
     assert.equal(response.status, status)
+    assert.equal(spy.mock.callCount(), 1)
     assert.equal(response.body, '{}')
     assert.equal(response.headers['Cache-Control'], 'private, no-store')
     assert.equal(response.headers['X-RG-Origin-ETag'], status === 200 && etag === tag ? tag : undefined)
   })
 }
+
+test('a connection timeout gets one GET retry within the original deadline', async t => {
+  const spy = t.mock.method(globalThis, 'fetch', async () => new Response('{}', { headers: { etag: tag } }))
+  spy.mock.mockImplementationOnce(async () => { throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } }) })
+  const result = await read({ resource: group })
+  assert.equal(result.headers['X-RG-Origin-ETag'], tag)
+  assert.equal(spy.mock.callCount(), 2)
+  assert.equal(spy.mock.calls[0].arguments[1].signal, spy.mock.calls[1].arguments[1].signal)
+})
+
+test('repeated network errors stop after two attempts without inventing an ETag', async t => {
+  const spy = t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('reset', { cause: { code: 'ECONNRESET' } }) })
+  const result = await read({ resource: group })
+  assert.equal(result.status, 502)
+  assert.equal(result.headers['X-RG-Origin-ETag'], undefined)
+  assert.equal(spy.mock.callCount(), 2)
+})
