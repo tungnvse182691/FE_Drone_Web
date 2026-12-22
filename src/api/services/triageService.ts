@@ -721,7 +721,7 @@ export const triageService = {
     } catch (error: any) {
       const code = String(error?.response?.data?.code || error?.code || '').toLowerCase()
       if (code === 'repair_progress_scope_unverified') {
-        throw Object.assign(new Error('Phạm vi liên kết phản ánh – khiếm khuyết chưa được xác minh trên máy chủ. Hãy kiểm tra lại danh sách khiếm khuyết của phản ánh.'), { cause: error, code, response: error?.response })
+        throw Object.assign(new Error(progressStatus === 'ACCEPTED' ? 'Máy chủ chưa xác minh được liên kết phản ánh hoặc nghĩa vụ sửa chữa để công bố mốc Đã nghiệm thu. Chưa gửi thông báo cho người dân.' : 'Phạm vi liên kết phản ánh – khiếm khuyết chưa được xác minh trên máy chủ. Hãy kiểm tra lại danh sách khiếm khuyết của phản ánh.'), { cause: error, code, response: error?.response })
       }
       if (code === 'repair_progress_not_ready') {
         throw Object.assign(new Error('Mốc tiến độ đã chọn chưa khớp trạng thái sửa chữa hiện hành trên máy chủ (mốc Đã nghiệm thu chỉ hợp lệ sau khi toàn bộ nghĩa vụ có xác nhận cuối).'), { cause: error, code, response: error?.response })

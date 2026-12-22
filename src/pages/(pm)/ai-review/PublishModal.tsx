@@ -5,7 +5,7 @@ import { apiClient } from '../../../api/client'
 import { useAuthStore } from '../../../store/authStore'
 import { useCaseNavigationState } from './CaseNavigationGuard'
 import { triageService, type RepairProgressStatus } from '../../../api/services/triageService'
-import { repairWorkflowService, type DefectRepairProfile } from '../../../api/services/repairWorkflowService'
+import { readPublicationAcceptance } from '../../../api/services/publicationAcceptance'
 import { AppDialog } from '../../../components/ui/OverlayKit'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgCheckbox, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
@@ -51,7 +51,8 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const [defectIds, setDefectIds] = useState<string[]>([]), [evidenceIds, setEvidenceIds] = useState<string[]>([])
   const [links, setLinks] = useState(new Map<string, string | null>())
   const [repairProgressStatus, setRepairProgressStatus] = useState<RepairProgressStatus | ''>('')
-  const [repairProfiles, setRepairProfiles] = useState<Map<string, DefectRepairProfile[]>>(new Map())
+  const [acceptanceRetry, setAcceptanceRetry] = useState(0)
+  const [acceptance, setAcceptance] = useState<{ id: string; accepted: boolean; error?: string }>()
   const [defects, setDefects] = useState<DefectLabel[]>([]), [showErrors, setShowErrors] = useState(false)
   useCaseNavigationState(isOpen && Boolean(publishPublicNote || recipients.length || defectIds.length || evidenceIds.length || repairProgressStatus), isOpen && busy)
   // Nhánh công bố (contract BE): NO_DEFECT không kèm Defect; còn lại phải chọn Defect thuộc Case.
@@ -72,7 +73,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
 
   useEffect(() => {
     const controller = new AbortController()
-    setReports([]); setRecipients([]); setError(''); setBusy(false); setDefectIds([]); setLinks(new Map()); setEvidenceIds([]); setRepairProgressStatus(''); setRepairProfiles(new Map()); setShowErrors(false)
+    setReports([]); setRecipients([]); setError(''); setBusy(false); setDefectIds([]); setLinks(new Map()); setEvidenceIds([]); setRepairProgressStatus(''); setAcceptance(undefined); setShowErrors(false)
     if (!isOpen || !targetTriageCase) return () => controller.abort()
     setLoading(true)
     caseReportService.read(targetTriageCase.id, controller.signal).then(async rows => {
@@ -101,7 +102,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   useEffect(() => {
     const controller = new AbortController()
     setDefects([])
-    setRepairProfiles(new Map())
+    setAcceptance(undefined)
     const project = targetTriageCase?.project_id
     if (!isOpen || !project || !linked) return () => controller.abort()
     const { signal } = controller
@@ -117,30 +118,34 @@ export const PublishModal: React.FC<PublishModalProps> = ({
           status === 'CLOSED' ? 'Đã đóng' : status ? drawerStatus(status) : '',
         ].filter(Boolean).join(' · '),
       }])
-      if (status !== 'CLOSED' && status !== 'RESOLVED') {
-        const profiles = await repairWorkflowService.defectProfiles(project, signal)
-        if (!signal.aborted) setRepairProfiles(profiles)
-      }
     }).catch(e => {
       if (!signal.aborted) setError(e.message || 'Không đọc được trạng thái sửa chữa.')
     })
     return () => controller.abort()
   }, [isOpen, targetTriageCase?.id, targetTriageCase?.project_id, linked, epoch, reload])
 
+  const projectId = targetTriageCase?.project_id
+  const defectStatus = defects.find(d => d.id === linked)?.status
+  const checkAcceptance = repairProgressStatus === 'ACCEPTED' && !noDefectBranch && Boolean(linked)
+    && Boolean(defectStatus) && defectStatus !== 'CLOSED' && defectStatus !== 'RESOLVED'
+  useEffect(() => {
+    setAcceptance(undefined)
+    if (!isOpen || !checkAcceptance || !projectId || !linked) return
+    const controller = new AbortController()
+    readPublicationAcceptance(projectId, linked, controller.signal).then(accepted => {
+      if (!controller.signal.aborted) setAcceptance({ id: linked, accepted })
+    }).catch(e => {
+      if (!controller.signal.aborted) setAcceptance({ id: linked, accepted: false, error: e.message || 'Không đọc được kết quả nghiệm thu.' })
+    })
+    return () => controller.abort()
+  }, [isOpen, checkAcceptance, projectId, linked, epoch, reload, acceptanceRetry])
+
   const modalBodyRef = useRef<HTMLDivElement>(null)
   if (!isOpen || !targetTriageCase) return null
 
-  const selectedDefectIds = noDefectBranch ? [] : defectIds
-  const canPublishAccepted =
-    !noDefectBranch &&
-    selectedDefectIds.length > 0 &&
-    selectedDefectIds.every((id) => {
-      const def = defects.find((d) => d.id === id)
-      if (def?.status === 'CLOSED' || def?.status === 'RESOLVED') return true
-      const profiles = repairProfiles.get(id) ?? []
-      const activeItems = profiles.flatMap((p) => p.items.filter((it) => it.state !== 'Cancelled'))
-      return activeItems.length > 0 && activeItems.every((it) => it.state === 'Confirmed')
-    })
+  const checking = checkAcceptance && acceptance?.id !== linked
+  const canPublishAccepted = defectStatus === 'CLOSED' || defectStatus === 'RESOLVED'
+    || (checkAcceptance && acceptance?.id === linked && acceptance?.accepted)
 
   const handleProgressChange = (next: string) => {
     const status = next as RepairProgressStatus | ''
@@ -157,12 +162,12 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   if (!publishPublicNote.trim()) problems.note = 'Nhập nội dung công bố (bắt buộc).'
   else if (publishPublicNote.trim().length > 1000) problems.note = 'Nội dung tối đa 1.000 ký tự (đang nhập ' + publishPublicNote.trim().length + ').'
   if (!noDefectBranch && (!linked || defectIds.length !== 1 || defectIds[0] !== linked)) problems.defects = 'Chọn khiếm khuyết đã liên kết với tất cả phản ánh được chọn.'
-  if (repairProgressStatus === 'ACCEPTED' && !canPublishAccepted) {
+  if (repairProgressStatus === 'ACCEPTED' && !checking && !acceptance?.error && !canPublishAccepted) {
     problems.progress = 'Chỉ được công bố mốc Đã nghiệm thu khi toàn bộ nghĩa vụ sửa chữa đã có xác nhận cuối (Giám sát với Sửa chữa thông thường, PM với Xử lý nhanh).'
   }
 
   const confirm = async () => {
-    if (busy || loading || error) return
+    if (busy || loading || error || checking || acceptance?.error) return
     if (Object.keys(problems).length) {
       setShowErrors(true)
       requestAnimationFrame(() => {
@@ -265,14 +270,11 @@ export const PublishModal: React.FC<PublishModalProps> = ({
                   { value: '', label: 'Chỉ gửi thông báo văn bản (không gắn mốc tiến độ)' },
                   { value: 'NOT_STARTED', label: 'Chưa sửa (NOT_STARTED)' },
                   { value: 'IN_PROGRESS', label: 'Đang sửa (IN_PROGRESS)' },
-                  {
-                    value: 'ACCEPTED',
-                    label: canPublishAccepted
-                      ? 'Đã nghiệm thu (ACCEPTED)'
-                      : 'Đã nghiệm thu (ACCEPTED — cần xác nhận cuối toàn bộ nghĩa vụ)',
-                  },
+                  { value: 'ACCEPTED', label: 'Đã nghiệm thu' },
                 ]}
               />
+              {checking && <p role="status">Đang kiểm tra kết quả nghiệm thu…</p>}
+              {acceptance?.error && <p role="alert" className="text-[var(--danger)]">{acceptance.error} <button type="button" className="underline" onClick={() => setAcceptanceRetry(n => n + 1)}>Thử lại</button></p>}
               {fieldError('progress')}
             </div>
           )}
@@ -300,7 +302,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
             size="sm"
             loading={busy}
             onClick={confirm}
-            disabled={busy || loading || !!error || (!noDefectBranch && !defects.some(d => d.id === linked))}
+            disabled={busy || loading || checking || !!acceptance?.error || !!error || (!noDefectBranch && !defects.some(d => d.id === linked))}
             className="gap-1.5"
           >
             <Icon name="send" size={16} />
