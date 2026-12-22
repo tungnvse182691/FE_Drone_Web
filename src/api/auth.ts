@@ -9,6 +9,7 @@
  * API-017: GET /api/v1/auth/web/session - kiểm tra session
  */
 import { apiClient } from './client'
+import { formatLoginRateLimitMessage, parseRetryAfterSeconds } from './authRateLimit'
 
 export const UNSUPPORTED_WEB_ROLE_CODE = 'UNSUPPORTED_WEB_ROLE'
 export const UNSUPPORTED_WEB_ROLE_MESSAGE = 'Tài khoản hoặc vai trò không được hỗ trợ trên Web PM/Giám sát.'
@@ -16,7 +17,7 @@ export const UNSUPPORTED_WEB_ROLE_MESSAGE = 'Tài khoản hoặc vai trò không
 export function webLoginErrorMessage(error: {
   code?: string
   message?: string
-  response?: { status?: number; data?: { code?: string } }
+  response?: { status?: number; data?: { code?: string; retryAfterSeconds?: unknown }; headers?: Record<string, unknown> }
 }): string {
   if (error?.code === UNSUPPORTED_WEB_ROLE_CODE) {
     return error.message || UNSUPPORTED_WEB_ROLE_MESSAGE
@@ -35,7 +36,7 @@ export function webLoginErrorMessage(error: {
     case 422:
       return 'Thông tin đăng nhập chưa hợp lệ. Vui lòng kiểm tra lại.'
     case 429:
-      return 'Bạn đã thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.'
+      return formatLoginRateLimitMessage(parseRetryAfterSeconds(error))
     case 500:
     case 502:
     case 503:

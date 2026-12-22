@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig, CanceledError } from 'axios'
+import { originRead, originTag } from './originRead.js'
 import { useAuthStore } from '../store/authStore'
 import { devFileBearerEnabled, devFileBearerEndpoint, devFileAuthorization } from './devFileBearer'
 
@@ -6,6 +7,7 @@ interface WebRequestConfig extends InternalAxiosRequestConfig {
   webEpoch?: number
   webRetried?: boolean
   devFileBearer?: boolean
+  originResource?: string
 }
 
 export const apiClient = axios.create({
@@ -33,6 +35,14 @@ apiClient.interceptors.request.use(async (request: WebRequestConfig) => {
   request.devFileBearer=devFileBearerEnabled() && devFileBearerEndpoint(request.method || 'get',request.url || '',request.baseURL)
   if(request.devFileBearer){request.headers.set('Authorization',devFileAuthorization({id:state.user!.id,role:state.user!.role,epoch:state.authEpoch}));request.headers.delete('X-CSRF-TOKEN');request.withCredentials=false;return request}
   const mutation = !['get', 'head', 'options'].includes((request.method || 'get').toLowerCase())
+  if (import.meta.env.PROD && request.baseURL === '/api/v1' && request.method === 'get' &&
+      (!request.responseType || request.responseType === 'json') && !request.headers.has('X-Case-Review') &&
+      !request.headers.has('If-None-Match') && !request.headers.has('Range') &&
+      originRead(request.url, request.params)) {
+    request.originResource = request.url
+    request.params = { ...request.params, resource: request.url }
+    request.url = '/versioned-read'
+  }
   if (mutation) {
     request.headers['X-CSRF-TOKEN'] = await state.ensureCsrfToken()
     if (!current(request)) throw new CanceledError('Bỏ lệnh của phiên Web cũ.')
@@ -45,6 +55,11 @@ apiClient.interceptors.response.use(
     const config = response.config as WebRequestConfig
     config.headers.delete('Authorization')
     if (!isAuthRequest(config.url) && !current(config)) throw new CanceledError('Bỏ phản hồi của phiên Web cũ.')
+    if (config.originResource && response.status === 200) {
+      const tag = originTag(response.headers['x-rg-origin-etag'], response.data?.version)
+      if (!tag) throw new Error('Không xác minh được phiên bản từ máy chủ. Vui lòng tải lại hồ sơ.')
+      response.headers.etag = tag
+    }
     return response
   },
   async (error: AxiosError) => {

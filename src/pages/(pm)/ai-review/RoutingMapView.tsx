@@ -1,4 +1,4 @@
-import { drawerName } from "./drawerPresentation"
+import { drawerName, intakeProjectLabels } from "./drawerPresentation"
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import * as maplibregl from 'maplibre-gl'
@@ -15,18 +15,13 @@ const PALETTE = ['#2563eb', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#db2777
 const BASE_SOURCE = 'streets-tiles'
 
 // Bản đồ tuyến của mọi dự án công ty (GET /company/road-map, chỉ Giám sát). Chỉ điều hướng tới GPS của ảnh/evidence đang chọn.
-export function RoutingMapView({ gps, company, selectionKey, focus, candidate }: {
-  gps: { lat: number; lng: number } | null
-  company: boolean
-  selectionKey: string
-  focus: { serial: number; route?: RoutingRouteInfo } | null
-  candidate?: { projectId: string; routeId: string }
-}) {
+export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { lat: number; lng: number } | null; company: boolean; selectionKey: string; focus: { serial: number; route?: RoutingRouteInfo } | null }) {
   const epoch = useAuthStore(s => s.authEpoch)
   const actorId = useAuthStore(s => s.user?.id)
   const role = useAuthStore(s => s.user?.role)
   const queryClient = useQueryClient()
   const box = useRef<HTMLDivElement>(null), mapRef = useRef<maplibregl.Map | null>(null)
+  const popup = useRef<maplibregl.Popup | null>(null)
   const labels = useRef<maplibregl.Marker[]>([]), pin = useRef<maplibregl.Marker | null>(null), fitted = useRef(false)
   const [historical, setHistorical] = useState(false), [reload, setReload] = useState(0)
   const [snap, setSnap] = useState<{ scope: string; data?: RoutingMapSnapshot; error?: string } | null>(null)
@@ -119,6 +114,8 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
       pin.current = null
       fitted.current = false
       handled.current = ''
+      popup.current?.remove()
+      popup.current = null
       map?.remove()
       mapRef.current = null
     }
@@ -143,22 +140,31 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
     labels.current.forEach(m => m.remove()); labels.current = []
     const features = routes.map(f => ({ type: 'Feature' as const, geometry: f.geometry, properties: { routeVersionId: f.properties.routeVersionId, isCurrent: f.properties.isCurrent, color: colorOf(f.properties.projectId) } }))
     source.setData({ type: 'FeatureCollection', features })
-    for (const f of routes) {
+    for (const f of intakeProjectLabels(routes)) {
       const c = f.geometry.coordinates, mid = c[Math.floor(c.length / 2)]
-      if (!mid || !f.properties.roadSectionName?.trim()) continue
+      if (!mid) continue
       const el = document.createElement('button')
       el.type = 'button'
-      el.addEventListener('click', event => { event.stopPropagation(); fitRoute(f) })
-      el.textContent = f.properties.roadSectionName
+      el.addEventListener('click', event => { event.stopPropagation(); fitRoute(f); showRoutePopup(f) })
+      el.textContent = f.properties.projectName.trim()
       el.setAttribute('data-testid', 'route-label')
       el.setAttribute('data-route-version-id', f.properties.routeVersionId)
       el.style.cssText = `pointer-events:auto;cursor:pointer;font:600 11px sans-serif;padding:1px 6px;border-radius:9999px;background:#fff;border:1.5px solid ${colorOf(f.properties.projectId)};color:#0f172a;white-space:nowrap`
       labels.current.push(new maplibregl.Marker({ element: el }).setLngLat([mid[0], mid[1]]).addTo(map))
     }
+    const onRouteClick = (event: maplibregl.MapLayerMouseEvent) => {
+      const route = routes.find(f => f.properties.routeVersionId === event.features?.[0]?.properties?.routeVersionId)
+      if (route) { fitRoute(route); showRoutePopup(route, event.lngLat) }
+    }
+    for (const layer of ['routes-line', 'routes-hist']) map.on('click', layer, onRouteClick)
     if (!gps && !fitted.current && features.length) {
       const b = new maplibregl.LngLatBounds()
       for (const f of features) for (const p of f.geometry.coordinates) b.extend([p[0], p[1]])
       map.fitBounds(b, { padding: 40, maxZoom: 14, duration: 0 }); fitted.current = true
+    }
+    return () => {
+      for (const layer of ['routes-line', 'routes-hist']) map.off('click', layer, onRouteClick)
+      popup.current?.remove()
     }
   }, [routes, ready, selectionKey])
 
@@ -172,6 +178,20 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
     pin.current = new maplibregl.Marker({ element: el }).setLngLat([gps.lng, gps.lat]).addTo(map)
     map.flyTo({ center: [gps.lng, gps.lat], zoom: 15, duration: 600 }); fitted.current = true
   }, [gps?.lat, gps?.lng, ready, selectionKey])
+
+  function showRoutePopup(feature: DisplayRoute, position?: maplibregl.LngLatLike) {
+    const map = mapRef.current
+    if (!map) return
+    popup.current?.remove()
+    const content = document.createElement('div')
+    const project = document.createElement('strong')
+    project.textContent = feature.properties.projectName?.trim() || 'Chưa có tên dự án'
+    const road = document.createElement('div')
+    road.textContent = feature.properties.roadSectionName?.trim() || 'Chưa có tên tuyến'
+    content.append(project, road)
+    const mid = feature.geometry.coordinates[Math.floor(feature.geometry.coordinates.length / 2)]
+    popup.current = new maplibregl.Popup({ offset: 12 }).setLngLat(position || [mid[0], mid[1]]).setDOMContent(content).addTo(map)
+  }
 
   function fitRoute(feature: DisplayRoute) {
     const map = mapRef.current
@@ -187,13 +207,6 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
     const map = mapRef.current
     if (map && ready && map.getLayer('routes-hi')) map.setFilter('routes-hi', ['==', ['get', 'routeVersionId'], highlight?.key === selectionKey ? highlight.id : ''])
   }, [highlight, selectionKey, ready])
-  useEffect(() => {
-    if (!candidate || !ready) return
-    const feature = routes.find(route => route.properties.projectId === candidate.projectId &&
-      route.properties.routeVersionId === candidate.routeId)
-    if (feature) fitRoute(feature)
-  }, [candidate, ready, routes])
-
   useEffect(() => {
     if (!focus || !ready || !mapRef.current) return
     const token = `${selectionKey}:${focus.serial}`
@@ -248,7 +261,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus, candidate }:
     <div className="relative">
       <div ref={box} className="h-64 w-full rounded-lg border border-slate-200 bg-slate-100 lg:h-72" />
       {renderError ? (
-        <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%] rounded-lg border border-rose-300 bg-rose-50/95 px-2.5 py-1.5 text-xs font-medium text-rose-800 shadow-sm" role="alert">
+        <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%] rounded-lg border border-[var(--danger-border)] bg-[var(--danger-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger)] shadow-sm" role="alert">
           {renderError}
         </div>
       ) : (

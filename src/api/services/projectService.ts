@@ -1,5 +1,3 @@
-import { catalogDay } from './projectCatalog'
-import { readPm12, type Pm12Input } from '../pm12'
 import type { QueryClient } from '@tanstack/react-query'
 import type { ProjectOverviewDto } from './projectQueries'
 import { readProjectServerFacts, readProjectWorkPackage, type ProjectServerFacts } from './projectServerFacts'
@@ -13,7 +11,7 @@ import { HubProject } from '../../types/domain'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { userDirectory } from './userDirectory'
-import { handoverUploadService, validateHandoverFile } from './handoverUploadService'
+import { handoverUploadService, validateHandoverFile, type HandoverStaged } from './handoverUploadService'
 import type { LifecycleView } from './lifecycleRenewService'
 
 export type { HubProject }
@@ -30,6 +28,8 @@ export interface ProjectCreatePayload {
   warrantyEndDate: string
   /** Biên bản bàn giao (PDF) — BẮT BUỘC; được tải lên staging trước khi tạo dự án. */
   handoverFile?: File | null
+  /** Bản đã tải lên & xác minh (VERIFIED) từ bước UI-02; tái sử dụng nếu khớp đúng tệp đang chọn. */
+  stagedHandover?: HandoverStaged | null
   onStep?: (label: string) => void
   region?: string
 }
@@ -62,32 +62,18 @@ async function readProjectCatalog(signal?: AbortSignal): Promise<any[]> {
   const rows: any[] = []
   const cursors = new Set<string>()
   let cursor: string | undefined
-  let day: string | undefined
-  let restarted = false
-  while (true) {
+  do {
     signal?.throwIfAborted()
     const { data } = await apiClient.get('/projects', { params: { cursor }, signal })
     signal?.throwIfAborted()
     const now = useAuthStore.getState()
     if (now.authEpoch !== state.authEpoch || now.user?.id !== state.user?.id) throw new Error('Phiên đọc dự án đã thay đổi.')
     if (!Array.isArray(data?.items)) throw new Error('Danh sách dự án trả sai contract.')
-    const currentDay = catalogDay(data.asOf)
-    if (day && currentDay && day !== currentDay) {
-      if (restarted) throw new Error('Ngày hiệu lực thay đổi khi tải danh mục. Vui lòng thử lại.')
-      restarted = true
-      cursor = undefined
-      day = undefined
-      rows.length = 0
-      cursors.clear()
-      continue
-    }
-    day ??= currentDay
     rows.push(...data.items)
     cursor = data.nextCursor || undefined
     if (cursor && cursors.has(cursor)) throw new Error('Cursor dự án bị lặp.')
     if (cursor) cursors.add(cursor)
-    if (!cursor) break
-  }
+  } while (cursor)
   return rows
 }
 
@@ -136,8 +122,6 @@ export function mapBackendProjectToHub(
     status = 'CLOSED'
     statusLabel = 'Đã đóng hồ sơ'
     statusColor = '#475569'
-  } else if (statusStr === 'PLANNING') {
-    statusLabel = 'Đang lập kế hoạch'
   } else if (statusStr === 'ACTIVE') {
     status = 'ACTIVE'; statusLabel = 'Đang hoạt động'; statusColor = '#1B5E20'
   } else if (statusStr === 'RESTRICTED' || statusStr === 'SUSPENDED') {
@@ -508,50 +492,6 @@ export const projectService = {
     return request
   },
 
-  async searchProjectCatalog(
-    filters: Pick<Pm12Input<'ReadProjects'>, 'search' | 'status'>,
-    signal?: AbortSignal,
-  ): Promise<HubProject[]> {
-    const rows: HubProject[] = []
-    const ids = new Set<string>()
-    const cursors = new Set<string>()
-    let cursor: string | undefined
-    let day: string | undefined
-    let restarted = false
-    while (true) {
-      const page = await readPm12('ReadProjects', { ...filters, sort: 'name', limit: 100, cursor }, signal)
-      const currentDay = catalogDay(page.asOf)
-      if (day && currentDay && day !== currentDay) {
-        if (restarted) throw new Error('Ngày hiệu lực thay đổi khi tải danh mục. Vui lòng thử lại.')
-        restarted = true
-        cursor = undefined
-        day = undefined
-        rows.length = 0
-        cursors.clear()
-        ids.clear()
-        continue
-      }
-      day ??= currentDay
-      for (const item of page.items ?? []) {
-        const id = item.projectId?.toLowerCase()
-        if (!id || ids.has(id)) throw new Error('Danh mục dự án thiếu hoặc trùng định danh.')
-        ids.add(id)
-        rows.push(mapBackendProjectToHub(item))
-      }
-      cursor = page.nextCursor ?? undefined
-      if (cursor && cursors.has(cursor)) throw new Error('Cursor dự án bị lặp.')
-      if (cursor) cursors.add(cursor)
-      if (!cursor) break
-    }
-    return rows
-  },
-
-  async readAddedProjectMember(projectId: string, userId: string, role?: 'CREW' | 'OPERATOR') {
-    const page = await readPm12('ListOperationsProjectMembers', { projectId, role, search: userId })
-    return page.items?.find(item => item.userId === userId && !!item.membershipId && item.status === 'ACTIVE' &&
-      (role ? item.role === role : item.role === 'CREW' || item.role === 'OPERATOR'))
-  },
-
   /**
    * API-112: Lấy danh sách thành viên dự án (GET /projects/{projectId}/members)
    */
@@ -620,7 +560,18 @@ export const projectService = {
         throw new Error('Yêu cầu trước chưa rõ kết quả. Chỉ gửi lại cùng nội dung và khóa đã giữ; không tạo ý định mới.')
       }
       let staged = projectCreateCommand?.staged
-      if (!projectCreateCommand) staged = await handoverUploadService.stage(handoverFile!, payload.onStep)
+      if (!projectCreateCommand) {
+        const canReuseStaged =
+          payload.stagedHandover &&
+          handoverFile &&
+          payload.stagedHandover.fileName === handoverFile.name &&
+          payload.stagedHandover.sizeBytes === handoverFile.size &&
+          Boolean(payload.stagedHandover.fileId) &&
+          Boolean(payload.stagedHandover.etag)
+        staged = canReuseStaged
+          ? payload.stagedHandover!
+          : await handoverUploadService.stage(handoverFile!, payload.onStep)
+      }
       if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ kết quả tạo dự án cũ.')
       const command = projectCreateCommand || { epoch, fingerprint, key: crypto.randomUUID(), body: { ...body, handoverFileIds: [staged!.fileId] }, staged, fileKey, busy: false }
       projectCreateCommand = command

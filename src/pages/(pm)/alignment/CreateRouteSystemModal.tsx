@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { Route } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { RgInput, StickyFormFooter } from '../../../components/ui/FormControls'
 import { routeSystemCommands } from '../../../api/services/routeSystemCommands'
@@ -79,16 +79,13 @@ export function CreateRouteSystemModal({
   }
 
   return (
-    <PageModalSlot
-      isOpen
-      onClose={busy ? () => {} : onClose}
-      breadcrumbs={[
-        { label: 'Hình học tuyến', onClick: busy ? undefined : onClose },
-        { label: 'Tạo hệ tuyến' },
-      ]}
+    <AppDialog
+      open
+      onOpenChange={open => { if (!open) onClose() }}
       title="Tạo hệ tuyến mới"
-      subtitle="Khai báo mã và tên hệ tuyến theo hồ sơ kỹ thuật."
-      backLabel="Quay lại"
+      size="md"
+      description="Khai báo mã và tên hệ tuyến theo hồ sơ kỹ thuật."
+      preventClose={busy}
     >
       <form onSubmit={submit} className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
         {(error || journalError) && (
@@ -132,6 +129,6 @@ export function CreateRouteSystemModal({
           </ArcButton>
         </StickyFormFooter>
       </form>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

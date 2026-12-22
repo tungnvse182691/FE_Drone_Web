@@ -1,7 +1,7 @@
 import { personnelBlocks } from '../../../api/services/personnelScreen'
 import React from 'react'
 import { AlertOctagon, Lock } from 'lucide-react'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { SystemUserAccount } from '../../../types/domain'
@@ -39,16 +39,13 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
   const titleText = action === 'ACTIVE' ? 'Khôi phục tài khoản nhân sự' : 'Đình chỉ tài khoản nhân sự'
 
   return (
-    <PageModalSlot
-      isOpen={showSuspendModal && !!userToSuspend}
-      onClose={onCancel || (() => setShowSuspendModal(false))}
-      breadcrumbs={[
-        { label: 'Nhân sự & Phân quyền' },
-        { label: titleText }
-      ]}
+    <AppDialog
+      open={showSuspendModal && !!userToSuspend}
+      onOpenChange={open => { if (!open) (onCancel || (() => setShowSuspendModal(false)))() }}
       title={titleText}
-      subtitle={userToSuspend ? `${userToSuspend.full_name} (${userToSuspend.email})` : undefined}
-      backLabel="Quay lại danh sách nhân sự"
+      size="md"
+      description={userToSuspend ? `${userToSuspend.full_name} (${userToSuspend.email})` : undefined}
+      preventClose={busy}
     >
       {userToSuspend && (
       <div className="rg-holo-card p-6 flex flex-col gap-4">
@@ -74,7 +71,7 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
           <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-[var(--danger)] space-y-1">
             <div className="font-bold flex items-center gap-1.5">
               <Lock className="w-4 h-4" />
-              {action === 'ACTIVE' ? 'Khôi phục trạng thái tài khoản (API-239):' : 'Quy trình thu hồi token trên CSDL Backend (API-239):'}
+              {action === 'ACTIVE' ? 'Khôi phục tài khoản' : 'Thu hồi quyền truy cập'}
             </div>
             <p className="text-[11px] leading-relaxed text-[var(--foreground)]">
               {action === 'ACTIVE' ? 'Trạng thái sẽ chuyển thành ACTIVE. Tài khoản cần đăng nhập lại; lịch sử và phân công dự án được giữ nguyên.' : 'Trạng thái sẽ chuyển thành SUSPENDED trên Backend. Các phiên làm việc bị thu hồi; lịch sử thao tác và phân công được giữ nguyên.'}
@@ -114,6 +111,6 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
         </StickyFormFooter>
       </div>
       )}
-    </PageModalSlot>
+    </AppDialog>
   )
 }

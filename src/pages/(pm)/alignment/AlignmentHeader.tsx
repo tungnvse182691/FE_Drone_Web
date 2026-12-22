@@ -1,22 +1,22 @@
-import React, { useId } from 'react'
-import { Building2, Lock, Send, Trash2, Upload, Verified, AlertCircle } from 'lucide-react'
+import React, { useId, useState } from 'react'
+import { ExternalLink, Lock, Send, Trash2, Upload, Verified } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { HoldToConfirm } from '@/components/arc/hold-to-confirm/hold-to-confirm'
-import { RgSelect } from '../../../components/ui/FormControls'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
-import { AssignedProjectOption } from './types'
 
 const controlSize =
-  'inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
+  'inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
 export const alignmentControl = `${controlSize} border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--foreground)] hover:border-[var(--accent)] hover:bg-[var(--hover-bg)]`
 export const alignmentPrimary = `${controlSize} border-transparent [background:var(--cta-bg)] text-[var(--cta-fg)] hover:[background:var(--cta-hover-bg)]`
-const actionGroup = 'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden'
+const actionGroup = 'contents'
 
 export interface AlignmentHeaderProps {
+  routeAction?: React.ReactNode
   alignmentActions?: React.ReactNode
   segmentActions?: React.ReactNode
   recoveryActions?: React.ReactNode
   notices?: (string | false | null | undefined)[]
+  submitBlocker?: { id: string; message: string }
   serverDraftStatus?: string | null
   loading?: boolean
   commandBusy?: boolean
@@ -24,48 +24,45 @@ export interface AlignmentHeaderProps {
   confirmDisabledReason?: string
   basePath: string
   alignmentStatus: 'DRAFT' | 'PENDING_APPROVAL' | 'SUBMITTED' | 'REJECTED' | 'CONFIRMED'
-  selectedProjectId: string
-  assignedProjects: AssignedProjectOption[]
   importedLengthKm: number
   branchesTotalLengthKm?: number
   totalProjectLengthKm?: number
   branchesCount?: number
   currentCoords?: [number, number][]
   isSupervisor: boolean
-  onSwitchProject: (id: string) => void
-  onOpenImportModal: () => void
-  onClearMainline?: () => void
+  onOpenImportModal?: () => void
+  onDiscardImport?: () => void
   onSubmitAlignment: () => void
   onLockAlignment: () => void
 }
 
 export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   basePath: _basePath,
+  routeAction,
   alignmentActions,
   segmentActions,
   recoveryActions,
-  notices = [],
+  notices: _notices = [],
+  submitBlocker,
   serverDraftStatus,
-  loading = false,
+  loading: _loading = false,
   commandBusy = false,
   saveDisabledReason = '',
   confirmDisabledReason = 'Chưa đọc điều kiện xác nhận.',
   alignmentStatus,
-  selectedProjectId,
-  assignedProjects,
   importedLengthKm,
   branchesTotalLengthKm = 0,
   totalProjectLengthKm,
   branchesCount = 0,
   currentCoords = [],
   isSupervisor,
-  onSwitchProject,
   onOpenImportModal,
-  onClearMainline,
+  onDiscardImport,
   onSubmitAlignment,
   onLockAlignment,
 }) => {
   const saveReasonId = useId()
+  const [discardOpen, setDiscardOpen] = useState(false)
   const saveBlocker =
     saveDisabledReason || (commandBusy ? 'Đang lưu hoặc đọc lại hồ sơ; vui lòng chờ.' : '')
   const displayTotalKm =
@@ -73,21 +70,13 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   const showMainlineLength =
     displayRouteDistance(displayTotalKm) !== displayRouteDistance(importedLengthKm)
 
-  const uniqueNotices = [...new Set(
-    [
-      loading ? 'Đang tải hồ sơ tuyến...' : '',
-      isSupervisor && confirmDisabledReason && alignmentStatus !== 'CONFIRMED' ? confirmDisabledReason : '',
-      ...notices,
-    ].filter((n): n is string => Boolean(n && typeof n === 'string' && n.trim())),
-  )]
-
   return (
-    <section className="rg-holo-surface px-4 py-3 flex flex-col gap-2">
+    <section className="rg-holo-surface px-3 py-2 flex flex-col gap-1.5">
       {/* Row 1: Title + Status Badge + Project Selector + Length KPIs + Compact Notices */}
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold font-display text-[var(--foreground)] tracking-tight">
-            Tim tuyến &amp; phân đoạn
+          <h1 className="text-base sm:text-lg font-bold font-display text-[var(--foreground)] tracking-tight">
+            Quản lý hình học tuyến &amp; phân đoạn
           </h1>
 
           {!serverDraftStatus &&
@@ -132,23 +121,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <div className="flex items-center gap-2 min-w-0 w-full sm:w-[270px] lg:w-[310px]" data-testid="alignment-project-selector">
-            <Building2 className="w-4 h-4 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-            <div className="flex-1 min-w-0">
-              <RgSelect
-                hideLabel
-                label="Chọn dự án phụ trách"
-                placeholder="Đang tải dự án..."
-                value={selectedProjectId}
-                disabled={assignedProjects.length === 0}
-                onValueChange={onSwitchProject}
-                options={assignedProjects.map((p) => ({
-                  value: p.id,
-                  label: p.name?.trim() ? p.name : 'Chưa có thông tin tên',
-                }))}
-              />
-            </div>
-          </div>
 
           {displayTotalKm > 0 ? (
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -164,7 +136,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             </div>
           ) : (
             <span className="text-xs font-semibold rg-badge-danger border px-2.5 py-1 rounded-lg">
-              {serverDraftStatus ? 'Chưa có chiều dài đã xác nhận' : 'Chưa có dữ liệu chiều dài'}
+              Chưa có dữ liệu chiều dài
             </span>
           )}
         </div>
@@ -172,29 +144,35 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
 
       {/* Row 2: Unified Single Command Bar (Route select + Workflows + Segment Actions + Recovery) */}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+        {routeAction && (
+          <div role="group" aria-label="Chọn tuyến" className={actionGroup}>
+            {routeAction}
+          </div>
+        )}
         <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
-            {!isSupervisor && ['DRAFT', 'REJECTED'].includes(alignmentStatus) && (
-              <ArcButton variant="secondary" size="sm" onClick={onOpenImportModal}>
+            {!isSupervisor && (
+              <a className={alignmentControl} href="https://roadguard-cad-parser-frontend.vercel.app/studio"
+                target="_blank" rel="noopener noreferrer" aria-label="Chuyển CAD sang GeoJSON (mở tab mới)">
+                Chuyển CAD sang GeoJSON
+                <ExternalLink className="size-3.5" aria-hidden="true" />
+              </a>
+            )}
+            {!isSupervisor && onOpenImportModal && (
+              <ArcButton variant="primary" onClick={onOpenImportModal}>
                 <Upload className="w-3.5 h-3.5" />
-                <span>Nhập tuyến / Tọa độ</span>
+                <span>Nhập tuyến</span>
               </ArcButton>
             )}
 
             {!isSupervisor &&
-              ['DRAFT', 'REJECTED'].includes(alignmentStatus) &&
-              onClearMainline &&
-              (currentCoords.length > 0 || importedLengthKm > 0) && (
-                <HoldToConfirm
-                  label="Giữ để xóa tuyến"
-                  confirmedLabel="Đã xóa tuyến"
-                  icon={<Trash2 className="w-3.5 h-3.5" />}
-                  tone="danger"
-                  duration={1000}
-                  onConfirm={onClearMainline}
-                />
+              onDiscardImport && (
+                <ArcButton variant="secondary" onClick={() => setDiscardOpen(true)}>
+                  <Trash2 className="w-4 h-4" />
+                  Bỏ thay đổi
+                </ArcButton>
               )}
 
-            {!isSupervisor && (
+            {!isSupervisor && !onOpenImportModal && !['SUBMITTED', 'PENDING_APPROVAL', 'CONFIRMED'].includes(alignmentStatus) && (
               <span
                 className={saveBlocker ? 'inline-flex min-w-0 cursor-not-allowed' : 'inline-flex min-w-0'}
                 title={saveBlocker || undefined}
@@ -207,7 +185,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
                       ? 'secondary'
                       : 'primary'
                   }
-                  size="sm"
                   loading={commandBusy}
                   disabled={commandBusy || !!saveDisabledReason}
                   aria-describedby={saveBlocker ? saveReasonId : undefined}
@@ -232,21 +209,16 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
               </span>
             )}
 
-            {isSupervisor && (
+            {isSupervisor && alignmentStatus === 'SUBMITTED' && (
               <ArcButton
-                variant={alignmentStatus === 'CONFIRMED' ? 'secondary' : 'primary'}
-                size="sm"
+                variant="primary"
                 loading={commandBusy}
                 disabled={commandBusy || !!confirmDisabledReason}
                 title={confirmDisabledReason || 'Xác nhận phiên bản bản nháp đã xem trước'}
                 onClick={onLockAlignment}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>
-                  {alignmentStatus === 'CONFIRMED'
-                    ? 'Đã khóa tim tuyến'
-                    : 'Xác nhận & Khóa tim tuyến'}
-                </span>
+                <span>Xác nhận &amp; Khóa tim tuyến</span>
               </ArcButton>
             )}
             {alignmentActions}
@@ -257,39 +229,23 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           </div>
         )}
 
-        <div role="group" aria-label="Tải lại và đối chiếu" className={`${actionGroup} ml-auto`}>
+        <div role="group" aria-label="Tải lại và đối chiếu" className={actionGroup}>
           {recoveryActions}
         </div>
       </div>
 
-      {/* Collapsible single-line notice summary so alerts never push the map below the fold */}
-      {uniqueNotices.length > 0 && (
-        <details className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs">
-          <summary
-            role="status"
-            className="flex cursor-pointer items-center justify-between gap-2 font-medium text-[var(--text-secondary)] select-none"
-          >
-            <span className="flex min-w-0 items-center gap-1.5">
-              <AlertCircle className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
-              <span className="truncate">{uniqueNotices[0]}</span>
-            </span>
-            {uniqueNotices.length > 1 && (
-              <span className="shrink-0 rounded-full bg-[var(--accent-subtle)] text-[var(--accent-ink)] px-2 py-0.5 text-[10px] font-bold">
-                +{uniqueNotices.length - 1} ghi chú
-              </span>
-            )}
-          </summary>
-          {uniqueNotices.length > 1 && (
-            <div className="mt-1.5 space-y-1 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] text-[var(--text-secondary)]">
-              {uniqueNotices.map((notice) => (
-                <p key={notice} role="status" className="break-words">
-                  {notice}
-                </p>
-              ))}
-            </div>
-          )}
-        </details>
+      {submitBlocker && (
+        <span id={submitBlocker.id} className="sr-only">
+          {submitBlocker.message}
+        </span>
       )}
+      <AppDialog open={discardOpen && !!onDiscardImport} onOpenChange={setDiscardOpen} title="Bỏ thay đổi tim tuyến?" size="sm"
+        footer={<>
+          <ArcButton variant="secondary" onClick={() => setDiscardOpen(false)}>Hủy</ArcButton>
+          <ArcButton variant="danger" onClick={() => { onDiscardImport?.(); setDiscardOpen(false) }}>Bỏ thay đổi</ArcButton>
+        </>}>
+        <p className="text-sm text-[var(--text-secondary)]">Các thay đổi chưa lưu trong phiên chỉnh sửa này sẽ bị bỏ.</p>
+      </AppDialog>
     </section>
   )
 }

@@ -1,7 +1,7 @@
 import { SegmentItem } from './types'
 import { SEGMENT_COLORS } from './data'
 import { smoothRoadPolyline } from './alignmentGeometryHelpers'
-import { utm48NToWgs84 } from '../../../api/services/alignmentService'
+import { utmNorthToWgs84 } from '../../../api/services/alignmentService'
 
 // Tính khoảng cách Haversine giữa 2 tọa độ GPS (km)
 export function calculateHaversineKm(c1: [number, number], c2: [number, number]): number {
@@ -125,8 +125,8 @@ export class GeoJsonValidationError extends Error {}
 
 // Display only. Never replace the engineering coordinates used by draft commands.
 export function previewCenterlineCoordinates(coords: [number, number][], srid: number): [number, number][] {
-  if (srid !== 4326 && srid !== 32648) throw new GeoJsonValidationError(`Chưa hỗ trợ preview EPSG:${srid}; không chuyển bằng UTM zone 48 cho hệ khác.`)
-  const preview = coords.map(([x, y]): [number, number] => srid === 32648 ? utm48NToWgs84(x, y) : [x, y])
+  if (srid !== 4326 && srid !== 32648 && srid !== 32649) throw new GeoJsonValidationError(`Chưa hỗ trợ preview EPSG:${srid}.`)
+  const preview = coords.map(([x, y]): [number, number] => srid === 4326 ? [x, y] : utmNorthToWgs84(x, y, srid === 32648 ? 48 : 49))
   if (preview.some(([lng, lat]) => !Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng) > 180 || Math.abs(lat) > 90)) {
     throw new GeoJsonValidationError('Tọa độ không hợp lệ theo CRS của tệp. GeoJSON RFC7946 không khai báo CRS phải có [longitude, latitude]; không đoán CRS từ tọa độ.')
   }

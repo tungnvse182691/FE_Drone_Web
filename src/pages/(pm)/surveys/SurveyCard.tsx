@@ -35,24 +35,24 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
     if (isCompleted) {
       return {
         accentBar: 'bg-emerald-600',
-        dot: 'bg-emerald-600 ring-4 ring-emerald-500/20',
-        badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-        badgeLabel: 'Đã khóa Baseline'
+        dot: 'bg-emerald-500',
+        badgeClass: 'rg-badge-success border',
+        badgeLabel: 'Đã khóa cơ sở'
       }
     }
     if (isScheduled) {
       return {
         accentBar: 'bg-sky-600',
-        dot: 'bg-sky-600 ring-4 ring-sky-500/20',
-        badgeClass: 'bg-sky-50 text-sky-800 border border-sky-200',
+        dot: 'bg-sky-500',
+        badgeClass: 'rg-badge-info border',
         badgeLabel: 'Kế hoạch lên lịch'
       }
     }
     return {
       accentBar: 'bg-[var(--accent)]',
-      dot: 'bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]',
-      badgeClass: 'bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]',
-      badgeLabel: 'Chờ Thẩm Định AI'
+      dot: 'bg-[var(--accent)]',
+      badgeClass: 'rg-badge-accent border',
+      badgeLabel: 'Chờ thẩm định AI'
     }
   })()
 
@@ -78,7 +78,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
       <div className={`h-[3px] w-full shrink-0 ${styleConfig.accentBar}`} />
 
       {/* 2. Thân thẻ */}
-      <div className="p-[20px_22px] flex flex-col justify-between flex-1 gap-3.5">
+      <div className="p-[20px_22px] flex flex-col justify-start flex-1 gap-3.5">
         {/* Hàng 1: Chấm màu tròn + Tiêu đề + Badge trạng thái */}
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -105,20 +105,19 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
           </span>
         </div>
 
-        {/* Hàng 2: Meta (Tuyến • Phi công phụ trách • Ngày bay) — Không icon thừa */}
-        <div className="text-xs text-[var(--text-muted)] font-medium flex items-center flex-wrap gap-x-2 gap-y-1">
+        {/* Hàng 2: Meta phân tách rõ ràng bằng gap, không dùng dấu chấm nối */}
+        <div className="text-xs text-[var(--text-muted)] font-medium flex items-center flex-wrap gap-x-3 gap-y-1">
           <span className="text-[var(--foreground)] font-semibold">{survey.project_name}</span>
           {survey.serverRecordKind ? <>
-            {!isPlanGroup && survey.pilot_name && <span>Operator: {pilotClean}</span>}
-            {!isPlanGroup && survey.serverRecordKind === 'PLAN' && !survey.pilot_name && <span>Operator: chưa có nhiệm vụ giao</span>}
+            {!isPlanGroup && survey.pilot_name && <span>Người điều khiển: {pilotClean}</span>}
+            {!isPlanGroup && survey.serverRecordKind === 'PLAN' && !survey.pilot_name && <span>Chưa giao người điều khiển</span>}
             {survey.flight_date && <span>Lịch bay dự kiến: {survey.flight_date}</span>}
-            {survey.serverRecordKind === 'TASK' && <span>Hạn hoàn thành: {survey.due_label || 'không đặt'}</span>}
-          </> : <><span>•</span>
-          <span className="font-mono text-[var(--text-secondary)]">{survey.start_km} → {survey.end_km}</span>
-          <span>•</span>
-          <span>Phi công thiết bị bay: {pilotClean}</span>
-          <span>•</span>
-          <span>{survey.flight_date}</span></>}
+            {survey.serverRecordKind === 'TASK' && <span>Hạn hoàn thành: {survey.due_label || 'Chưa đặt'}</span>}
+          </> : <>
+            <span className="font-mono text-[var(--text-secondary)]">{survey.start_km} → {survey.end_km}</span>
+            <span>Phi công: {pilotClean}</span>
+            <span>{survey.flight_date}</span>
+          </>}
         </div>
 
         {/* Hàng 3: Mô tả ngắn (độ phủ ảnh %, số khiếm khuyết, số ảnh) */}
@@ -129,24 +128,27 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
           {survey.plan_id ? 'Kế hoạch liên kết chưa có trong danh sách đã tải.' : 'Chưa có liên kết kế hoạch trong dữ liệu nhiệm vụ.'}
         </p>}
 
-        {isPlanGroup && <div className="space-y-2 text-xs" onClick={event => event.stopPropagation()}>
+        {isPlanGroup && <div className="flex flex-col flex-1 gap-2 text-xs" onClick={event => event.stopPropagation()}>
           {planTasks.length > 0 && <ul className="divide-y divide-[var(--row-border)] rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]">
             {planTasks.map(task => <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-semibold text-[var(--foreground)]">{task.title}</p>
                 <p className="break-all font-mono text-[var(--text-secondary)]" title={task.id}>{taskCodes.get(task.id) ?? task.id}</p>
                 <p className="text-[var(--text-secondary)]">Người điều khiển: {task.pilot_name}</p>
-                <p className="text-[var(--text-secondary)]">{task.status_label} · Hạn hoàn thành: {task.due_label || 'không đặt'}</p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[var(--text-secondary)]">
+                  <span>{task.status_label}</span>
+                  <span>Hạn hoàn thành: {task.due_label || 'Chưa đặt'}</span>
+                </div>
                 <p role={task.read_error ? 'alert' : undefined} className="break-words text-[var(--text-secondary)]">{task.read_error || task.scope_summary}</p>
               </div>
               <button type="button" onClick={() => onOpenSimulator(task)}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 font-semibold text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors">
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 font-semibold text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer">
                 Xem nhiệm vụ
               </button>
             </li>)}
           </ul>}
           {planTasks.length === 0 && <p className="text-[var(--text-muted)]">Chưa có nhiệm vụ liên kết trong kết quả đang xem.</p>}
-          <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[var(--text-secondary)]">
+          <details className="mt-auto rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[var(--text-secondary)]">
             <summary className="cursor-pointer font-semibold text-[var(--foreground)]">Chi tiết kế hoạch và tham chiếu</summary>
             <p className="mt-2 break-all">Mã kế hoạch: {survey.id}</p>
             {planTasks.map(task => <p key={task.id} className="break-all">Mã nhiệm vụ: {task.id}</p>)}

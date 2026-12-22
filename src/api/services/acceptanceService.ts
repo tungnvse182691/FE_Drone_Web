@@ -7,12 +7,18 @@ import { useAuthStore } from '../../store/authStore'
 import { projectMembersQuery } from './projectQueries'
 import { repairWorkflowService, type RepairItem } from './repairWorkflowService'
 import { triageGeometryService } from './triageGeometryService'
-import { fieldEvidenceReference, fieldTaskReadService } from './fieldTaskReadService'
+import { fieldEvidenceFileId, fieldEvidenceReference, fieldTaskReadService } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
 import type { PackageRow } from './proposalReadModel'
 import type { FieldHistory, FieldSubmission } from './fieldTaskReadService'
 import type { CaseItem, PendingStep, PhotoRef, SubmissionMeasurement } from '../../pages/(sup)/evidence-closeout/types'
 import { STEP_LABEL, repairStateLabel, beErrorText } from '../../pages/(sup)/evidence-closeout/acceptanceLabels'
+import {
+  classifyExecutionPattern,
+  resolveAttemptExecutionTime,
+  type ExecutionPatternInfo,
+  type ResolvedAttemptExecutionTime,
+} from './acceptanceExecutionTime'
 
 export interface AcceptanceRecord {
   id: string
@@ -44,6 +50,8 @@ export interface AcceptancePackageItem {
   step_label: string
   task_id: string | null
   task_code?: string | null
+  crew_name?: string | null
+  execution_pattern?: ExecutionPatternInfo | null
 }
 
 export interface AcceptancePackage {
@@ -81,7 +89,93 @@ interface AcceptancePackageRead {
  * Quy tắc bất biến: PM review decision bắt buộc là "ACCEPT" hoặc "SUPPLEMENT", tuyệt đối không dùng wire "REWORK".
  * DTO chỉ có fieldSubmissionId, decision, reason (không có evidenceIds/notes/directives).
  */
+export type OfflineReviewBasis = 'NORMAL_OFFLINE_EVIDENCE_V1' | 'FT_SIGNED_EVIDENCE_REVIEW_V1' | 'FT_RECONCILED_EVIDENCE_REVIEW_V2'
+export type OfflineReviewInput = { basis: OfflineReviewBasis; acknowledgements: boolean[] }
+type OfflineAcknowledgements = {
+  evidenceReviewed: true
+  originalTimeUnverifiedAcknowledged: true
+  afterEvidenceConfirmed: true
+}
+type OfflineSnapshot = { basis: OfflineReviewBasis; reviewId?: string; submissionId?: string; attemptId?: string; originalTimeVerified?: boolean; executionTimeCompliance?: string }
+type OfflinePreflight = { eligible?: boolean; missingReasons?: string[]; currentDecision?: OfflineSnapshot | null }
+type RepairExecutionEvent = {
+  claimedAt?: string | null
+  serverReceivedAt?: string | null
+  verifiedOriginalAt?: string | null
+  timeProvenance?: string | null
+  sync?: { state: string; durableAcknowledgment: boolean } | null
+}
+export type RepairExecutionTime = {
+  bindingId?: string | null
+  taskId?: string | null
+  assignmentId?: string | null
+  start?: RepairExecutionEvent | null
+  finish?: RepairExecutionEvent | null
+  attempt?: {
+    attemptId?: string | null
+    effectiveSubmissionId?: string | null
+    startedAt?: string | null
+    finishedAt?: string | null
+    timeProvenance?: string | null
+  } | null
+  missingReasons?: string[]
+  normalOfflineReview?: OfflinePreflight | null
+  fastTrack?: {
+    supportedWorkflow?: string | null
+    timeReadiness?: string | null
+    originalVerifiedStart?: string | null
+    executionExpiresAt?: string | null
+    assessmentSource?: string | null
+    signedAssessmentAdmissionId?: string | null
+    timeReconciliation?: { eventPattern?: string; status?: string; startSource?: string; finishSource?: string; timingExceptionRequired?: boolean } | null
+    offlineReview?: OfflinePreflight | null
+    reconciledReview?: OfflinePreflight | null
+  } | null
+}
+
+export function offlineReviewOptions(mode: string, time?: RepairExecutionTime | null): [OfflineReviewBasis, OfflinePreflight | null | undefined][] {
+  if (mode === 'Normal') return [['NORMAL_OFFLINE_EVIDENCE_V1', time?.normalOfflineReview]]
+  if (mode === 'FastTrack') return [
+    ['FT_SIGNED_EVIDENCE_REVIEW_V1', time?.fastTrack?.offlineReview],
+    ['FT_RECONCILED_EVIDENCE_REVIEW_V2', time?.fastTrack?.reconciledReview],
+  ]
+  return []
+}
+
+export function buildRepairReviewInput(
+  fieldSubmissionId: string, mode: string, executionTime: RepairExecutionTime | null | undefined,
+  decision: 'ACCEPT' | 'SUPPLEMENT', notes?: string, offline?: OfflineReviewInput,
+): RepairAttemptReviewInput {
+  const reason = notes?.trim() ?? ''
+  if (reason.length > 2000) throw new Error('Lý do tối đa 2.000 ký tự.')
+  if (!reason) throw new Error(decision === 'SUPPLEMENT' ? 'Cần nhập nội dung yêu cầu bổ sung.' : 'Cần nhập lý do chấp nhận hồ sơ.')
+  const body: RepairAttemptReviewInput = { fieldSubmissionId, decision, ...(reason ? { reason } : {}) }
+  if (!offline) return body
+  const { basis, acknowledgements } = offline
+  const preflight = offlineReviewOptions(mode, executionTime).find(([candidate]) => candidate === basis)?.[1]
+  if (decision !== 'ACCEPT' || preflight?.eligible !== true) {
+    throw new AcceptanceStaleError('Hồ sơ hiện hành chưa đủ điều kiện thẩm định Offline theo căn cứ đã chọn.')
+  }
+  if ((reason.match(/[\p{L}\p{Nd}]/gu)?.length ?? 0) < 10) throw new Error('Lý do cần ít nhất 10 ký tự chữ hoặc số.')
+  const normal = basis === 'NORMAL_OFFLINE_EVIDENCE_V1'
+  const reconciled = basis === 'FT_RECONCILED_EVIDENCE_REVIEW_V2'
+  const count = normal ? 3 : reconciled ? 5 : 4
+  if (acknowledgements.length !== count || !Array.from(acknowledgements).every(value => value === true)) {
+    throw new Error('Vui lòng hoàn thành từng xác nhận bắt buộc.')
+  }
+  const common = { evidenceReviewed: true, originalTimeUnverifiedAcknowledged: true, afterEvidenceConfirmed: true } as const
+  if (normal) body.normalOfflineAcceptance = { basis, ...common }
+  else body.fastTrackOfflineAcceptance = { basis, ...common, authorizationWindowReviewed: true, ...(reconciled ? { timingExceptionAcknowledged: true } : {}) }
+  return body
+}
+
 export interface RepairAttemptReviewInput {
+  normalOfflineAcceptance?: OfflineAcknowledgements & { basis: 'NORMAL_OFFLINE_EVIDENCE_V1' }
+  fastTrackOfflineAcceptance?: OfflineAcknowledgements & {
+    basis: 'FT_SIGNED_EVIDENCE_REVIEW_V1' | 'FT_RECONCILED_EVIDENCE_REVIEW_V2'
+    authorizationWindowReviewed: true
+    timingExceptionAcknowledged?: true
+  }
   fieldSubmissionId: string
   decision: 'ACCEPT' | 'SUPPLEMENT'
   reason?: string // maxLength: 2000 ký tự
@@ -150,33 +244,69 @@ export function pendingStepOf(state: string, mode: string, taskStatus?: string |
   }
 }
 
-async function itemEtag(projectId: string, packageId: string, itemId: string): Promise<{ etag: string; state: string; mode: string }> {
+async function itemEtag(projectId: string, packageId: string, itemId: string): Promise<{ etag: string; state: string; mode: string; executionTime?: RepairExecutionTime | null }> {
   const res = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}`)
   const { id, version, state, mode } = res.data ?? {}
   const etag = typeof version === 'string' ? verifiedVersionEtag(res.headers?.etag, quoted(version).slice(1, -1)) : null
   if (id !== itemId || !etag || !/^"[A-Za-z0-9+/]{11}="$/.test(etag) || !state || !mode) {
     throw new AcceptanceStaleError('Chưa xác minh được phiên bản hạng mục.')
   }
-  return { etag, state, mode }
+  return { etag, state, mode, executionTime: res.data?.executionTime }
 }
 
-interface Head { itemId: string; projectId: string; packageId: string; taskId: string | null; submissionId: string | null; etag: string; state: string; mode: string; taskStatus: string | null }
+interface Head { currentBinding: boolean; canConfirm: boolean; itemId: string; projectId: string; packageId: string; taskId: string | null; submissionId: string | null; etag: string; state: string; mode: string; taskStatus: string | null; executionTime?: RepairExecutionTime | null }
+export function currentRepairIntake(history: Pick<RepairLineageHistory, 'item' | 'intakeSubmissions'>, taskId: string) {
+  if (history.item?.currentBinding?.taskId !== taskId || !Array.isArray(history.intakeSubmissions)) return null
+  const links = history.intakeSubmissions.filter(link => link.effective === true && link.taskId === taskId)
+  return links.length === 1 && links[0].submissionId ? links[0] : null
+}
+
+function hasCurrentRepairAccept(history: RepairLineageHistory, taskId: string, submission: FieldSubmission | null) {
+  const intake = currentRepairIntake(history, taskId)
+  if (!intake || !submission || intake.submissionId !== submission.id) return false
+  const reviews = (history.attemptReviews ?? []).filter(review =>
+    review.current === true && review.decision === 'ACCEPT' && review.submissionId === submission.id &&
+    !!intake.attemptId && review.attemptId === intake.attemptId)
+  if (reviews.length !== 1) return false
+  const projection = submission.currentRepair
+  return projection === undefined || !!projection && projection.reviewDecision === 'ACCEPT' &&
+    projection.reviewId === reviews[0].id && projection.attemptId === reviews[0].attemptId
+}
+
 async function readEffectiveRepairSubmission(projectId: string, packageId: string, itemId: string, taskId: string, history: any, signal?: AbortSignal) {
   const links = (Array.isArray(history?.intakeSubmissions) ? history.intakeSubmissions : [])
     .filter((link: { effective?: boolean; taskId?: string }) => link.effective === true && link.taskId === taskId)
   if (links.length === 0) return null
   if (links.length !== 1 || !links[0].submissionId) throw new AcceptanceStaleError('Chưa xác minh được bản nộp hiện hành của hạng mục.')
   const submission = await fieldTaskReadService.submission(projectId, taskId, links[0].submissionId, signal, { packageId, itemId })
-  if (submission.currentRepair && (!submission.currentRepair.isEffectiveSubmission || submission.currentRepair.effectiveSubmissionId !== submission.id)) {
+  if (submission.currentRepair !== undefined && (!submission.currentRepair ||
+      submission.currentRepair.itemId !== itemId || !submission.currentRepair.isEffectiveSubmission ||
+      submission.currentRepair.effectiveSubmissionId !== submission.id ||
+      links[0].attemptId && submission.currentRepair.attemptId !== links[0].attemptId)) {
     throw new AcceptanceStaleError('Bản nộp hiện hành đã đổi. Hãy đọc lại hồ sơ.')
   }
   return submission
 }
 /** Đọc lại đầu hồ sơ hiện hành từ BE ngay trước khi ghi: item (state/version), task, bản nộp mới nhất. */
+function closeoutSession() {
+  const { authEpoch, user } = useAuthStore.getState()
+  return () => {
+    const state = useAuthStore.getState()
+    if (!user || !state.isAuthenticated || state.mustChangePassword ||
+        state.authEpoch !== authEpoch || state.user?.id !== user.id || state.user.role !== user.role) {
+      throw new Error('Phiên đã thay đổi. Tiến độ đối soát vẫn được giữ.')
+    }
+  }
+}
+
 async function readHead(itemId: string, meta = itemMeta.get(itemId)): Promise<Head> {
   if (!meta) throw new AcceptanceStaleError('Thiếu thông tin BE của hạng mục; hãy tải lại trang.')
+  const assertSession = closeoutSession()
+  assertSession()
   const it = await itemEtag(meta.projectId, meta.packageId, itemId)
+  assertSession()
   const hist = await apiClient.get<any>(`/projects/${meta.projectId}/repair-packages/${meta.packageId}/items/${itemId}/history`)
+  assertSession()
   if (hist.data?.item?.id !== itemId || quoted(hist.data.item.version ?? '') !== it.etag) {
     throw new AcceptanceStaleError('Hồ sơ và lịch sử chưa cùng phiên bản. Hãy đọc lại hồ sơ.')
   }
@@ -184,12 +314,15 @@ async function readHead(itemId: string, meta = itemMeta.get(itemId)): Promise<He
   const taskId: string | null = hist.data?.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
   let submissionId: string | null = null
   let taskStatus: string | null = null
+  let canConfirm = false
   if (taskId) {
     const submission = await readEffectiveRepairSubmission(meta.projectId, meta.packageId, itemId, taskId, hist.data)
+    assertSession()
     submissionId = submission?.id ?? null
+    canConfirm = hasCurrentRepairAccept(hist.data, taskId, submission)
     taskStatus = submission?.currentRepair?.reviewDecision === 'SUPPLEMENT' ? 'SupplementRequired' : null
   }
-  return { itemId, ...meta, taskId, submissionId, etag: it.etag, state: it.state, mode: it.mode, taskStatus }
+  return { itemId, ...meta, currentBinding: !!taskId && hist.data?.item?.currentBinding?.taskId === taskId, canConfirm, taskId, submissionId, etag: it.etag, state: it.state, mode: it.mode, taskStatus, executionTime: it.executionTime }
 }
 
 export interface ReviewExpect { submissionId?: string | null; version?: string | null }
@@ -227,6 +360,7 @@ const closeoutFinalRejections: Readonly<Record<string, string>> = {
 // Limit rejections to codes produced by the closeout command after the receipt lookup.
 function closeoutRejectionMessage(status: number, code: string, review: boolean): string | undefined {
   if ((status === 409 || status === 412) && code === 'concurrency_conflict') return 'Phiên bản hạng mục đã thay đổi.'
+  if (status === 400 && code === 'validation_error') return 'Dữ liệu lệnh nghiệm thu không hợp lệ.'
   if (status !== 409) return undefined
   if (code === 'invalid_state_transition') return 'Trạng thái hồ sơ không còn cho phép thao tác này.'
   const messages = review ? closeoutReviewRejections : closeoutFinalRejections
@@ -241,11 +375,8 @@ async function sendCloseout(h: Pick<Head, 'projectId' | 'packageId' | 'itemId'>,
       !command.key || !command.etag || (review
         ? !command.path.startsWith(base + '/tasks/') || !command.path.endsWith('/attempts/reviews')
         : command.path !== base + '/final-confirmation')) throw new Error('Chưa xác minh được quyền hoặc phạm vi lệnh nghiệm thu.')
-  const assertActor = () => {
-    if (useAuthStore.getState().authEpoch !== auth.authEpoch || useAuthStore.getState().user?.id !== actor.id) {
-      throw new Error('Phiên đã thay đổi. Tiến độ đối soát vẫn được giữ.')
-    }
-  }
+  const assertActor = closeoutSession()
+  assertActor()
   const storage = closeoutKey(h)
   if (closeoutBusy.has(storage)) throw new Error('Đang đối soát hạng mục.')
   closeoutBusy.add(storage)
@@ -292,9 +423,11 @@ async function sendCloseout(h: Pick<Head, 'projectId' | 'packageId' | 'itemId'>,
     const { data: history } = await apiClient.get(base + '/history')
     assertActor()
     const receipt = command.receipt!
+    const submittedBasis = review?.normalOfflineAcceptance?.basis ?? review?.fastTrackOfflineAcceptance?.basis
     const matched = review
       ? receipt.itemId === h.itemId && !!receipt.reviewId && receipt.decision === review.decision && receipt.submissionId === review.fieldSubmissionId &&
-        history?.attemptReviews?.some((row: RepairTaskReview) => row.id === receipt.reviewId && row.submissionId === review.fieldSubmissionId && row.decision === review.decision)
+        history?.attemptReviews?.some((row: RepairTaskReview) => row.id === receipt.reviewId && row.submissionId === review.fieldSubmissionId && row.decision === review.decision &&
+          (row.normalOfflineAcceptance?.basis ?? row.fastTrackOfflineAcceptance?.basis) === submittedBasis)
       : receipt.id === h.itemId && !!receipt.effectiveDecisionId &&
         history?.decisions?.some((row: { id: string }) => row.id === receipt.effectiveDecisionId)
     if (history?.item?.id !== h.itemId || !matched) throw new Error('Chưa đọc lại được biên nhận nghiệm thu trong lịch sử.')
@@ -304,10 +437,10 @@ async function sendCloseout(h: Pick<Head, 'projectId' | 'packageId' | 'itemId'>,
   }
 }
 
-async function postReview(h: Head, decision: 'ACCEPT' | 'SUPPLEMENT', reason?: string) {
-  if (!h.taskId) throw new Error('Hạng mục chưa có lần thi công (attempt) để review.')
+async function postReview(h: Head, decision: 'ACCEPT' | 'SUPPLEMENT', reason?: string, offline?: OfflineReviewInput) {
+  if (!h.taskId || !h.currentBinding) throw new AcceptanceStaleError('Nhiệm vụ không còn gắn với hạng mục sửa chữa hiện hành.')
   if (!h.submissionId) throw new Error('Nhiệm vụ chưa có bản nộp (submission) để review.')
-  const body: RepairAttemptReviewInput = { fieldSubmissionId: h.submissionId, decision, ...(reason && reason.trim() ? { reason: reason.trim().slice(0, 2000) } : {}) }
+  const body = buildRepairReviewInput(h.submissionId, h.mode, h.executionTime, decision, reason, offline)
   await sendCloseout(h, {
     path: `/projects/${h.projectId}/repair-packages/${h.packageId}/items/${h.itemId}/tasks/${h.taskId}/attempts/reviews`,
     body, key: idemKey(), etag: h.etag,
@@ -322,7 +455,7 @@ export interface SubmissionVersion {
   receivedAt: string | null
   parentSubmissionId: string | null
   effective: boolean
-  review: { decision: string; reason?: string | null; at?: string | null; role?: string | null; actorId?: string | null; current: boolean } | null
+  review: { decision: string; reason?: string | null; at?: string | null; role?: string | null; actorId?: string | null; current: boolean; offline?: OfflineSnapshot | null } | null
   evidence: PhotoRef[]
   measurements: SubmissionMeasurement[]
 }
@@ -330,10 +463,10 @@ export interface SubmissionVersion {
 type RepairDecision = { id: string; itemId: string; result?: string | null; reason?: string | null; at?: string | null; actorId?: string | null; role?: string | null }
 type RepairAttempt = {
   id: string; taskId: string; itemId: string; assignmentId?: string | null; crewId?: string | null; performed?: boolean
-  startedAt?: string | null; finishedAt?: string | null; unperformedReason?: string | null
+  startedAt?: string | null; finishedAt?: string | null; timeProvenance?: string | null; unperformedReason?: string | null
 }
 type RepairLineageHistory = {
-  item: { id: string; projectId: string; currentBinding?: { taskId: string; assignmentId: string } | null }
+  item: { id: string; projectId: string; currentBinding?: { id?: string; taskId: string; assignmentId: string } | null; executionTime?: RepairExecutionTime | null }
   attempts?: RepairAttempt[] | null
   taskBindings?: Array<{ taskId: string }> | null
   intakeSubmissions?: Array<{ submissionId: string; taskId?: string | null; attemptId?: string | null; effective: boolean }> | null
@@ -361,7 +494,7 @@ export interface SubmissionLineage {
   currentBinding: NonNullable<RepairLineageHistory['item']['currentBinding']> | null
   assignments: Array<FieldHistory['assignments'][number] & { taskId: string }>
   versions: SubmissionVersion[]
-  attempts: Array<RepairAttempt & { number: number }>
+  attempts: Array<RepairAttempt & { number: number; executionTime?: ResolvedAttemptExecutionTime }>
   decisions: RepairDecision[]
   notes: string[]
 }
@@ -376,6 +509,8 @@ interface RepairTaskReview {
   reason?: string | null
   at: string
   current: boolean
+  normalOfflineAcceptance?: OfflineSnapshot | null
+  fastTrackOfflineAcceptance?: OfflineSnapshot | null
 }
 export interface RepairTaskBinding { projectId: string; packageId: string; itemId: string; taskId: string; mode: string; state: string; version: string; submissionId: string | null; taskStatus: string | null; reviews?: RepairTaskReview[] }
 const normStatus = (v: string | null | undefined) => String(v || '').toUpperCase().replace(/_/g, '')
@@ -393,9 +528,10 @@ export async function resolveRepairTaskBinding(projectId: string, taskId: string
     for (const it of items) {
       if (it.defectId !== defectId) continue
       const { data: h } = await apiClient.get<{
-        item: { id: string; projectId: string; defectId: string; currentBinding?: { taskId: string } | null }
-        attempts?: Array<{ id: string; taskId: string }>
-        taskBindings?: Array<{ taskId: string }>
+        item: RepairLineageHistory['item'] & { defectId: string }
+        attempts?: RepairLineageHistory['attempts']
+        taskBindings?: RepairLineageHistory['taskBindings']
+        intakeSubmissions?: RepairLineageHistory['intakeSubmissions']
         attemptReviews?: RepairTaskReview[]
       }>(`${base}/${it.id}/history`, { signal })
       if (h.item?.id !== it.id || h.item.projectId !== projectId || h.item.defectId !== defectId) throw new Error('Lịch sử sửa chữa không khớp hạng mục/dự án/khiếm khuyết.')
@@ -406,7 +542,9 @@ export async function resolveRepairTaskBinding(projectId: string, taskId: string
       const task = await fieldTaskReadService.detail(projectId, taskId, signal)
       if (task.defectId !== defectId) throw new Error('Nhiệm vụ không còn khớp khiếm khuyết của hạng mục.')
       const reviews = (h.attemptReviews || []).filter(r => attempts.some(a => a.id === r.attemptId))
-      return { projectId, packageId: pkg.id, itemId: it.id, taskId, mode: cur.mode, state: cur.state, version: cur.etag, submissionId: task.latestSubmissionId ?? null, taskStatus: task.status ?? null, reviews }
+      const intake = currentRepairIntake(h, taskId)
+      const submissionId = intake?.submissionId === task.latestSubmissionId ? intake?.submissionId ?? null : null
+      return { projectId, packageId: pkg.id, itemId: it.id, taskId, mode: cur.mode, state: cur.state, version: cur.etag, submissionId, taskStatus: task.status ?? null, reviews }
     }
   }
   return null
@@ -424,7 +562,8 @@ export async function reviewRepairTaskSubmission(b: RepairTaskBinding, submissio
   const held = pendingCloseout(meta)
   if (held) {
     if (!('decision' in held.body) || held.body.fieldSubmissionId !== submissionId || held.body.decision !== decision ||
-        (held.body.reason ?? '') !== reason.trim().slice(0, 2000)) throw new Error('Hạng mục còn lệnh khác chưa đối soát.')
+        held.body.normalOfflineAcceptance || held.body.fastTrackOfflineAcceptance ||
+        (held.body.reason ?? '') !== reason.trim()) throw new Error('Hạng mục còn lệnh khác chưa đối soát.')
     await sendCloseout(meta, held)
     const after = await readHead(b.itemId)
     return { state: after.state, taskStatus: after.taskStatus }
@@ -443,11 +582,11 @@ export async function reviewRepairTaskSubmission(b: RepairTaskBinding, submissio
 }
 
 async function postFinal(h: Head, reason: string) {
-  if (!reason.trim()) throw new Error('Cần nhập lý do/ghi chú xác nhận cuối (BE bắt buộc).')
+  if (!reason.trim() || reason.trim().length > 2000) throw new Error('Nhập lý do xác nhận cuối, tối đa 2.000 ký tự.')
   if (useAuthStore.getState().user?.role !== (h.mode === 'Normal' ? 'SUPERVISOR' : 'PROJECT_MANAGER')) throw new Error('Bạn không có quyền xác nhận hạng mục này.')
   await sendCloseout(h, {
     path: `/projects/${h.projectId}/repair-packages/${h.packageId}/items/${h.itemId}/final-confirmation`,
-    body: { reason: reason.trim().slice(0, 2000) }, key: idemKey(), etag: h.etag,
+    body: { reason: reason.trim() }, key: idemKey(), etag: h.etag,
   })
 }
 
@@ -479,20 +618,103 @@ export async function loadAcceptancePhoto(projectId: string, ref: PhotoRef, sign
   }
 }
 
-interface ItemCore { raw: any; taskId: string | null; taskStatus: string | null; attempts: any[] }
+interface ItemCore {
+  raw: any
+  taskId: string | null
+  taskStatus: string | null
+  attempts: any[]
+  crewId: string | null
+  executionTime: RepairExecutionTime | null
+  executionPattern: ExecutionPatternInfo
+}
+
+async function readProjectTaskCodes(projectId: string, signal?: AbortSignal): Promise<Map<string, string>> {
+  const { authEpoch, user } = useAuthStore.getState()
+  try {
+    const entries = await webQueryClient.fetchQuery({
+      queryKey: ['acceptance-project-task-codes', authEpoch, user?.id, user?.role, projectId],
+      staleTime: 60_000,
+      queryFn: async ({ signal: qSignal }) => {
+        const map: Array<[string, string]> = []
+        const seen = new Set<string>()
+        let cursor: string | null | undefined
+        for (let page = 0; page < 20; page++) {
+          const { data } = await apiClient.get<{ items?: Array<{ id?: string; taskCode?: string | null }>; nextCursor?: string | null }>(
+            `/projects/${projectId}/field-inspection-tasks`,
+            { params: cursor ? { limit: 100, cursor } : { limit: 100 }, signal: qSignal ?? signal },
+          )
+          for (const t of data?.items ?? []) {
+            if (t?.id && t?.taskCode && !seen.has(t.id)) {
+              seen.add(t.id)
+              map.push([t.id, t.taskCode.trim()])
+            }
+          }
+          cursor = data?.nextCursor
+          if (!cursor) break
+        }
+        return map
+      },
+    })
+    return new Map(entries)
+  } catch {
+    return new Map()
+  }
+}
+
+async function readPackagePlanningName(projectId: string, packageId: string, signal?: AbortSignal): Promise<string | null> {
+  const { authEpoch, user } = useAuthStore.getState()
+  try {
+    return await webQueryClient.fetchQuery({
+      queryKey: ['acceptance-package-planning', authEpoch, user?.id, user?.role, projectId, packageId],
+      staleTime: 60_000,
+      queryFn: async ({ signal: qSignal }) => {
+        const { data } = await apiClient.get<{ id?: string; name?: string | null }>(
+          `/projects/${projectId}/repair-packages/${packageId}/planning`,
+          { signal: qSignal ?? signal },
+        )
+        return data?.id === packageId ? data.name?.trim() || null : null
+      },
+    })
+  } catch {
+    return null
+  }
+}
+
 async function readItemCore(projectId: string, packageId: string, it: any, withTask: boolean, signal?: AbortSignal): Promise<ItemCore> {
   const hist = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${it.id}/history`, { signal })
   const attempts: any[] = hist.data?.attempts || []
   const taskId: string | null = hist.data?.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
   let taskStatus: string | null = null
+  let effectiveAttemptId: string | null = null
   if (withTask && taskId) {
     const submission = await readEffectiveRepairSubmission(projectId, packageId, it.id, taskId, hist.data, signal)
     taskStatus = submission?.currentRepair?.reviewDecision === 'SUPPLEMENT' ? 'SupplementRequired' : null
+    effectiveAttemptId = submission?.currentRepair?.attemptId ?? null
   }
-  return { raw: it, taskId, taskStatus, attempts }
+  const linkedAttempt = (effectiveAttemptId ? attempts.find((a) => a.id === effectiveAttemptId && a.taskId === taskId) : null)
+    ?? attempts.filter((a) => a.taskId === taskId).at(-1)
+    ?? attempts[attempts.length - 1]
+  const executionTime: RepairExecutionTime | null = hist.data?.item?.executionTime ?? null
+  const executionPattern = classifyExecutionPattern(it.mode, executionTime)
+  return {
+    raw: it,
+    taskId,
+    taskStatus,
+    attempts,
+    crewId: linkedAttempt?.crewId ? String(linkedAttempt.crewId) : null,
+    executionTime,
+    executionPattern,
+  }
 }
 
-function buildPackage(pkg: any, projectId: string, projectName: string, items: any[], cores: Map<string, ItemCore>): AcceptancePackage | null {
+function buildPackage(
+  pkg: any,
+  projectId: string,
+  projectName: string,
+  items: any[],
+  cores: Map<string, ItemCore>,
+  extras?: { planningName?: string | null; taskCodes?: Map<string, string>; crewMap?: Map<string, string> },
+): AcceptancePackage | null {
   const inAcceptance = items.filter((it) => ACCEPTANCE_STATES.includes(it.state || ''))
   if (inAcceptance.length === 0) return null
   const live = items.filter((it) => it.state !== 'Cancelled')
@@ -501,23 +723,42 @@ function buildPackage(pkg: any, projectId: string, projectName: string, items: a
   const rework = live.filter((it) => it.state === 'CorrectionRequired').length
   const pending = live.filter((it) => it.state === 'Submitted' || it.state === 'Reviewed').length
   const status: AcceptancePackage['status'] = live.length > 0 && accepted === live.length ? 'PASSED' : rework > 0 ? 'REWORK_REQUIRED' : 'PENDING_INSPECTION'
+  const crewDisplaySet = new Set<string>()
   const rows: AcceptancePackageItem[] = items
     .filter((it) => ACCEPTANCE_STATES.includes(it.state || '') || it.state === 'Cancelled')
     .map((it) => {
       const core = cores.get(it.id)
       const step = pendingStepOf(it.state, it.mode, core?.taskStatus)
-      return { id: it.id, code: `ITEM-${short(it.id)}`, mode: it.mode, state: it.state, step, step_label: STEP_LABEL[step], task_id: core?.taskId ?? null }
+      const taskId = core?.taskId ?? null
+      const taskCode = taskId ? extras?.taskCodes?.get(taskId) ?? null : null
+      const crewName = core?.crewId ? extras?.crewMap?.get(core.crewId) ?? null : null
+      if (crewName) crewDisplaySet.add(crewName)
+      return {
+        id: it.id,
+        code: `ITEM-${short(it.id)}`,
+        mode: it.mode,
+        state: it.state,
+        step,
+        step_label: STEP_LABEL[step],
+        task_id: taskId,
+        task_code: taskCode,
+        crew_name: crewName,
+        execution_pattern: core?.executionPattern ?? null,
+      }
     })
   const open = rows.find((r) => r.step !== 'ACCEPTED' && r.step !== 'CANCELLED')
+  const pkgCode = `PKG-${short(pkg.id)}`
+  const resolvedTitle = extras?.planningName?.trim() || (typeof pkg.name === 'string' && pkg.name.trim()) || 'Gói sửa chữa'
+  const contractorDisplay = crewDisplaySet.size > 0 ? [...crewDisplaySet].join(', ') : 'Chưa có dữ liệu'
   return {
     id: pkg.id,
-    code: '',
+    code: pkgCode,
     case_code: `#CASE-${pkg.defectId ? short(pkg.defectId) : '0000'}`,
-    title: `Gói ${short(pkg.id)}`,
+    title: resolvedTitle,
     project_id: projectId,
     project_name: projectName,
     chainage_display: 'Chưa có dữ liệu',
-    contractor_name: 'Chưa có dữ liệu',
+    contractor_name: contractorDisplay,
     total_items: live.length,
     accepted_items: accepted,
     pending_items: pending,
@@ -535,6 +776,25 @@ function buildPackage(pkg: any, projectId: string, projectName: string, items: a
   }
 }
 
+export function mapSubmissionMeasurements(raw?: ReadonlyArray<Record<string, any>> | null): SubmissionMeasurement[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((m) => ({
+    sampleId: m?.sampleId ?? null,
+    type: m?.type ?? null,
+    value: typeof m?.value === 'number' && Number.isFinite(m.value) ? m.value : null,
+    state: m?.state ?? null,
+    dimension: m?.dimension ?? null,
+    unit: m?.unit ?? null,
+    unknownReason: m?.unknownReason ?? null,
+    instrument: typeof m?.instrument === 'string' && m.instrument.trim() ? m.instrument.trim() : null,
+    method: typeof m?.method === 'string' && m.method.trim() ? m.method.trim() : null,
+    notes: typeof m?.notes === 'string' && m.notes.trim() ? m.notes.trim() : null,
+    locationReason: typeof m?.locationReason === 'string' && m.locationReason.trim() ? m.locationReason.trim() : null,
+    longitude: typeof m?.longitude === 'number' && Number.isFinite(m.longitude) ? m.longitude : null,
+    latitude: typeof m?.latitude === 'number' && Number.isFinite(m.latitude) ? m.latitude : null,
+  }))
+}
+
 export const acceptanceService = {
   hasPendingCloseout(itemId: string) {
     const scope = itemMeta.get(itemId)
@@ -550,13 +810,32 @@ export const acceptanceService = {
     await sendCloseout(h, held)
   },
   async listFromRepairPackages(rows: PackageRow[], signal: AbortSignal): Promise<AcceptancePackage[]> {
-    const reads = await mapConcurrent(rows, 3, async ({ project, pkg, items }) => {
-      if (!items.some(item => ACCEPTANCE_STATES.includes(item.state || ''))) return null
+    const activeRows = rows.filter(({ items }) => items.some(item => ACCEPTANCE_STATES.includes(item.state || '')))
+    const projectIds = [...new Set(activeRows.map(({ project }) => project.id))]
+    const projectContextEntries = await mapConcurrent(projectIds, 3, async (projectId) => {
+      const [taskCodes, crew] = await Promise.all([
+        readProjectTaskCodes(projectId, signal),
+        crewNames(projectId),
+      ])
+      return [projectId, { taskCodes, crewMap: crew.names }] as const
+    }, signal)
+    const projectContext = new Map(projectContextEntries)
+
+    const reads = await mapConcurrent(activeRows, 3, async ({ project, pkg, items }) => {
       const cores = new Map<string, ItemCore>()
-      await mapConcurrent(items.filter(item => item.state === 'Submitted'), 3, async item => {
-        cores.set(item.id, await readItemCore(project.id, pkg.id, item, true, signal))
-      }, signal)
-      return buildPackage(pkg, project.id, project.name, items, cores)
+      const relevantItems = items.filter(item => ACCEPTANCE_STATES.includes(item.state || ''))
+      const [planningName] = await Promise.all([
+        readPackagePlanningName(project.id, pkg.id, signal),
+        mapConcurrent(relevantItems, 3, async item => {
+          cores.set(item.id, await readItemCore(project.id, pkg.id, item, item.state === 'Submitted', signal))
+        }, signal),
+      ])
+      const ctx = projectContext.get(project.id)
+      return buildPackage(pkg, project.id, project.name, items, cores, {
+        planningName,
+        taskCodes: ctx?.taskCodes,
+        crewMap: ctx?.crewMap,
+      })
     }, signal)
     return reads.filter((pkg): pkg is AcceptancePackage => pkg !== null)
   },
@@ -589,7 +868,10 @@ export const acceptanceService = {
       assertCurrent?.()
       const items = await repairWorkflowService.items(projectId, pkg.id, signal)
       assertCurrent?.()
-      if (!items.some(it => ACCEPTANCE_STATES.includes(it.state || ''))) return null
+      if (!items.some(it => ACCEPTANCE_STATES.includes(it.state || ''))) {
+        if (filter?.packageId) throw new Error('Hồ sơ chưa đủ điều kiện nghiệm thu. Chờ Crew nộp kết quả sửa chữa.')
+        return null
+      }
       const cores = new Map<string, ItemCore>()
       // Chỉ hạng mục Submitted cần đối chiếu bước chờ đánh giá hoặc bổ sung.
       await Promise.all(items.filter(it => it.state === 'Submitted').map(async it => {
@@ -693,11 +975,15 @@ export const acceptanceService = {
           })
         }
         const evidence = evidenceMatches ? submission?.evidence ?? [] : []
-        const refs: PhotoRef[] = evidence.filter(e => e.fileId).map(e => ({
-          fileId: e.fileId!, purpose: String(e.purpose || ''), taskId: taskId as string,
-          checksum: fieldEvidenceReference(submission, e)?.checksumSha256 ?? e.checksumSha256 ?? undefined, capturedAt: e.capturedAt ?? null, coordinates: e.coordinates, source: 'SUBMISSION',
-          repair: { packageId: pkg.id, itemId: it.id },
-        }))
+        const refs: PhotoRef[] = evidence.flatMap(e => {
+          const resolvedFileId = fieldEvidenceFileId(submission, e)
+          if (!resolvedFileId) return []
+          return [{
+            fileId: resolvedFileId, purpose: String(e.purpose || ''), taskId: taskId as string,
+            checksum: fieldEvidenceReference(submission, e)?.checksumSha256 ?? e.checksumSha256 ?? undefined, capturedAt: e.capturedAt ?? null, coordinates: e.coordinates, source: 'SUBMISSION' as const,
+            repair: { packageId: pkg.id, itemId: it.id },
+          }]
+        })
         const beforeRef = refs.find(e => e.purpose === 'BEFORE') ?? null
         const afterRef = refs.find(e => e.purpose === 'AFTER') ?? null
         const others = refs.filter(e => e !== beforeRef && e !== afterRef)
@@ -706,12 +992,16 @@ export const acceptanceService = {
         const routeName = task?.id === taskId && task?.projectId === pkg.project_id
           ? routes.rows.find(route => route.currentVersionId === task.routeVersionId)?.name?.trim()
           : undefined
+        const taskAttempts = attempts.filter(row => row.taskId === taskId)
         const attempt = evidenceMatches && submission?.currentRepair?.attemptId
           ? attempts.find(row => row.id === submission.currentRepair?.attemptId && row.taskId === taskId)
-          : attempts.filter(row => row.taskId === taskId).at(-1)
+          : taskAttempts.at(-1)
+        const executionTime: RepairExecutionTime | null = hist.data?.item?.executionTime ?? null
+        const resolvedExecutionTime = resolveAttemptExecutionTime(attempt, executionTime, taskAttempts.length === 1)
+        const executionPattern = classifyExecutionPattern(it.mode, executionTime)
         const crewId: string | null = attempt?.crewId ?? null
         const crewName = crewId ? crew.names.get(String(crewId)) ?? null : null
-        const measurements: SubmissionMeasurement[] = (submission?.measurements || []).map((m: any) => ({ sampleId: m.sampleId, type: m.type, value: m.value, state: m.state, unit: m.unit, unknownReason: m.unknownReason }))
+        const measurements: SubmissionMeasurement[] = evidenceMatches ? mapSubmissionMeasurements(submission?.measurements) : []
         mapped.push({
           id: it.id,
           package_id: pkg.id,
@@ -720,6 +1010,7 @@ export const acceptanceService = {
           defect_code: `#DEF-${short(it.defectId)}`,
           title: `Hạng mục ${itemNumber}`,
           route_name: routeName,
+          map_read: task ? {task,submission:evidenceMatches ? submission : null,attemptId:attempt?.id ?? null} : undefined,
           chainage: observed != null && Number.isFinite(observed) ? observed + ' m' : 'Chưa có dữ liệu',
           status,
           status_label: STEP_LABEL[step],
@@ -744,7 +1035,7 @@ export const acceptanceService = {
           before_source: beforeRef ? 'Ảnh trước trong bản nộp của đội hiện trường' : 'Chưa có ảnh trước',
           after_image: '',
           after_hash: afterRef?.checksum || 'Chưa có dữ liệu',
-          after_time: last?.finishedAt ? new Date(last.finishedAt).toLocaleString('vi-VN') : 'Chưa có dữ liệu',
+          after_time: resolvedExecutionTime.finish.displayAt ? new Date(resolvedExecutionTime.finish.displayAt).toLocaleString('vi-VN') : 'Chưa có dữ liệu',
           after_gps: 'Chưa có dữ liệu',
           after_crew: taskAssigneeDisplayName(crewName),
           after_equipment: 'Chưa có dữ liệu',
@@ -757,7 +1048,8 @@ export const acceptanceService = {
           task_code: task?.taskCode,
           task_status: task?.status ?? null,
           pending_step: step,
-          submission_id: submission?.id ?? null,
+          submission_id: evidenceMatches && taskId && currentRepairIntake(hist.data, taskId)?.submissionId === submission?.id ? submission?.id ?? null : null,
+          can_confirm: !!taskId && evidenceMatches && hasCurrentRepairAccept(hist.data, taskId, submission),
           submission_revision: submission?.revision ?? null,
           submitted_at: evidenceMatches ? submission?.serverReceivedAt ?? null : null,
           construction_start: attempt?.startedAt ?? null,
@@ -765,6 +1057,9 @@ export const acceptanceService = {
           time_provenance: attempt?.timeProvenance ?? null,
           crew_id: crewId,
           crew_display: crewName,
+          execution_time: executionTime,
+          execution_time_display: resolvedExecutionTime,
+          execution_pattern: executionPattern,
           current_repair: evidenceMatches ? submission?.currentRepair : undefined,
           readiness: submission?.readiness ?? null,
           missing_reasons: submission?.missingReasons || [],
@@ -871,17 +1166,21 @@ export const acceptanceService = {
         review: repairReview ? {
           decision: repairReview.decision, reason: repairReview.reason, at: repairReview.at,
           role: repairReview.role, actorId: repairReview.actorId,
+          offline: repairReview.normalOfflineAcceptance ?? repairReview.fastTrackOfflineAcceptance,
           current: effective && (detail?.currentRepair === undefined ? !!repairReview.current
             : detail.currentRepair?.isEffectiveSubmission === true && detail.currentRepair.effectiveSubmissionId === id && detail.currentRepair.reviewId === repairReview.id),
         } : fieldReview ? {
           decision: fieldReview.decision, reason: fieldReview.reason, at: fieldReview.occurredAt,
           actorId: fieldReview.actorId, current: false,
         } : null,
-        evidence: taskId ? (detail?.evidence ?? []).flatMap((photo): PhotoRef[] => photo.fileId ? [{
-          fileId: photo.fileId, purpose: photo.purpose ?? '', taskId,
-          checksum: fieldEvidenceReference(detail, photo)?.checksumSha256 ?? photo.checksumSha256 ?? undefined,
-          capturedAt: photo.capturedAt, coordinates: photo.coordinates, source: 'SUBMISSION', repair,
-        }] : []) : [],
+        evidence: taskId ? (detail?.evidence ?? []).flatMap((photo): PhotoRef[] => {
+          const resolvedFileId = fieldEvidenceFileId(detail, photo)
+          return resolvedFileId ? [{
+            fileId: resolvedFileId, purpose: photo.purpose ?? '', taskId,
+            checksum: fieldEvidenceReference(detail, photo)?.checksumSha256 ?? photo.checksumSha256 ?? undefined,
+            capturedAt: photo.capturedAt, coordinates: photo.coordinates, source: 'SUBMISSION', repair,
+          }] : []
+        }) : [],
         measurements: detail?.measurements ?? [],
       }
     }, signal)
@@ -893,7 +1192,14 @@ export const acceptanceService = {
       assignments: [...histories].flatMap(([taskId, history]) =>
         (history?.assignments ?? []).map(assignment => ({ ...assignment, taskId }))),
       versions,
-      attempts: (attempts ?? []).map((attempt, index) => ({ ...attempt, number: index + 1 })),
+      attempts: (attempts ?? []).map((attempt, index) => {
+        const sameTaskCount = (attempts ?? []).filter(a => a.taskId === attempt.taskId).length
+        return {
+          ...attempt,
+          number: index + 1,
+          executionTime: resolveAttemptExecutionTime(attempt, item.executionTime, sameTaskCount === 1),
+        }
+      }),
       decisions: (data.decisions ?? []).filter(decision => decision.itemId === itemId),
       notes,
     }
@@ -908,10 +1214,13 @@ export const acceptanceService = {
     if (!taskId) return []
     const sub = await readEffectiveRepairSubmission(projectId, packageId, itemId, taskId, history, signal)
     if (!sub) return []
-    return (sub.evidence || []).flatMap((e): PhotoRef[] => e.fileId ? [{
-      fileId: e.fileId, purpose: e.purpose || '', taskId, checksum: fieldEvidenceReference(sub, e)?.checksumSha256 ?? e.checksumSha256 ?? undefined,
-      capturedAt: e.capturedAt, coordinates: e.coordinates, source: 'SUBMISSION', repair: { packageId, itemId },
-    }] : [])
+    return (sub.evidence || []).flatMap((e): PhotoRef[] => {
+      const resolvedFileId = fieldEvidenceFileId(sub, e)
+      return resolvedFileId ? [{
+        fileId: resolvedFileId, purpose: e.purpose || '', taskId, checksum: fieldEvidenceReference(sub, e)?.checksumSha256 ?? e.checksumSha256 ?? undefined,
+        capturedAt: e.capturedAt, coordinates: e.coordinates, source: 'SUBMISSION', repair: { packageId, itemId },
+      }] : []
+    })
   },
 
   /** Trạng thái đóng tổng thể vụ việc: BE chưa có API → luôn chưa đóng (không giả lập). */
@@ -927,7 +1236,7 @@ export const acceptanceService = {
   async supervisorFinalConfirm(itemId: string, reason: string, expect?: ReviewExpect): Promise<void> {
     const h = await readHead(itemId)
     assertFresh(h, expect)
-    if (h.state !== 'Reviewed') throw new AcceptanceStaleError(`Hạng mục đang ở "${repairStateLabel(h.state)}", chưa có PM ACCEPT hợp lệ nên chưa xác nhận cuối được.`)
+    if (h.mode !== 'Normal' || h.state !== 'Reviewed' || !h.canConfirm) throw new AcceptanceStaleError(`Hạng mục đang ở "${repairStateLabel(h.state)}", chưa có PM ACCEPT hợp lệ nên chưa xác nhận cuối được.`)
     await postFinal(h, reason)
   },
 
@@ -945,35 +1254,20 @@ export const acceptanceService = {
   },
 
   /** PM chấp nhận hồ sơ và trình Giám sát (review ACCEPT). notes = ghi chú PM (gửi vào trường reason của contract). */
-  async pmAcceptReview(itemId: string, notes: string, expect?: ReviewExpect): Promise<void> {
+  async pmAcceptReview(itemId: string, notes: string, expect?: ReviewExpect, offline?: OfflineReviewInput): Promise<void> {
     const h = await readHead(itemId)
     assertFresh(h, expect)
     if (h.state !== 'Submitted') throw new AcceptanceStaleError(`Hạng mục đang ở "${repairStateLabel(h.state)}", không còn ở bước PM đánh giá.`)
     if (String(h.taskStatus || '').toUpperCase().replace(/_/g, '') === 'SUPPLEMENTREQUIRED') throw new AcceptanceStaleError('Hồ sơ đang ở trạng thái Cần bổ sung; chờ Crew nộp bản bổ sung rồi mới chấp nhận được.')
-    await postReview(h, 'ACCEPT', notes)
+    await postReview(h, 'ACCEPT', notes, offline)
   },
 
-  /**
-   * Fast Track (HUY-BUG-001): đảm bảo có PM ACCEPT hợp lệ rồi mới final-confirmation.
-   *  - state Submitted: gửi review ACCEPT → đọc lại (phải là Reviewed) → final-confirmation.
-   *  - state Reviewed: đã có ACCEPT hợp lệ → KHÔNG gửi review trùng, chỉ final-confirmation.
-   * Lỗi giữa chừng ném AcceptanceStepError nêu bước đã xong; không tự đánh dấu đã đóng.
-   */
-  async closeFastTrackItem(itemId: string, note: string, expect?: ReviewExpect): Promise<{ completed: string[] }> {
-    const completed: string[] = []
-    let h = await readHead(itemId)
+  async closeFastTrackItem(itemId: string, note: string, expect?: ReviewExpect): Promise<void> {
+    const h = await readHead(itemId)
     assertFresh(h, expect)
-    if (h.state === 'Submitted') {
-      if (String(h.taskStatus || '').toUpperCase().replace(/_/g, '') === 'SUPPLEMENTREQUIRED') throw new AcceptanceStaleError('Hồ sơ đang ở trạng thái Cần bổ sung; chờ Crew nộp bản bổ sung.')
-      try { await postReview(h, 'ACCEPT', note) } catch (e) { throw new AcceptanceStepError(completed, 'PM chấp nhận hồ sơ (review ACCEPT)', e) }
-      completed.push('PM chấp nhận hồ sơ (review ACCEPT)')
-      try { h = await readHead(itemId) } catch (e) { throw new AcceptanceStepError(completed, 'đọc lại trạng thái sau ACCEPT', e) }
-      if (h.state !== 'Reviewed') throw new AcceptanceStepError(completed, 'đọc lại trạng thái sau ACCEPT', new Error(`Hạng mục đang ở "${repairStateLabel(h.state)}", chưa ở trạng thái PM đã chấp nhận.`))
-    } else if (h.state !== 'Reviewed') {
-      throw new AcceptanceStaleError(`Hạng mục đang ở "${repairStateLabel(h.state)}", không ở bước đóng Fast Track.`)
+    if (h.mode !== 'FastTrack' || h.state !== 'Reviewed' || !h.canConfirm) {
+      throw new AcceptanceStaleError('Fast Track cần có quyết định chấp nhận hiện hành của PM trước khi xác nhận cuối.')
     }
-    try { await postFinal(h, note) } catch (e) { throw new AcceptanceStepError(completed, 'xác nhận cuối (final-confirmation)', e) }
-    completed.push('xác nhận cuối (final-confirmation)')
-    return { completed }
+    await postFinal(h, note)
   },
 }

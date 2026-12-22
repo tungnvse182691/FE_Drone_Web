@@ -43,3 +43,14 @@
   - **Widget Dashboard:** Tạo 1 `useQuery` độc lập dưới prefix `['pm-dashboard', authEpoch, user?.id, user?.role, '<widget>']` dùng lại `sourceProjects` từ `projectCatalogQuery` (không gọi lại `GET /api/v1/projects`). Có skeleton riêng, error state riêng và nút `Thử lại` cục bộ; không chặn các widget khác.
   - **Màn hình GIS/AI:** Lazy-load chunk riêng, đặt trong `isFullBleedWorkspace` nếu cần không gian rộng, không thêm vào `appPreloader.ts` (tránh kéo `maplibre-gl` vào idle preload), dọn `ResizeObserver` + `map.remove()` + `AbortController.abort()` khi unmount.
 - **Test cần chạy:** Kiểm chứng Network tab có `0` duplicate requests (theo full URL + query params), `0` memory growth sau 5–10 lần chuyển ra/vào màn hình, `tsc -b`, unit tests và clean `npm run build`.
+
+
+### Bản đồ vị trí nhiệm vụ (chỉ đọc)
+- `FieldTaskMapButton` mở lazy popup dùng chung cho chi tiết FIELD và ảnh nghiệm thu PM/Supervisor; dùng `TaskRouteMap` cùng renderer với picker lý trình.
+- `fieldTaskMapService` đọc geometry-package bằng `routeVersionId` và `segmentSetId` đã ghim, không thay bằng phiên bản hiện hành. GPS ảnh giữ nguyên; ảnh giới hạn theo nhiệm vụ, bản nộp có hiệu lực, hạng mục và lượt thi công.
+- Chỉ vị trí từ `defectSourcesService` có provenance hình học Defect mới là marker đỏ. Không thay bằng Drone/Reporter GPS. PM đề xuất có màu riêng; không ghi dữ liệu từ popup.
+
+- Nghiệm thu 11/12/2026: live read-only Kênh Đông, riêng PM/Supervisor, đủ MEASURE_ONLY / NORMAL / CONDITIONAL_FT. Màn nghiệm thu kiểm tra Light/Dark ở 1440×900 và 390×844; ảnh trùng GPS chọn riêng được, camera bao tuyến + GPS ngoài tuyến, không mutation nghiệp vụ / lỗi JavaScript.
+- Giới hạn dữ liệu/quyền: PM đọc nguồn Defect trả vị trí `UNKNOWN`; Supervisor `GET /projects/{projectId}/defects/{defectId}/sources` trả 403 `access_forbidden`. Không tạo marker đỏ hoặc lấy GPS ảnh thay thế; tuyến và ảnh vẫn đọc độc lập. Không thay đổi quyền API.
+- Fast Track dùng Arc Select với nhãn nguồn ngắn, giữ ID/binding/payload; footer cố định và nội dung cuộn riêng. Fixture browser Light/Dark tại 1440×900, 1280×720, 390×844: 6/6. Normal không có rò chỉ dẫn trong dropdown hiện hành.
+- Kiểm chứng: full regression 626/626 (baseline 613 + 13 ca mới), TypeScript + production build PASS, LAB_CHUNKS=0, git diff --check PASS. Script/ảnh/bằng chứng runtime lưu ngoài source production trong thư mục artifacts của chat.

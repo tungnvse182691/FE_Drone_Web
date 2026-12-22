@@ -99,7 +99,7 @@ export function NotificationSupervisorPanel({ projectId, packageId, items }: {
   const selected = fastTrack.find(row => row.item.id === itemId)
 
   if (!fastTrack.length) return null
-  return <PanelShell as="div" icon="supervisor_account" title="Giám sát nhận thông báo (hạng mục xử lý nhanh)" className="mt-4" data-testid="notification-supervisor-panel">
+  return <PanelShell as="div" title="Giám sát nhận thông báo (hạng mục xử lý nhanh)" className="mt-4" data-testid="notification-supervisor-panel">
     <Field label="Hạng mục xử lý nhanh">
       <select aria-label="Hạng mục xử lý nhanh" value={selected?.item.id || ''} onChange={event => setItemId(event.target.value)} className="rg-field w-full">
         <option value="">Chọn hạng mục</option>

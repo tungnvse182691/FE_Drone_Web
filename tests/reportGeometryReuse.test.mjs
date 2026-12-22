@@ -35,19 +35,12 @@ test('risk reuses reporting geometry and explicitly refreshes it within the curr
   const dependencies = {
     react,
     '@tanstack/react-query': {
-      useInfiniteQuery: () => ({}),
       useQuery: options => {
         if (options.enabled !== false) hookReads.push(client.fetchQuery(options))
         return { refetch: () => client.fetchQuery({ ...options, staleTime: 0 }) }
       },
     },
     '../../../store/authStore': auth,
-    '../../../api/pm12': {
-      selectPm12Session: ({ authEpoch, user }) => [authEpoch, user.id, user.role],
-      pm12InfiniteQueryOptions: (session, operation, input) => ({
-        enabled: !!session, queryKey: ['pm12', session, operation, input],
-      }),
-    },
     '../../../api/services/projectReportingService': { projectReportingService: service },
     '../../../api/services/projectSummaryQuery': {
       readProjectSummary: async () => ({}),

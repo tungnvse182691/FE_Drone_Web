@@ -119,7 +119,7 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
             {detections.map((d) => (<option key={d.detectionId} value={d.detectionId}>{d.typeCode} · {d.timestampMs ?? '—'} ms · #{d.detectionId.slice(0, 8)}</option>))}
           </select>
         </Field>}
-        {!research && !loading && detections.length === 0 && <Empty icon="image_search">Dự án chưa có phát hiện AI nào trong CSDL.</Empty>}
+        {!research && !loading && detections.length === 0 && <Empty icon="image_search">Dự án chưa có phát hiện AI nào.</Empty>}
         {research && !newSource && !editing && <p className="text-sm text-slate-600">Chọn một phát hiện có khung hình ở phần nguồn AI để tạo nhãn.</p>}
         {(chosen || newSource || editing) && (
           <div className="grid md:grid-cols-2 gap-4">
@@ -169,7 +169,7 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
       <div className="space-y-2 border-t border-brand-border pt-3" data-testid="training-labels-list">
         <SectionTitle icon="sell">Nhãn đã tạo ({labels.length})</SectionTitle>
         {loading && labels.length === 0 && <Loading />}
-        {!loading && !error && labels.length === 0 && <Empty icon="label_off">Chưa có nhãn huấn luyện nào trong CSDL.</Empty>}
+        {!loading && !error && labels.length === 0 && <Empty icon="label_off">Chưa có nhãn huấn luyện nào.</Empty>}
         {labels.map((l) => (
           <div key={l.id} className="rg-row space-y-2">
             <div className="flex flex-wrap items-center gap-2">

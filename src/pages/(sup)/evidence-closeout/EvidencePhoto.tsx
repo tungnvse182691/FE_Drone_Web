@@ -56,6 +56,7 @@ export const EvidencePhoto: React.FC<EvidencePhotoProps> = ({ projectId, photo, 
             ]}
             title={alt || 'Ảnh hiện trường'}
             backLabel="Thu nhỏ"
+            keepBackButton
             actions={
               <ArcButton variant="secondary" size="sm" onClick={() => setZoom(false)}>
                 Thu nhỏ

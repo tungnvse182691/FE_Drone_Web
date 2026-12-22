@@ -1,6 +1,3 @@
-import './officeSupport.css'
-import { ArrowUpRight } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
 import { ProfilePasswordRecovery, useProfilePasswordState } from '../../components/common/ProfilePasswordRecovery'
 import { SelfPhoneNumberForm } from '../../components/common/SelfPhoneNumberForm'
 import React, { useState, useEffect } from 'react'
@@ -8,12 +5,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { profileService, UserProfileFact } from '../../api/services/profileService'
+import { userDirectory } from '../../api/services/userDirectory'
 import { apiClient } from '../../api/client'
 import { projectService } from '../../api/services/projectService'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
-import { FormSection, RgInput, RgPasswordField, RgSearchField, StickyFormFooter } from '../../components/ui/FormControls'
+import { FormSection, RgInput, RgPasswordField, StickyFormFooter } from '../../components/ui/FormControls'
 import { SkeletonLayout } from '../../components/ui/StateBlocks'
 
 export const ProfilePage: React.FC = () => {
@@ -23,8 +21,6 @@ export const ProfilePage: React.FC = () => {
   const queryClient = useQueryClient()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
 
-  const [params] = useSearchParams()
-  const [projectSearch, setProjectSearch] = useState('')
   const passwordState = useProfilePasswordState()
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile')
   const [saving, setSaving] = useState<boolean>(false)
@@ -33,7 +29,7 @@ export const ProfilePage: React.FC = () => {
     queryKey: profileKey,
     enabled: !!user?.id,
     staleTime: 60_000,
-    queryFn: ({ signal }) => profileService.getProfile(signal),
+    queryFn: () => profileService.getProfile(),
   })
   const loading = profileQuery.isPending
   const profile =
@@ -120,7 +116,7 @@ export const ProfilePage: React.FC = () => {
         displayName: updated.displayName
       } as any)
 
-      triggerNotice('success', `Đã cập nhật Họ và tên thành [${updated.displayName}] trên CSDL thành công!`)
+      triggerNotice('success', `Đã cập nhật họ và tên thành ${updated.displayName}.`)
     } catch (err: any) {
       console.error('Lỗi khi cập nhật profile:', err)
       const data = err?.response?.data
@@ -166,90 +162,77 @@ export const ProfilePage: React.FC = () => {
   }
 
   const initials =
-    (profile?.displayName || user?.full_name || 'HH')
+    ((profile && fullName) || profile?.displayName || user?.full_name || 'HH')
       .split(' ')
       .filter(Boolean)
       .slice(-2)
       .map((w) => w[0]?.toUpperCase())
       .join('') || 'HH'
 
-  const basePath = isSupervisor ? '/sup' : '/pm'
-
-  const selectedProjectId = params.get('projectId')?.toLowerCase()
-  const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim()
-  const projectQueryText = normalize(projectSearch)
-  const projects = profile?.assignedProjects.filter(project =>
-    (!selectedProjectId || selectedProjectId === 'all' || project.id.toLowerCase() === selectedProjectId) &&
-    normalize(`${project.name} ${project.code ?? ''}`).includes(projectQueryText),
-  ) ?? []
-  const status = !profile ? 'Chưa đọc trạng thái' : profile.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã bị khóa / đình chỉ'
-
   return (
-    <div className="office-support">
+    <div className="max-w-5xl mx-auto space-y-6 pb-12">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${basePath}/dashboard` },
-          { label: 'Hồ sơ cá nhân' }
-        ]}
         title="Hồ sơ cá nhân & Bảo mật"
       />
 
-      <div className="office-profile-layout">
-        <section className="office-support-panel office-profile-identity" aria-labelledby="profile-identity-title">
-          <div className="flex items-center gap-3">
-            <span className="office-profile-avatar" aria-hidden="true">{initials}</span>
-            <div className="min-w-0">
-              <h2 id="profile-identity-title">{profile?.displayName || user?.full_name || 'Hồ sơ tài khoản'}</h2>
-              <p className="office-support-meta">{profile?.email || user?.email}</p>
+      {/* Banner hồ sơ */}
+      <div className="rg-holo-card rounded-xl overflow-hidden">
+        <div className="h-24 bg-gradient-to-r from-[#f97316]/25 via-[#fb923c]/10 to-transparent border-b border-white/10 relative p-6 flex items-end">
+          <div className="absolute top-4 right-4">
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${
+                isSupervisor
+                  ? 'bg-purple-500/20 text-purple-300 border-purple-400/40'
+                  : 'bg-orange-500/20 text-orange-300 border-orange-400/40'
+              }`}
+            >
+              {profile?.roleTitle || (isSupervisor ? 'Kỹ sư Giám sát (SUP)' : 'Chỉ huy trưởng (PM)')}
+            </span>
+          </div>
+        </div>
+
+        <div className="px-6 pb-6 pt-0 relative flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 -mt-10">
+          <div className="flex items-end gap-4">
+            <div className="w-20 h-20 rounded-full bg-orange-500/20 border-2 border-orange-500 text-orange-400 font-bold text-2xl flex items-center justify-center shadow-md font-mono shrink-0">
+              {initials}
+            </div>
+            <div className="mb-1">
+              <h2 className="text-xl font-bold font-headline">
+                {profile?.displayName || user?.full_name || 'Nhân sự Hoàng Hải'}
+              </h2>
+              <p className="text-xs opacity-75 font-mono">{profile?.email || user?.email}</p>
+              <p className="text-xs opacity-70 mt-0.5">{organizationText}</p>
             </div>
           </div>
-          <dl className="office-profile-facts">
-            <div><dt>Đơn vị</dt><dd>{organizationText}</dd></div>
-            <div><dt>Vai trò</dt><dd>{profile?.roleTitle || (isSupervisor ? 'Giám sát' : 'Chỉ huy trưởng')}</dd></div>
-            <div><dt>Trạng thái</dt><dd>{status}</dd></div>
-          </dl>
-          <Link className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-[var(--accent-ink)]" to={`${basePath}/projects`}>
-            Danh mục dự án <ArrowUpRight aria-hidden="true" size={16} />
-          </Link>
-        </section>
-        <section className="office-support-panel" aria-labelledby="profile-projects-title">
-          <div className="office-support-head"><h2 id="profile-projects-title">Quyền truy cập dự án</h2></div>
-          {loading ? <SkeletonLayout variant="table" /> : profileQuery.isError ? (
-            <div className="office-support-empty">
-              <p role="alert">Không tải được danh sách dự án.</p>
-              <ArcButton type="button" size="sm" variant="secondary" className="mt-3" onClick={() => void profileQuery.refetch()}>Tải lại</ArcButton>
-            </div>
-          ) : (
-            <>
-              <div className="office-support-tools">
-                <RgSearchField aria-label="Tìm dự án" placeholder="Tìm theo tên hoặc mã dự án" value={projectSearch} onValueChange={setProjectSearch} />
-              </div>
-              {projects.length ? (
-                <>
-                  <div className="office-support-row office-support-columns" aria-hidden="true"><span>STT</span><span>Dự án</span><span /></div>
-                  {projects.map((project, index) => (
-                    <Link className="office-support-row" key={project.id} to={`${basePath}/projects/${encodeURIComponent(project.id)}`}>
-                      <span className="office-support-number" aria-label={`STT ${index + 1}`}>{index + 1}</span>
-                      <span>
-                        <strong className="office-support-title">{project.name}</strong>
-                        {project.code && <span className="office-support-meta office-support-code">{project.code}</span>}
-                      </span>
-                      <ArrowUpRight className="office-support-arrow text-[var(--text-secondary)]" size={16} aria-hidden="true" />
-                    </Link>
-                  ))}
-                </>
-              ) : <p className="office-support-empty">{projectSearch ? 'Không có dự án phù hợp.' : 'Chưa có dự án trong phạm vi này.'}</p>}
-            </>
-          )}
-        </section>
-      </div>
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profile' | 'security')}>
-        <TabsList>
-          <TabsTrigger value="profile">Thông tin cá nhân</TabsTrigger>
-          <TabsTrigger value="security">Đổi mật khẩu tài khoản</TabsTrigger>
-        </TabsList>
-      </Tabs>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span className={`w-2 h-2 rounded-full ${profile?.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+              <span>{!profile ? 'Chưa đọc trạng thái tài khoản' : profile.status === 'ACTIVE' ? 'Đang hoạt động (Bình thường)' : 'Đã bị khóa / Đình chỉ'}</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Tab Bar */}
+        <div className="border-t border-[var(--border-subtle)] px-6 py-3">
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profile' | 'security')}>
+            <TabsList>
+              <TabsTrigger value="profile">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[16px]">badge</span>
+                  <span>Thông tin cá nhân &amp; Dự án</span>
+                </span>
+              </TabsTrigger>
+              <TabsTrigger value="security">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[16px]">lock_reset</span>
+                  <span>Đổi mật khẩu tài khoản</span>
+                </span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+      </div>
 
       {/* Thông báo Alert */}
       {notice && (
@@ -269,7 +252,7 @@ export const ProfilePage: React.FC = () => {
       )}
 
       {/* Nội dung theo Tab */}
-      <div className="office-support-panel p-4 sm:p-5">
+      <div className="rg-holo-card rounded-xl p-6">
         {loading ? (
           <SkeletonLayout variant="detail" />
         ) : activeTab === 'profile' ? (
@@ -326,12 +309,41 @@ export const ProfilePage: React.FC = () => {
               </div>
             </FormSection>
 
+            {/* Danh sách dự án đang phụ trách thật */}
+            <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+              <span className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                Dự án &amp; Tuyến đường đang phụ trách ({profile?.assignedProjects.length || 0})
+              </span>
+              {profile?.assignedProjects && profile.assignedProjects.length > 0 ? (
+                <div className="flex flex-wrap gap-2.5">
+                  {profile.assignedProjects.map((proj) => (
+                    <span
+                      key={proj.id}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] text-xs font-semibold"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">
+                        route
+                      </span>
+                      <span>{proj.name}</span>
+                      {proj.code && (
+                        <span className="text-[11px] opacity-80 font-mono">({proj.code})</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-4 rounded-lg border border-dashed border-[var(--border)] text-center text-xs text-[var(--text-muted)] bg-[var(--surface-muted)]/50">
+                  Tài khoản chưa được phân công quản lý dự án nào.
+                </div>
+              )}
+            </div>
+
             <StickyFormFooter>
               <ArcButton
                 type="submit"
                 size="sm"
                 loading={saving}
-                disabled={saving || !profile}
+                disabled={saving}
                 className="gap-2"
               >
                 <span className="material-symbols-outlined text-[18px]">save</span>
@@ -382,7 +394,7 @@ export const ProfilePage: React.FC = () => {
                 type="submit"
                 size="sm"
                 loading={saving}
-                disabled={saving || !profile || passwordState.locked}
+                disabled={saving || passwordState.locked}
                 className="gap-2"
               >
                 <span className="material-symbols-outlined text-[18px]">key</span>

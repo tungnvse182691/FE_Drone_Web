@@ -1,8 +1,6 @@
 import {ReportingMetricsPanel,useProjectReporting} from './risk-analytics/ReportingMetricsPanel'
 // @refresh reset
 import React from 'react'
-import { useSearchParams } from 'react-router-dom'
-import './risk-analytics/officeReporting.css'
 import { useRiskAnalyticsState } from './risk-analytics/useRiskAnalyticsState'
 import { RiskHeader } from './risk-analytics/RiskHeader'
 import { AsyncExportWorkerCard } from './risk-analytics/AsyncExportWorkerCard'
@@ -16,22 +14,14 @@ import { BackgroundRefreshPill, EmptyState, ErrorState } from '../../components/
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
+import { useSearchParams } from 'react-router-dom'
 
-export function RiskAnalytics() {
-  const [params] = useSearchParams()
-  const project = params.get('projectId') || 'ALL'
-  return <RiskAnalyticsPage key={project} requestedProject={project} />
-}
-
-function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
+export const RiskAnalytics: React.FC = () => {
   const isPM = useAuthStore((s) => s.user?.role) === RoleCode.PROJECT_MANAGER
+  const [params] = useSearchParams()
+  const selectedProject = params.get('projectId') || 'ALL'
   const {
     bindReportingGeometry,apiError,detailError,exportBusy,held,journalError,
-    projects,
-    projectsConfig,
-    projectUnavailable,
-    selectedProject,
-    setSelectedProject,
     selectedTimeRange,
     setSelectedTimeRange,
     statusFilter,
@@ -76,7 +66,7 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
     handleDownloadFile,
     handleRefresh,
     resetFilters
-  } = useRiskAnalyticsState(requestedProject)
+  } = useRiskAnalyticsState(selectedProject)
   const reporting=useProjectReporting(selectedProject)
   React.useEffect(()=>{const g=reporting.geometry.value,f=reporting.filters;bindReportingGeometry(g?{...g,routes:g.routes.filter(r=>!f.routeVersionId||r.id===f.routeVersionId),segments:g.segments.filter(s=>(!f.routeVersionId||s.routeVersionId===f.routeVersionId)&&(!f.segmentSetId||s.segmentSetId===f.segmentSetId)&&(!f.segmentIds?.length||f.segmentIds.includes(s.id)))}:null)},[reporting.geometry.value,reporting.filters,bindReportingGeometry])
 
@@ -95,7 +85,6 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
       )}
 
       {/* Header & Filter Controls */}
-      {projectUnavailable && <ErrorState title="Dự án nằm ngoài phạm vi tài khoản" message="Chọn dự án được cấp quyền để xem báo cáo." />}
       {(apiError || journalError) && (
         <ErrorState
           title="Không tải được dữ liệu phân tích rủi ro"
@@ -109,8 +98,6 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
         handleRefresh={handleRefresh}
         setIsTimeRangeModalOpen={setIsTimeRangeModalOpen}
         setIsExportModalOpen={setIsExportModalOpen}
-        selectedProject={selectedProject}
-        setSelectedProject={setSelectedProject}
         selectedTimeRange={selectedTimeRange}
         setSelectedTimeRange={setSelectedTimeRange}
         sortField={sortField}
@@ -123,8 +110,6 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
         setSearchQuery={setSearchQuery}
         resetFilters={resetFilters}
         showToast={showToast}
-        projects={projects}
-        projectsConfig={projectsConfig}
       />
 
       {/* KPI METRICS (BỘ 4 THẺ CÓ ĐIỂM NHẤN THEO SPEC B2) */}
@@ -165,12 +150,14 @@ function RiskAnalyticsPage({ requestedProject }: { requestedProject: string }) {
 
       {/* DANH MỤC HỒ SƠ GIẢI TRÌNH ĐÃ KẾT XUẤT */}
       <div className="space-y-4">
-        <div className="office-reporting-panel overflow-hidden flex flex-col">
+        <div className="relative rg-holo-card rounded-xl overflow-hidden flex flex-col">
+          <div className="h-[3px] w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
 
           {/* Table Header & Controls */}
-          <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[var(--border)]">
+          <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10">
             <div className="space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="w-2.5 h-2.5 rounded-full bg-orange-500 ring-4 ring-orange-500/20" />
                 <h2 className="font-headline text-lg font-bold">
                   Danh mục hồ sơ giải trình đã kết xuất
                 </h2>

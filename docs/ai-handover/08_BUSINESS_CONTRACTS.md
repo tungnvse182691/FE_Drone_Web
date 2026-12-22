@@ -48,3 +48,13 @@ Mọi lệnh ghi quan trọng (tạo dự án, thẩm định case/AI, tạo/tr�
 | **`412` / `428`** | ETag/If-Match đã cũ hoặc thiếu precondition: refetch phiên bản mới, đối chiếu thay đổi rồi mới cho người dùng xác nhận lại. | `"Dữ liệu đã thay đổi. Vui lòng tải lại trước khi thử lại."` |
 | **`429`** | Dừng gửi lặp, thông báo chờ trước khi thử lại. | `"Bạn đã gửi quá nhiều yêu cầu. Vui lòng đợi một lát rồi thử lại."` |
 | **`5xx` / Timeout / Mất mạng** | Kết quả ghi **không xác định** (unknown outcome): giữ `Idempotency-Key`, yêu cầu đối soát/readback trước khi gửi lại; mất mạng hiển thị duy nhất `<NetworkStatusBanner />`. | `"Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại."` / `"Hệ thống máy chủ đang tạm gián đoạn. Vui lòng thử lại sau."` |
+
+## 4. Bổ sung đã tích hợp 2026-12-10 — station snap và survey scope
+
+Nguồn: yêu cầu Snap lý trình nguyên mét và bàn giao BE khảo sát ngày 10/12/2026 (`420e434e`). Chi tiết bằng chứng: `docs/CHAINAGE-SNAP-SURVEY-SCOPE-ACCEPTANCE.md`.
+
+- Picker chung MEASURE_ONLY/Normal/Fast Track: project metric → snap station nguyên hợp lệ → inverse calibration → marker/highlight/payload cùng điểm. Không làm tròn geometric offset hoặc số đo Crew. Null calibration chỉ dùng stationOrigin có nguồn; calibration sai không fallback. Contract instructions v1, UNKNOWN và journal pending giữ nguyên.
+- Phạm vi sửa chữa mới: bốn số decimal(18,3), nhập tay sai thì báo lỗi, không tự rounding; GET admission và POST cùng scope.
+- Khảo sát mới tối đa 3000 m theo tổng offset length của segment chính thức duy nhất trên mọi band; bỏ khoảng trống, so sánh raw, thiếu dữ liệu không coi là 0. Không áp dụng snap station vào tổng chiều dài.
+- Nhiều plan cùng tuyến/loại được BE xét theo overlap vật lý; FE không chặn toàn tuyến. Lịch và pending command cô lập theo plan/occurrence, giao full pinned scope.
+- Top-level ProblemDetails: survey_scope_overlap/comparison_required/length_exceeded/source_scope_invalid/busy. Link tới đúng PLAN/TASK; station nếu có, nếu không nhãn offset đúng nghĩa. 503 retry giữ body/key; không thay đổi lệnh replay bất định. Hồ sơ lịch sử vẫn đọc/nộp/duyệt theo guard hiện hành; tạo occurrence/supplement mới tuân lỗi BE.

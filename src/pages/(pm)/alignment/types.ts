@@ -6,6 +6,9 @@ export interface SegmentItem {
   endKm: number
   lengthKm: number
   roadWidthM: number // Bề rộng mặt đường (RoadWidthProfile v2.2 - mét)
+  isVariableWidth?: boolean // True khi phân đoạn trải qua nhiều khoảng widthProfile có bề rộng khác nhau
+  fromOffsetMeters?: number
+  toOffsetMeters?: number
   status: 'VALID' | 'GAP_WARNING'
   statusText: string
   laneCount: number
@@ -13,16 +16,6 @@ export interface SegmentItem {
   color: string
   hasGap?: boolean
   gapDistance?: number
-}
-
-export interface SlabItem {
-  id: string
-  segmentCode: string
-  stationing: string
-  lengthM: number
-  widthM: number
-  thicknessCm: number
-  status: 'GOOD' | 'CRACKED' | 'SETTLEMENT'
 }
 
 export interface BranchItem {

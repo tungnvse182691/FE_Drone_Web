@@ -11,20 +11,7 @@ import { applyProjectOverviewToHub, projectCatalogQuery, projectOverviewsQuery }
 import { filterAndSortRecords } from './riskAnalyticsCalculations'
 import type { HubProject } from '../../../types/domain'
 
-export function useRiskAnalyticsState(requestedProject = 'ALL') {
-  const [chosenProject, setSelectedProject] = useState(requestedProject)
-  const epoch = useAuthStore(s => s.authEpoch)
-  const userId = useAuthStore(s => s.user?.id)
-  const role = useAuthStore(s => s.user?.role)
-  const actorScope = `${epoch}:${userId}:${role}`
-  const catalogQuery = useQuery({
-    ...projectCatalogQuery(epoch, userId, role),
-    enabled: !!userId,
-  })
-  const projectIds = useMemo(() => (catalogQuery.data ?? []).map(p => p.id), [catalogQuery.data])
-  const project = projectIds.find(id => id.toLowerCase() === chosenProject.toLowerCase())
-  const selectedProject = project ?? 'ALL'
-  const projectUnavailable = chosenProject !== 'ALL' && !project && !catalogQuery.isPending && !catalogQuery.isError
+export function useRiskAnalyticsState(selectedProject: string) {
   const [selectedTimeRange, setSelectedTimeRange] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'COMPLETED' | 'PROCESSING' | 'FAILED'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -34,11 +21,17 @@ export function useRiskAnalyticsState(requestedProject = 'ALL') {
   >('as_of_timestamp')
   const [sortAsc, setSortAsc] = useState(false)
 
+  const epoch=useAuthStore(s=>s.authEpoch),userId=useAuthStore(s=>s.user?.id),role=useAuthStore(s=>s.user?.role),actorScope=`${epoch}:${userId}:${role}`
   const currentScope=useRef(`${actorScope}:${selectedProject}`);currentScope.current=`${actorScope}:${selectedProject}`
   const detailId=useRef(0),exportController=useRef<AbortController|null>(null),downloadController=useRef<AbortController|null>(null)
   useEffect(()=>()=>{exportController.current?.abort();downloadController.current?.abort();downloadController.current=null},[actorScope,selectedProject])
   const [actionError,setActionError]=useState(''),[exportBusy,setExportBusy]=useState(false),[detailError,setDetailError]=useState('')
 
+  const catalogQuery = useQuery({
+    ...projectCatalogQuery(epoch, userId, role),
+    enabled: !!userId,
+  })
+  const projectIds = useMemo(() => (catalogQuery.data ?? []).map((p) => p.id), [catalogQuery.data])
   const overviewsQuery = useQuery({
     ...projectOverviewsQuery(epoch, userId, role, projectIds),
     enabled: !!userId && projectIds.length > 0,
@@ -542,7 +535,6 @@ export function useRiskAnalyticsState(requestedProject = 'ALL') {
   }
 
   const resetFilters = () => {
-    setSelectedProject('ALL')
     setSelectedTimeRange('ALL')
     setStatusFilter('ALL')
     setSearchQuery('')
@@ -553,11 +545,6 @@ export function useRiskAnalyticsState(requestedProject = 'ALL') {
 
   return {
     bindReportingGeometry,apiError:queryError,detailError,exportBusy,held,journalError,
-    projects,
-    projectsConfig,
-    projectUnavailable,
-    selectedProject,
-    setSelectedProject,
     selectedTimeRange,
     setSelectedTimeRange,
     statusFilter,

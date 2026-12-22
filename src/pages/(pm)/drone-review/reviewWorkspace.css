@@ -6,8 +6,28 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-@container ai-review (min-width: 54rem) {
+@container ai-review (min-width: 58rem) {
   .ai-review-workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 31%);
+    align-items: start;
+    grid-template-columns: minmax(13.5rem, 1.05fr) minmax(0, 2.85fr) minmax(18rem, 1.55fr);
   }
+
+  .ai-review-workspace > * {
+    align-self: stretch;
+  }
+
+  .ai-review-triage > .ai-review-rail {
+    contain: size;
+    flex: 1;
+    min-height: 3rem;
+  }
+
+  .ai-review-media {
+    grid-area: 1 / 2;
+  }
+
+  .ai-review-media:not(.fixed) .ai-review-viewport {
+    flex-grow: 1;
+  }
+
 }

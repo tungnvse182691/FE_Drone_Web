@@ -1,7 +1,7 @@
 import React from 'react'
 import { Plus, Sliders } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { RgInput, RgNumberField, StickyFormFooter } from '../../../components/ui/FormControls'
 
 export interface AlignmentAddModalProps {
@@ -32,16 +32,12 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
   onCreateNewSegment,
 }) => {
   return (
-    <PageModalSlot
-      isOpen={isOpen}
-      onClose={onClose}
-      breadcrumbs={[
-        { label: 'Hình học tuyến', onClick: onClose },
-        { label: 'Thêm phân đoạn tuyến' },
-      ]}
+    <AppDialog
+      open={isOpen}
+      onOpenChange={open => { if (!open) onClose() }}
       title="Thêm mới phân đoạn tuyến"
-      subtitle="Khai báo lý trình, bề rộng mặt đường và màu hiển thị bản đồ."
-      backLabel="Quay lại"
+      size="md"
+      description="Khai báo lý trình, bề rộng mặt đường và màu hiển thị bản đồ."
     >
       <form onSubmit={onCreateNewSegment} className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
         <RgInput
@@ -155,6 +151,6 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
           </ArcButton>
         </StickyFormFooter>
       </form>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

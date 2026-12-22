@@ -50,6 +50,7 @@
     --rg-table-head-text: var(--table-head-text);
     --rg-row-hover: var(--row-hover);
     --rg-row-border: var(--row-border);
+    --rg-list-divider: rgba(249, 115, 22, 0.29);
     --rg-skel-base: var(--skeleton-base);
     --rg-skel-hi: var(--skeleton-highlight);
     --rg-holo-opacity: var(--holo-opacity);
@@ -57,6 +58,7 @@
 
   :root[data-theme='dark'] {
     --brand-navy: #e2e8f0;
+    --rg-list-divider: rgba(249, 115, 22, 0.35);
   }
 
   html,
@@ -363,11 +365,28 @@
     min-height: 68px;
     line-height: 1.48;
     color: var(--rg-text);
-    border-bottom: 1px solid var(--rg-row-border);
+    border-bottom: 1px solid var(--rg-list-divider);
     vertical-align: middle;
   }
   .rg-table tbody tr:last-child td {
     border-bottom: none;
+  }
+  .rg-list-divide > * + * {
+    border-top: 1px solid var(--rg-list-divider);
+  }
+  .rg-list-card {
+    border-color: var(--rg-list-divider);
+  }
+  .rg-list-card-divider {
+    border-color: var(--rg-list-divider);
+  }
+  .rg-name-clip {
+    display: block;
+    min-width: 0;
+    max-width: 75%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .rg-stt-cell {
     width: 56px;
@@ -385,10 +404,16 @@
     line-height: 1.4;
     color: var(--rg-text);
     display: block;
+    min-width: 0;
+    max-width: 75%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .rg-row-meta {
     margin-top: 4px;
-    font-family: var(--rg-font-mono);
+    font-family: var(--rg-font-sans);
+    font-variant-numeric: tabular-nums;
     font-size: 11.5px;
     font-weight: 500;
     line-height: 1.35;
@@ -1125,5 +1150,29 @@
   *::after {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================================
+ * ROADGUARD V2 — RADIAL RIPPLE THEME REVEAL (View Transition API)
+ * ============================================================================ */
+html.rg-theme-transitioning::view-transition-old(root),
+html.rg-theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.rg-theme-transitioning::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.rg-theme-transitioning::view-transition-new(root) {
+  z-index: 9999;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.rg-theme-transitioning::view-transition-old(root),
+  html.rg-theme-transitioning::view-transition-new(root) {
+    animation-duration: 0.01ms !important;
   }
 }

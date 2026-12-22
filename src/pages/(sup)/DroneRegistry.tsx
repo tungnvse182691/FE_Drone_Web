@@ -3,12 +3,11 @@ import type { FormEvent } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { droneError, droneErrorCode, droneEtagError, droneRegistryService, droneStatusLabels, logDroneError } from '../../api/services/droneRegistryService'
 import type { DroneFields, DroneRegistryRow, DroneStatus } from '../../api/services/droneRegistryService'
-import { Empty, Feedback, KV, Loading, PanelButton, Pill } from '../../components/ui/PanelKit'
+import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill } from '../../components/ui/PanelKit'
 import { BackgroundRefreshPill, ConflictRecoveryBanner } from '../../components/ui/StateBlocks'
 import { AppDialog } from '../../components/ui/OverlayKit'
 import { RgInput, RgSelect, RgTextarea, StickyFormFooter } from '../../components/ui/FormControls'
 import { useAuthStore } from '../../store/authStore'
-import '../(pm)/projects/officeProjects.css'
 
 const statuses = Object.entries(droneStatusLabels)
 const statusTone = { ACTIVE: 'ok', MAINTENANCE: 'warn', RETIRED: 'neutral' } as const
@@ -105,7 +104,7 @@ export function DroneRegistry() {
     refetchOnReconnect: false,
     retry: false,
   })
-  const rows = [...new Map(list.data?.pages.flatMap(page => page.items.map(row => [row.id, row]))).values()]
+  const rows = list.data?.pages.flatMap(page => page.items) ?? []
 
   const selectedDrone = selection && 'id' in selection ? selection : null
   const detailOptions = (id: string | undefined) => ({
@@ -211,66 +210,58 @@ export function DroneRegistry() {
     : pending?.body.serialNo
 
   return (
-    <div className="office-projects-ui">
-      <header className="page-head">
-        <h1>Quản lý thiết bị Drone</h1>
-        <PanelButton variant="primary" onClick={() => open({ mode: 'create' })} disabled={busy || !!pending}>Đăng ký Drone</PanelButton>
-      </header>
-      <section className="office-panel" aria-labelledby="drone-registry-heading">
-        <div className="section-head"><h2 id="drone-registry-heading">Danh sách thiết bị</h2></div>
-        <div className="office-filter space-y-3">
-          {!isOpen && <Feedback {...feedback} />}
-          {pending && (
-            <ConflictRecoveryBanner
-              title="Cần đối soát yêu cầu đăng ký/cập nhật Drone"
-              message={
-                pending.receipt
-                  ? 'Đã nhận biên nhận từ máy chủ. Cần đọc lại thông tin Drone để đồng bộ.'
-                  : 'Có yêu cầu Drone chưa xác định kết quả cuối cùng từ máy chủ.'
-              }
-              reloadLabel="Đối chiếu yêu cầu"
-              reloading={busy}
-              onReload={() => open({ mode: 'pending' })}
-            />
-          )}
-          <div className="flex min-w-0 flex-wrap items-end justify-between gap-2">
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="w-56 max-w-full">
-                <RgSelect
-                  label="Trạng thái"
-                  value={filter}
-                  onValueChange={next => {
-                    setFilter(next as DroneStatus | '')
-                  }}
-                  options={[
-                    { value: '', label: 'Mọi trạng thái thiết bị' },
-                    ...statuses.map(([code, label]) => ({ value: code, label })),
-                  ]}
-                />
-              </div>
-              <PanelButton disabled={!filter} onClick={() => setFilter('')}>Đặt lại</PanelButton>
-              <PanelButton disabled={list.isFetching} onClick={() => void list.refetch()}>Tải lại danh sách</PanelButton>
+    <div className="space-y-4">
+      <PanelShell title="Quản lý thiết bị Drone"
+        actions={<PanelButton variant="primary" onClick={() => open({ mode: 'create' })} disabled={busy || !!pending}>Đăng ký Drone</PanelButton>}>
+        {!isOpen && <Feedback {...feedback} />}
+        {pending && (
+          <ConflictRecoveryBanner
+            title="Cần đối soát yêu cầu đăng ký/cập nhật Drone"
+            message={
+              pending.receipt
+                ? 'Đã nhận biên nhận từ máy chủ. Cần đọc lại thông tin Drone để đồng bộ.'
+                : 'Có yêu cầu Drone chưa xác định kết quả cuối cùng từ máy chủ.'
+            }
+            reloadLabel="Đối chiếu yêu cầu"
+            reloading={busy}
+            onReload={() => open({ mode: 'pending' })}
+          />
+        )}
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-56">
+              <RgSelect
+                label="Trạng thái"
+                value={filter}
+                onValueChange={next => {
+                  setFilter(next as DroneStatus | '')
+                }}
+                options={[
+                  { value: '', label: 'Tất cả' },
+                  ...statuses.map(([code, label]) => ({ value: code, label })),
+                ]}
+              />
             </div>
-            {list.isFetching && !list.isPending && !list.isFetchingNextPage && (
-              <BackgroundRefreshPill label="Đang đồng bộ danh sách Drone..." />
-            )}
+            <PanelButton disabled={list.isFetching} onClick={() => void list.refetch()}>Tải lại danh sách</PanelButton>
           </div>
-          {list.isPending && <Loading>Đang tải danh sách Drone…</Loading>}
-          {list.isError && <Feedback error={list.isFetchNextPageError ? 'Không thể tải thêm thiết bị. Vui lòng thử lại.' : 'Không thể tải danh sách thiết bị. Vui lòng thử lại.'} />}
-          {list.isSuccess && !rows.length && <Empty>{filter ? 'Không có thiết bị phù hợp với trạng thái đã chọn.' : 'Chưa có thiết bị Drone.'}</Empty>}
+          {list.isFetching && !list.isPending && !list.isFetchingNextPage && (
+            <BackgroundRefreshPill label="Đang đồng bộ danh sách Drone..." />
+          )}
         </div>
+        {list.isPending && <Loading>Đang tải danh sách Drone…</Loading>}
+        {list.isError && <Feedback error="Không thể tải danh sách thiết bị. Vui lòng thử lại." />}
+        {list.isSuccess && !rows.length && <Empty>Chưa có thiết bị Drone.</Empty>}
         {!!rows.length && (
-          <div className="office-scroll-table" role="region" aria-label="Danh sách thiết bị Drone" tabIndex={0}>
-            <table className="min-w-[560px]">
-              <thead className="office-column-label">
-                <tr>{['STT', 'Serial', 'Model', 'Trạng thái', 'Phiên bản checklist', 'Thao tác'].map(label => (
+          <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[var(--surface-muted)] text-[var(--foreground)] border-b border-[var(--border)]">
+                <tr>{['Serial', 'Model', 'Trạng thái', 'Phiên bản checklist', 'Thao tác'].map(label => (
                   <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>
                 ))}</tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
-                {rows.map((row, index) => (
+                {rows.map(row => (
                   <tr key={row.id}>
-                    <td className="office-stt font-mono">{index + 1}</td>
                     <th scope="row" className="px-4 py-3 font-medium break-all">{row.serialNo}</th>
                     <td className="px-4 py-3 break-words">{row.model ?? '—'}</td>
                     <td className="px-4 py-3 whitespace-nowrap"><Pill tone={statusTone[row.status]}>{droneStatusLabels[row.status]}</Pill></td>
@@ -288,12 +279,10 @@ export function DroneRegistry() {
           </div>
         )}
         {list.hasNextPage && (
-          <div className="p-3">
-            <PanelButton disabled={list.isFetching} loading={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}>{list.isFetchNextPageError ? 'Thử tải tiếp' : 'Tải thêm'}</PanelButton>
-          </div>
+          <PanelButton disabled={list.isFetching} loading={list.isFetchingNextPage}
+            onClick={() => void list.fetchNextPage()}>{list.isFetchNextPageError ? 'Thử tải tiếp' : 'Tải thêm'}</PanelButton>
         )}
-      </section>
+      </PanelShell>
       <AppDialog
         open={!!selection}
         onOpenChange={(next) => { if (!next && !busy) close() }}

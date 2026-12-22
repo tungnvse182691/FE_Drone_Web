@@ -1,14 +1,22 @@
+import { Film, MonitorPlay, VideoOff } from 'lucide-react'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sourceVideoService, sourceVideosOf, SourceVideoError, type SourceVideoPreview, type SourceVideoStream, type SourceVideoRef } from '../../../api/services/sourceVideoService'
 import { Empty, Feedback, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { BackgroundRefreshPill, MediaLoadingOverlay } from '../../../components/ui/StateBlocks'
-import { Icon } from '../../../components/ui/Icon'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 
 const videoErrorText = (error: SourceVideoError) => ({ pending: "Tệp chưa được xác minh.", forbidden: "Bạn không có quyền đọc video.", auth: "Phiên đăng nhập không còn hiệu lực.", "not-found": "Không tìm thấy video.", storage: "Kho lưu trữ video tạm thời không khả dụng.", integrity: "Tệp video không vượt qua kiểm tra tính toàn vẹn.", mime: "Tệp có định dạng không phù hợp.", size: "Tệp vượt giới hạn cho phép.", timeout: "Quá thời gian đọc video.", network: "Mất kết nối khi đọc video.", transport: "Chưa thể kết nối đến nguồn video.", aborted: "Đã dừng đọc video.", other: "Không đọc được video nguồn." }[error.kind])
 
-const mb = (n?: number) => (typeof n !== 'number' ? '—' : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`)
+const mb = (n?: number) => (typeof n !== 'number' ? '—' : n < 1048576 ? `${(n / 1024).toFixed(1).replace('.', ',')} KB` : `${(n / 1048576).toFixed(2).replace('.', ',')} MB`)
+const videoFormatLabel = (mediaType?: string | null) => {
+  if (!mediaType) return 'Video'
+  const lower = mediaType.toLowerCase()
+  if (lower.includes('mp4')) return 'MP4'
+  if (lower.includes('webm')) return 'WebM'
+  if (lower.includes('quicktime') || lower.includes('mov')) return 'MOV'
+  return 'Video'
+}
 const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '—')
 const MEDIA_ERROR: Record<number, string> = {
   1: 'Trình phát bị hủy tải.',
@@ -140,25 +148,23 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
   }
   return (
     <div className="space-y-3" data-testid="source-video-panel">
-      <SectionTitle icon="movie">Video nguồn của bản nộp{typeof versionNo === 'number' ? ` · bản ${versionNo}` : ''}</SectionTitle>
+      <SectionTitle icon={<Film aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Video nguồn của bản nộp{typeof versionNo === 'number' ? ` · bản ${versionNo}` : ''}</SectionTitle>
       {dlError && <Feedback error={videoErrorText(dlError)} />}
       {videos.length === 0 ? (
-        <Empty icon="videocam_off">Chưa có video nguồn trong bản nộp</Empty>
+        <Empty icon={<VideoOff aria-hidden="true" size={18} className="text-[var(--accent-ink)] shrink-0" />}>Chưa có video nguồn trong bản nộp</Empty>
       ) : (
-        <ol className="rg-panel pm-flight-ledger" role="list" data-testid="source-video-list">
-          {videos.map((f, index) => {
+        <ul className="space-y-2" data-testid="source-video-list">
+          {videos.map((f) => {
             const active = openId === f.fileId
             return (
-              <li key={f.fileId} className="pm-flight-card">
-                <span className="pm-flight-meta pt-2">{index + 1}</span>
-                <div className="min-w-0">
+              <li key={f.fileId} className={`rounded-lg border px-3 py-2 transition-colors ${active ? 'border-[var(--border-strong)] bg-[var(--accent-subtle)]' : 'border-[var(--border)] bg-[var(--surface-raised)]'}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <span className="rg-panel-icon !h-7 !w-7"><Icon name="smart_display" size={16} /></span>
+                  <span className="rg-panel-icon !h-7 !w-7"><MonitorPlay aria-hidden="true" size={16} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold wrap-anywhere">{active && loaded?.fileName ? loaded.fileName : 'Video nguồn'}</p>
-                    <p className="pm-flight-meta flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="text-xs font-semibold text-[var(--foreground)] truncate">{active && loaded?.fileName ? loaded.fileName : "Video nguồn"}</p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-1">
                       <Pill tone="neutral">Video khảo sát</Pill>
-                      <span>{f.mediaType || 'MIME chưa rõ'}</span><span>·</span><span>{mb(f.sizeBytes)}</span>
+                      <span>{videoFormatLabel(f.mediaType)}</span><span>·</span><span className="tabular-nums">{mb(f.sizeBytes)}</span>
                     </p>
                   </div>
                   {active
@@ -178,7 +184,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                     )}
                     {error && <Feedback error={error} />}
                     {preparing && <BackgroundRefreshPill label="Đang chuẩn bị bản xem trước video..." />}
-                    {preview?.status === 'ABSENT' && <p className="pm-flight-meta">Chưa có bản xem trước cho video này.</p>}
+                    {preview?.status === 'ABSENT' && <p className="text-xs text-slate-500">Chưa có bản xem trước cho video này.</p>}
                     {!loading && !error && preview?.status === 'FAILED' && <Feedback error="Không tạo được bản xem trước." />}
                     {!loading && (player || preview?.status === 'ABSENT' || preview?.status === 'FAILED' || error) && (
                       <div className="flex flex-wrap gap-2">
@@ -190,7 +196,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                       </div>
                     )}
                     {player && (
-                      <div className="pm-flight-player">
+                      <>
                         <video
                           key={player.url}
                           ref={attachVideo}
@@ -198,7 +204,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                           controls
                           preload="metadata"
                           playsInline
-                          className="block w-full max-h-[420px] bg-black"
+                          className="w-full max-h-[420px] rounded-lg bg-black"
                           onLoadedMetadata={(e) => { setDuration(e.currentTarget.duration); setMediaError('') }}
                           onError={(e) => {
                             const playerError = e.currentTarget.error
@@ -210,19 +216,18 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                           }}
                         />
                         {mediaError && <Feedback error={mediaError} />}
-                        <p className="pm-flight-meta p-2" data-testid="source-video-info">
+                        <p className="text-[11px] text-slate-500" data-testid="source-video-info">
                           {loaded ? 'Video gốc' : 'Bản xem trước'} · {duration !== null ? `Thời lượng ${clock(duration)} · ` : ''}{mb(player.sizeBytes)}
                           {player.rangeSupported === false && ' · Tua có thể phải chờ tải.'}
                         </p>
-                      </div>
+                      </>
                     )}
                   </div>
                 )}
-                </div>
               </li>
             )
           })}
-        </ol>
+        </ul>
       )}
     </div>
   )

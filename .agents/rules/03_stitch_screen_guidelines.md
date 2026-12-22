@@ -1,7 +1,26 @@
-# Rule 03. Dùng mẫu Stitch trong thiết kế Web
+# Rule 03: Stitch Screen Implementation Guidelines (Quy Trình Triển Khai Giao Diện Từ Stitch)
 
-1. Mở mẫu tương ứng trong `docs/stitch-designs/` khi có. Ghi ảnh/HTML đã dùng, bố cục, tỷ lệ bản đồ và bảng, cụm thao tác, thành phần tương ứng trong Web và những khác biệt cần thiết theo tác vụ.
-2. Đối chiếu nội dung, trường và quyền với tài liệu nghiệp vụ và contract Web theo [AGENTS.md](../../AGENTS.md). Khi thiếu trường, ghi lại theo [phiếu màn](../../docs/ai-handover/WEB-MOBILE-LAYOUT-GUIDE.md) và gửi người phụ trách xác nhận. Dữ liệu minh họa chỉ thuộc preview hoặc test tách biệt.
-3. Dựng bằng token và component V2 theo [DESIGN.md](../../skills/roadguard-web/DESIGN.md) và [rule layout](web-layout.md). Các mẫu Stitch đời cũ hỗ trợ đối chiếu bố cục. Tiêu chí nghiệm thu lấy từ màn Web, mẫu Mobile đã duyệt và phạm vi task.
+Để đảm bảo việc chuyển đổi giao diện từ thiết kế Stitch sang mã nguồn React TSX chính xác 100%, không bịa đặt hoặc làm sai lệch thiết kế của Hoàng:
 
-**PM và Giám sát · ưu tiên giao diện** — [HTML B đã duyệt và quy trình đối chiếu](../../docs/design/pm-rebuild/README.md) quyết định bố cục, màu, chữ, khoảng cách và tương tác khi có khác biệt với V2, Stitch hoặc Mobile. Với màn riêng của Giám sát, dựng HTML cùng khung B và đúng quyền trước. Chỉ chuyển từng màn sang React sau khi kiểm ảnh sáng/tối, phạm vi dự án và responsive. Dữ liệu mẫu chỉ dùng trong HTML và kiểm thử.
+## 1. Kiểm tra ảnh thiết kế trước khi code (Mandatory)
+- Trước khi tạo hoặc sửa component màn hình tại `src/pages/(pm)/` hoặc `src/pages/(sup)/`:
+  - AI phải kiểm tra xem trong thư mục `docs/stitch-designs/` có file ảnh tương ứng hay không (ví dụ: `08_defect_verify_a.png`).
+  - Nếu có ảnh: Dùng `view_file` mở ảnh để quan sát trực tiếp:
+    1. Cấu trúc chia cột (Grid/Flex layout, tỉ lệ bản đồ : bảng dữ liệu).
+    2. Vị trí chính xác của thanh công cụ, bộ lọc (Filter bar), các thẻ KPI.
+    3. Trạng thái của các nút bấm (Vàng đồng CTA `#C9A227` hay Nút phụ Slate `#2D3748`).
+    4. Các cột trong bảng (Header columns, Badge trạng thái).
+
+## 2. Ánh xạ dữ liệu với Type thật (No Fake Fields)
+- Mọi trường thông tin hiển thị trên bảng, biểu mẫu hoặc chi tiết đều phải map tương ứng với interface trong `src/types/domain.ts`.
+- Nếu trên thiết kế Stitch có một trường thông tin chưa có trong `src/types/domain.ts`:
+  - Kiểm tra lại tài liệu đặc tả `v2.2`.
+  - Nếu vẫn không có, **HỎI HOÀNG** xem trường đó tương ứng với thuộc tính nào của Backend, tuyệt đối không tự ý thêm field lạ vào type.
+
+## 3. Tính nhất quán của Design Tokens
+- Mọi màu sắc phải dùng class Tailwind hoặc biến CSS đã định nghĩa trong `src/design-tokens.ts`:
+  - Nút hành động chính: `bg-brand-gold hover:bg-brand-goldDark text-white`
+  - Nút phụ / Nền Sidebar: `bg-brand-navy text-white`
+  - Màu nền trang: `bg-brand-surfaceAlt` (`#F8F9FA`)
+  - Viền: `border-brand-border` (`#E2E5E9`)
+- Font chữ: `font-sans` (Roboto) cho nội dung, số liệu; `font-headline` (Sansation/Roboto) cho tiêu đề lớn.

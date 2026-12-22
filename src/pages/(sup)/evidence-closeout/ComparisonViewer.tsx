@@ -1,3 +1,4 @@
+import { FieldTaskMapButton } from '../../../components/maps/FieldTaskMapButton'
 import React, { useState } from 'react'
 import { Camera, Columns2, SlidersHorizontal } from 'lucide-react'
 import { ButtonGroup } from '@/components/arc/button-group/button-group'
@@ -46,6 +47,7 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
   const displayedMode = canCompare ? viewMode : 'side'
   return (
     <section className="rg-holo-card p-5 space-y-4">
+      {currentItem.map_read && currentItem.package_id && <div className="flex justify-end"><FieldTaskMapButton task={currentItem.map_read.task} submission={currentItem.map_read.submission} repair={{packageId:currentItem.package_id,itemId:currentItem.id,submissionId:currentItem.submission_id ?? null,attemptId:currentItem.map_read.attemptId}}/></div>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--rg-border)]">
         <div>
           <h2 className="font-bold text-base text-[var(--rg-text)] flex items-center gap-2 font-display">
@@ -78,7 +80,7 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
       </div>
 
       {currentItem.submission_id && (currentItem.chainage !== NO_DATA || currentItem.current_repair) && <div className="text-xs">
-        {currentItem.chainage !== NO_DATA && <p>Lý trình quan sát · {currentItem.chainage}</p>}
+        {currentItem.chainage !== NO_DATA && <p>Khoảng cách quan sát từ đầu tuyến · {currentItem.chainage}</p>}
         {currentItem.current_repair && <FieldRepairProjection
           submission={{ id: currentItem.submission_id, currentRepair: currentItem.current_repair }}
           showMissingDecisions={false}

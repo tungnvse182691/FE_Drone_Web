@@ -1,6 +1,8 @@
 import React from 'react'
+import { Button } from '../../../components/arc/button/button'
 import { surveyService } from '../../../api/services'
 import { RgSelect } from '../../../components/ui/FormControls'
+import { useFittingPageSize } from '../../../hooks/useFittingPageSize'
 import type { AIDetectionItem } from './types'
 
 const filters = [
@@ -77,7 +79,15 @@ export function MissionTriageList({
   const filtered = filterDetections(detections, statusFilter)
   const pinned = prioritySelectedItem && !detections.some(item => item.id === prioritySelectedItem.id)
     ? prioritySelectedItem : null
-  const visibleIds = filtered.map(item => item.id).join('|')
+  const pageSize = useFittingPageSize(railRef, 3, 0.375)
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const pageScope = JSON.stringify([detectionScope, statusFilter, selectedDetectionId])
+  const [paging, setPaging] = React.useState<{ scope: string; offset: number }>()
+  const selectedIndex = filtered.findIndex(item => item.id === selectedDetectionId)
+  const selectionPage = Math.floor(Math.max(0, selectedIndex) / pageSize)
+  const page = Math.min(paging?.scope === pageScope ? Math.floor(paging.offset / pageSize) : selectionPage, pageCount - 1)
+  const visible = filtered.slice(page * pageSize, (page + 1) * pageSize)
+  const visibleIds = visible.map(item => item.id).join('|')
   React.useEffect(() => {
     const root = railRef.current
     if (!root || !onVisibleDetection) return
@@ -86,7 +96,7 @@ export function MissionTriageList({
         const id = (entry.target as HTMLElement).dataset.detectionId
         if (entry.isIntersecting && id) onVisibleDetection(id)
       }
-    }, { root, threshold: 0.01 })
+    }, { threshold: 0.01 })
     root.querySelectorAll('[data-detection-id]').forEach(row => observer.observe(row))
     return () => observer.disconnect()
   }, [visibleIds, detectionScope, onVisibleDetection])
@@ -98,7 +108,7 @@ export function MissionTriageList({
   return (
     <section
       data-testid="ai-triage-panel"
-      className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-3 text-[var(--foreground)]"
+      className="ai-review-triage min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 flex flex-col gap-3 text-[var(--foreground)]"
       aria-label="Danh sách phát hiện AI"
     >
       <div className="flex items-center justify-between gap-2">
@@ -134,32 +144,22 @@ export function MissionTriageList({
           {isLoadingDetections ? 'Đang tải danh sách phát hiện…' : `Đã tải ${loadedCount} phát hiện`}
           {loadingNextBatch && <span className="ml-1.5 font-normal text-[var(--accent-ink)]">· Đang tải thêm…</span>}
         </p>
-        {!isLoadingDetections && incompleteOrError && (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-snug">
-            <span className="font-medium text-[var(--foreground)]">
-              Đã đọc trạng thái {hydration.verifiedCount}/{loadedCount}
-            </span>
-            {hydration.loadingCount > 0 && (
-              <span className="text-[var(--accent-ink)]">Đang đọc {hydration.loadingCount}</span>
-            )}
-            {hydration.unreadCount > 0 && (
-              <span>Chưa đọc {hydration.unreadCount}</span>
-            )}
-            {hydration.errorCount > 0 && (
-              <span className="font-semibold text-[var(--danger)]">Đọc lỗi {hydration.errorCount}</span>
-            )}
-          </div>
+        {!isLoadingDetections && (!listComplete || !statisticsComplete) && (
+          <p className="text-[11px] text-[var(--accent-ink)]">Dữ liệu thẩm định chưa đầy đủ.</p>
         )}
-        {!isLoadingDetections && typeof totalUniqueFrames === 'number' && totalUniqueFrames > 0 && (
-          <p className="text-[11px] text-[var(--text-secondary)]">
-            Ảnh xem trước đã sẵn sàng:{' '}
-            <strong className="font-mono text-[var(--foreground)]">
-              {prefetchedFrameCount ?? 0}/{totalUniqueFrames}
-            </strong>
-          </p>
+        {!isLoadingDetections && hydration.errorCount > 0 && (
+          <p className="text-[11px] font-semibold text-[var(--danger)]">Đọc lỗi {hydration.errorCount} phát hiện.</p>
         )}
-        {!isLoadingDetections && !loadingNextBatch && (!listComplete || !statisticsComplete) && (
-          <p className="text-[11px] text-[var(--text-muted)]">Dữ liệu chưa đầy đủ · đang hoàn thiện theo nhóm…</p>
+        {!isLoadingDetections && (incompleteOrError || (totalUniqueFrames ?? 0) > 0) && (
+          <details className="text-[11px] leading-relaxed">
+            <summary className="cursor-pointer">Chi tiết tải phát hiện</summary>
+            <p>Đã đọc trạng thái {hydration.verifiedCount}/{loadedCount}</p>
+            {hydration.loadingCount > 0 && <p>Đang đọc {hydration.loadingCount}</p>}
+            {hydration.unreadCount > 0 && <p>Chưa đọc {hydration.unreadCount}</p>}
+            {(totalUniqueFrames ?? 0) > 0 && (
+              <p>Ảnh xem trước đã sẵn sàng: {prefetchedFrameCount ?? 0}/{totalUniqueFrames}</p>
+            )}
+          </details>
         )}
       </div>
 
@@ -174,14 +174,14 @@ export function MissionTriageList({
           <strong>{pinned.code}</strong> · Phát hiện đang chọn chưa tới trang danh sách.
         </p>
       )}
-      <div ref={railRef} data-review-rail className="max-h-56 overflow-y-auto overscroll-contain pr-1">
+      <div ref={railRef} data-review-rail className="ai-review-rail relative">
         {!filtered.length && !isLoadingDetections && (
           <p className="rg-empty text-xs">
             {statisticsComplete ? 'Không có phát hiện phù hợp.' : 'Chưa có phát hiện đã xác minh trong bộ lọc này.'}
           </p>
         )}
-        <div className="space-y-1.5">
-          {filtered.map(item => {
+        <div className="grid gap-1.5">
+          {visible.map(item => {
             const selected = item.id === selectedDetectionId
             const detailReady = item.detailState === 'ready'
             const pending = !!item.projectId && surveyService.hasPendingCandidate(item.projectId, item.id)
@@ -198,7 +198,7 @@ export function MissionTriageList({
                 key={item.id}
                 data-detection-id={item.id}
                 data-playing-detection={playbackDetectionId === item.id || undefined}
-                className={`min-w-0 rounded-lg border transition-colors ${
+                className={`flex h-12 min-w-0 items-center rounded-lg border transition-colors ${
                   selected
                     ? 'border-[var(--accent)] bg-[var(--accent-subtle)]'
                     : 'border-[var(--border)] bg-[var(--surface-subtle)]'
@@ -208,19 +208,21 @@ export function MissionTriageList({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => onSelectDetection(item)}
-                  className="block w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-[var(--hover-bg)] focus-visible:outline-[var(--accent)]"
+                  className="relative block w-full cursor-pointer rounded-lg px-2 py-1 text-left min-w-0 hover:bg-[var(--hover-bg)] focus-visible:outline-[var(--accent)]"
                 >
-                  <strong className="block break-all text-xs text-[var(--foreground)] font-mono">{item.code}</strong>
-                  <span className="block break-words text-xs text-[var(--text-secondary)]">{label}</span>
+                  <strong className="block truncate text-xs text-[var(--foreground)] font-mono" title={item.code}>{item.code}</strong>
+                  <span className="block truncate text-xs text-[var(--text-secondary)]" title={label}>{label}</span>
                   <span className="sr-only">{[item.type, Number.isFinite(item.confidence) ? item.confidence + '%' : ''].filter(Boolean).join(' · ')}</span>
                 </button>
                 {item.detailState === 'error' && onRetryDetection && (
                   <button
                     type="button"
-                    className="mx-2 mb-2 text-xs underline text-[var(--accent-ink)]"
+                    className="rg-btn mr-1.5 shrink-0"
                     onClick={() => onRetryDetection(item)}
+                    aria-label="Thử lại chi tiết"
+                    title="Thử lại chi tiết"
                   >
-                    Thử lại chi tiết
+                    <span className="material-symbols-outlined text-base" aria-hidden="true">refresh</span>
                   </button>
                 )}
               </div>
@@ -228,6 +230,13 @@ export function MissionTriageList({
           })}
         </div>
       </div>
+      {pageCount > 1 && (
+        <nav className="mt-auto flex flex-wrap items-center justify-between gap-1" aria-label="Phân trang phát hiện AI">
+          <Button size="sm" variant="secondary" disabled={page === 0} onClick={() => setPaging({ scope: pageScope, offset: (page - 1) * pageSize })}>Trước</Button>
+          <span className="text-xs tabular-nums text-[var(--text-secondary)]" role="status">{page + 1}/{pageCount}</span>
+          <Button size="sm" variant="secondary" disabled={page + 1 === pageCount} onClick={() => setPaging({ scope: pageScope, offset: (page + 1) * pageSize })}>Sau</Button>
+        </nav>
+      )}
     </section>
   )
 }

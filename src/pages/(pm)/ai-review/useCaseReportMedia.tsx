@@ -100,10 +100,12 @@ export function CaseReportMediaProvider({caseId, caseVersion, children}: {caseId
 }
 
 // Both existing image viewports read the same private blob and error state.
-export function CaseReportImage({caseId, alt, className}: {caseId: string; alt: string; className: string}) {
+export function CaseReportImage({ caseId, alt, className, onLoad }: {
+  caseId: string; alt: string; className: string; onLoad?: React.ReactEventHandler<HTMLImageElement>
+}) {
   const media = useCaseReportMedia()
   const url = media?.caseId === caseId ? media.url : ''
-  if (url) return <img src={url} alt={alt} className={className} onError={media?.decodeError} />
+  if (url) return <img src={url} alt={alt} className={className} onLoad={onLoad} onError={media?.decodeError} />
   const error = media?.reportsError || media?.imageError
   const loading = !media || media.reportsLoading || media.imageLoading || media.caseId !== caseId
   const message = error || (loading ? 'Đang tải ảnh bằng chứng...' : 'Không có ảnh đính kèm')

@@ -1,15 +1,15 @@
 import React from 'react'
 import {
-  SplitSquareVertical,
   AlertTriangle,
   Link2,
-  Check,
   Edit2,
   Trash2
 } from 'lucide-react'
 import { SegmentItem } from './types'
 import { formatQuantity } from '../../../utils/formatQuantity'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
+import { stationKmLabel } from '../../../utils/proposalMapChainage'
+import { segmentWidthRanges } from './segmentWidthDisplay'
 
 export interface SidebarSegmentCardProps {
   segment: SegmentItem
@@ -17,10 +17,9 @@ export interface SidebarSegmentCardProps {
   onSelect: () => void
   onSnap: () => void
   onEdit: () => void
-  onOpenSplit: () => void
   onDelete: () => void
-  allowSplit?: boolean
   isReadOnly?: boolean
+  widthProfile?: Parameters<typeof segmentWidthRanges>[1]
 }
 
 export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
@@ -29,11 +28,15 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
   onSelect,
   onSnap,
   onEdit,
-  onOpenSplit,
   onDelete,
-  allowSplit = false,
-  isReadOnly = false
+  isReadOnly = false,
+  widthProfile
 }) => {
+  const ranges = segmentWidthRanges(segment, widthProfile)
+  const widths = ranges.map(range => range.width)
+  const min = Math.min(...widths)
+  const max = Math.max(...widths)
+  const width = widths.length ? `${formatQuantity(min)}${min === max ? '' : ` – ${formatQuantity(max)}`} m` : 'Chưa có dữ liệu'
   return (
     <div
       onClick={onSelect}
@@ -52,42 +55,27 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
             className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-[var(--surface-raised)]"
           />
           <div className="flex flex-col">
-            <span title={segment.id} className="text-xs font-bold text-[var(--foreground)]">{segment.code}</span>
-            <span className="font-mono text-xs font-bold text-[var(--accent-ink)]">
-              Km {segment.startKm.toFixed(3)} - Km {segment.endKm.toFixed(3)}
+            <span className="text-sm font-bold text-[var(--foreground)]">{segment.code}</span>
+            <span className="tabular-nums text-xs font-medium text-[var(--accent-ink)]">
+              {stationKmLabel(Math.round(segment.startKm * 1000))} – {stationKmLabel(Math.round(segment.endKm * 1000))}
             </span>
           </div>
         </div>
 
-        {segment.hasGap ? (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-amber-50 text-amber-800 border-amber-300 flex items-center gap-1 animate-pulse">
-            <AlertTriangle className="w-3 h-3 text-amber-600" />
-            {segment.statusText}
-          </span>
-        ) : (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">
-            {segment.statusText}
-          </span>
-        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 text-slate-500 text-[11px]">
-        <span className="bg-slate-100 px-2 py-0.5 rounded-full font-mono font-semibold text-slate-700">
-          Dài: {displayRouteDistance(segment.lengthKm)}
-        </span>
-        <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-full font-mono font-bold">
-          Rộng: {Number.isFinite(segment.roadWidthM) && segment.roadWidthM > 0 ? `${formatQuantity(segment.roadWidthM)} m (±${formatQuantity(segment.roadWidthM / 2)} m)` : 'Chưa có dữ liệu'}
-        </span>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+        <span>Chiều dài: <strong>{displayRouteDistance(segment.lengthKm)}</strong></span>
+        <span data-testid="segment-width-badge">Bề rộng: <strong>{width}</strong></span>
       </div>
-
       {/* Cảnh báo khoảng hở & Nút nối tiếp giáp */}
       {segment.hasGap && (
-        <div className="flex items-center justify-between p-2 rounded-lg bg-amber-50 border border-amber-200 text-xs mt-1">
-          <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-800">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+        <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-xs mt-1">
+          <span className="flex items-center gap-1 text-xs font-semibold text-[var(--accent-ink)]">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             {segment.gapDistance && segment.gapDistance > 0
-              ? `Hở ${segment.gapDistance}m so với đoạn trước`
-              : `Chồng lấn ${Math.abs(segment.gapDistance || 0)}m`}
+              ? `Hở ${formatQuantity(segment.gapDistance)} m so với đoạn trước`
+              : `Chồng lấn ${formatQuantity(Math.abs(segment.gapDistance || 0))} m`}
           </span>
           {!isReadOnly && (
             <button
@@ -106,58 +94,35 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
         </div>
       )}
 
-      <div className="flex items-center justify-between pt-1 text-slate-500 text-xs border-t border-slate-100 mt-0.5">
-        {segment.hasGap ? (
-          <span className="flex items-center gap-1 text-[11px] text-amber-700 font-medium">
-            <AlertTriangle className="w-3 h-3 text-amber-600" />
-            Chưa khép kín
-          </span>
-        ) : (
-          <span className="flex items-center gap-1 text-[11px] text-emerald-700 font-medium">
-            <Check className="w-3 h-3 text-emerald-600" />
-            Tiếp giáp khép kín
-          </span>
-        )}
-        {(!isReadOnly || allowSplit) && (
+      {!isReadOnly && (
+        <div className="flex justify-end border-t border-[var(--border-subtle)] pt-1">
           <div className="flex items-center gap-1">
-            {!isReadOnly && <button
+            <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation()
                 onEdit()
               }}
-              className="p-1.5 hover:bg-amber-100/60 rounded-md text-slate-500 hover:text-[#8F7212] transition-colors cursor-pointer"
+              className="p-1.5 hover:bg-[var(--surface-muted)] rounded-md text-[var(--text-secondary)] hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
               title="Chỉnh sửa lý trình & thông số"
             >
               <Edit2 className="w-3.5 h-3.5" />
-            </button>}
+            </button>
 
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation()
-                onOpenSplit()
-              }}
-              className="p-1.5 hover:bg-sky-100/60 rounded-md text-slate-500 hover:text-sky-700 transition-colors cursor-pointer"
-              title="Tách phân đoạn này tại mốc Km"
-            >
-              <SplitSquareVertical className="w-3.5 h-3.5" />
-            </button>
-
-            {!isReadOnly && <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
                 onDelete()
               }}
-              className="p-1.5 hover:bg-rose-100/60 rounded-md text-slate-500 hover:text-rose-700 transition-colors cursor-pointer"
+              className="p-1.5 hover:bg-[var(--surface-muted)] rounded-md text-[var(--text-secondary)] hover:text-[var(--danger)] transition-colors cursor-pointer"
               title="Xóa phân đoạn"
             >
               <Trash2 className="w-3.5 h-3.5" />
-            </button>}
+            </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

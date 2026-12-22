@@ -140,7 +140,7 @@ export function TrainingExportPanel({ projectId, epoch }: { projectId: string; e
     </>}>
     <Feedback error={error || (exports.error ? trainingError(exports.error, 'Không tải được danh sách xuất nhãn') : '')} message={message} />
     {exports.isLoading && <Loading>Đang đọc danh sách xuất nhãn…</Loading>}
-    {exports.isSuccess && !exports.data.length && <Empty>Chưa có yêu cầu xuất nhãn trong CSDL.</Empty>}
+    {exports.isSuccess && !exports.data.length && <Empty>Chưa có yêu cầu xuất nhãn.</Empty>}
     {exports.data?.map(job => {
       const expired = !!job.expiresAt && Date.parse(job.expiresAt) <= Date.now()
       return <div key={job.id} className="rg-row flex flex-wrap items-center justify-between gap-2">

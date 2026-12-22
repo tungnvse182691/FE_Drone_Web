@@ -6,6 +6,10 @@ import { transform } from 'esbuild'
 const source = await readFile(new URL('../src/pages/(pm)/repair-proposals/ProposalSourcePanel.tsx', import.meta.url), 'utf8')
 const { code } = await transform(source.replace(/^import .+$/gm, ''), { loader: 'tsx', format: 'cjs' })
 
+const displayCodes = { exports: {} }
+const displayCodeSource = await readFile(new URL('../src/utils/shortDisplayCodes.ts', import.meta.url), 'utf8')
+new Function('module', (await transform(displayCodeSource, { loader: 'ts', format: 'cjs' })).code)(displayCodes)
+
 test('proposal source starts FIELD discovery independently and stops detail reads on close', async () => {
   const module = { exports: {} }
   let close, finishDefect, finishList
@@ -18,6 +22,7 @@ test('proposal source starts FIELD discovery independently and stops detail read
   const fieldTaskReadService = { read: async () => { calls.push('task') } }
   const triageGeometryService = { routes: async () => { calls.push('route'); return [] } }
   const hooks = {
+    shortDisplayCodes: displayCodes.exports.shortDisplayCodes,
     useState: value => [value, () => {}],
     useCallback: callback => callback,
     useEffect: effect => { close = effect() },

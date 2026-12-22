@@ -5,6 +5,29 @@ import { getMapLibreStyle, setMapLayerVisibility } from '../../../utils/maplibre
 import type { ReportingFilters, ReportingGeometry } from '../../../api/services/projectReportingService'
 import { RiskDeteriorationSection } from './RiskDeteriorationSection'
 import { numberLabel } from './reportMenuLabels'
+import { buildSegmentsSurfaceGeoJSON } from '../../(pm)/alignment/data'
+import type { SegmentItem } from '../../(pm)/alignment/types'
+
+function roadSurface(route: ReportingGeometry['routes'][number]): GeoJSON.Feature[] {
+  const { coordinates, kmPoints, stationOriginMeters: origin, widthProfile } = route
+  if (origin === undefined || !widthProfile?.length || !kmPoints?.length || kmPoints.length !== coordinates.length) return []
+  if (widthProfile.some(w => ![w.fromOffsetMeters, w.toOffsetMeters, w.widthMeters].every(Number.isFinite)
+    || w.fromOffsetMeters < 0 || w.toOffsetMeters <= w.fromOffsetMeters || w.widthMeters <= 0)) return []
+  const intervals = widthProfile.map((w, index): SegmentItem => ({
+    id: String(index),
+    code: '',
+    startKm: (origin + w.fromOffsetMeters) / 1000,
+    endKm: (origin + w.toOffsetMeters) / 1000,
+    lengthKm: (w.toOffsetMeters - w.fromOffsetMeters) / 1000,
+    roadWidthM: w.widthMeters,
+    laneCount: Number.NaN,
+    surfaceMaterial: '',
+    status: 'VALID',
+    statusText: '',
+    color: '#64748B',
+  }))
+  return buildSegmentsSurfaceGeoJSON(intervals, coordinates, kmPoints, null).features
+}
 
 export function ReportingGeometryMap({ projectName, geometry, filters, loading, error, renderLayout }: {
   projectName: string; geometry?: ReportingGeometry; filters: ReportingFilters; loading: boolean; error?: string
@@ -50,14 +73,31 @@ export function ReportingGeometryMap({ projectName, geometry, filters, loading, 
       map.once('load', () => {
         map.addSource('report-geometry', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
         map.addLayer({
-          id: 'report-lines', type: 'line', source: 'report-geometry',
+          id: 'report-road-fill', type: 'fill', source: 'report-geometry',
+          filter: ['==', ['get', 'role'], 'surface'],
+          paint: { 'fill-color': '#64748B', 'fill-opacity': 0.6 },
+        })
+        map.addLayer({
+          id: 'report-road-edges', type: 'line', source: 'report-geometry',
+          filter: ['==', ['get', 'role'], 'outer-edge'],
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-width': 5, 'line-color': ['case', ['has', 'segmentId'], '#2563EB', '#94A3B8'] },
+          paint: { 'line-color': '#5EEAD4', 'line-width': 2 },
+        })
+        map.addLayer({
+          id: 'report-lines', type: 'line', source: 'report-geometry',
+          filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!', ['has', 'role']]],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-width': 3, 'line-color': ['case', ['has', 'segmentId'], '#60A5FA', '#CBD5E1'] },
         })
         map.addLayer({
           id: 'report-selection', type: 'line', source: 'report-geometry',
           filter: ['==', ['get', 'segmentId'], ''],
           paint: { 'line-width': 8, 'line-color': '#f97316' },
+        })
+        map.addLayer({
+          id: 'report-segment-markers', type: 'circle', source: 'report-geometry',
+          filter: ['==', ['get', 'role'], 'segment-boundary'],
+          paint: { 'circle-radius': 4, 'circle-color': '#0F172A', 'circle-stroke-width': 2, 'circle-stroke-color': '#FFFFFF' },
         })
         map.on('click', 'report-lines', event => {
           const id = event.features?.[0]?.properties?.segmentId
@@ -75,7 +115,18 @@ export function ReportingGeometryMap({ projectName, geometry, filters, loading, 
   useEffect(() => {
     if (!ready) return
     const source = instance.current?.getSource<GeoJSONSource>('report-geometry')
+    const boundaries = new Map<string, [number, number]>()
+    for (const { coordinates } of segments) {
+      if (coordinates.length < 2) continue
+      for (const point of [coordinates[0], coordinates[coordinates.length - 1]]) {
+        boundaries.set(point.map(value => value.toFixed(7)).join(','), point)
+      }
+    }
     source?.setData({ type: 'FeatureCollection', features: [
+      ...routes.flatMap(roadSurface),
+      ...Array.from(boundaries.values(), coordinates => ({
+        type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates }, properties: { role: 'segment-boundary' },
+      })),
       ...routes.map(row => ({ type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates: row.coordinates }, properties: {} })),
       ...segments.filter(row => row.coordinates.length > 1).map(row => ({
         type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates: row.coordinates }, properties: { segmentId: row.id },

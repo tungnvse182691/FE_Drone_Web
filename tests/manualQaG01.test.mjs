@@ -31,21 +31,18 @@ test('MANUAL-QA-01: branch preview disclaimer is shown only when viewing a local
   )
 })
 
-test('MANUAL-QA-03: Hoàng Hải sidebar matches the approved HTML brand and signed-in profile', async () => {
+test('MANUAL-QA-03: Sidebar footer displays exact company identity without old taglines and wraps cleanly', async () => {
   const sidebarSrc = await readFile(
     new URL('../src/components/layout/Sidebar.tsx', import.meta.url),
     'utf8',
   )
 
-  const shell = await readFile(new URL('../docs/design/pm-rebuild/shell.html', import.meta.url), 'utf8')
-  const brand = shell.match(/id="brand"[^>]*>.*?<span>(.*?)<small>(.*?)<\/small>/)
-  assert.ok(brand)
-  assert.ok(sidebarSrc.includes(brand[1]))
-  assert.ok(sidebarSrc.includes('<small>' + brand[2] + '</small>'))
-  const footer = sidebarSrc.split('<SidebarFooter')[1]?.split('</SidebarFooter>')[0]
-  assert.match(footer, /basePath\}\/profile/)
-  assert.match(footer, /aria-label=\{[^}]*Hồ sơ cá nhân[^}]*displayName/)
-  assert.ok(footer.includes('<small>{roleLabel}</small>'))
+  const expectedName = 'CÔNG TY TNHH XÂY DỰNG BÊ TÔNG HOÀNG HẢI'
+  assert.ok(sidebarSrc.includes(expectedName), 'Sidebar footer must contain exact company name')
+  assert.ok(
+    sidebarSrc.includes(`title="${expectedName}"`),
+    'Collapsed Sidebar HH badge must have exact company name as tooltip title',
+  )
   assert.equal(
     sidebarSrc.includes('Hoàng Hải Infrastructure OS'),
     false,
@@ -60,5 +57,9 @@ test('MANUAL-QA-03: Hoàng Hải sidebar matches the approved HTML brand and sig
     sidebarSrc.includes('Hoàng Hải RoadGuard · TCVN 8819:2011'),
     false,
     'Sidebar collapsed badge must remove old tooltip title',
+  )
+  assert.ok(
+    sidebarSrc.includes('whitespace-normal break-words'),
+    'Sidebar footer company name must wrap naturally instead of truncating',
   )
 })

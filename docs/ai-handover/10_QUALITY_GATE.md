@@ -95,3 +95,9 @@ node --test tests/*.test.mjs
 - [ ] Network check (0 duplicate full URL+params): PASS
 - [ ] Phạm vi kiểm chứng: [Fixture / Live Backend]
 ```
+
+## Nghiệm thu module theo vai trò PM và Supervisor
+
+- Đăng nhập bằng từng vai trò và kiểm tra menu, submenu, route, deep link, chi tiết, drawer, modal và hành động được cung cấp trong phạm vi dự án.
+- Với từng vai trò, ghi bằng chứng riêng về quyền, phạm vi dự án, API, validation, UI/UX, responsive và hành vi trình duyệt. Kết quả của component dùng chung phải được kiểm tra trong phiên của mỗi vai trò.
+- Với chức năng chỉ đọc, xác minh quyền đọc và chặn thao tác ghi trái quyền theo contract Backend. Ghi `NOT_APPLICABLE` kèm căn cứ cho ca ngoài phạm vi của vai trò.

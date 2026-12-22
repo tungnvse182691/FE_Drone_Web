@@ -1,13 +1,16 @@
+import { CalendarCheck, CalendarDays, Network, RefreshCw, Route, Shapes, User } from 'lucide-react'
 import { SurveyOccurrenceSchedule } from './SurveyOccurrenceSchedule'
 import React from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
-import { Icon } from '../../../components/ui/Icon'
+import { Pill } from '../../../components/ui/PanelKit'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { SurveyRecordActions } from './SurveyRecordActions'
+import type { DatasetDetail } from '../../../api/services/surveyDatasetService'
+import { taskActions } from './surveyActionAvailability'
 import { SurveyDatasetPanel } from './SurveyDatasetPanel'
 import { SurveyCompleteCard } from './SurveyCompleteCard'
 import { SurveyPlanCompleteCard } from './SurveyPlanCompleteCard'
@@ -21,7 +24,6 @@ import {
   type SurveyPresentation,
 } from '../../../api/services/surveyPlanningService'
 import type { SurveyMissionItem } from '../../../api/services/surveyService'
-import { useToastStore } from '../../../store/toastStore'
 import { surveyCalendarPlacement } from './surveyCalendarDates'
 
 function TaskCode({ id, code }: { id: string; code: string }) {
@@ -66,10 +68,11 @@ export function SurveyRecordDetailModal({
   linkedPlan?: SurveyMissionItem
   refreshingAfterChange: boolean
 }) {
+  const [selectedDataset, setSelectedDataset] = React.useState<DatasetDetail | null>(null)
+  const [supplementRequest, requestSupplement] = React.useState<{ taskId: string; count: number } | null>(null)
   const isPM = useAuthStore((s) => s.user?.role) === RoleCode.PROJECT_MANAGER
   const isSup = useAuthStore((s) => s.user?.role) === RoleCode.SUPERVISOR
   const isPlan = (record?.recordKind ?? target?.serverRecordKind) === 'PLAN'
-  const showToast = useToastStore((s) => s.show)
   const isTask = (record?.recordKind ?? target?.serverRecordKind) === 'TASK'
   const ownSchedule = surveyFlightScheduleLabel(record?.plannedAt, record?.plannedEndAt)
   const planSchedule = isTask && linkedPlan && surveyFlightScheduleLabel(linkedPlan.plannedStartAt, linkedPlan.plannedEndAt)
@@ -85,10 +88,7 @@ export function SurveyRecordDetailModal({
         : 'Không đọc được chi tiết nhiệm vụ khảo sát.'
       : error
 
-  React.useEffect(() => {
-    if (goldHeader && readError) showToast('error', readError, 'amber')
-  }, [goldHeader, readError, showToast])
-
+  const backLabel = isSup ? 'Giám sát Drone' : 'Đợt bay Drone'
   const modalTitle = isPlan
     ? 'Chi tiết kế hoạch khảo sát'
     : isTask
@@ -100,18 +100,18 @@ export function SurveyRecordDetailModal({
       isOpen
       onClose={onClose}
       breadcrumbs={[
-        { label: 'Đợt bay Drone', onClick: onClose },
+        { label: backLabel, onClick: onClose },
         { label: modalTitle },
       ]}
       title={modalTitle}
       subtitle={displayProjectName}
-      backLabel="Đợt bay Drone"
+      backLabel={backLabel}
     >
       <div className="rg-holo-card p-6 space-y-5">
         {loading && !record && <SkeletonLayout variant="detail" />}
         {loading && record && (
           <p role="status" className="text-xs text-[var(--text-secondary)] flex items-center gap-2">
-            <Icon name="sync" size={16} className="animate-spin" />
+            <RefreshCw aria-hidden="true" size={16} className="animate-spin" />
             Đang tải chi tiết khảo sát…
           </p>
         )}
@@ -128,13 +128,11 @@ export function SurveyRecordDetailModal({
               <div>
                 <p className="text-xs font-bold text-[var(--foreground)]">{displayProjectName}</p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-1 flex flex-wrap items-center gap-2">
-                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${record.recordKind === 'PLAN' ? 'bg-sky-50 text-sky-800 border-sky-200' : 'bg-teal-50 text-teal-800 border-teal-200'}`}>
-                    {record.recordKind === 'PLAN' ? 'KẾ HOẠCH' : 'NHIỆM VỤ'}
-                  </span>
+                  <Pill tone={record.recordKind === 'PLAN' ? 'info' : 'ok'}>
+                    {record.recordKind === 'PLAN' ? 'Kế hoạch khảo sát' : 'Nhiệm vụ khảo sát'}
+                  </Pill>
                   {(record.parentTaskId || target?.parent_task_id) && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200">
-                      Bổ sung
-                    </span>
+                    <Pill tone="warn">Bổ sung</Pill>
                   )}
                   {isPlan && <span className="font-mono">{`KH-${record.id.slice(0, 8).toUpperCase()}`}</span>}
                 </p>
@@ -180,7 +178,7 @@ export function SurveyRecordDetailModal({
               {(isTask || ownSchedule) && (
                 <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
                   <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="calendar_month" size={16} className="text-[var(--accent-ink)]" />
+                    <CalendarDays aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                     {showPlanSchedule ? 'Lịch bay dự kiến theo kế hoạch' : 'Lịch bay dự kiến'}
                   </p>
                   <p className="mt-2 text-sm font-bold text-[var(--foreground)]">
@@ -192,7 +190,7 @@ export function SurveyRecordDetailModal({
               {record.recordKind === 'PLAN' && (
                 <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
                   <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="person" size={16} className="text-[var(--accent-ink)]" />
+                    <User aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                     Người điều khiển thiết bị bay
                   </p>
                   <p className="mt-2 break-words text-sm font-bold text-[var(--foreground)]">
@@ -203,7 +201,7 @@ export function SurveyRecordDetailModal({
               {record.recordKind === 'TASK' && (
                 <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
                   <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="event" size={16} className="text-[var(--accent-ink)]" />
+                    <CalendarCheck aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                     Hạn hoàn thành
                   </p>
                   <p className="mt-2 text-sm font-bold text-[var(--foreground)]">
@@ -214,7 +212,7 @@ export function SurveyRecordDetailModal({
               )}
               <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
                 <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                  <Icon name="category" size={16} className="text-[var(--accent-ink)]" />
+                  <Shapes aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                   Loại khảo sát
                 </p>
                 <p className="mt-2 text-sm font-bold text-[var(--foreground)]">
@@ -225,7 +223,7 @@ export function SurveyRecordDetailModal({
               {record.recordKind === 'TASK' && (
                 <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
                   <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="person" size={16} className="text-[var(--accent-ink)]" />
+                    <User aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                     Người điều khiển thiết bị bay
                   </p>
                   <p className="mt-2 break-words text-sm font-bold text-[var(--foreground)]">
@@ -245,7 +243,6 @@ export function SurveyRecordDetailModal({
                   links.push({
                     roleLabel: 'Kế hoạch khảo sát của nhiệm vụ',
                     summary: planTitle && planTitle !== plan ? planTitle : undefined,
-                    schedule: planSchedule || undefined,
                     actionLabel: 'Xem kế hoạch khảo sát',
                     id: plan,
                   })
@@ -281,7 +278,7 @@ export function SurveyRecordDetailModal({
                   aria-label={heading}
                 >
                   <h4 className="text-xs font-bold text-[var(--foreground)] flex gap-2 items-center">
-                    <Icon name="account_tree" size={16} className="text-[var(--accent-ink)]" />
+                    <Network aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                     {heading}
                   </h4>
                   <ul className="divide-y divide-[var(--row-border)]">
@@ -314,7 +311,7 @@ export function SurveyRecordDetailModal({
             {description?.scopes.map((s, i) => (
               <section key={i} className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 space-y-2">
                 <h4 className="text-xs font-bold text-[var(--foreground)] flex gap-2 items-center">
-                  <Icon name="route" size={16} className="text-[var(--accent-ink)]" />
+                  <Route aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                   Phạm vi khảo sát
                 </h4>
                 <p className="text-xs font-semibold text-[var(--foreground)] break-words">
@@ -336,12 +333,14 @@ export function SurveyRecordDetailModal({
               <SurveyOccurrenceSchedule key={record.id} record={record} editable={isPM} onDone={() => onChanged?.()} />
             )}
 
-            {isPM && isTask && <SurveyDatasetPanel record={record} description={description} />}
+            {isPM && isTask && <SurveyDatasetPanel key={record.id} record={record} description={description} onSelectedDataset={setSelectedDataset}
+              onRequestSupplement={taskActions(record.status, record.supplementTaskId).includes('supplement') ? () => requestSupplement(current => ({ taskId: record.id, count: (current?.count ?? 0) + 1 })) : undefined} />}
 
             {isPM && (
               <div className="flex flex-wrap items-start gap-2 [&>section]:w-full empty:hidden">
                 {!record.occurrences?.length && (
-                  <SurveyRecordActions key={record.id} record={record} description={description} onDone={() => onChanged?.()} />
+                  <SurveyRecordActions key={record.id} record={record} description={description} selectedDataset={selectedDataset?.surveyTaskId === record.id ? selectedDataset : null}
+                    supplementRequest={supplementRequest?.taskId === record.id ? supplementRequest.count : 0} onDone={() => onChanged?.()} onOpenRelated={onOpenRelated} />
                 )}
                 {isPlan && (
                   <SurveyPlanCompleteCard key={`complete-plan:${record.id}`} record={record} planTasks={planTasks || []} onDone={() => onChanged?.()} />

@@ -1,4 +1,5 @@
 import { fastTrackService } from '../../../api/services/fastTrackService'
+import { evaluateDefectForNewPackage } from '../../../api/services/defectProposalEligibility'
 import type { DefectItem } from './types'
 
 export function dispatchPreparation(item: DefectItem) {
@@ -9,11 +10,22 @@ export function dispatchPreparation(item: DefectItem) {
   } catch {
     return { reason: 'Không đọc được lệnh lập phương án đang lưu.' }
   }
-  if (!item.repairProfiles || item.repairProfilesIncomplete) return { reason: 'Chưa đọc đủ hồ sơ sửa chữa.' }
+  const profilesStatus = !item.repairProfiles || item.repairProfilesIncomplete ? 'error' : 'ready'
+  const verdict = evaluateDefectForNewPackage(
+    item.defectStatus || item.status,
+    item.repairProfiles,
+    profilesStatus,
+  )
+  if (!verdict.eligible) {
+    if (verdict.reason === 'ACTIVE_OR_CONFIRMED_REPAIR') {
+      return { reason: 'Khiếm khuyết đã có hồ sơ sửa chữa hiện hành; tiếp tục xử lý tại gói sửa chữa tương ứng.' }
+    }
+    if (verdict.reason === 'DEFECT_NOT_OPEN') {
+      return { reason: 'Khiếm khuyết không còn mở để lập phương án sửa chữa mới.' }
+    }
+    return { reason: 'Chưa đọc đủ hồ sơ sửa chữa.' }
+  }
   return {
-    label: 'Lập phương án FastTrack',
-    reason: item.repairProfiles.length
-      ? 'Đã có hồ sơ sửa chữa. Kiểm tra gói và phạm vi hiện có trước khi lập phương án.'
-      : undefined,
+    label: 'Lập phương án sửa nhanh',
   }
 }

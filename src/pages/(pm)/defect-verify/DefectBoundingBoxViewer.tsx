@@ -14,8 +14,7 @@ interface DefectBoundingBoxViewerProps {
 export function DefectBoundingBoxViewer({ defect, currentType, customTypeLabel }: DefectBoundingBoxViewerProps) {
   const [failedUrl, setFailedUrl] = useState<string>()
   const box = detectionBoxStyle(defect.bounding_box)
-  const confidence = (box || defect.source_kind === 'AI_DETECTION') && Number.isFinite(defect.confidence_score)
-    ? `${(defect.confidence_score * 100).toFixed(0)}%` : undefined
+  const confidence = Number.isFinite(defect.confidence_score) ? `${(defect.confidence_score * 100).toFixed(0)}%` : undefined
   const label = formatDefectTypeLabel(currentType || defect.defect_type, customTypeLabel)
 
   return (
@@ -23,7 +22,7 @@ export function DefectBoundingBoxViewer({ defect, currentType, customTypeLabel }
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)] text-xs">
         <h2 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-1.5">
           <Icon name="crop_free" size={16} className="text-[var(--accent-ink)]" />
-          <span>{box ? 'Khung nhận diện AI' : 'Ảnh hiện trường'}</span>
+          <span>Thẩm định khung nhận diện AI</span>
         </h2>
         {confidence && (
           <span className="rg-badge-success inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
@@ -51,7 +50,7 @@ export function DefectBoundingBoxViewer({ defect, currentType, customTypeLabel }
         </div>
       ) : (
         <p className="rg-empty text-xs">
-          {failedUrl ? 'Không tải được ảnh nguồn.' : 'Chưa có ảnh nguồn.'}
+          {failedUrl ? 'Không tải được ảnh khung hình.' : 'Chưa có ảnh khung hình.'}
         </p>
       )}
     </section>

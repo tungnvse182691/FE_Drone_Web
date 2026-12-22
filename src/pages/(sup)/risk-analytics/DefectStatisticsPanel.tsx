@@ -40,7 +40,7 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
   const myMeasurements = view?.measurements.filter((m) => m.defectId === scope?.defectId) || []
 
   return (
-    <PanelShell icon="query_stats" title="Xác nhận thống kê khiếm khuyết" className="!p-5 !rounded-[16px]" data-testid="defect-statistics-panel"
+    <PanelShell title="Xác nhận thống kê khiếm khuyết" className="!p-5 !rounded-[16px]" data-testid="defect-statistics-panel"
       actions={<PanelButton disabled={loading} loading={loading} onClick={() => { void load() }}>{loading ? 'Đang tải…' : 'Tải lại'}</PanelButton>}>
       <Feedback error={error} message={message} />
       {!view && loading && <Loading />}
@@ -55,7 +55,7 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
               ...(view.statistics.missingReasons?.length ? [{ k: 'Thiếu', v: view.statistics.missingReasons.join(', ') }] : []),
             ]} />
           </div>
-          {view.scopes.length === 0 && <Empty icon="route">Không có phạm vi nghĩa vụ nào trong CSDL.</Empty>}
+          {view.scopes.length === 0 && <Empty icon="route">Chưa có phạm vi nghĩa vụ.</Empty>}
           {scope && (
             <div className="rg-subcard">
               <Field label="Phạm vi nghĩa vụ">
@@ -73,7 +73,7 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
               </Field>
               <div className="grid lg:grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <SectionTitle icon="segment">Phân đoạn</SectionTitle>
+                  <SectionTitle>Phân đoạn</SectionTitle>
                   <div className="flex flex-wrap gap-2">
                     {view.segments.filter((s) => s.routeVersionId === scope.routeVersionId).map((s) => (
                       <div key={s.id} className={`inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors ${segments.includes(s.id) ? 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)]'}`}>
@@ -88,7 +88,7 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <SectionTitle icon="straighten">Phép đo của khiếm khuyết</SectionTitle>
+                  <SectionTitle>Phép đo của khiếm khuyết</SectionTitle>
                   {myMeasurements.length === 0 && <Empty icon="straighten">Khiếm khuyết chưa có phép đo.</Empty>}
                   <div className="flex flex-wrap gap-2">
                     {myMeasurements.map((m) => (
@@ -128,8 +128,8 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
             </div>
           )}
           <div data-testid="defect-statistics-history" className="space-y-2">
-            <SectionTitle icon="history">Lịch sử xác nhận ({view.history.length})</SectionTitle>
-            {view.history.length === 0 && <Empty icon="history_toggle_off">Chưa có xác nhận nào trong CSDL.</Empty>}
+            <SectionTitle>Lịch sử xác nhận ({view.history.length})</SectionTitle>
+            {view.history.length === 0 && <Empty icon="history_toggle_off">Chưa có xác nhận.</Empty>}
             {view.history.map((h) => (<p key={h.id} className="rg-row !py-2"><Pill tone={h.provenance === 'REAL_SOURCE' ? 'ok' : 'warn'}>{h.provenance}</Pill> · shared part <span className="font-mono">#{h.sharedPartId.slice(0, 8)}</span> · khiếm khuyết <span className="font-mono">#{h.defectId.slice(0, 8)}</span> · {h.confirmedAtUtc ? new Date(h.confirmedAtUtc).toLocaleString('vi-VN') : '—'} — {h.reason}</p>))}
           </div>
         </>

@@ -40,7 +40,7 @@ export const SafetyResolutionPanel: React.FC<{ projects: ProjectChoice[]; initia
   if (!isPm) return null
   const row = rows.find((r) => r.obligationId === picked)
   return (
-    <PanelShell icon="health_and_safety" title="Kết thúc biện pháp an toàn tạm thời (PM)" data-testid="safety-resolution-panel">
+    <PanelShell title="Kết thúc biện pháp an toàn tạm thời (PM)" data-testid="safety-resolution-panel">
       {select}
       {state === 'loading' && <Loading>Đang đọc vòng đời dự án…</Loading>}
       {state === 'error' && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">Không đọc được vòng đời dự án: {error}</p><PanelButton onClick={() => { void load() }}>Thử lại</PanelButton></div>}

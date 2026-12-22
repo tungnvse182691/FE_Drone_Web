@@ -10,6 +10,7 @@ import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import { RoleCode } from '../../../types/enums'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
+import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 
 const service = createObligationTransferService(apiClient)
 const secondary = 'rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer transition-colors'
@@ -23,40 +24,19 @@ export function ObligationTransferPanel({ projects, initialProjectId }: { projec
   const user = useAuthStore(state => state.user)
   const epoch = useAuthStore(state => state.authEpoch)
   if (user?.role !== RoleCode.SUPERVISOR && user?.role !== RoleCode.PROJECT_MANAGER) return null
-  return <TransferWorkspace key={`${epoch}:${user.id}:${initialProjectId ?? ''}`} projects={projects}
-    initialProjectId={initialProjectId} actorId={user.id} supervisor={user.role === RoleCode.SUPERVISOR} />
-}
-
-function TransferWorkspace({ projects, initialProjectId, actorId, supervisor }: {
-  projects: Project[]; initialProjectId?: string; actorId: string; supervisor: boolean
-}) {
-  const [chosenProject, setChosenProject] = useState(initialProjectId ?? '')
-  const projectId = projects.some(project => project.id === chosenProject) ? chosenProject : ''
-  const [locked, setLocked] = useState(false)
+  const projectId = projects.find(project => project.id === initialProjectId)?.id
+  const supervisor = user.role === RoleCode.SUPERVISOR
   return (
     <div className="space-y-3 text-[var(--foreground)]">
-      <div className="max-w-lg space-y-1 text-sm">
-        <RgSelect
-          label="Dự án tra cứu"
-          placeholder="Chọn dự án"
-          value={projectId}
-          disabled={locked || !projects.length}
-          onValueChange={setChosenProject}
-          options={[
-            { value: '', label: 'Chọn dự án' },
-            ...projects.map(project => ({ value: project.id, label: project.name })),
-          ]}
-        />
-      </div>
       {!supervisor && <p className="text-sm text-[var(--text-secondary)]">Chỉ Giám sát được phát hành và tiếp nhận chuyển giao. PM có thể tra cứu dự án được phân quyền.</p>}
-      {projectId && <TransferProject key={projectId} projectId={projectId} actorId={actorId}
-        supervisor={supervisor} projects={projects} onLock={setLocked} />}
+      {projectId && <TransferProject key={`${epoch}:${user.id}:${projectId}`} projectId={projectId} actorId={user.id}
+        supervisor={supervisor} projects={projects} />}
     </div>
   )
 }
 
-function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
-  projectId: string; actorId: string; supervisor: boolean; projects: Project[]; onLock: (value: boolean) => void
+function TransferProject({ projectId, actorId, supervisor, projects }: {
+  projectId: string; actorId: string; supervisor: boolean; projects: Project[]
 }) {
   const [view, setView] = useState<TransferSnapshot>()
   const [revision, reload] = useState(0)
@@ -69,6 +49,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
   const [reason, setReason] = useState('')
   const [pending, setPending] = useState<Pending>()
   const [busy, setBusy] = useState(false)
+  useCaseNavigationState(!!pending, busy)
   const sending = useRef(false)
   const [details, setDetails] = useState<Record<string, Detail>>({})
   const [reviewing, setReviewing] = useState(false)
@@ -149,7 +130,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
     event.preventDefault()
     if (sending.current || !supervisor || (!pending && (!ready || !view))) return
     if (!pending && !reviewing) { setReviewing(true); return } // bước đối chiếu chi tiết trước khi gửi
-    sending.current = true; setBusy(true); onLock(true); setError(''); setNotice('')
+    sending.current = true; setBusy(true); setError(''); setNotice('')
     let current = pending
     try {
       if (!current && view) {
@@ -166,11 +147,11 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
       const receipt = current.receipt!
       setView(await service.readback(current.attempt, receipt))
       setNotice(`${receipt.kind === 'IssueTransfer' ? 'Đã phát hành đề nghị chuyển giao' : 'Đã ghi nhận tiếp nhận nghĩa vụ'} — mã biên nhận: ${receipt.id}.`)
-      setPending(undefined); setSelected(''); setReceiver(''); setReason(''); setReviewing(false); onLock(false)
+      setPending(undefined); setSelected(''); setReceiver(''); setReason(''); setReviewing(false)
     } catch (err) {
       const status = isAxiosError(err) ? err.response?.status : undefined
       if (!current || (!current.receipt && status && status >= 400 && status < 500 && status !== 408 && status !== 429)) {
-        setPending(undefined); setReviewing(false); onLock(false)
+        setPending(undefined); setReviewing(false)
         if (status) { setLoading(true); setView(undefined); reload(value => value + 1) }
         setError(exportError(err))
       } else {
@@ -263,7 +244,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
       )}
       {view && <details className="text-sm">
         <summary className="cursor-pointer font-medium">Hành động chuyển giao đã ghi nhận</summary>
-        <ul className="mt-2 max-h-56 space-y-2 overflow-auto">
+        <ul className="mt-2 space-y-2">
           {view.actions.filter(row => row.kind === 'IssueTransfer' || row.kind === 'AcceptTransfer').slice().reverse().map(row => (
             <li key={row.id} className="break-all rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] p-2 text-xs">
               <strong>{row.kind === 'IssueTransfer' ? 'Phát hành' : 'Tiếp nhận'}</strong> · {row.at} · Nghĩa vụ: {row.obligationId} · Mã: {row.id}

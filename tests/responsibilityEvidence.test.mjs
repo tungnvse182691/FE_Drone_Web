@@ -49,10 +49,10 @@ async function openTransferredItem(t, deferDetails = false) {
     '../../../components/ui/PanelKit': { PanelButton: 'button', KV: 'dl', Loading: 'p', Pill: 'span', SectionTitle: 'h3', Empty: 'p' },
     '../../../store/authStore': { useAuthStore: select => select({ authEpoch, user: { role: 'SUPERVISOR' } }) },
     '../../../types/enums': { RoleCode: { PROJECT_MANAGER: 'PROJECT_MANAGER', SUPERVISOR: 'SUPERVISOR' } },
-    './ProjectSelect': { useProjectChoice: () => ({ projectId: 'p' }) }, './RepairExportPanel': {},
+    './RepairExportPanel': {},
   }
   const { ResponsibilityItemPanel } = load('src/pages/(pm)/repair-proposals/ResponsibilityItemPanel.tsx', deps, { URL: blobUrls, AbortController })
-  view.mount(() => ResponsibilityItemPanel({ projects: [] }))
+  view.mount(() => ResponsibilityItemPanel({ projects: [{ id: 'p', code: 'P', name: 'Project' }], initialProjectId: 'p' }))
   await view.flush()
   const choose = id => change(view, 'Nghĩa vụ nhận chuyển', id)
   await choose('picked')

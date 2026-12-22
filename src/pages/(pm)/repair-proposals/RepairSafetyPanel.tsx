@@ -123,7 +123,7 @@ export const RepairSafetyPanel: React.FC<{ projectId: string; packageId: string;
   }
 
   return (
-    <PanelShell as="div" icon="health_and_safety" title="Biện pháp an toàn thi công" subtitle="PM giao biện pháp cho đội hiện trường đang thi công hạng mục thông thường." className="mt-4" data-testid="repair-safety-panel">
+    <PanelShell as="div" title="Biện pháp an toàn thi công" subtitle="PM giao biện pháp cho đội hiện trường đang thi công hạng mục thông thường." className="mt-4" data-testid="repair-safety-panel">
       <div className="rg-grid">
         <Field label="Hạng mục giao biện pháp an toàn">
           <RgSelect

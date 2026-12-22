@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import * as maplibregl from 'maplibre-gl'
+import { alignmentService } from '../../../api/services/alignmentService'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { RoleCode } from '../../../types/enums'
@@ -8,8 +9,8 @@ import { SegmentItem, AssignedProjectOption } from './types'
 import {
   checkAndEnrichSegmentsContinuity
 } from './alignmentGeometryHelpers'
-import { computeSplitSegmentPair, computeAutoSplitSegments, checkMainlineSegmentsContinuity } from './alignmentSplitHelpers'
-import { prepareBranchPreview } from './alignmentBranchHelpers'
+import { computeAutoSplitSegments, checkMainlineSegmentsContinuity } from './alignmentSplitHelpers'
+import { branchLineRange } from './alignmentBranchHelpers'
 import { coordinateDraftInput, useGeometryDraftWorkflow } from './useGeometryDraftWorkflow'
 import { useGeometryReadModel } from './useGeometryReadModel'
 import { useAlignmentMapState } from './useAlignmentMapState'
@@ -17,13 +18,12 @@ import { useAlignmentSegmentsState } from './useAlignmentSegmentsState'
 import { useAlignmentImportState } from './useAlignmentImportState'
 import { sameCoordinateDraftContent, restoreCoordinateDraft, type CoordinateDraftSource } from './roadGuardDraftImportHelpers'
 import { previewCenterlineCoordinates } from './alignmentImportHelpers'
-import { initialPavementStripWidth, planMainlinePavement } from './alignmentPavementHelpers'
 import { confirmedGeometryDisplay } from './confirmedGeometryDisplay'
 import { fitServerCoordinates } from './alignmentSelection'
 import { hasMapBaseStyle } from '../../../utils/maplibre'
-import { usePavementWorkflow } from './usePavementWorkflow'
-import { useAsBuiltMapEditing } from './useAsBuiltMapEditing'
 import { useSegmentSetWorkflow } from './useSegmentSetWorkflow'
+
+const EMPTY_SEGMENTS: SegmentItem[] = []
 
 export function useAlignmentState() {
   const user = useAuthStore((s) => s.user)
@@ -65,14 +65,15 @@ export function useAlignmentState() {
 
   // Hàm nạp gói tim tuyến chính thức trực tiếp từ CSDL Backend Candidate3 (API-104)
   const geometryRead = useGeometryReadModel(selectedProjectId)
-  const scopeKey = `${authEpoch}@${user?.id || ''}:${selectedProjectId}:${geometryRead.draftId}:${geometryRead.roadReference}:${geometryRead.versionReference}${geometryRead.newSectionDraft?':new:'+geometryRead.newSectionDraft:''}`
+  const editorOwner = `${authEpoch}@${user?.id || ''}:${selectedProjectId}:`
+  const scopeKey = `${editorOwner}${geometryRead.draftId}:${geometryRead.roadReference}:${geometryRead.versionReference}${geometryRead.newSectionDraft?':new:'+geometryRead.newSectionDraft:''}`
   const [editorScope, setEditorScope] = useState(scopeKey)
   const currentScope = useRef(scopeKey); currentScope.current = scopeKey
   const branchGeneration = useRef(0), branchVersion = branchGeneration.current
   const editorDraft = useRef('')
+  const nativePreviewGeneration = useRef(0)
   const confirmedGeometryScope = useRef('')
   const lastFocusedRoute = useRef('')
-  const pendingConfirmedPavement = useRef<{ key: string; value: { stripWidthMeters: number | string; slabLengthM: number | string; slabThicknessCm: number | string; contractionSpacingM: number | string; expansionSpacingM: number | string; expansionGapMm: number | string; syncJointWithSlab: boolean } } | null>(null)
   const [fileDraft, setFileDraft] = useState<CoordinateDraftSource | null>(null)
   const appliedFileDraft = useRef<CoordinateDraftSource | null>(null)
   const [filePreviewCoords, setFilePreviewCoords] = useState<[number, number][] | null>(null)
@@ -80,27 +81,18 @@ export function useAlignmentState() {
     setAssignedProjects(geometryRead.projects.map(project => ({id:project.projectId,code:project.projectCode,name:project.name,defaultCoords:[],defaultKmPoints:[],defaultSegments:[],stationOriginKm:Number.NaN,stationOriginText:'Chưa cập nhật',endKm:Number.NaN,lengthKm:Number.NaN,crs:'Chưa xác định',defaultManualText:''})))
     if (geometryRead.error) showToast(geometryRead.error)
   }, [geometryRead.projects, geometryRead.error])
-  const resetEditor = (preservePavement = false) => {
-    const pavement = preservePavement ? { stripWidthMeters, slabLengthM, slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm, syncJointWithSlab } : null
-    setCurrentCoords([]); setCurrentKmPoints([]); setImportedLengthKm(0)
-    segmentsState.setSegments([]); segmentsState.setSlabs([]); setBranches([])
-    segmentsState.setEditingSegment(null); segmentsState.setSplitModalSegment(null); segmentsState.setIsAddSegmentModalOpen(false)
-    segmentsState.setSelectedSegmentId(null); segmentsState.setSplitDistance(Number.NaN)
-    segmentsState.setNewSegForm(old => ({ ...old, code: '', startKm: Number.NaN, endKm: Number.NaN, roadWidthM: Number.NaN, laneCount: Number.NaN, surfaceMaterial: '' }))
-    setSelectedTargetType('MAINLINE'); setIsAddBranchModalOpen(false)
-    setAlignmentStatus('DRAFT')
-    setStripWidthMeters(Number.NaN); setSlabLengthM(Number.NaN); setSlabThicknessCm(Number.NaN); setContractionSpacingM(Number.NaN); setExpansionSpacingM(Number.NaN); setExpansionGapMm(Number.NaN)
-    segmentsState.setCustomSplitKm(Number.NaN); segmentsState.setSplitSortOrder('asc')
-    setSyncJointWithSlab(true)
-    if (pavement) {
-      setStripWidthMeters(pavement.stripWidthMeters); setSlabLengthM(pavement.slabLengthM); setSlabThicknessCm(pavement.slabThicknessCm)
-      setContractionSpacingM(pavement.contractionSpacingM); setExpansionSpacingM(pavement.expansionSpacingM); setExpansionGapMm(pavement.expansionGapMm); setSyncJointWithSlab(pavement.syncJointWithSlab)
+  const resetEditor = (keepLine = false) => {
+    if (!keepLine) {
+      setCurrentCoords([]); setCurrentKmPoints([])
     }
-    setLocalDraftDirty(false); setLocalWidthsDirty(false)
-    setFileDraft(null)
-    setFilePreviewCoords(null)
-    branchDistances.current.clear()
-    branchGeneration.current++
+    setImportedLengthKm(0)
+    segmentsState.setSegments([]); setBranches([])
+    segmentsState.setSelectedSegmentId(null); segmentsState.setSplitDistance(Number.NaN)
+    segmentsState.setIsAddSegmentModalOpen(false)
+    segmentsState.setNewSegForm(old => ({ ...old, code: '', startKm: Number.NaN, endKm: Number.NaN, roadWidthM: Number.NaN, laneCount: Number.NaN, surfaceMaterial: '' }))
+    setSelectedTargetType('MAINLINE')
+    setAlignmentStatus('DRAFT')
+    segmentsState.setSplitSortOrder('asc')
   }
 
   useEffect(() => {
@@ -112,19 +104,24 @@ export function useAlignmentState() {
       (!geometryRead.roadReference || geometryRead.geometry.roadSectionId === geometryRead.roadReference) ? geometryRead.geometry : null
     if (localDraftDirty && draftStatus !== 'CONFIRMED' && draftStatus !== 'SUBMITTED') return
     setAlignmentStatus(draftStatus === 'REJECTED' ? 'REJECTED' : draftStatus === 'SUBMITTED' ? 'SUBMITTED' : draftStatus === 'CONFIRMED' || !['DRAFT','REJECTED'].includes(draftStatus || '') && geometry?.sourceDraftId && geometry.approvedAt && geometry.approvedBy && geometry.metadataStatus === 'COMPLETE' ? 'CONFIRMED' : 'DRAFT')
-    if (draftStatus === 'SUBMITTED') return // The draft preview owns the map until confirmed geometry exists.
+    if (
+      draftStatus === 'SUBMITTED' ||
+      geometryRead.submission?.status === 'SUBMITTED' ||
+      geometryRead.draftLoading ||
+      geometryRead.contextLoading ||
+      geometryRead.submissionLoading
+    ) return // Giữ nguyên tim tuyến/bản xem trước khi đang tải lại hoặc hồ sơ ở trạng thái SUBMITTED.
+    if (!geometry) {
+      if (!filePreviewCoords || filePreviewCoords.length < 2) {
+        setCurrentCoords([]); setCurrentKmPoints([]); setImportedLengthKm(0)
+      }
+      return
+    }
     setCurrentCoords([]); setCurrentKmPoints([]); setImportedLengthKm(0)
     if (geometry) {
       const restored = confirmedGeometryDisplay(geometry)
       setImportedLengthKm(restored.lengthKm); setCurrentCoords(restored.coordinates); setCurrentKmPoints(restored.kmPoints)
       const scope = `${selectedProjectId}:${geometry.roadSectionId}:${geometry.routeVersionId}:${JSON.stringify(geometry.widthProfile || [])}`
-      const pendingKey = `${authEpoch}@${user?.id || ''}:${selectedProjectId}:${geometry.sourceDraftId || ''}:${geometry.roadSectionId}:${geometry.routeVersionId}`
-      const pendingPavement = pendingConfirmedPavement.current?.key === pendingKey ? pendingConfirmedPavement.current.value : null
-      if (pendingPavement && geometryRead.draft?.data.status === 'CONFIRMED' && geometryRead.draft.data.id === geometryRead.draftId && geometryRead.draft.data.projectId === selectedProjectId && geometryRead.draft.data.roadSectionId === geometry.roadSectionId && geometry.sourceDraftId === geometryRead.draftId && geometry.roadSectionId === geometryRead.roadReference && geometry.routeVersionId === geometryRead.versionReference) {
-        setStripWidthMeters(pendingPavement.stripWidthMeters); setSlabLengthM(pendingPavement.slabLengthM); setSlabThicknessCm(pendingPavement.slabThicknessCm)
-        setContractionSpacingM(pendingPavement.contractionSpacingM); setExpansionSpacingM(pendingPavement.expansionSpacingM); setExpansionGapMm(pendingPavement.expansionGapMm); setSyncJointWithSlab(pendingPavement.syncJointWithSlab)
-        pendingConfirmedPavement.current = null
-      }
       if (!localDraftDirty && confirmedGeometryScope.current !== scope && Array.isArray(geometry.widthProfile) && Number.isFinite(geometry.stationOriginMeters)) {
         confirmedGeometryScope.current = scope
         segmentsState.setSegments(geometry.widthProfile.map((width, index) => ({
@@ -152,31 +149,22 @@ export function useAlignmentState() {
       confirmedGeometryScope.current = ''
       lastFocusedRoute.current = ''
     }
-  }, [geometryRead.geometry, geometryRead.draft?.data.status, geometryRead.draftId, geometryRead.roadReference, geometryRead.versionReference, selectedProjectId])
+  }, [geometryRead.geometry, geometryRead.draft?.data.status, geometryRead.draftId, geometryRead.roadReference, geometryRead.versionReference, geometryRead.submission?.status, geometryRead.draftLoading, geometryRead.contextLoading, geometryRead.submissionLoading, selectedProjectId])
 
-  // Trạng thái các Tab quản lý bên phải: 'SEGMENTS' | 'WIDTH_PROFILE' | 'SLABS'
-  const [pavementWidthRevision, setPavementWidthRevision] = useState(0)
-  const [pavementEditRevision, setPavementEditRevision] = useState(0)
+  // Hai lớp thông tin độc lập: phân đoạn quản lý và bề rộng.
   const [localDraftDirty, setLocalDraftDirty] = useState(false)
   const [localWidthsDirty, setLocalWidthsDirty] = useState(false)
-  const markLocalDraft = () => setLocalDraftDirty(true)
-  const markWidthDraft = () => { setPavementWidthRevision(n => n + 1); setPavementEditRevision(n => n + 1); setLocalDraftDirty(true); if (selectedTargetType === 'MAINLINE') setLocalWidthsDirty(true) }
-  const [rightTab, setRightTab] = useState<'SEGMENTS' | 'WIDTH_PROFILE' | 'SLABS'>('SEGMENTS')
-
-  // Cấu hình Kích thước tấm BTXM & Khe co giãn / Khe giãn nở
-  const [stripWidthMeters, setStripWidthMeters] = useState<number | string>(Number.NaN)
-  const [slabLengthM, setSlabLengthM] = useState<number | string>(Number.NaN)
-  const [slabThicknessCm, setSlabThicknessCm] = useState<number | string>(Number.NaN)
-  const [contractionSpacingM, setContractionSpacingM] = useState<number | string>(Number.NaN)
-  const [expansionSpacingM, setExpansionSpacingM] = useState<number | string>(Number.NaN)
-  const [expansionGapMm, setExpansionGapMm] = useState<number | string>(Number.NaN)
-  const [syncJointWithSlab, setSyncJointWithSlab] = useState<boolean>(true)
+  const markLocalDraft = () => {
+    nativePreviewGeneration.current++
+    setLocalDraftDirty(true)
+  }
+  const markWidthDraft = () => { markLocalDraft(); if (selectedTargetType === 'MAINLINE') setLocalWidthsDirty(true) }
+  const [rightTab, setRightTab] = useState<'SEGMENTS' | 'WIDTH_PROFILE'>('SEGMENTS')
 
   // Quản lý Tuyến nhánh (Branch Alignment)
   // Nếu là Giám sát (Supervisor) mà trạng thái dự án là DRAFT (PM chưa trình duyệt), Giám sát xem như chưa có tuyến
   const [branches, setBranches] = useState<any[]>([])
   const [selectedTargetType, setSelectedTargetType] = useState<'MAINLINE' | string>('MAINLINE')
-  const [isAddBranchModalOpen, setIsAddBranchModalOpen] = useState<boolean>(false)
   const branchDistances = useRef(new Map<string, number>())
   const branchEditor = useRef({ branches, selectedTargetType })
   branchEditor.current = { branches, selectedTargetType }
@@ -211,16 +199,6 @@ export function useAlignmentState() {
     branchEditor.current.branches = updated; setBranches(updated); markLocalDraft()
     mapState.syncMap(segmentsState.segments, selectedTargetType !== 'MAINLINE' && selection === 'ALL' ? selectedTargetType : selection, currentCoords, currentKmPoints, updated)
   }
-  const handleAddBranch = (input: any) => {
-    if (currentScope.current !== scopeKey || branchGeneration.current !== branchVersion) return
-    try {
-      if (branchEditor.current.branches.some(branch => branch.id === input.id)) throw new Error('ID nhánh cục bộ đã tồn tại.')
-      const branch = prepareBranchPreview(input, currentCoords, currentKmPoints)
-      commitBranches([...branchEditor.current.branches, branch], branch.segments[0].id)
-      selectAlignmentTarget(branch.id)
-      showToast('Đã thêm nhánh từ hình học nguồn; lý trình nối chỉ là tham chiếu, chưa lưu/xác nhận.')
-    } catch (error) { showToast(error instanceof Error ? error.message : 'Dữ liệu nhánh không hợp lệ.') }
-  }
 
   // Hook 1: Segments & Slabs State
   const initialSegments: SegmentItem[] = []
@@ -238,18 +216,6 @@ export function useAlignmentState() {
     popupRef: { get current() { return mapState.popupRef.current } },
     handleFitBounds: () => mapState.handleFitBounds()
   })
-  // Tự động tính toán lại danh sách tấm Slab khi thay đổi chiều dài L, chiều dày hoặc phân đoạn mặt đường
-  useEffect(() => {
-    const plan = planMainlinePavement(segmentsState.segments, { stripWidthMeters, slabLenM: slabLengthM, thicknessCm: slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm })
-    segmentsState.setSlabs(plan.slabs)
-  }, [stripWidthMeters, slabLengthM, slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm, segmentsState.segments, rightTab, currentCoords, currentKmPoints])
-
-  // Refs theo dõi danh sách tuyến nhánh và phân đoạn mới nhất để tránh stale closure khi click trên map
-  const branchesRef = useRef<any[]>(branches)
-  useEffect(() => {
-    branchesRef.current = branches
-  }, [branches])
-
   const segmentsRef = useRef<SegmentItem[]>(segmentsState.segments)
   useEffect(() => {
     segmentsRef.current = segmentsState.segments
@@ -258,8 +224,7 @@ export function useAlignmentState() {
   const onSelectSegmentRef = useRef<((id: string, branchId?: string, feature?: any) => void) | null>(null)
 
   const handleSelectSegmentFromMap = (segId: string, branchId?: string, _feature?: any) => {
-    pavementWorkflow.asBuilt.selectFeature(_feature)
-    const allBranches = branchesRef.current || []
+    const allBranches = branchEditor.current.branches
     const allSegs = segmentsRef.current || []
 
     // 1. Kiểm tra xem có thuộc Tuyến Nhánh nào không
@@ -310,60 +275,70 @@ export function useAlignmentState() {
     onSelectSegmentRef.current = handleSelectSegmentFromMap
   })
 
-  const pavementGeometry = geometryRead.geometry?.projectId === selectedProjectId &&
-    geometryRead.geometry.roadSectionId === geometryRead.roadReference && geometryRead.geometry.routeVersionId === geometryRead.versionReference &&
-    (!geometryRead.draftId || geometryRead.geometry.sourceDraftId === geometryRead.draftId) ? geometryRead.geometry : null
-  const pavementOrigin = pavementGeometry ? pavementGeometry.stationOriginMeters : fileDraft?.stationOriginMeters ?? geometryRead.draft?.data.stationOriginMeters
-  const pavementWorkflow = usePavementWorkflow(selectedProjectId, geometryRead.roadReference || geometryRead.draft?.data.roadSectionId || '',
-    { stripWidthMeters, slabLengthM, slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm },
-    !localWidthsDirty && pavementGeometry && Number.isFinite(pavementOrigin) ? pavementGeometry.widthProfile || [] : !pavementGeometry && fileDraft && !localWidthsDirty ? fileDraft.widthProfile : [...segmentsState.segments].sort((a, b) => a.startKm - b.startKm).map(segment => ({
-      fromOffsetMeters: Number.isFinite(pavementOrigin) ? segment.startKm * 1000 - pavementOrigin! : Number.NaN,
-      toOffsetMeters: Number.isFinite(pavementOrigin) ? segment.endKm * 1000 - pavementOrigin! : Number.NaN, widthMeters: segment.roadWidthM
-    })), localWidthsDirty, selectedTargetType === 'MAINLINE',
-    (layout, keepSlabEdits) => {
-      if (!keepSlabEdits) {
-        pendingConfirmedPavement.current = null
-        setStripWidthMeters(layout?.stripWidthMeters ?? Number.NaN)
-        setSlabLengthM(layout?.slabLengthMeters ?? Number.NaN)
-        setSlabThicknessCm(layout?.slabThicknessCentimeters ?? Number.NaN)
-      }
-      setContractionSpacingM(layout?.contractionJointSpacingMeters ?? Number.NaN)
-      setExpansionSpacingM(layout?.expansionJointSpacingMeters ?? Number.NaN)
-      setExpansionGapMm(layout?.expansionJointGapMillimeters ?? Number.NaN)
-    }, showToast, pavementEditRevision, pavementWidthRevision)
-  const initialStripWidth = !isSupervisor && selectedTargetType === 'MAINLINE' && !localWidthsDirty &&
-    pavementWorkflow.newLayoutReady && pavementGeometry?.metadataStatus === 'COMPLETE' &&
-    !!pavementGeometry.approvedBy && Number.isFinite(Date.parse(pavementGeometry.approvedAt || ''))
-    ? initialPavementStripWidth(pavementGeometry.widthProfile ?? [], pavementGeometry.lengthMeters) : null
-  useEffect(() => {
-    if (typeof initialStripWidth === 'number') {
-      setStripWidthMeters(current => Number.isNaN(current) ? initialStripWidth : current)
-    }
-  }, [initialStripWidth])
-
   const isMainline = selectedTargetType === 'MAINLINE'
   const currentBranch = useMemo(() => {
     return branches.find((b) => b.id === selectedTargetType) || null
   }, [branches, selectedTargetType])
   const activeSplitDistance = isMainline ? segmentsState.splitDistance : currentBranch?.splitDistance ?? Number.NaN
   const segmentWorkflow = useSegmentSetWorkflow(selectedProjectId, geometryRead.roadReference, geometryRead.versionReference,
-    geometryRead.geometry, isMainline, activeSplitDistance, segmentsState.setSplitDistance, showToast, pavementWorkflow.refreshPublication)
-  const segmentRows = isMainline && rightTab === 'SEGMENTS' ? segmentWorkflow.display : null
+    geometryRead.geometry, isMainline, activeSplitDistance, segmentsState.setSplitDistance, showToast)
+  const segmentRows = isMainline ? segmentWorkflow.display : null
   const selectedSegmentId = segmentsState.selectedSegmentId
-  const selectedServerRowMissing = !!segmentRows && selectedSegmentId !== 'ALL' && !segmentRows.some(segment => segment.id === selectedSegmentId)
+  const selectedServerRowMissing = rightTab === 'SEGMENTS' && !!segmentRows && selectedSegmentId !== 'ALL' && !segmentRows.some(segment => segment.id === selectedSegmentId)
   useEffect(() => {
     if (selectedServerRowMissing) segmentsState.setSelectedSegmentId('ALL')
   }, [selectedServerRowMissing])
 
+  // Nguồn duy nhất để dựng vùng tô mặt đường & hai mép #5EEAD4:
+  // - Khi hình học đã CONFIRMED: luôn lấy trực tiếp từ widthProfile chính thức của routeVersionId, tuyệt đối không bị SegmentSet ghi đè.
+  // - Khi đang DRAFT/REJECTED/SUBMITTED: dùng segmentsState.segments (các khoảng widthProfile hiện hành).
+  const widthProfileSurfaceSegments = useMemo<SegmentItem[]>(() => {
+    const geom = geometryRead.geometry
+    if (
+      isMainline &&
+      geom &&
+      geom.projectId === selectedProjectId &&
+      Array.isArray(geom.widthProfile) &&
+      geom.widthProfile.length > 0 &&
+      Number.isFinite(geom.stationOriginMeters)
+    ) {
+      const origin = geom.stationOriginMeters!
+      return geom.widthProfile.map((w, idx) => ({
+        id: `confirmed-surface-${geom.routeVersionId}-${idx}`,
+        code: `Khoảng bề rộng ${idx + 1}`,
+        startKm: (origin + w.fromOffsetMeters) / 1000,
+        endKm: (origin + w.toOffsetMeters) / 1000,
+        lengthKm: (w.toOffsetMeters - w.fromOffsetMeters) / 1000,
+        fromOffsetMeters: w.fromOffsetMeters,
+        toOffsetMeters: w.toOffsetMeters,
+        roadWidthM: w.widthMeters,
+        laneCount: Number.NaN,
+        surfaceMaterial: '',
+        status: 'VALID',
+        statusText: 'HÌNH HỌC ĐÃ XÁC NHẬN',
+        color: '#64748B',
+      }))
+    }
+    return segmentsState.segments
+  }, [isMainline, geometryRead.geometry, selectedProjectId, segmentsState.segments])
+  const branchWidthLabels = useMemo(() => currentBranch?.segments?.map((segment: SegmentItem) => ({
+    ...segment,
+    serverCoordinates: branchLineRange(currentBranch.coords, segment.startKm, segment.endKm),
+  })) ?? [], [currentBranch])
+
   // Hook 2: Map State & Interactions
+  const showSegmentBoundaries = rightTab === 'SEGMENTS' && (!isMainline || Boolean(segmentRows?.length))
   const mapState = useAlignmentMapState({
-    segments: segmentRows || pavementWorkflow.previewBase?.segments || segmentsState.segments,
-    savedPavement: pavementWorkflow.display?.preview,
-    currentCoords: !segmentRows && pavementWorkflow.previewBase ? pavementWorkflow.display ? pavementWorkflow.previewBase.coordinates : pavementWorkflow.previewBase.previewCoordinates : currentCoords,
-    currentKmPoints: !segmentRows && pavementWorkflow.previewBase ? pavementWorkflow.previewBase.kmPoints : currentKmPoints,
+    segments: showSegmentBoundaries && isMainline ? segmentRows ?? [] : EMPTY_SEGMENTS,
+    surfaceSegments: widthProfileSurfaceSegments,
+    surfaceCoords: currentCoords,
+    surfaceKmPoints: currentKmPoints,
+    widthLabels: rightTab === 'WIDTH_PROFILE' ? (isMainline ? segmentsState.segments : branchWidthLabels) : undefined,
+    currentCoords,
+    currentKmPoints,
     selectedSegmentId: selectedServerRowMissing ? 'ALL'
-      : !segmentRows && pavementWorkflow.previewBase && !pavementWorkflow.previewBase.segments.some(segment => segment.id === selectedSegmentId) ? 'ALL'
       : !isMainline && selectedSegmentId === 'ALL' ? selectedTargetType : selectedSegmentId,
+    showSegmentBoundaries,
     setSelectedSegmentId: (id: string | null) => {
       if (id) {
         handleSelectSegmentFromMap(id)
@@ -372,37 +347,30 @@ export function useAlignmentState() {
       }
     },
     showToast,
-    stripWidthMeters,
-    slabLengthM,
-    slabThicknessCm,
-    contractionSpacingM,
-    expansionSpacingM,
-    expansionGapMm,
     initialCoords: activeProject.defaultCoords,
     initialStationText: activeProject.stationOriginText,
-    fitOnStyleLoad: !geometryRead.geometry,
+    fitOnStyleLoad: !geometryRead.geometry && !filePreviewCoords,
     branches,
     onSelectSegmentRef
   })
 
-  useAsBuiltMapEditing(mapState.mapRef, pavementWorkflow.asBuilt)
 
   // Hook 3: Import State
   const importState = useAlignmentImportState({
-    inputScope: `${authEpoch}@${user?.id || ''}:${selectedProjectId}:${geometryRead.draftId}`,
+    inputScope: `${scopeKey}:${geometryRead.draft?.data.status ?? ''}`,
     onDraftInput: markLocalDraft,
     contextReady: geometryRead.context?.projectId === selectedProjectId,
     roadSectionCount: geometryRead.context?.projectId === selectedProjectId ? geometryRead.context.roadSections.length : undefined,
     engineeringCrs: geometryRead.context?.projectId === selectedProjectId ? geometryRead.context.engineeringUtmSrid : null,
     onRoadGuardDraft: (draft, preview) => {
       // Applying a checked file is independent of project prerequisites for saving.
-      resetEditor()
+      if (!preview || preview.length < 2) return false
+      resetEditor(true)
       setFileDraft(draft)
-      setFilePreviewCoords(preview || [])
+      setFilePreviewCoords(preview)
       draftWorkflow.setForm(old => ({ ...old, profileId: '', origin: '', reason: '', surveyWidth: '', widths: '' }))
-      if (draft) setRightTab('WIDTH_PROFILE')
-      else setImportedLengthKm(Number.NaN)
-      return !!preview && preview.length >= 2
+      if (!draft) setImportedLengthKm(Number.NaN)
+      return true
     },
     stationOriginKm: activeProject.stationOriginKm,
     splitDistance: segmentsState.splitDistance,
@@ -410,7 +378,6 @@ export function useAlignmentState() {
     defaultManualText: activeProject.defaultManualText,
     showToast,
     setSegments: segmentsState.setSegments,
-    setSlabs: segmentsState.setSlabs,
     setSelectedSegmentId: segmentsState.setSelectedSegmentId,
     syncMap: (segs, selId, coords, kmPts) => mapState.syncMap(segs, selId, coords, kmPts, branches),
     mapRef: mapState.mapRef,
@@ -440,10 +407,41 @@ export function useAlignmentState() {
 
   let draftContentSaved = false
   const savedDraft = geometryRead.draft?.data
+  const nativeDraftEtag = geometryRead.draft?.etag
+  useEffect(() => {
+    if (localDraftDirty || geometryRead.geometry || geometryRead.draftLoading ||
+      savedDraft?.sourceKind !== 'NATIVE_ALIGNMENT' || savedDraft.id !== geometryRead.draftId ||
+      savedDraft.projectId !== selectedProjectId || !savedDraft.version || nativeDraftEtag !== `"${savedDraft.version}"` ||
+      !['DRAFT', 'REJECTED'].includes(savedDraft.status || '')) return
+    const generation = ++nativePreviewGeneration.current
+    const current = () => currentScope.current === scopeKey && nativePreviewGeneration.current === generation
+    void alignmentService.previewGeometryDraft(selectedProjectId, savedDraft.id, nativeDraftEtag, savedDraft.roadSectionId)
+      .then(preview => {
+        if (!current()) return
+        const line = preview.wgs84Centerline
+        if (line?.type !== 'LineString' || !line.coordinates || line.coordinates.length < 2 ||
+          !line.coordinates.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)) ||
+          !Number.isFinite(preview.lengthMeters) || preview.lengthMeters <= 0) {
+          throw new Error('Bản nháp chưa có tim tuyến hợp lệ để hiển thị.')
+        }
+        const coordinates = previewCenterlineCoordinates(line.coordinates, 4326)
+        setCurrentCoords(coordinates)
+        setCurrentKmPoints([])
+        setImportedLengthKm(preview.lengthMeters / 1000)
+      })
+      .catch(() => { if (current()) showToast('Chưa đọc được tim tuyến của bản nháp đã lưu.') })
+    return () => { if (current()) nativePreviewGeneration.current++ }
+  }, [scopeKey, selectedProjectId, savedDraft, nativeDraftEtag, geometryRead.draftId, geometryRead.draftLoading, geometryRead.geometry, localDraftDirty])
   if (['DRAFT','REJECTED'].includes(savedDraft?.status || '') && savedDraft?.id === geometryRead.draftId && savedDraft?.projectId === selectedProjectId && geometryRead.draft?.etag === `"${savedDraft.version}"` && editorScope === scopeKey) {
     try { draftContentSaved = sameCoordinateDraftContent(coordinateDraftInput(draftWorkflow.form, importState.manualCoordsText, geometryRead, editedFileDraft, false), savedDraft) }
     catch { /* Invalid or unverified local input is never marked saved. */ }
   }
+
+  useEffect(() => {
+    if (!draftContentSaved || draftWorkflow.busy || draftWorkflow.conflict || branches.length) return
+    setLocalDraftDirty(false)
+    setLocalWidthsDirty(false)
+  }, [draftContentSaved, draftWorkflow.busy, draftWorkflow.conflict, branches.length])
 
   useEffect(() => {
     if (!fileDraft || editorScope !== scopeKey) return
@@ -477,36 +475,48 @@ export function useAlignmentState() {
     })))
   }, [fileDraft, geometryRead.draft, geometryRead.geometry])
 
-  // Display coordinates only; engineering coordinates/length/profile remain authoritative.
   useEffect(() => {
     if (!filePreviewCoords || editorScope !== scopeKey) return
     let offset = 0
     const kmPoints = fileDraft?.coordinates.map((point, index) => {
-      if (index) { const previous = fileDraft.coordinates[index - 1]; offset += Math.sqrt((point.x - previous.x) ** 2 + (point.y - previous.y) ** 2) }
+      if (index) {
+        const previous = fileDraft.coordinates[index - 1]
+        offset += Math.hypot(point.x - previous.x, point.y - previous.y)
+      }
       return (fileDraft.stationOriginMeters + offset) / 1000
     }) || []
-    setCurrentCoords(filePreviewCoords); setCurrentKmPoints(filePreviewCoords.length ? kmPoints : [])
-    if (!segmentsState.selectedSegmentId || segmentsState.selectedSegmentId === 'ALL') {
-      mapState.handleFitBounds(filePreviewCoords)
+    setCurrentCoords(filePreviewCoords)
+    setCurrentKmPoints(filePreviewCoords.length ? kmPoints : [])
+  }, [filePreviewCoords, fileDraft, scopeKey, editorScope])
+
+  useEffect(() => {
+    const map = mapState.mapRef.current
+    if (!filePreviewCoords || editorScope !== scopeKey || !map) return
+    const fit = () => { if (currentScope.current === scopeKey) mapState.handleFitBounds(filePreviewCoords) }
+    if (hasMapBaseStyle(mapState.mapRef.current)) fit()
+    else {
+      map.once('style.load', fit)
+      return () => { map.off('style.load', fit) }
     }
-  }, [filePreviewCoords, fileDraft, scopeKey])
+  }, [filePreviewCoords, scopeKey, editorScope])
 
   // Reset this hook before children can render the new draft with the previous draft's edits.
   if (editorScope !== scopeKey) {
-    const draftScope = `${authEpoch}@${user?.id || ''}:${selectedProjectId}:${geometryRead.draftId}::`
-    const targetPendingKey = `${authEpoch}@${user?.id || ''}:${selectedProjectId}:${geometryRead.draftId || ''}:${geometryRead.roadReference}:${geometryRead.versionReference}`
-    if (pendingConfirmedPavement.current && pendingConfirmedPavement.current.key !== targetPendingKey) pendingConfirmedPavement.current = null
-    // Source identity must already belong to this draft. An unbound editor has no
-    // receipt identity here, so opening a newly discovered draft cannot borrow it.
-    if (geometryRead.draftId && editorScope === draftScope && geometryRead.roadReference && geometryRead.versionReference) {
-      pendingConfirmedPavement.current = { key: targetPendingKey, value: { stripWidthMeters, slabLengthM, slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm, syncJointWithSlab } }
-    }
     setEditorScope(scopeKey)
     editorDraft.current = ''
     confirmedGeometryScope.current = ''
-    resetEditor(false)
-    importState.setManualCoordsText('')
-    setToastMessage(null)
+    // Opening the draft just saved changes the URL, while the editor still owns the same input.
+    const openingSavedDraft = editorScope.startsWith(editorOwner) && !!draftWorkflow.awaitingDraftId &&
+      geometryRead.draftId === draftWorkflow.awaitingDraftId && !geometryRead.versionReference
+    if (!openingSavedDraft) {
+      resetEditor()
+      setFileDraft(null)
+      setFilePreviewCoords(null)
+      setLocalDraftDirty(false)
+      setLocalWidthsDirty(false)
+      importState.setManualCoordsText('')
+      setToastMessage(null)
+    }
   }
 
   useEffect(() => {
@@ -530,7 +540,21 @@ export function useAlignmentState() {
         setFileDraft(source)
         if (draft.status === 'SUBMITTED') {
           setLocalDraftDirty(false);setLocalWidthsDirty(false)
-          segmentsState.setSegments(source.widthProfile.map((w,i)=>({id:`submitted-width-${draft.id}-${i}`,code:`Khoảng bề rộng ${i+1}`,startKm:(source.stationOriginMeters+w.fromOffsetMeters)/1000,endKm:(source.stationOriginMeters+w.toOffsetMeters)/1000,lengthKm:(w.toOffsetMeters-w.fromOffsetMeters)/1000,roadWidthM:w.widthMeters,laneCount:Number.NaN,surfaceMaterial:'',status:'VALID',statusText:'HỒ SƠ ĐÃ TRÌNH',color:'#F97316'})))
+          segmentsState.setSegments(source.widthProfile.map((w,i)=>({
+            id:`submitted-width-${draft.id}-${i}`,
+            code:`Khoảng bề rộng ${i+1}`,
+            startKm:(source.stationOriginMeters+w.fromOffsetMeters)/1000,
+            endKm:(source.stationOriginMeters+w.toOffsetMeters)/1000,
+            lengthKm:(w.toOffsetMeters-w.fromOffsetMeters)/1000,
+            fromOffsetMeters: w.fromOffsetMeters,
+            toOffsetMeters: w.toOffsetMeters,
+            roadWidthM:w.widthMeters,
+            laneCount:Number.NaN,
+            surfaceMaterial:'',
+            status:'VALID',
+            statusText:'HỒ SƠ ĐÃ TRÌNH',
+            color:'#64748B'
+          })))
           setImportedLengthKm((source.widthProfile.at(-1)?.toOffsetMeters || 0)/1000)
         }
         try { setFilePreviewCoords(previewCenterlineCoordinates(source.coordinates.map(point => [point.x, point.y]), source.sourceCrs)) }
@@ -552,7 +576,22 @@ export function useAlignmentState() {
     if (draftWorkflow.conflict || draftWorkflow.busy || !localWidthsDirty || selectedTargetType !== 'MAINLINE') return
     const origin = Number(draftWorkflow.form.origin)
     if (!draftWorkflow.form.origin.trim() || !Number.isFinite(origin)) return
-    draftWorkflow.setForm(old => ({ ...old, widths: [...segmentsState.segments].sort((a, b) => a.startKm - b.startKm).map(segment => `${segment.startKm * 1000 - origin}, ${segment.endKm * 1000 - origin}, ${Number.isFinite(segment.roadWidthM) ? segment.roadWidthM : ''}`).join('\n') }))
+    const roundOffset = (val: number) => Math.round(val * 1000) / 1000
+    draftWorkflow.setForm(old => ({
+      ...old,
+      widths: [...segmentsState.segments]
+        .sort((a, b) => (a.fromOffsetMeters ?? a.startKm) - (b.fromOffsetMeters ?? b.startKm))
+        .map(segment => {
+          const from = typeof segment.fromOffsetMeters === 'number' && Number.isFinite(segment.fromOffsetMeters)
+            ? segment.fromOffsetMeters
+            : roundOffset(segment.startKm * 1000 - origin)
+          const to = typeof segment.toOffsetMeters === 'number' && Number.isFinite(segment.toOffsetMeters)
+            ? segment.toOffsetMeters
+            : roundOffset(segment.endKm * 1000 - origin)
+          return `${from}, ${to}, ${Number.isFinite(segment.roadWidthM) ? segment.roadWidthM : ''}`
+        })
+        .join('\n')
+    }))
   }, [segmentsState.segments, localWidthsDirty, selectedTargetType, draftWorkflow.busy, draftWorkflow.conflict])
 
   // Chuyển đổi dự án PM phụ trách
@@ -610,41 +649,6 @@ export function useAlignmentState() {
     }
   }
 
-  // Tách 1 phân đoạn (Cho cả Tuyến chính lẫn Tuyến nhánh)
-  const handleSplitSegmentSubmit = (e: React.FormEvent) => {
-    if (currentScope.current !== scopeKey || branchGeneration.current !== branchVersion || branchEditor.current.selectedTargetType !== selectedTargetType) return
-    if (isMainline) {
-      segmentsState.handleSplitSegmentSubmit(e)
-    } else if (currentBranch && segmentsState.splitModalSegment) {
-      e.preventDefault()
-      const segToSplit = segmentsState.splitModalSegment
-      const splitKm = Number(segmentsState.customSplitKm)
-      if (!Number.isFinite(splitKm) || splitKm <= segToSplit.startKm || splitKm >= segToSplit.endKm) {
-        showToast(`Điểm tách phải nằm giữa Km ${segToSplit.startKm.toFixed(3)} và Km ${segToSplit.endKm.toFixed(3)}!`)
-        return
-      }
-      const segs = [...(currentBranch.segments || [])]
-      const segIndex = segs.findIndex((s: any) => s.id === segToSplit.id)
-      if (segIndex === -1) return
-
-      const { segA, segB } = computeSplitSegmentPair(segToSplit, splitKm, segIndex, true)
-      segA.id = currentBranch.id + '-segment-' + crypto.randomUUID()
-      segB.id = currentBranch.id + '-segment-' + crypto.randomUUID()
-      const updatedList = [
-        ...segs.slice(0, segIndex),
-        segA,
-        segB,
-        ...segs.slice(segIndex + 1)
-      ]
-      const updatedBranches = branches.map((b) => (b.id === currentBranch.id ? { ...b, segments: updatedList } : b))
-      commitBranches(updatedBranches, segA.id)
-      segmentsState.setSelectedSegmentId(segA.id)
-      segmentsState.setSplitModalSegment(null)
-      mapState.syncMap(segmentsState.segments, segA.id, currentCoords, currentKmPoints, updatedBranches)
-      showToast(`Đã tách ${segToSplit.code} thành 2 đoạn tại Km ${splitKm.toFixed(3)}!`)
-    }
-  }
-
   const changeBranchSegments = (update: (segments: SegmentItem[]) => SegmentItem[]) => {
     if (currentScope.current !== scopeKey || branchGeneration.current !== branchVersion || branchEditor.current.selectedTargetType !== selectedTargetType) return
     const branch = branchEditor.current.branches.find(item => item.id === selectedTargetType)
@@ -691,7 +695,6 @@ export function useAlignmentState() {
     if (currentScope.current !== scopeKey || branchGeneration.current !== branchVersion) return
     commitBranches(branchEditor.current.branches.filter(branch => branch.id !== id), selectedTargetType === id ? null : segmentsState.selectedSegmentId)
     branchDistances.current.delete(id)
-    if (selectedTargetType === id) { setSelectedTargetType('MAINLINE'); segmentsState.setSelectedSegmentId(null); segmentsState.setEditingSegment(null); segmentsState.setSplitModalSegment(null) }
     showToast('Đã xóa nhánh khỏi bản chỉnh cục bộ, chưa ghi máy chủ.')
   }
 
@@ -701,8 +704,6 @@ export function useAlignmentState() {
     const branch = branchEditor.current.branches.find(item => item.id === id)
     if (id !== 'MAINLINE' && !branch) { showToast('Nhánh được chọn không còn trong bản chỉnh.'); return }
     setSelectedTargetType(id); segmentsState.setSelectedSegmentId(branch?.segments[0]?.id || null)
-    segmentsState.setEditingSegment(null); segmentsState.setSplitModalSegment(null); segmentsState.setIsAddSegmentModalOpen(false)
-    segmentsState.setCustomSplitKm(Number.NaN)
     segmentsState.setNewSegForm(old => ({ ...old, code: '', startKm: Number.NaN, endKm: Number.NaN, roadWidthM: Number.NaN, laneCount: Number.NaN, surfaceMaterial: '' }))
     const coordinates = branch?.coords || currentCoords
     if (!fitServerCoordinates(mapState.mapRef.current, coordinates)) mapState.handleFitBounds(coordinates)
@@ -715,23 +716,71 @@ export function useAlignmentState() {
     const segment: SegmentItem = { ...form, id: currentBranch.id + '-segment-' + crypto.randomUUID(), lengthKm: form.endKm - form.startKm, status: 'VALID', statusText: 'BẢN CHỈNH CHƯA LƯU' }
     changeBranchSegments(segments => [...segments, segment]); segmentsState.setIsAddSegmentModalOpen(false)
   }
-  const setPavementConfig = (setter: (value: any) => void, value: any) => {
-    pendingConfirmedPavement.current = null
-    if (!isMainline) { showToast('Chưa biên tập pavement tuyến nhánh; cấu hình tuyến chính được giữ nguyên.'); return }
-    setPavementEditRevision(n => n + 1); setter(value)
-  }
-
   const handleSubmitAlignment = () => draftWorkflow.save()
   const handleLockAlignment = draftWorkflow.confirm
 
   const basePath = isSupervisor ? '/sup' : '/pm'
-  const handleClearMainline = () => showToast('Chưa có lệnh xóa tuyến chính thức từ màn hình này. Dữ liệu máy chủ được giữ nguyên.')
+  const canRestoreDraft = savedDraft?.id === geometryRead.draftId && savedDraft?.projectId === selectedProjectId &&
+    (savedDraft?.sourceKind === 'COORDINATES' || savedDraft?.sourceKind === 'NATIVE_ALIGNMENT') &&
+    ['DRAFT', 'REJECTED'].includes(savedDraft.status || '') &&
+    !!savedDraft.version && geometryRead.draft?.etag === `"${savedDraft.version}"`
+  const canDiscardImport = !isSupervisor && !geometryRead.geometry &&
+    (!geometryRead.draftId || canRestoreDraft) && localDraftDirty &&
+    !draftWorkflow.busy && !draftWorkflow.pending && !draftWorkflow.conflict && !geometryRead.draftLoading
+  const handleDiscardImport = () => {
+    if (!canDiscardImport) return false
+    let restored: typeof fileDraft = null
+    if (canRestoreDraft && savedDraft?.sourceKind === 'COORDINATES') {
+      try { restored = restoreCoordinateDraft(savedDraft) }
+      catch (error) {
+        showToast(error instanceof Error ? error.message : 'Không khôi phục được bản nháp đã lưu.')
+        return false
+      }
+    }
+    branchGeneration.current++
+    nativePreviewGeneration.current++
+    if (mapState.isPickingOnMap) mapState.cancelPickingCoords()
+    resetEditor()
+    setLocalDraftDirty(false)
+    setLocalWidthsDirty(false)
+    importState.discardImport()
+    appliedFileDraft.current = null
+    if (restored && savedDraft) {
+      const source = restored
+      editorDraft.current = `${savedDraft.id}:${savedDraft.status}`
+      setFileDraft(source)
+      try { setFilePreviewCoords(previewCenterlineCoordinates(source.coordinates.map(p => [p.x, p.y]), source.sourceCrs)) }
+      catch { setFilePreviewCoords([]) }
+      draftWorkflow.setForm({
+        sectionId: savedDraft.roadSectionId || '', profileId: '',
+        origin: String(source.stationOriginMeters), surveyWidth: String(source.surveyWidthMeters),
+        widths: source.widthProfile.map(w => `${w.fromOffsetMeters}, ${w.toOffsetMeters}, ${w.widthMeters}`).join('\n'),
+        reason: source.changeReason || '',
+      })
+      showToast('Đã khôi phục bản nháp đã lưu.')
+    } else if (canRestoreDraft && savedDraft) {
+      // Rehydrate the saved native draft through its existing read-only display path.
+      editorDraft.current = ''
+      setFileDraft(null)
+      setFilePreviewCoords(null)
+      draftWorkflow.setForm({
+        sectionId: savedDraft.roadSectionId || '', profileId: '', reason: '',
+        origin: Number.isFinite(savedDraft.stationOriginMeters) ? String(savedDraft.stationOriginMeters) : '',
+        surveyWidth: Number.isFinite(savedDraft.surveyWidthMeters) ? String(savedDraft.surveyWidthMeters) : '',
+        widths: (savedDraft.widthProfile || []).map(w => `${w.fromOffsetMeters}, ${w.toOffsetMeters}, ${w.widthMeters}`).join('\n'),
+      })
+      showToast('Đã khôi phục bản nháp đã lưu.')
+    } else {
+      setFileDraft(null)
+      setFilePreviewCoords(null)
+      draftWorkflow.setForm(old => ({ ...old, profileId: '', origin: '', surveyWidth: '', widths: '', reason: '' }))
+      showToast('Đã bỏ bản nhập chưa lưu.')
+    }
+    return true
+  }
 
   return {
     geometryRead,
-    pavementWorkflow,
-    stripWidthHint: initialStripWidth === 'VARIED' && Number.isNaN(stripWidthMeters)
-      ? 'Phạm vi có nhiều bề rộng đường. Cấu hình dùng một bề rộng tấm chung nên cần PM nhập giá trị phù hợp cho toàn phạm vi.' : '',
     fileDraft,
     draftContentSaved,
     localDraftDirty, markLocalDraft, markWidthDraft,
@@ -746,18 +795,12 @@ export function useAlignmentState() {
     handleSwitchProject,
     handleSubmitAlignment,
     handleLockAlignment,
-    handleClearMainline,
+    discardImport: canDiscardImport ? handleDiscardImport : undefined,
     toastMessage: null as string | null,
     setToastMessage,
     showToast,
     rightTab,
     setRightTab,
-    stripWidthMeters,
-    slabLengthM,
-    setStripWidthMeters: (value: number | string) => setPavementConfig(setStripWidthMeters, value),
-    setSlabLengthM: (value: number | string) => setPavementConfig(setSlabLengthM, value),
-    slabThicknessCm,
-    setSlabThicknessCm: (value: number | string) => setPavementConfig(setSlabThicknessCm, value),
     // Branch Alignment
     branches,
     branchesTotalLengthKm,
@@ -765,19 +808,15 @@ export function useAlignmentState() {
     branchesCount: branches.length,
     selectedTargetType,
     setSelectedTargetType: selectAlignmentTarget,
-    isAddBranchModalOpen,
-    setIsAddBranchModalOpen,
-    handleAddBranch,
     isMainline,
     currentBranch,
-    activeSegments: rightTab === 'SLABS' && pavementWorkflow.previewBase ? pavementWorkflow.previewBase.segments : activeSegments,
+    activeSegments,
     activeLengthKm,
     activeSplitDistance,
     segmentWorkflow,
     segmentRows,
     handleSetSplitDistance,
     handleApplyAutoSplit,
-    handleSplitSegmentSubmit,
     handleUpdateSegmentWidth,
     handleUpdateAllWidths,
     handleSnapSegment,
@@ -790,7 +829,7 @@ export function useAlignmentState() {
     setCurrentKmPoints,
     importedLengthKm,
     setImportedLengthKm,
-    segmentsState: { ...segmentsState, selectedSegmentId: rightTab === 'SLABS' && pavementWorkflow.previewBase && !pavementWorkflow.previewBase.segments.some(segment => segment.id === segmentsState.selectedSegmentId) ? 'ALL' : segmentsState.selectedSegmentId, slabs: isMainline ? pavementWorkflow.display?.slabs || (pavementWorkflow.previewBase ? planMainlinePavement(pavementWorkflow.previewBase.segments, { stripWidthMeters, slabLenM: slabLengthM, thicknessCm: slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm }).slabs : segmentsState.slabs) : [],
+    segmentsState: { ...segmentsState,
       splitSortOrder: isMainline ? segmentsState.splitSortOrder : currentBranch?.splitSortOrder || 'asc',
       setSplitSortOrder: (order: 'asc' | 'desc') => isMainline ? segmentsState.setSplitSortOrder(order) : commitBranches(branchEditor.current.branches.map(branch => branch.id === selectedTargetType ? { ...branch, splitSortOrder: order } : branch)),
       handleCreateNewSegment: handleCreateBranchSegment,

@@ -1,7 +1,7 @@
 import { detectionLocation } from './detectionLocation'
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Icon } from '../../../components/ui/Icon'
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { AIDetectionItem } from './types'
 
 export interface MissionScrubberProps {
@@ -53,6 +53,8 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
     )
   }), [detections, totalFrames, onSelectDetection])
 
+  const PlaybackIcon = isPlaying ? Pause : Play
+
   return (
     <div className="p-3 bg-[var(--surface-raised)] flex flex-col gap-2 border-t border-[var(--border)]">
       <div className="flex items-center justify-between font-mono text-xs text-[var(--text-secondary)]">
@@ -98,16 +100,17 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
             title="Lùi 5 giây"
             type="button"
           >
-            <Icon name="skip_previous" size={16} />
+            <SkipBack aria-hidden="true" size={16}/>
           </button>
 
           <button
             onClick={() => setIsPlaying(!isPlaying)}
-            className="p-1.5 rounded-full bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] shadow-xs flex items-center justify-center cursor-pointer transition-all"
+            className="w-8 h-8 rounded-full [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] shadow-sm ring-1 ring-[var(--accent-border)] flex items-center justify-center cursor-pointer transition-all active:scale-95"
             title={isPlaying ? 'Tạm dừng' : 'Phát'}
+            aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
             type="button"
           >
-            <Icon name={isPlaying ? 'pause' : 'play_arrow'} size={16} />
+            <PlaybackIcon aria-hidden="true" size={18}/>
           </button>
 
           <button
@@ -116,15 +119,16 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
             title="Tiến 5 giây"
             type="button"
           >
-            <Icon name="skip_next" size={16} />
+            <SkipForward aria-hidden="true" size={16}/>
           </button>
 
           {/* Speed toggle */}
           <button
             onClick={() => setPlaybackSpeed((s) => (s === 1.0 ? 2.0 : s === 2.0 ? 0.5 : 1.0))}
-            className="font-mono text-[11px] text-[var(--text-secondary)] hover:text-[var(--foreground)] ml-2 px-2 py-0.5 rounded bg-[var(--surface-muted)] cursor-pointer"
+            className="font-mono text-[11px] font-semibold text-[var(--foreground)] hover:text-[var(--accent-ink)] ml-2 px-2.5 py-1 rounded-md bg-[var(--surface-muted)] border border-[var(--border)] cursor-pointer transition-colors"
+            type="button"
           >
-            {playbackSpeed}x Speed
+            Tốc độ {String(playbackSpeed).replace('.', ',')}×
           </button>
         </div>
 

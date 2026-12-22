@@ -1,3 +1,4 @@
+import { shortDisplayCode } from '../../../utils/shortDisplayCodes'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -70,7 +71,7 @@ function LateClaimEvidenceCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <p className="font-mono font-semibold text-[var(--foreground)] break-all">
-            Ảnh AFTER · {evidence.fileId}
+            Ảnh sau sửa chữa · <span title={evidence.fileId}>{shortDisplayCode(evidence.fileId, 'FILE')}</span>
           </p>
           <p className="text-[11px] text-[var(--text-muted)] break-all">
             SHA-256: <span className="font-mono">{evidence.checksumSha256}</span>
@@ -97,7 +98,7 @@ function LateClaimEvidenceCard({
         <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2">
           {metaQuery.data && (
             <p className="text-[11px] text-[var(--text-secondary)]">
-              Tệp: <span className="font-mono">{metaQuery.data.originalName || evidence.fileId}</span>
+              Tệp: <span className="font-mono">{metaQuery.data.originalName || shortDisplayCode(evidence.fileId, 'FILE')}</span>
               {metaQuery.data.status ? ` · Trạng thái: ${metaQuery.data.status}` : ''}
             </p>
           )}
@@ -325,8 +326,8 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
             <h6 className="text-xs font-bold text-[var(--foreground)]">Thông tin hồ sơ & ngữ cảnh</h6>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
               <p>Mã hồ sơ: <span className="font-mono text-[var(--foreground)] break-all">{detail.id}</span></p>
-              <p>Nhiệm vụ: <span className="font-mono text-[var(--foreground)] break-all">{taskCode || detail.taskId}</span></p>
-              <p>Crew khai báo (actorId): <span className="font-mono text-[var(--foreground)] break-all">{detail.crewId}</span></p>
+              <p>Nhiệm vụ: <span className="font-mono text-[var(--foreground)] break-all" title={taskCode || detail.taskId}>{shortDisplayCode(taskCode || detail.taskId, 'TASK')}</span></p>
+              <p>Tổ đội khai báo: <span className="font-mono text-[var(--foreground)] break-all" title={detail.crewId}>{shortDisplayCode(detail.crewId, 'CREW')}</span></p>
               <p>Bản nộp xét duyệt hiện hành: <span className="font-mono text-[var(--foreground)] break-all">{detail.latestSubmissionId || 'Chưa có submission'}</span></p>
               <p>Dự án / Gói / Hạng mục: <span className="font-mono break-all">{detail.projectId.slice(0, 8)} / {detail.packageId.slice(0, 8)} / {detail.itemId.slice(0, 8)}</span></p>
               <p>START Origin ID: <span className="font-mono break-all">{detail.startOriginId}</span></p>
@@ -417,10 +418,10 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
             </div>
           )}
 
-          {/* Form quyết định PM (G11) — CHỈ hiện khi PENDING_PM và đúng vai trò PM */}
-          {canDecide && (
+          {/* PM có thể đọc lại biên nhận sau khi hồ sơ rời trạng thái chờ quyết định. */}
+          {(canDecide || (isPM && pending?.received)) && (
             <section
-              data-testid="late-claim-decision-form"
+              data-testid={canDecide ? 'late-claim-decision-form' : undefined}
               className="rounded-xl border border-[var(--accent-border)] bg-[var(--surface-subtle)] p-4 space-y-3"
             >
               <h6 className="text-xs font-bold text-[var(--foreground)]">Quyết định của Chỉ huy trưởng (PM)</h6>
@@ -434,7 +435,9 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                   <p className="font-semibold text-amber-900 dark:text-amber-200">
                     {pending.conflict
                       ? 'Hồ sơ đã thay đổi trên máy chủ (409). Hãy đọc lại chi tiết mới nhất rồi xác nhận ý định mới.'
-                      : 'Lệnh quyết định trước chưa rõ kết quả. Có thể gửi lại nguyên vẹn cùng Idempotency-Key & If-Match gốc.'}
+                      : pending.received
+                        ? 'Đã nhận biên nhận quyết định. Đọc lại để kiểm tra trạng thái hồ sơ.'
+                        : 'Lệnh quyết định trước chưa rõ kết quả. Có thể gửi lại nguyên vẹn cùng Idempotency-Key & If-Match gốc.'}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {!pending.conflict && (
@@ -445,7 +448,7 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                         disabled={submitting}
                         onClick={() => void handleDecisionSubmit(true)}
                       >
-                        Thử lại đúng lệnh đã lưu
+                        {pending.received ? 'Đọc lại quyết định đã ghi' : 'Thử lại đúng lệnh đã lưu'}
                       </ArcButton>
                     )}
                     <ArcButton
@@ -465,71 +468,89 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                 </div>
               )}
 
-              <RgSelect
-                label="Quyết định xử lý hồ sơ ngoại lệ"
-                required
-                placeholder="Chọn quyết định..."
-                value={decision}
-                disabled={submitting}
-                onValueChange={val => {
-                  setDecision(val as LateClaimDecisionKind)
-                  setSubmitError('')
-                  // Reset checkboxes whenever switching decision so none is ever pre-checked
-                  setEvidenceReviewed(false)
-                  setOriginalTimeUnverifiedAcknowledged(false)
-                  setNoRetroactiveAuthorityAcknowledged(false)
-                }}
-                options={[
-                  { value: 'REQUEST_SUPPLEMENT', label: 'Yêu cầu Crew bổ sung (REQUEST_SUPPLEMENT)' },
-                  { value: 'REJECT', label: 'Từ chối hồ sơ ngoại lệ (REJECT)' },
-                  { value: 'ACCEPT_RESULT', label: 'Chấp nhận kết quả ngoại lệ (ACCEPT_RESULT)' },
-                ]}
-              />
+              {canDecide && (
+                <>
+                  <RgSelect
+                    label="Quyết định xử lý hồ sơ ngoại lệ"
+                    required
+                    placeholder="Chọn quyết định..."
+                    value={decision}
+                    disabled={submitting}
+                    onValueChange={val => {
+                      setDecision(val as LateClaimDecisionKind)
+                      setSubmitError('')
+                      // Reset checkboxes whenever switching decision so none is ever pre-checked
+                      setEvidenceReviewed(false)
+                      setOriginalTimeUnverifiedAcknowledged(false)
+                      setNoRetroactiveAuthorityAcknowledged(false)
+                    }}
+                    options={[
+                      { value: 'REQUEST_SUPPLEMENT', label: 'Yêu cầu Crew bổ sung (REQUEST_SUPPLEMENT)' },
+                      { value: 'REJECT', label: 'Từ chối hồ sơ ngoại lệ (REJECT)' },
+                      { value: 'ACCEPT_RESULT', label: 'Chấp nhận kết quả ngoại lệ (ACCEPT_RESULT)' },
+                    ]}
+                  />
 
-              <RgTextarea
-                label="Lý do quyết định (bắt buộc, tối đa 2.000 ký tự)"
-                required
-                rows={3}
-                maxLength={2000}
-                disabled={submitting}
-                value={reason}
-                onValueChange={setReason}
-                placeholder={
-                  decision === 'REQUEST_SUPPLEMENT'
-                    ? 'Ghi rõ nguồn còn thiếu và phần Crew cần bổ sung...'
-                    : decision === 'REJECT'
-                      ? 'Nêu căn cứ từ chối hồ sơ khai báo muộn sau khi đối soát...'
-                      : 'Nêu chứng cứ đã xem, kết luận kết quả và căn cứ chấp nhận ngoại lệ...'
-                }
-              />
+                  <RgTextarea
+                    label="Lý do quyết định (bắt buộc, tối đa 2.000 ký tự)"
+                    required
+                    rows={3}
+                    maxLength={2000}
+                    disabled={submitting}
+                    value={reason}
+                    onValueChange={setReason}
+                    placeholder={
+                      decision === 'REQUEST_SUPPLEMENT'
+                        ? 'Ghi rõ nguồn còn thiếu và phần Crew cần bổ sung...'
+                        : decision === 'REJECT'
+                          ? 'Nêu căn cứ từ chối hồ sơ khai báo muộn sau khi đối soát...'
+                          : 'Nêu chứng cứ đã xem, kết luận kết quả và căn cứ chấp nhận ngoại lệ...'
+                    }
+                  />
 
-              {decision === 'ACCEPT_RESULT' && (
-                <div
-                  data-testid="late-claim-accept-acks"
-                  className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 space-y-2"
-                >
-                  <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
-                    Bắt buộc xác nhận cả 3 cam kết độc lập trước khi ghi ACCEPT_RESULT:
-                  </p>
-                  <RgCheckbox
-                    checked={evidenceReviewed}
-                    disabled={submitting}
-                    onCheckedChange={checked => setEvidenceReviewed(!!checked)}
-                    label="Tôi đã xem chứng cứ kết quả."
-                  />
-                  <RgCheckbox
-                    checked={originalTimeUnverifiedAcknowledged}
-                    disabled={submitting}
-                    onCheckedChange={checked => setOriginalTimeUnverifiedAcknowledged(!!checked)}
-                    label="Tôi hiểu giờ START/FINISH gốc chưa được xác minh."
-                  />
-                  <RgCheckbox
-                    checked={noRetroactiveAuthorityAcknowledged}
-                    disabled={submitting}
-                    onCheckedChange={checked => setNoRetroactiveAuthorityAcknowledged(!!checked)}
-                    label="Tôi hiểu quyết định này không cấp quyền hồi tố hoặc tự hoàn tất sửa chữa chính thức."
-                  />
-                </div>
+                  {decision === 'ACCEPT_RESULT' && (
+                    <div
+                      data-testid="late-claim-accept-acks"
+                      className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 space-y-2"
+                    >
+                      <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                        Bắt buộc xác nhận cả 3 cam kết độc lập trước khi ghi ACCEPT_RESULT:
+                      </p>
+                      <RgCheckbox
+                        checked={evidenceReviewed}
+                        disabled={submitting}
+                        onCheckedChange={checked => setEvidenceReviewed(!!checked)}
+                        label="Tôi đã xem chứng cứ kết quả."
+                      />
+                      <RgCheckbox
+                        checked={originalTimeUnverifiedAcknowledged}
+                        disabled={submitting}
+                        onCheckedChange={checked => setOriginalTimeUnverifiedAcknowledged(!!checked)}
+                        label="Tôi hiểu giờ START/FINISH gốc chưa được xác minh."
+                      />
+                      <RgCheckbox
+                        checked={noRetroactiveAuthorityAcknowledged}
+                        disabled={submitting}
+                        onCheckedChange={checked => setNoRetroactiveAuthorityAcknowledged(!!checked)}
+                        label="Tôi hiểu quyết định này không cấp quyền hồi tố hoặc tự hoàn tất sửa chữa chính thức."
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <ArcButton
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      loading={submitting}
+                      disabled={submitting || !formValid || (!!pending && !pending.conflict)}
+                      onClick={() => void handleDecisionSubmit(false)}
+                      data-testid="late-claim-decision-submit"
+                    >
+                      {submitting ? 'Đang gửi quyết định...' : 'Xác nhận quyết định PM'}
+                    </ArcButton>
+                  </div>
+                </>
               )}
 
               {submitError && (
@@ -542,33 +563,23 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                   {submitNotice}
                 </p>
               )}
-
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <ArcButton
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  loading={submitting}
-                  disabled={submitting || !formValid || (!!pending && !pending.conflict)}
-                  onClick={() => void handleDecisionSubmit(false)}
-                  data-testid="late-claim-decision-submit"
-                >
-                  {submitting ? 'Đang gửi quyết định...' : 'Xác nhận quyết định PM'}
-                </ArcButton>
-              </div>
             </section>
           )}
 
           {/* Timeline toàn bộ lịch sử (D3) */}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-2">
-            <h6 className="text-xs font-bold text-[var(--foreground)]">
-              Lịch sử hồ sơ khai báo muộn ({detail.history.length})
-            </h6>
-            <ol className="space-y-2">
+          <details className="group/lc-history border-t border-[var(--border)] pt-3 space-y-2" open={detail.history.length <= 4}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-[var(--foreground)] [&::-webkit-details-marker]:hidden">
+              <span>Lịch sử hồ sơ khai báo muộn ({detail.history.length})</span>
+              <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                <span className="group-open/lc-history:hidden">Mở rộng</span>
+                <span className="hidden group-open/lc-history:inline">Thu gọn</span>
+              </span>
+            </summary>
+            <ol className="divide-y divide-[var(--border-subtle)]">
               {detail.history.map(entry => (
                 <li
                   key={entry.id}
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-2.5 space-y-1 text-[11px]"
+                  className="py-2.5 first:pt-0 last:pb-0 space-y-1 text-[11px]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-[var(--foreground)]">
@@ -579,7 +590,7 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                     </span>
                   </div>
                   <p className="text-[var(--text-muted)] font-mono break-all">Actor: {entry.actorId}</p>
-                  {entry.reason && <p className="whitespace-pre-wrap break-words text-[var(--foreground)]">{entry.reason}</p>}
+                  {entry.reason && <p className="whitespace-pre-wrap break-words text-[var(--text-secondary)]">{entry.reason}</p>}
                   {entry.missingReasons.length > 0 && (
                     <p className="text-amber-700 dark:text-amber-300">
                       Snapshot thiếu nguồn: {entry.missingReasons.join(', ')}
@@ -588,7 +599,7 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                 </li>
               ))}
             </ol>
-          </div>
+          </details>
         </>
       )}
     </div>

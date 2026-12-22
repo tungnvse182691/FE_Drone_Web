@@ -1,6 +1,8 @@
 import React from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { useRecordProject } from '../../components/layout/OfficeProject'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { projectExportService, exportError } from '../../api/services/projectExportService'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -11,21 +13,17 @@ import { ApprovalItemsTable } from './proposal-approval/ApprovalItemsTable'
 import { ApprovalModals } from './proposal-approval/ApprovalModals'
 import { useProposalApprovalState } from './proposal-approval/useProposalApprovalState'
 
-import { SupervisorPackageDetail } from './proposal-approval/SupervisorPackageDetail'
-
 export type { ItemApprovalStatus, RepairItemDetail }
 
 export const ProposalApprovalDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
-  const [params] = useSearchParams()
-  if (params.get('source') === 'r4') {
-    return <SupervisorPackageDetail project={params.get('projectId')} id={id ?? ''} screen="approval" />
-  }
-  return <LegacyProposalApprovalDetail />
+  const { search } = useLocation()
+  const epoch = useAuthStore((s) => s.authEpoch)
+  const params = new URLSearchParams(search)
+  return <ApprovalDetail key={JSON.stringify([epoch, id, params.get('projectId'), params.get('itemId')])} id={id} />
 }
 
-const LegacyProposalApprovalDetail: React.FC = () => {
-  const { id } = useParams<{ id: string }>()
+const ApprovalDetail = ({ id }: { id?: string }) => {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
 
@@ -35,6 +33,7 @@ const LegacyProposalApprovalDetail: React.FC = () => {
   const {
     loading,
     loadError,
+    approvalError,
     packageCode,
     packageName,
     routeDisplay,
@@ -42,6 +41,8 @@ const LegacyProposalApprovalDetail: React.FC = () => {
     createdByName,
     createdAt,
     packageStatus,
+    packageStatusLabel,
+    rawItems,
     items,
     stats,
     filterTab,
@@ -63,9 +64,20 @@ const LegacyProposalApprovalDetail: React.FC = () => {
     handleQuickApproveItem,
     executeQuickApproveItem,
     handleBatchApproveAll,
+    batchResults,
+    batchPendingCount,
     activeProjectId,
     activePackageId,
   } = useProposalApprovalState(id)
+
+  useRecordProject(loading || loadError ? undefined : activeProjectId)
+  const cleanCode = packageCode && packageCode.trim() !== '—' && packageCode.trim() !== '-' ? packageCode.trim() : ''
+  const cleanName = packageName && packageName.trim() !== '—' && packageName.trim() !== '-' ? packageName.trim() : ''
+  const proposalBreadcrumbLabel =
+    cleanCode && cleanName && !cleanName.toLowerCase().includes(cleanCode.toLowerCase())
+      ? `${cleanCode} · ${cleanName}`
+      : cleanCode || cleanName || (!loading && loadError ? 'Không tìm thấy gói sửa chữa' : undefined)
+  useRouteBreadcrumb(proposalBreadcrumbLabel ? { currentLabel: proposalBreadcrumbLabel } : null)
 
   const handleExportPackage = async () => {
     if (!activeProjectId || !activePackageId) {
@@ -108,13 +120,14 @@ const LegacyProposalApprovalDetail: React.FC = () => {
     }
   }
 
-  if (loading && items.length === 0 && !packageCode) {
+  if (!activePackageId && !loadError) {
     return <SkeletonLayout variant="detail" />
   }
 
+  if (loadError) return <ErrorState title="Không đọc được gói sửa chữa" message={loadError} />
+
   return (
     <div className="space-y-6 pb-20">
-      {loadError && <ErrorState title="Không đọc được gói sửa chữa" message={loadError} />}
 
       <ApprovalDetailHeader
         packageCode={packageCode}
@@ -124,6 +137,7 @@ const LegacyProposalApprovalDetail: React.FC = () => {
         createdByName={createdByName}
         createdAt={createdAt}
         status={packageStatus}
+        statusLabel={packageStatusLabel}
         basePath={basePath}
         stats={stats}
         isSupervisor={isSupervisor}
@@ -131,11 +145,15 @@ const LegacyProposalApprovalDetail: React.FC = () => {
         onNavigateProposals={() => navigate(`${basePath}/proposals`)}
         onOpenBatchApprove={() => setIsBatchApproveConfirmOpen(true)}
         onExportPdf={() => handleExportPackage()}
-        onOpenDispatch={() => navigate('/pm/repair-batches/assign')}
+        onOpenDispatch={() => navigate('/pm/repair-batches/assign?' + new URLSearchParams({
+          projectId: activeProjectId || '',
+          packageId: activePackageId || '',
+        }))}
       />
 
       <ApprovalStatsBar stats={stats} />
 
+      {approvalError && !pendingApproveItemId && <p role="alert" className="text-sm text-[var(--danger)]">{approvalError}</p>}
       <ApprovalItemsTable
         items={items}
         filteredItems={filteredItems}
@@ -155,12 +173,16 @@ const LegacyProposalApprovalDetail: React.FC = () => {
 
       <ApprovalModals
         packageCode={packageCode}
-        stats={stats}
-        onViewPhoto={(item) => setViewingPhotoItem(item)}
+        batchPendingCount={batchPendingCount}
+        projectId={activeProjectId}
+        packageId={activePackageId}
+        sourceItem={rawItems.find(item => item.id === viewingPhotoItem?.id)}
         isBatchApproveConfirmOpen={isBatchApproveConfirmOpen}
         onCloseBatchApproveConfirm={() => setIsBatchApproveConfirmOpen(false)}
+        batchResults={batchResults}
         onBatchApproveAll={handleBatchApproveAll}
         pendingApproveItemId={pendingApproveItemId}
+        approvalError={approvalError}
         onCloseQuickApprove={() => setPendingApproveItemId(null)}
         onConfirmQuickApprove={executeQuickApproveItem}
         viewingPhotoItem={viewingPhotoItem}

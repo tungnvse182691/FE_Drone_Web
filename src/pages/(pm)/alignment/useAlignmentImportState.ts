@@ -17,7 +17,6 @@ export interface UseAlignmentImportStateParams {
   defaultManualText: string
   showToast: (msg: string) => void
   setSegments: (segs: SegmentItem[]) => void
-  setSlabs: (slabs: any[]) => void
   setSelectedSegmentId: (id: string | null) => void
   syncMap: (segs: SegmentItem[], selId: string | null, coords?: [number, number][], kmPts?: number[]) => void
   mapRef: React.RefObject<maplibregl.Map | null>
@@ -45,7 +44,6 @@ export function useAlignmentImportState({
   defaultManualText,
   showToast,
   setSegments,
-  setSlabs,
   setSelectedSegmentId,
   syncMap,
   mapRef,
@@ -60,15 +58,11 @@ export function useAlignmentImportState({
   onAutoSave
 }: UseAlignmentImportStateParams) {
   const [isImportModalOpen, setImportModalOpen] = useState<boolean>(false)
-  const [filePreview, setFilePreview] = useState<{
-    draft: RoadGuardCoordinatesDraft | null
-    coordinates: [number, number][]
-    text: string
-    message: string
-  } | null>(null)
   const [readMessage, setReadMessage] = useState('')
+  const [readingFile, setReadingFile] = useState(false)
+  const pendingFile = useRef<File | null>(null)
   const [hasUnverifiedFile, setHasUnverifiedFile] = useState(false)
-  const [importTab, setImportTabValue] = useState<'FILE' | 'MANUAL'>('FILE')
+  const [importTab, updateImportTab] = useState<'FILE' | 'MANUAL'>('FILE')
   const [manualCoordsText, setManualCoordsText] = useState<string>(defaultManualText)
   const latest = useRef({ onRoadGuardDraft, onDraftInput, showToast })
   latest.current = { onRoadGuardDraft, onDraftInput, showToast }
@@ -76,91 +70,76 @@ export function useAlignmentImportState({
   const scope = useRef(inputScope), mounted = useRef(true), readAttempt = useRef(0)
   if (scope.current !== inputScope) readAttempt.current++
   scope.current = inputScope
-  useEffect(() => {
-    mounted.current = true
-    setFilePreview(null)
-    setReadMessage('')
-    setHasUnverifiedFile(false)
-    setImportModalOpen(false)
-    return () => { mounted.current = false; readAttempt.current++ }
-  }, [inputScope])
-
-  const clearStagedImport = () => {
-    readAttempt.current++
-    setFilePreview(null)
-    setReadMessage('')
-  }
+  useEffect(() => { mounted.current = true; setReadMessage(''); setHasUnverifiedFile(false); setReadingFile(false); pendingFile.current = null; return () => { mounted.current = false; readAttempt.current++ } }, [inputScope])
   const setIsImportModalOpen = (open: boolean) => {
-    clearStagedImport()
+    readAttempt.current++ // Closing/cancelling or reopening starts a new modal session.
+    pendingFile.current = null
+    setReadingFile(false)
+    setReadMessage('')
     setImportModalOpen(open)
   }
-  const setImportTab = (tab: typeof importTab) => {
-    clearStagedImport()
-    setImportTabValue(tab)
+  const discardImport = () => {
+    setIsImportModalOpen(false)
+    setManualCoordsText('')
+    setReadMessage('')
+    setHasUnverifiedFile(false)
   }
-  const updateManualImportText = (text: string) => {
-    clearStagedImport()
-    setManualCoordsText(text)
-  }
-  const applyImport = (candidate: NonNullable<typeof filePreview>) => {
-    const applied = latest.current.onRoadGuardDraft?.(candidate.draft, candidate.coordinates)
-    setManualCoordsText(candidate.text)
-    setHasUnverifiedFile(true)
-    latest.current.onDraftInput?.()
-    setReadMessage(candidate.message)
-    latest.current.showToast(candidate.message)
-    setFilePreview(null)
-    if (candidate.coordinates.length >= 2 && latest.current.onRoadGuardDraft && applied !== false) setImportModalOpen(false)
-  }
-  const processGeoJSONFile = (file: File) => {
+  const processGeoJSONFile = (file: File | null) => {
+    if (!file) { readAttempt.current++; pendingFile.current = null; setReadingFile(false); setReadMessage(''); return }
+    if (pendingFile.current === file) return
+    pendingFile.current = file
     const attempt = ++readAttempt.current, selectedScope = inputScope
     const current = () => mounted.current && attempt === readAttempt.current && scope.current === selectedScope
-    setFilePreview(null)
-    setReadMessage('Đang đọc tệp...')
+    setReadMessage('')
+    setReadingFile(true)
+    const finish = (message = '') => {
+      if (!current()) return
+      pendingFile.current = null
+      setReadingFile(false)
+      setReadMessage(message)
+    }
+    const apply = (draft: RoadGuardCoordinatesDraft | null, preview: [number, number][], coordinatesText: string) => {
+      if (preview.length < 2 || latest.current.onRoadGuardDraft?.(draft, preview) !== true) {
+        throw new GeoJsonValidationError('Không thể hiển thị tim tuyến từ tệp này.')
+      }
+      setManualCoordsText(coordinatesText)
+      setHasUnverifiedFile(true)
+      latest.current.onDraftInput?.()
+      finish()
+      setImportModalOpen(false)
+      latest.current.showToast('Đã nhập tim tuyến')
+    }
     const reader = new FileReader()
     reader.onload = (e) => {
       if (!current()) return
       try {
         const text = e.target?.result
-        if (typeof text !== 'string') { const message = 'Không đọc được nội dung văn bản của tệp GeoJSON.'; setReadMessage(message); showToast(message); return }
+        if (typeof text !== 'string') throw new GeoJsonValidationError('Không đọc được nội dung văn bản của tệp.')
         let content: any
         try { content = JSON.parse(text) } catch { throw new RoadGuardDraftValidationError('Tệp sai cú pháp JSON.') }
         if (content && typeof content === 'object' && 'sourceKind' in content) {
           const draft = parseRoadGuardDraftJson(text)
-          const preview = draft.sourceCrs === 32648 ? previewCenterlineCoordinates(draft.coordinates.map(p => [p.x, p.y]), draft.sourceCrs) : []
-          let message = `Đã nạp Draft (${draft.coordinates.length} điểm), chưa lưu/chưa xác nhận.${draft.sourceCrs === 32649 ? ' Chưa hỗ trợ preview EPSG:32649; giữ nguyên bản chỉnh hợp lệ.' : ' Đã chuẩn bị preview từ CRS của tệp.'}`
-          if (!contextReady) message += ' Chưa tải được context dự án; chưa đủ điều kiện lưu.'
-          else if (engineeringCrs == null) message += ' Dự án chưa thiết lập engineeringUtmSrid; chỉ preview, chưa lưu.'
-          else if (draft.sourceCrs !== engineeringCrs) message += ' CRS tệp không khớp CRS dự án; chỉ preview, chưa lưu.'
-          if (contextReady && roadSectionCount === 0) message += ' Dự án chưa có road section/version; bản nháp sẽ lưu ở cấp project.'
-          setReadMessage('Tệp đã được kiểm tra. Chọn dùng làm bản nhập để tiếp tục.')
-          setFilePreview({ draft, coordinates: preview, text: draft.coordinates.map(point => `${point.x}, ${point.y}`).join('\n'), message })
+          const preview = previewCenterlineCoordinates(draft.coordinates.map(p => [p.x, p.y]), draft.sourceCrs)
+          apply(draft, preview, draft.coordinates.map(point => `${point.x}, ${point.y}`).join('\n'))
           return
         }
         const inspection = inspectGeoJsonCenterline(text)
         if (inspection.metadata?.axisOrder != null && inspection.metadata.axisOrder !== 'EN' || inspection.metadata?.metresPerUnit != null && inspection.metadata.metresPerUnit !== 1) throw new GeoJsonValidationError('Khai báo trục/đơn vị của tệp chưa hỗ trợ preview; không tự đảo trục hoặc đổi đơn vị.')
         const preview = previewCenterlineCoordinates(inspection.coords, inspection.declaredSrid ?? 4326)
-        const message = `Đã đọc tệp, chưa lưu (${inspection.coords.length} điểm). Preview theo ${inspection.declaredSrid ? `EPSG:${inspection.declaredSrid}` : 'GeoJSON RFC7946 [longitude, latitude]'}; chưa được xác minh để lưu hoặc xác nhận tuyến.`
-        setReadMessage('GeoJSON đã được kiểm tra. Chọn dùng làm bản nhập để tiếp tục.')
-        setFilePreview({ draft: null, coordinates: preview, text: inspection.coords.map(point => point.join(', ')).join('\n'), message })
+        apply(null, preview, inspection.coords.map(point => point.join(', ')).join('\n'))
       } catch (error) {
         const message = (error instanceof GeoJsonValidationError || error instanceof RoadGuardDraftValidationError) && error.message ? error.message : 'Không thể kiểm tra nội dung tệp GeoJSON hoặc RoadGuard Draft. Vui lòng kiểm tra lại tệp.'
-        setReadMessage(message); showToast(message)
+        finish(message)
       }
     }
-    reader.onerror = () => { if (current()) { const message = 'Không đọc được tệp GeoJSON. Vui lòng chọn lại tệp và thử lại.'; setReadMessage(message); showToast(message) } }
-    reader.onabort = () => { if (current()) { const message = 'Đã hủy đọc tệp GeoJSON. Nội dung chưa được kiểm tra.'; setReadMessage(message); showToast(message) } }
+    reader.onerror = () => finish('Không đọc được tệp. Vui lòng chọn lại.')
+    reader.onabort = () => finish('Đã hủy đọc tệp.')
     try { reader.readAsText(file) }
-    catch { const message = 'Không đọc được tệp GeoJSON. Vui lòng chọn lại tệp và thử lại.'; setReadMessage(message); showToast(message) }
+    catch { finish('Không đọc được tệp. Vui lòng chọn lại.') }
   }
 
   const processManualCoordinates = (text: string) => {
-    if (text.trimStart().startsWith('{')) {
-      processGeoJSONFile(new File([text], 'tim-tuyen.geojson', { type: 'application/geo+json' }))
-      return
-    }
-    updateManualImportText(text)
-    onDraftInput?.()
+    setManualCoordsText(text); onDraftInput?.()
     showToast('Bản nhập được giữ trong form. Chưa xác định CRS/axis/unit và thông số có nguồn; chưa lưu server, chưa tạo phân đoạn hoặc xác nhận tuyến.')
   }
 
@@ -169,15 +148,17 @@ export function useAlignmentImportState({
   }
 
   return {
-    readMessage, hasUnverifiedFile, filePreview,
-    applyFilePreview: () => { if (filePreview) applyImport(filePreview) },
+    readMessage, readingFile, hasUnverifiedFile, discardImport,
     isImportModalOpen,
     setIsImportModalOpen,
     importTab,
-    setImportTab,
+    setImportTab: (tab: 'FILE' | 'MANUAL') => {
+      if (tab === importTab) return
+      processGeoJSONFile(null)
+      updateImportTab(tab)
+    },
     manualCoordsText,
     setManualCoordsText,
-    updateManualImportText,
     currentCoords,
     setCurrentCoords,
     currentKmPoints,

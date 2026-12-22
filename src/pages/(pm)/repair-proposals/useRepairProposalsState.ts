@@ -1,10 +1,13 @@
+import { repairScopeDecimalError } from '../../../utils/repairScopeDecimal'
 import {useToastStore} from '../../../store/toastStore'
+import {getMainScrollTop} from '../../../utils/mainScroll'
 import {useState,useEffect,useLayoutEffect,useRef} from 'react'
 import {useNavigate,useSearchParams} from 'react-router-dom'
 import {useAuthStore} from '../../../store/authStore'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {projectCatalogQuery} from '../../../api/services/projectQueries'
 import {repairWorkflowService} from '../../../api/services/repairWorkflowService'
+import {formatDefectTypeLabel} from '../../../api/services/surveyService'
 import {invalidateRepairWorkflow} from '../../../api/services/repairQueryInvalidation'
 import {presentProposalPackage,readProposalCoverage,repairPlanningQuery,repairPackageRowsQuery,type PackageRow} from '../../../api/services/proposalReadModel'
 import {triageGeometryService} from '../../../api/services/triageGeometryService'
@@ -85,7 +88,7 @@ export function useRepairProposalsState(){
   const showToast = (message: string) => show('info', message, 'amber')
   useEffect(()=>{setOpen(false);setIsPDFPreviewModalOpen(false)},[actor,requested])
   let pending:ReturnType<typeof repairWorkflowService.pendingCreation>=null,journalError='';try{if(isPM&&formRouteId)pending=repairWorkflowService.pendingCreation(formRouteId)}catch(e){journalError=exportError(e)}
-  const handleRouteChange=(id:string)=>{hydrate.current=true;wantedDefect.current='';setFormRouteId(id);setFormSegmentId('');setSelectedDefect(null);setDefsEmpty();setApiForm(blank);setCreateError('');const saved=id&&auth.user?JSON.parse(localStorage.getItem(uiKey(auth.user.id,auth.user.role,id))||'null'):null;if(saved){setApiForm(saved.form);setFormPackageName(saved.reason);setFormTechnicalMethod(saved.plan);setFormSegmentId(saved.setId);wantedDefect.current=saved.defectId || ''}let held:typeof pending=null;try{held=isPM&&id?repairWorkflowService.pendingCreation(id):null}catch(e){setCreateError(exportError(e))}if(held){const f=held.input;setApiForm({...blank,fromMeters:String(f.fromMeters),toMeters:String(f.toMeters),offsetFromMeters:String(f.offsetFromMeters),offsetToMeters:String(f.offsetToMeters),checklistVersion:f.checklistVersion});setFormPackageName(f.reason);setFormTechnicalMethod(f.repairPlan);setFormSegmentId(f.segmentSetId||'')}}
+  const handleRouteChange=(id:string)=>{hydrate.current=true;wantedDefect.current='';setFormRouteId(id);setFormSegmentId('');setSelectedDefect(null);setDefsEmpty();setApiForm(blank);setCreateError('');const saved=id&&auth.user?JSON.parse(localStorage.getItem(uiKey(auth.user.id,auth.user.role,id))||'null'):null;if(saved){setApiForm(saved.form);setFormPackageName(saved.plan || saved.reason);setFormTechnicalMethod(saved.plan || saved.reason);setFormSegmentId(saved.setId);wantedDefect.current=saved.defectId || ''}let held:typeof pending=null;try{held=isPM&&id?repairWorkflowService.pendingCreation(id):null}catch(e){setCreateError(exportError(e))}if(held){const f=held.input;setApiForm({...blank,fromMeters:String(f.fromMeters),toMeters:String(f.toMeters),offsetFromMeters:String(f.offsetFromMeters),offsetToMeters:String(f.offsetToMeters),checklistVersion:f.checklistVersion});setFormPackageName(f.reason);setFormTechnicalMethod(f.repairPlan);setFormSegmentId(f.segmentSetId||'')}}
   const setDefsEmpty=()=>{setDefects([]);setDefectRead(undefined)}
   const setIsCreateModalOpen=(value:boolean)=>{if(creating)return;if(!value&&formRouteId)wantedDefect.current=unassignedDefects.find(d=>d.selected)?.id||'';setOpen(value);if(value&&requested!=='ALL')handleRouteChange(requested)}
   const [defectRead, setDefectRead] = useState<{
@@ -102,8 +105,8 @@ export function useRepairProposalsState(){
     setDefectRead(undefined)
     repairWorkflowService.defects(formRouteId, request.signal).then(rows => {
       if (request.signal.aborted) return
-      setDefects(rows.filter(d => String(d.status).toUpperCase() === 'OPEN').map(d => ({
-        id: d.id, code: `DEF-${d.id.slice(0,8)}`, title: d.defectTypeCode || 'Theo hồ sơ nguồn',
+      setDefects(rows.filter(d => ['OPEN', 'VERIFIED'].includes(String(d.status).toUpperCase())).map(d => ({
+        id: d.id, code: `DEF-${d.id.slice(0,8).toUpperCase()}`, title: formatDefectTypeLabel(d.defectTypeCode) || 'Theo hồ sơ nguồn',
         defect_type_code: d.defectTypeCode, status: d.status, severity: d.severity ?? undefined,
         version: d.version, selected: (pending?.input.defectId || wantedDefect.current) === d.id,
         area_m2: Number.NaN, depth_cm: Number.NaN,
@@ -124,22 +127,46 @@ export function useRepairProposalsState(){
     setRoad(null)
     setSets([])
     setSelectedDefect(null)
-    if (!isCreateModalOpen || !chosen || !scopedDefects?.rows) return
-    if (!sourceDefect) {
+    if (!isCreateModalOpen || !formRouteId) return
+    if (chosen && scopedDefects?.rows && !sourceDefect) {
       setCreateError('Khiếm khuyết đã đổi hoặc không còn trong nguồn.')
       return
     }
     void (async () => {
       const roads = await triageGeometryService.routes(formRouteId, request.signal)
-      const route = roads.find(row => row.currentVersionId === sourceDefect.roadSectionVersionId)
-      if (!route) throw new Error('Tuyến hiện hành không khớp khiếm khuyết.')
-      const sets = await triageGeometryService.sets(formRouteId, route, request.signal)
       if (request.signal.aborted) return
-      setSelectedDefect(sourceDefect)
-      setRoad(route)
-      setSets(sets.map((set, index) => ({
-        id: set.id, code: `Bộ ${index + 1}`, name: `Bộ phân đoạn đã công bố ${index + 1}`,
-      })))
+      if (chosen && sourceDefect) {
+        const route = roads.find(row => row.currentVersionId === sourceDefect.roadSectionVersionId)
+        if (!route) throw new Error('Tuyến hiện hành không khớp khiếm khuyết.')
+        const sets = await triageGeometryService.sets(formRouteId, route, request.signal)
+        if (request.signal.aborted) return
+        setSelectedDefect(sourceDefect)
+        setRoad(route)
+        setSets(sets.map((set, index) => ({
+          id: set.id,
+          code: route.name?.trim() || route.code || `Bộ ${index + 1}`,
+          name: `Bộ phân đoạn đã công bố ${index + 1}`,
+        })))
+        setFormSegmentId(prev => (prev && !sets.some(s => s.id === prev) ? '' : prev))
+        return
+      }
+      // Chưa chọn khiếm khuyết: vẫn tải trước các bộ phân đoạn đã công bố của tuyến hiện hành thuộc dự án
+      // để PM thấy ngay lựa chọn trong dropdown "Bộ phân đoạn tham chiếu".
+      const preloaded: Array<{ id: string; code: string; name: string }> = []
+      for (const route of roads) {
+        if (request.signal.aborted) return
+        const sets = await triageGeometryService.sets(formRouteId, route, request.signal)
+        sets.forEach((set, index) => {
+          preloaded.push({
+            id: set.id,
+            code: route.name?.trim() || route.code || `Bộ ${index + 1}`,
+            name: `Bộ phân đoạn đã công bố ${index + 1}`,
+          })
+        })
+      }
+      if (request.signal.aborted) return
+      setSets(preloaded)
+      setFormSegmentId(prev => (prev && !preloaded.some(s => s.id === prev) ? '' : prev))
     })().catch(error => {
       if (!request.signal.aborted) setCreateError(exportError(error))
     })
@@ -156,10 +183,10 @@ export function useRepairProposalsState(){
   const handleSaveDraft=async()=>{if(creating||!isPM)return;const start=formScope;const check=new AbortController();preflight.current=check;setCreating(true);setCreateError('');try{if(readScope!==`${actor}:${requested}`||loading||!list.data||!projects.some(p=>p.id===formRouteId))throw new Error('Chọn dự án từ nguồn đọc.');if(fastHeld&&apiForm.mode!=='FAST_TRACK')throw new Error('Đang có lệnh Fast Track cho khiếm khuyết này; mở biểu mẫu đang giữ lệnh, không tạo package Normal khác.');const old=repairWorkflowService.pendingCreation(formRouteId);let result:string
     if(old){result=await repairWorkflowService.createAndPropose(formRouteId,old.input)}else{
       if(!fastHeld&&!chainage.canSubmit)throw new Error(chainage.status||chainage.errors.fromMeters||chainage.errors.toMeters||'Nhập đủ lý trình từ và đến.')
-      if(!['NORMAL','FAST_TRACK'].includes(apiForm.mode))throw new Error('Chọn luồng đề xuất theo contract.');if(!selectedDefect||!road||!formPackageName.trim()||!formTechnicalMethod.trim()||!apiForm.checklistVersion.trim()||[apiForm.fromMeters,apiForm.toMeters,apiForm.offsetFromMeters,apiForm.offsetToMeters].some(v=>!v.trim()))throw new Error('Nhập khiếm khuyết, phương án, checklist, căn cứ và phạm vi thực tế; không lấy số đo từ ảnh.');if(formSegmentId&&!currentRouteSegments.some(s=>s.id===formSegmentId))throw new Error('Phân đoạn chưa công bố.');const f={defectId:selectedDefect.id,physicalRoadId:road.roadSectionId,routeVersionId:road.currentVersionId,segmentSetId:formSegmentId,fromMeters:Number(apiForm.fromMeters),toMeters:Number(apiForm.toMeters),offsetFromMeters:Number(apiForm.offsetFromMeters),offsetToMeters:Number(apiForm.offsetToMeters),repairPlan:formTechnicalMethod,checklistVersion:apiForm.checklistVersion,reason:formPackageName};if(apiForm.mode==='FAST_TRACK'){const {defectId,physicalRoadId,routeVersionId,...input}=f;const r=await fastTrackService.prepareItem({id:defectId,defectId,projectId:formRouteId} as any,{...input,segmentSetId:formSegmentId||null,layoutRevisionId:null,slabId:null},check.signal);result=r.packageId}else result=await repairWorkflowService.createAndPropose(formRouteId,f,check.signal)}
+      if (!fastHeld) { const decimalError = repairScopeDecimalError(apiForm); if (decimalError) throw new Error(decimalError) }
+      if(!['NORMAL','FAST_TRACK'].includes(apiForm.mode))throw new Error('Chọn luồng đề xuất theo contract.');if(!selectedDefect||!road||!formTechnicalMethod.trim()||!apiForm.checklistVersion.trim()||[apiForm.fromMeters,apiForm.toMeters,apiForm.offsetFromMeters,apiForm.offsetToMeters].some(v=>!v.trim()))throw new Error('Nhập khiếm khuyết, phương án, checklist và phạm vi thực tế; không lấy số đo từ ảnh.');if(formSegmentId&&!currentRouteSegments.some(s=>s.id===formSegmentId))throw new Error('Phân đoạn chưa công bố.');const f={defectId:selectedDefect.id,physicalRoadId:road.roadSectionId,routeVersionId:road.currentVersionId,segmentSetId:formSegmentId,fromMeters:Number(apiForm.fromMeters),toMeters:Number(apiForm.toMeters),offsetFromMeters:Number(apiForm.offsetFromMeters),offsetToMeters:Number(apiForm.offsetToMeters),repairPlan:formTechnicalMethod,checklistVersion:apiForm.checklistVersion,reason:formTechnicalMethod};if(apiForm.mode==='FAST_TRACK'){const {defectId,physicalRoadId,routeVersionId,...input}=f;const r=await fastTrackService.prepareItem({id:defectId,defectId,projectId:formRouteId} as any,{...input,segmentSetId:formSegmentId||null,layoutRevisionId:null,slabId:null},check.signal);result=r.packageId}else result=await repairWorkflowService.createAndPropose(formRouteId,f,check.signal)}
     if(check.signal.aborted||formCurrent.current!==start)return;setOpen(false);showToast('Đã gửi đề xuất sửa chữa.');invalidateRepairWorkflow(queryClient,auth.authEpoch,auth.user?.id,auth.user?.role,formRouteId)
   }catch(e){if(!check.signal.aborted&&formCurrent.current===start)setCreateError(exportError(e))}finally{if(formCurrent.current===start)setCreating(false)}}
-  const setAdvRoute=(id:string)=>{const next=new URLSearchParams(params);if(id==='ALL')next.delete('projectId');else next.set('projectId',id);setParams(next,{replace:true});setCurrentPage(1)}
   const ownedProjects=projects
   const packages=readScope===`${actor}:${requested}`?rows.map(r=>r.view):[],filteredPackages=packages.filter(p=>(activeFilterTab==='ALL'||activeFilterTab==='DRAFT'&&['UNPROPOSED','READY_TO_ASSIGN'].includes(p.status)||p.status===activeFilterTab)&&(!searchTerm||`${p.code} ${p.title} ${p.route_name} ${p.status_label}`.toLowerCase().includes(searchTerm.toLowerCase())))
   const stats={draft:packages.filter(p=>['UNPROPOSED','READY_TO_ASSIGN'].includes(p.status)).length,submitted:packages.filter(p=>p.status==='SUBMITTED').length,decided:packages.filter(p=>p.status==='DECIDED').length,dispatched:packages.filter(p=>p.status==='DISPATCHED').length,total:packages.length}
@@ -172,8 +199,8 @@ export function useRepairProposalsState(){
   const openPackage = (pkg: ProposalWorkPackage) => {
     const next = new URLSearchParams(params)
     next.set('repairPackageId', pkg.id)
-    setParams(next, { state: { proposalListEntry: true, proposalListScroll: window.scrollY } })
+    setParams(next, { state: { proposalListEntry: true, proposalListScroll: getMainScrollTop() } })
   }
   const openSource=(id:string)=>{const row=rows.find(r=>r.raw.id===id);if(row)navigate(`${basePath}/fast-track?${new URLSearchParams({projectId:row.view.route_id,defectId:row.raw.defectId,open:'prepare'})}`)}
-  return {reloadPackages,isSupervisor,isPM,basePath,packages,searchTerm,setSearchTerm,activeFilterTab,handleTabChange:(v:typeof activeFilterTab)=>{setTab(v);setCurrentPage(1)},isPDFPreviewModalOpen,setIsPDFPreviewModalOpen,currentPage,setCurrentPage,pageSize,totalPages:Math.max(1,Math.ceil(filteredPackages.length/pageSize)),advRoute:requested,setAdvRoute,advScale,setAdvScale,advContractor,setAdvContractor,packageId,selectedPackage,openPackage,showToast,isCreateModalOpen:readScope===`${actor}:${requested}`&&isCreateModalOpen,setIsCreateModalOpen,formRouteId,formSegmentId,formPackageName,setFormPackageName,formContractor,setFormContractor,formDurationDays,setFormDurationDays,formTechnicalMethod,setFormTechnicalMethod,currentRoute,currentRouteSegments,currentSegment,unassignedDefects,handleRouteChange,handleSegmentChange:setFormSegmentId,modalCalculations:{count:unassignedDefects.filter(d=>d.selected).length,description:'Một package gắn một khiếm khuyết; phạm vi do PM nhập có căn cứ.'},handleToggleDefect:(id:string)=>setDefects(old=>old.map(d=>({...d,selected:d.id===id&&!d.selected}))),handleUpdateDefectSolution:(id:string,text:string)=>{setFormTechnicalMethod(text);setDefects(old=>old.map(d=>d.id===id?{...d,custom_solution:text}:d))},handleSaveDraft,handleSubmitDraftPackage:openSource,handleDeleteDraft:()=>showToast('Không có API xóa package. Đọc hạng mục và dùng nghiệp vụ hủy/tiếp nối khi có căn cứ.'),handleQuickApprove:(id:string)=>{const row=rows.find(r=>r.raw.id===id);if(row)openPackage(row.view)},stats,filteredPackages,paginatedPackages:filteredPackages.slice((currentPage-1)*pageSize,currentPage*pageSize),projects:ownedProjects,currentProject,availableRoutes:ownedProjects.map(p=>({id:p.id,name:p.name,code:p.code})),projectMembers:[],apiError,loading,searchLoading,hasList,apiForm,setApiForm,creating,createError,lockedCreate:!!pending||!!fastHeld,createApi:{fields:apiForm,onChange:(key:keyof typeof blank,value:string)=>{setCreateError('');setApiForm(old=>({...old,[key]:value}))},chainage,defectReadStatus,onRetryDefects:()=>setDefectRevision(value=>value+1),error:createError||journalError,busy:creating,locked:!!pending||!!fastHeld,onResumeOriginal:fastHeld&&apiForm.mode!=='FAST_TRACK'?()=>navigate(`${basePath}/fast-track?${new URLSearchParams({projectId:formRouteId,defectId:chosen,open:'prepare'})}`):undefined}}
+  return {reloadPackages,isSupervisor,isPM,basePath,packages,searchTerm,setSearchTerm,activeFilterTab,handleTabChange:(v:typeof activeFilterTab)=>{setTab(v);setCurrentPage(1)},isPDFPreviewModalOpen,setIsPDFPreviewModalOpen,currentPage,setCurrentPage,pageSize,totalPages:Math.max(1,Math.ceil(filteredPackages.length/pageSize)),advRoute:requested,advScale,setAdvScale,advContractor,setAdvContractor,packageId,selectedPackage,openPackage,showToast,isCreateModalOpen:readScope===`${actor}:${requested}`&&isCreateModalOpen,setIsCreateModalOpen,formRouteId,formSegmentId,formPackageName,setFormPackageName,formContractor,setFormContractor,formDurationDays,setFormDurationDays,formTechnicalMethod,setFormTechnicalMethod,currentRoute,currentRouteSegments,currentSegment,unassignedDefects,handleRouteChange,handleSegmentChange:setFormSegmentId,modalCalculations:{count:unassignedDefects.filter(d=>d.selected).length,description:'Một package gắn một khiếm khuyết; phạm vi do PM nhập có căn cứ.'},handleToggleDefect:(id:string)=>setDefects(old=>old.map(d=>({...d,selected:d.id===id&&!d.selected}))),handleUpdateDefectSolution:(id:string,text:string)=>{setFormTechnicalMethod(text);setDefects(old=>old.map(d=>d.id===id?{...d,custom_solution:text}:d))},handleSaveDraft,handleSubmitDraftPackage:openSource,handleDeleteDraft:()=>showToast('Không có API xóa package. Đọc hạng mục và dùng nghiệp vụ hủy/tiếp nối khi có căn cứ.'),handleQuickApprove:(id:string)=>{const row=rows.find(r=>r.raw.id===id);if(row)openPackage(row.view)},stats,filteredPackages,paginatedPackages:filteredPackages.slice((currentPage-1)*pageSize,currentPage*pageSize),projects:ownedProjects,currentProject,availableRoutes:ownedProjects.map(p=>({id:p.id,name:p.name,code:p.code})),projectMembers:[],apiError,loading,searchLoading,hasList,apiForm,setApiForm,creating,createError,lockedCreate:!!pending||!!fastHeld,createApi:{fields:apiForm,onChange:(key:keyof typeof blank,value:string)=>{setCreateError('');setApiForm(old=>({...old,[key]:value}))},chainage,defectReadStatus,onRetryDefects:()=>setDefectRevision(value=>value+1),error:createError||journalError,busy:creating,locked:!!pending||!!fastHeld,onResumeOriginal:fastHeld&&apiForm.mode!=='FAST_TRACK'?()=>navigate(`${basePath}/fast-track?${new URLSearchParams({projectId:formRouteId,defectId:chosen,open:'prepare'})}`):undefined}}
 }

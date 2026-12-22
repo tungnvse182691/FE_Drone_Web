@@ -11,7 +11,7 @@ import {
   Timer,
 } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { EmptyState, ErrorState } from '../../../components/ui/StateBlocks'
 import { H6ClockItem, dashboardService } from '../../../api/services/dashboardService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
@@ -306,21 +306,8 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <ArcButton
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setExtensionError(null)
-                    setExtensionSuccess(false)
-                    setExtendingClock(clock)
-                  }}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>Xin gia hạn</span>
-                </ArcButton>
-
-                {clock.targetPath && (
+              {clock.targetPath && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <ArcButton
                     variant={clock.dynamicOverdue ? 'danger' : 'primary'}
                     size="sm"
@@ -329,8 +316,8 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
                     <span>Xử lý ngay</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </ArcButton>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           )
         })}
@@ -349,29 +336,21 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
         )}
       </div>
 
-      {/* Màn hình cấp trang: Xin gia hạn nhiệm vụ */}
-      <PageModalSlot
-        isOpen={Boolean(extendingClock)}
-        onClose={() => {
-          setExtendingClock(null)
-          setExtensionError(null)
+      <AppDialog
+        open={Boolean(extendingClock)}
+        onOpenChange={open => {
+          if (!open) {
+            setExtendingClock(null)
+            setExtensionError(null)
+          }
         }}
-        breadcrumbs={[
-          {
-            label: 'Tổng quan PM',
-            onClick: () => {
-              setExtendingClock(null)
-              setExtensionError(null)
-            },
-          },
-          { label: 'Xin gia hạn nhiệm vụ' },
-        ]}
         title="Xin gia hạn nhiệm vụ SLA"
-        subtitle={extendingClock ? `Mã đối tượng: ${extendingClock.targetCode}` : undefined}
-        backLabel="Quay lại Dashboard"
+        description={extendingClock ? `Mã đối tượng: ${extendingClock.targetCode}` : undefined}
+        size="sm"
+        preventClose={extensionSubmitting}
       >
         {extendingClock && (
-          <div className="max-w-xl rg-holo-card p-6 space-y-5">
+          <div className="space-y-5">
             {extensionSuccess ? (
               <div className="py-8 text-center space-y-3">
                 <div className="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-500 mx-auto flex items-center justify-center">
@@ -456,7 +435,7 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
             )}
           </div>
         )}
-      </PageModalSlot>
+      </AppDialog>
     </div>
   )
 }

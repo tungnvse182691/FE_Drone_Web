@@ -17,20 +17,6 @@ export interface ProjectCatalogResult {
   asOf: string | null
 }
 
-const DAY_MS = 86_400_000
-
-// B08 v1 uses midnight in Vietnam. Offset only when deriving the calendar day, never for wire values.
-const VN_OFFSET_MS = 7 * 60 * 60 * 1000
-export function catalogDay(asOf: string | null | undefined) {
-  const stamp = asOf ? Date.parse(asOf) : NaN
-  return Number.isFinite(stamp) ? new Date(stamp + VN_OFFSET_MS).toISOString().slice(0, 10) : undefined
-}
-
-export function catalogRefreshDelay(asOf: string | null | undefined) {
-  const stamp = asOf ? Date.parse(asOf) : NaN
-  return Number.isFinite(stamp) ? DAY_MS - (stamp + VN_OFFSET_MS) % DAY_MS + 1000 : undefined
-}
-
 export const projectCatalogOptions = (epoch: number, id?: string, role?: string) => queryOptions({
   queryKey: ['project-catalog-raw', epoch, id, role] as const,
   staleTime: 60_000,
@@ -40,8 +26,7 @@ export const projectCatalogOptions = (epoch: number, id?: string, role?: string)
     const cursors = new Set<string>()
     let cursor: string | undefined
     let asOf: string | null = null
-    let restarted = false
-    while (true) {
+    do {
       signal.throwIfAborted()
       const current = useAuthStore.getState()
       if (!id || !current.isAuthenticated || current.authEpoch !== epoch || current.user?.id !== id || current.user.role !== role) {
@@ -51,17 +36,6 @@ export const projectCatalogOptions = (epoch: number, id?: string, role?: string)
       signal.throwIfAborted()
       if (!Array.isArray(data?.items) || (data.nextCursor != null && (typeof data.nextCursor !== 'string' || !data.nextCursor))) {
         throw new Error('Danh sách dự án trả sai contract.')
-      }
-      if (asOf && typeof data.asOf === 'string' &&
-          catalogDay(asOf) !== catalogDay(data.asOf)) {
-        if (restarted) throw new Error('Ngày hiệu lực thay đổi khi tải danh mục. Vui lòng thử lại.')
-        restarted = true
-        items.length = 0
-        ids.clear()
-        cursors.clear()
-        asOf = null
-        cursor = undefined
-        continue
       }
       for (const item of data.items) {
         const projectId = typeof item?.projectId === 'string' && item.projectId.toLowerCase()
@@ -73,8 +47,7 @@ export const projectCatalogOptions = (epoch: number, id?: string, role?: string)
       cursor = data.nextCursor || undefined
       if (cursor && cursors.has(cursor)) throw new Error('Cursor dự án bị lặp.')
       if (cursor) cursors.add(cursor)
-      if (!cursor) break
-    }
+    } while (cursor)
     const current = useAuthStore.getState()
     if (!id || !current.isAuthenticated || current.authEpoch !== epoch || current.user?.id !== id || current.user.role !== role) {
       throw new Error('Phiên đọc dự án đã thay đổi.')

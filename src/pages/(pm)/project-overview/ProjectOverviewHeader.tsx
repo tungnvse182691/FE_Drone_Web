@@ -5,12 +5,15 @@ import {
   Clock,
   GitBranch,
   Lock,
+  MapPin,
   PauseCircle,
 } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageHeader } from '../../../components/ui/PageHeader'
 import { displayKm } from '../../../utils/projectDistanceDisplay'
+import { ProjectLegalHoldBadge } from '../projects/ProjectLegalHoldBadge'
 import { HubProject } from '../projects/types'
-import { projectClosureAction } from '../projects/projectClosureQuery'
+import { projectClosureAction, projectClosureLabel } from '../projects/projectClosureQuery'
 import type { GeometrySubmission } from '../../../api/services/geometrySubmissionService'
 
 interface ProjectOverviewHeaderProps {
@@ -41,10 +44,15 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
   onNavigate,
   onCloseProject,
 }) => {
-  const hasPendingProposals = project.repair_packages > 0
+  const closureLabel = project.operationalClosure !== 'UNKNOWN' ? projectClosureLabel(project.operationalClosure) : undefined
   const closeAction = isSupervisor && onCloseProject && projectClosureAction(project)
   const submissionManaged =
     submissionReady || submissionLoading || !!submissionError || !!submission
+  const showSubmissionBanner =
+    submissionManaged &&
+    (submissionLoading ||
+      !!submissionError ||
+      (submission?.status !== 'CONFIRMED' && (!!submission || (submissionReady && !isSupervisor))))
   const dossierPath =
     `${basePath}/projects/${project.id}/alignment` +
     (submission?.status === 'CONFIRMED'
@@ -57,11 +65,71 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      {closeAction && <div className="office-line">
-        <ArcButton type="button" variant="danger" size="sm" onClick={onCloseProject}>
-          <Lock size={16} aria-hidden="true" /> {closeAction}
-        </ArcButton>
-      </div>}
+      <PageHeader
+        title={
+          <span className="inline-flex flex-wrap items-center gap-2.5">
+            <span>{project.name}</span>
+            <span className="text-xs px-2.5 py-0.5 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] font-mono font-bold">
+              {project.code}
+            </span>
+          </span>
+        }
+        subtitle={project.region || project.location_detail || 'Chưa thiết lập địa bàn'}
+        badge={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                project.operationalClosure === 'CONFIRMED' || project.status === 'CLOSED'
+                  ? 'rg-badge-neutral'
+                  : project.status === 'RESTRICTED' || project.status === 'PENDING_ALIGNMENT'
+                  ? 'rg-badge-warning'
+                  : project.status === 'NEAR_EXPIRY'
+                  ? 'rg-badge-danger'
+                  : 'rg-badge-success'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  project.operationalClosure === 'CONFIRMED' || project.status === 'CLOSED'
+                    ? 'bg-slate-400'
+                    : project.status === 'RESTRICTED' || project.status === 'PENDING_ALIGNMENT'
+                    ? 'bg-amber-500'
+                    : project.status === 'NEAR_EXPIRY'
+                    ? 'bg-rose-500'
+                    : 'bg-emerald-500'
+                }`}
+              />
+              {closureLabel ?? (project.status === 'RESTRICTED' ? 'Tạm dừng vận hành' : project.status_label)}
+            </span>
+            <ProjectLegalHoldBadge projectId={project.id} />
+            <span
+              data-testid="project-overview-locality"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)]"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              <span>Địa bàn: {project.region || project.location_detail || 'Chưa thiết lập địa bàn'}</span>
+            </span>
+          </div>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ArcButton
+              variant="secondary"
+              size="sm"
+              onClick={() => onNavigate(`${basePath}/project-timeline?projectId=${encodeURIComponent(project.id)}`)}
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              <span>Tiến trình dự án</span>
+            </ArcButton>
+            {closeAction && (
+              <ArcButton variant="danger" size="sm" onClick={onCloseProject}>
+                <Lock className="w-3.5 h-3.5" />
+                <span>{closeAction}</span>
+              </ArcButton>
+            )}
+          </div>
+        }
+      />
 
       {/* Workflow Context Banner */}
       {project.status === 'CLOSED' ? (
@@ -80,18 +148,18 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
                 </span>
               </div>
               <p className="text-xs text-[var(--rg-text-secondary)] mt-0.5">
-                Đóng bởi <strong>{project.closed_by || 'Giám sát'}</strong> ngày{' '}
-                {project.closed_at ? new Date(project.closed_at).toLocaleDateString('vi-VN') : '15/01/2026'}.
+                Đóng bởi <strong>{project.closed_by || 'Giám sát'}</strong>
+                {project.closed_at ? ` ngày ${new Date(project.closed_at).toLocaleDateString('vi-VN')}` : ''}.
                 {project.closed_reason && ` Kết luận: "${project.closed_reason}"`}
               </p>
             </div>
           </div>
-          <div className="text-xs text-[var(--rg-text-secondary)] font-mono shrink-0 bg-[var(--rg-surface-subtle)] px-3 py-1.5 rounded-xl border border-[var(--rg-border)]">
-            Hạn lưu trữ:{' '}
-            <strong className="text-[var(--rg-text)]">
-              {project.retention_until || 'Tối thiểu 5 năm'}
-            </strong>
-          </div>
+          {project.retention_until && (
+            <div className="text-xs text-[var(--rg-text-secondary)] font-mono shrink-0 bg-[var(--rg-surface-subtle)] px-3 py-1.5 rounded-xl border border-[var(--rg-border)]">
+              Hạn lưu trữ:{' '}
+              <strong className="text-[var(--rg-text)]">{project.retention_until}</strong>
+            </div>
+          )}
         </div>
       ) : project.status === 'RESTRICTED' ? (
         <div className="rg-holo-card border-amber-500/40 p-4 flex items-start gap-3">
@@ -111,32 +179,6 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
               Các hoạt động tạo yêu cầu bay Drone và lập đợt sửa chữa tạm thời bị hạn chế theo quyết định điều hành.
             </p>
           </div>
-        </div>
-      ) : hasPendingProposals ? (
-        <div className="rg-holo-card p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-500 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-[var(--rg-text)]">
-                  Đang chờ Giám sát duyệt: {project.repair_packages} đề xuất phương án sửa chữa
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35">
-                  SLA CẢNH BÁO
-                </span>
-              </div>
-              <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
-                Trách nhiệm hiện tại: <strong>Giám sát trưởng</strong>.
-              </p>
-            </div>
-          </div>
-
-          <ArcButton variant="primary" size="sm" onClick={() => onNavigate(`${basePath}/proposals`)}>
-            <span>{isSupervisor ? 'Thẩm duyệt phương án' : 'Xem các đề xuất'}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </ArcButton>
         </div>
       ) : !submissionManaged && project.length_km === 0 ? (
         <div className="rg-holo-card border-amber-500/35 p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -205,7 +247,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
         </div>
       ) : null}
 
-      {submissionManaged && (
+      {showSubmissionBanner && (
         <div className="rg-holo-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--rg-text-secondary)]">
           <p role="status">
             {submissionLoading

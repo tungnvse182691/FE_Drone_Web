@@ -1,9 +1,56 @@
-// Giải thích `inventoryReasonCodes` / `reasonCodes` của retention theo handoff BE
+// Giải thích trạng thái, phân loại và `inventoryReasonCodes` / `reasonCodes` của retention theo handoff BE
 // (deploy/fe-handoff/ASSIGN-RETENTION-FIELD.md mục 3). `inventoryComplete` do BE tự tổng hợp; FE không có nút ép "đầy đủ".
-// Mã không có trong bảng vẫn hiển thị nguyên mã, không đoán nghĩa.
+// Mã không có trong bảng vẫn giữ nguyên mã gốc trong vùng kỹ thuật, không đoán nghĩa.
 interface Reason { text: string; owner: string }
 
+const EVALUATION_STATUS_LABELS: Record<string, string> = {
+  COMPLETE: 'Đã hoàn tất đánh giá',
+  COMPLETED: 'Đã hoàn tất đánh giá',
+  PENDING: 'Đang chờ đánh giá',
+  RUNNING: 'Đang đánh giá',
+  IN_PROGRESS: 'Đang đánh giá',
+  FAILED: 'Đánh giá thất bại',
+}
+
+const ELIGIBILITY_LABELS: Record<string, string> = {
+  WAITING_RETENTION_BASIS: 'Chờ xác nhận căn cứ lưu trữ',
+  RETAINED: 'Đang trong thời hạn lưu trữ',
+  HELD: 'Đang phong tỏa pháp lý',
+  LEGAL_HOLD: 'Đang phong tỏa pháp lý',
+  ELIGIBLE: 'Đủ điều kiện xem xét xử lý lưu trữ',
+  ELIGIBLE_FOR_DISPOSAL: 'Đủ điều kiện xem xét xử lý lưu trữ',
+  NOT_ELIGIBLE: 'Chưa đủ điều kiện giải phóng lưu trữ',
+}
+
+const CLASSIFICATION_LABELS: Record<string, string> = {
+  EVIDENCE: 'Tệp bằng chứng',
+  HANDOVER: 'Biên bản bàn giao',
+  SURVEY: 'Dữ liệu khảo sát',
+  EXPORT: 'Hồ sơ xuất bản',
+  DOCUMENT: 'Tài liệu dự án',
+  UNCLASSIFIED: 'Chưa phân loại',
+}
+
+export function retentionEvalStatusLabel(code?: string | null): string {
+  const key = (code || '').toUpperCase()
+  return EVALUATION_STATUS_LABELS[key] || code || 'Chưa xác định'
+}
+
+export function retentionEligibilityLabel(code?: string | null): string {
+  const key = (code || '').toUpperCase()
+  return ELIGIBILITY_LABELS[key] || code || 'Chưa xác định'
+}
+
+export function retentionClassificationLabel(code?: string | null): string {
+  const key = (code || '').toUpperCase()
+  return CLASSIFICATION_LABELS[key] || code || 'Chưa phân loại'
+}
+
 const EXACT: Record<string, Reason> = {
+  BASIS_UNCONFIRMED: { text: 'Căn cứ lưu trữ chưa được xác nhận', owner: 'Giám sát mở chi tiết tệp để xác nhận căn cứ lưu trữ' },
+  BASIS_STALE: { text: 'Căn cứ lưu trữ cần được cập nhật lại do dữ liệu nghĩa vụ đã thay đổi', owner: 'Giám sát kiểm tra và xác nhận lại căn cứ lưu trữ' },
+  HOLD_ACTIVE: { text: 'Tệp đang được bảo vệ bởi lệnh phong tỏa pháp lý', owner: 'Chỉ giải tỏa khi có quyết định pháp lý hợp lệ' },
+  WITHIN_RETENTION_PERIOD: { text: 'Tệp vẫn đang trong thời hạn lưu trữ bắt buộc', owner: 'Tiếp tục lưu trữ theo chính sách hiện hành' },
   LEGACY_DATASET_MANIFEST_UNRESOLVED: { text: 'Manifest dataset lịch sử không đọc được hoặc fileId sai/trùng/thiếu', owner: 'BE / chủ dữ liệu xác minh nguồn lịch sử' },
   OBLIGATION_SCOPE_UNRESOLVED: { text: 'Tệp chưa gắn dự án/nghĩa vụ rõ ràng', owner: 'Hoàn thiện liên kết nguồn bằng workflow thật (triage/link Report, đính kèm biên bản bàn giao)' },
   WARRANTY_OBLIGATION_MISSING: { text: 'Dự án được tham chiếu chưa có bảo hành để tính thời hạn lưu trữ', owner: 'Giám sát tạo bảo hành ở thẻ Bảo hành của trang Tổng quan dự án (không dùng căn cứ lưu trữ thay bảo hành)' },

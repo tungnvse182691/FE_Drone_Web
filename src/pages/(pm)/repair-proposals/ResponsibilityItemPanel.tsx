@@ -5,7 +5,7 @@ import { defectTypeLabel, useDefectTypeNames } from '../../../api/services/defec
 import { Empty, KV, Loading, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
-import { useProjectChoice, type ProjectChoice } from './ProjectSelect'
+import type { ProjectChoice } from './ProjectSelect'
 import { RepairExportPanel } from './RepairExportPanel'
 
 type Section<T> = { status: 'loading' | 'ready' | 'error'; data?: T; error?: string }
@@ -22,7 +22,7 @@ const NONE = 'Chưa có dữ liệu'
  * Dự án gốc (origin) ≠ dự án chịu trách nhiệm hiện hành; không đổi projectId, lỗi đọc báo "Không đọc được …", không thay bằng dữ liệu rỗng.
  */
 export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; initialProjectId?: string }> = ({ projects, initialProjectId }) => {
-  const { projectId, select } = useProjectChoice(projects, initialProjectId)
+  const projectId = projects.find(project => project.id === initialProjectId)?.id ?? ''
   const user = useAuthStore((s) => s.user)
   const epoch = useAuthStore((s) => s.authEpoch)
   const { names: typeNames } = useDefectTypeNames()
@@ -116,7 +116,6 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   const it = item.data, sc = it?.sourceContext, sd = source.data, pl = planning.data
   return (
     <div className="space-y-3" data-testid="responsibility-item-panel">
-      {select}
       {projectId && rows.status === 'loading' && <Loading>Đang đọc vòng đời dự án…</Loading>}
       {rows.status === 'error' && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">Không đọc được vòng đời dự án: {rows.error}</p><PanelButton onClick={() => { void loadRows() }}>Thử lại</PanelButton></div>}
       {projectId && rows.status === 'ready' && !rows.data?.length && <Empty icon="inbox">Dự án này chưa nhận nghĩa vụ chuyển từ dự án khác.</Empty>}
@@ -142,14 +141,14 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
             { k: 'Khiếm khuyết (ngữ cảnh nguồn)', v: sc?.defectId ? `${short(sc.defectId)} · ${defectTypeLabel(sc.defectType ?? sc.defectTypeCode, typeNames)} · ${sc.defectStatus ?? NONE}` : NONE },
             { k: 'Nguồn → trách nhiệm', v: sc ? `${proj(sc.originProjectId)} → ${proj(sc.responsibilityProjectId)}` : NONE, mono: true },
           ]} />}
-          <SectionTitle icon="event_note">Kế hoạch</SectionTitle>
+          <SectionTitle>Kế hoạch</SectionTitle>
           {planning.status === 'loading' && <Loading>Đang đọc kế hoạch…</Loading>}
           {err('kế hoạch', planning)}
           {pl && <KV items={[
             { k: 'Khối lượng dự kiến', v: pl.plannedQuantity != null ? `${pl.plannedQuantity} ${pl.plannedUnit || ''}`.trim() : 'Chưa nhập kế hoạch' },
             { k: 'Vật tư dự kiến', v: pl.plannedMaterials || 'Chưa nhập kế hoạch' },
           ]} />}
-          <SectionTitle icon="troubleshoot">Khiếm khuyết gốc</SectionTitle>
+          <SectionTitle>Khiếm khuyết gốc</SectionTitle>
           {source.status === 'loading' && <Loading>Đang đọc khiếm khuyết gốc…</Loading>}
           {err('khiếm khuyết gốc', source)}
           {sd && <>
@@ -167,7 +166,7 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
             )}
             {imgError && <p role="alert" className="text-rose-700">{imgError}</p>}
           </>}
-          <SectionTitle icon="history">Lịch sử</SectionTitle>
+          <SectionTitle>Lịch sử</SectionTitle>
           {history.status === 'loading' && <Loading>Đang đọc lịch sử…</Loading>}
           {err('lịch sử', history)}
           {it && user?.role === RoleCode.PROJECT_MANAGER && <RepairExportPanel key={`export:${projectId}:${it.id}`} projectId={projectId} items={[it]} />}

@@ -180,7 +180,7 @@ export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentNa
   const totals = view?.statistics
   const superseded = new Set(view?.history.map(row => row.supersedesId))
   const active = view?.history.filter(row => !superseded.has(row.id)) || []
-  return <PanelShell icon="query_stats" title="Thống kê khiếm khuyết" className="min-w-0 !p-5 !rounded-[20px]"
+  return <PanelShell title="Thống kê khiếm khuyết" className="min-w-0 !p-5 !rounded-[20px]"
     actions={<PanelButton disabled={query.isFetching} onClick={() => { void query.refetch() }}>Tải lại thống kê</PanelButton>}>
     {query.isLoading && <Loading>Đang tải thống kê…</Loading>}
     {query.error && <Feedback error={aiApiErrorText(query.error, 'Không đọc được thống kê khiếm khuyết')} />}

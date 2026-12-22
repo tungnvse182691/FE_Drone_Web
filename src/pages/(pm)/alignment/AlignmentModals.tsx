@@ -3,7 +3,6 @@ import { SegmentItem, AssignedProjectOption } from './types'
 import { AlignmentImportModal } from './AlignmentImportModal'
 import { AlignmentEditModal } from './AlignmentEditModal'
 import { AlignmentAddModal } from './AlignmentAddModal'
-import { AlignmentSplitModal } from './AlignmentSplitModal'
 
 export const SEGMENT_COLORS = [
   '#0284C7', // Sky Blue
@@ -20,15 +19,14 @@ export const SEGMENT_COLORS = [
 export interface AlignmentModalsProps {
   importDisabled?: boolean
   importStatus?: string
-  importPreview?: [number, number][]
-  onApplyImportPreview: () => void
+  readingFile?: boolean
   // Import Modal
   isImportModalOpen: boolean
   onCloseImportModal: () => void
   importTab: 'FILE' | 'MANUAL'
   onSetImportTab: (tab: 'FILE' | 'MANUAL') => void
   onLoadPreset: (name: string, dist: number) => void
-  onProcessGeoJsonFile: (file: File) => void
+  onProcessGeoJsonFile: (file: File | null) => void
   manualCoordsText: string
   onSetManualCoordsText: (text: string) => void
   onProcessManualCoordinates: (text: string) => void
@@ -56,19 +54,12 @@ export interface AlignmentModalsProps {
   onCreateNewSegment: (e: React.FormEvent) => void
   segmentsCount: number
 
-  // Split Segment Modal
-  splitModalSegment: SegmentItem | null
-  onCloseSplitModal: () => void
-  customSplitKm: number
-  onChangeCustomSplitKm: (km: number) => void
-  onSplitSegmentSubmit: (e: React.FormEvent) => void
 }
 
 export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
   isImportModalOpen,
   importStatus = '',
-  importPreview,
-  onApplyImportPreview,
+  readingFile,
   importDisabled = false,
   onCloseImportModal,
   importTab,
@@ -90,13 +81,7 @@ export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
   newSegForm,
   onChangeNewSegForm,
   onCreateNewSegment,
-  segmentsCount,
-
-  splitModalSegment,
-  onCloseSplitModal,
-  customSplitKm,
-  onChangeCustomSplitKm,
-  onSplitSegmentSubmit
+  segmentsCount
 }) => {
   return (
     <>
@@ -104,8 +89,7 @@ export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
       <AlignmentImportModal
         isOpen={isImportModalOpen}
         importStatus={importStatus}
-        importPreview={importPreview}
-        onApplyImportPreview={onApplyImportPreview}
+        readingFile={readingFile}
         importDisabled={importDisabled}
         onClose={onCloseImportModal}
         importTab={importTab}
@@ -138,14 +122,6 @@ export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
         onCreateNewSegment={onCreateNewSegment}
       />
 
-      {/* 4. Modal tách phân đoạn (Split Segment Modal) */}
-      <AlignmentSplitModal
-        segment={splitModalSegment}
-        customSplitKm={customSplitKm}
-        onClose={onCloseSplitModal}
-        onChangeCustomSplitKm={onChangeCustomSplitKm}
-        onSubmit={onSplitSegmentSubmit}
-      />
     </>
   )
 }

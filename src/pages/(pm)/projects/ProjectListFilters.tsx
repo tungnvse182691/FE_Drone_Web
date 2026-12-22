@@ -1,10 +1,7 @@
 import React from 'react'
 import { LayoutGrid, Search, Table2 } from 'lucide-react'
-import { Button as ArcButton } from '@/components/arc/button/button'
 import { ButtonGroup } from '@/components/arc/button-group/button-group'
 import { ProjectFilterTab, ProjectViewMode } from './types'
-
-export type ProjectCatalogStatus = '' | 'PLANNING' | 'ACTIVE' | 'CLOSED'
 
 interface ProjectListFiltersProps {
   filterTab: ProjectFilterTab
@@ -16,9 +13,6 @@ interface ProjectListFiltersProps {
   closedCount?: number
   searchQuery: string
   onChangeSearchQuery: (query: string) => void
-  catalogStatus: ProjectCatalogStatus
-  onChangeCatalogStatus: (status: ProjectCatalogStatus) => void
-  onReset: () => void
   viewMode: ProjectViewMode
   onChangeViewMode: (mode: ProjectViewMode) => void
 }
@@ -33,9 +27,6 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
   closedCount,
   searchQuery,
   onChangeSearchQuery,
-  catalogStatus,
-  onChangeCatalogStatus,
-  onReset,
   viewMode,
   onChangeViewMode,
 }) => {
@@ -53,7 +44,7 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
   ]
 
   return (
-    <div className="office-panel flex min-w-0 flex-col gap-3 p-3">
+    <div className="rg-holo-card p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-1.5">
         {tabs.map((t) => {
           const active = filterTab === t.key
@@ -61,7 +52,6 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
             <button
               key={t.key}
               type="button"
-              aria-pressed={active}
               onClick={() => onSelectFilterTab(t.key)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 shrink-0 transition cursor-pointer border ${
                 active
@@ -89,35 +79,19 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-2.5 flex-1 xl:max-w-md justify-end min-w-0">
         <div className="relative flex-1 min-w-[180px]">
           <Search className="w-4 h-4 text-[var(--rg-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
-            type="search"
-            maxLength={255}
+            type="text"
             value={searchQuery}
             onChange={(e) => onChangeSearchQuery(e.target.value)}
-            placeholder="Tìm theo tên hoặc mã dự án"
+            placeholder="Tìm theo tên dự án, mã PRJ, hoặc PM phụ trách..."
             aria-label="Tìm kiếm dự án"
             className="w-full pl-9 pr-3 py-2 bg-[var(--rg-surface)] text-[var(--rg-text)] placeholder-[var(--rg-text-muted)] text-xs rounded-xl border border-[var(--rg-border)] focus:outline-none focus:ring-2 focus:ring-[#f97316]/30 focus:border-[#f97316] transition"
           />
         </div>
 
-        <select
-          aria-label="Trạng thái dự án"
-          value={catalogStatus}
-          onChange={(event) => onChangeCatalogStatus(event.target.value as ProjectCatalogStatus)}
-          className="rg-field max-w-full"
-        >
-          <option value="">Mọi trạng thái dự án</option>
-          <option value="PLANNING">Đang lập kế hoạch</option>
-          <option value="ACTIVE">Đang hoạt động</option>
-          <option value="CLOSED">Đã đóng hồ sơ</option>
-        </select>
-        <ArcButton type="button" variant="secondary" size="sm" onClick={onReset}
-          disabled={!searchQuery && !catalogStatus && filterTab === 'ALL'}>
-          Đặt lại
-        </ArcButton>
         <div className="shrink-0">
           <ButtonGroup
           label="Chế độ hiển thị dự án"
@@ -126,7 +100,7 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
           items={[
             {
               id: 'grid',
-              label: 'Danh sách',
+              label: 'Lưới',
               icon: <LayoutGrid className={viewMode === 'grid' ? 'text-[#f97316]' : ''} />,
               iconOnly: true,
               onSelect: () => onChangeViewMode('grid'),

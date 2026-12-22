@@ -9,17 +9,26 @@ import { useCaseNavigationState } from './CaseNavigationGuard'
 export function ReportEvidence({ reportId, evidence }: { caseId: string; reportId: string; evidence: CaseReportEvidence }) {
   const media = useCaseReportMedia()
   const selected = media?.selected?.reportId === reportId && media.selected.evidence.evidenceId === evidence.evidenceId
-  const { located, lat, lng } = evidenceGps(evidence)
+  const { located } = evidenceGps(evidence)
   return (
-    <section className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2 text-xs text-[var(--foreground)]">
-      <p>
-        {evidence.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'}
+    <section className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border p-2 text-xs text-[var(--foreground)] transition-colors ${
+      selected
+        ? 'border-[var(--accent-border)] bg-[var(--accent-subtle)]/50'
+        : 'border-[var(--border)] bg-[var(--surface-raised)]'
+    }`}>
+      <p className="min-w-0">
+        <span className="font-medium">{evidence.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'}</span>
         {evidence.capturedAt && Number.isFinite(Date.parse(evidence.capturedAt))
-          ? ` · Chụp: ${new Date(evidence.capturedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`
+          ? ` · ${new Date(evidence.capturedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`
           : ''}
       </p>
-      {located && <p data-testid="evidence-gps-detail">GPS ảnh/bằng chứng: {lat}, {lng}</p>}
-      {!located && <p className="text-[var(--text-muted)]">Ảnh chưa có tọa độ.</p>}
+      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
+        located
+          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+          : 'bg-[var(--surface-subtle)] text-[var(--text-muted)] border-[var(--border)]'
+      }`}>
+        {located ? 'Có GPS' : 'Chưa có GPS'}
+      </span>
       <button
         type="button"
         disabled={media?.reportSelectionLocked && media.activeReportId !== reportId}

@@ -1,31 +1,28 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle, hasMapBaseStyle } from '../../../utils/maplibre'
-import type { PavementPreview } from './alignmentPavementDisplay'
 import { SegmentItem } from './types'
 import { initAlignmentMapLayers, syncMapDataDirect } from './alignmentMapSetup'
-import { setSlabGridVisibility } from './alignmentSlabLayers'
-import { buildSlabsAndJointsGeoJSON } from './data'
+import { syncBoundaryLabelVisibility } from './alignmentMapMarkers'
 import {
   calculateCoordsLengthKm,
   calculateStationFromCoordinate
 } from './alignmentGeometryHelpers'
 
 export interface UseAlignmentMapStateParams {
-  savedPavement?: PavementPreview
   segments: SegmentItem[]
+  /** Nguồn riêng cho vùng tô mặt đường và 2 mép ngoài (widthProfile chính thức), tách biệt khỏi danh sách phân đoạn nghiệp vụ. */
+  surfaceSegments?: SegmentItem[]
+  surfaceCoords: [number, number][]
+  surfaceKmPoints: number[]
+  widthLabels?: SegmentItem[]
   currentCoords: [number, number][]
   currentKmPoints: number[]
   selectedSegmentId: string | null
+  showSegmentBoundaries: boolean
   setSelectedSegmentId: (id: string | null) => void
   showToast: (msg: string) => void
-  stripWidthMeters: number | string
-  slabLengthM: number | string
-  slabThicknessCm: number | string
-  contractionSpacingM: number | string
-  expansionSpacingM: number | string
-  expansionGapMm: number | string
   initialCoords: [number, number][]
   initialStationText: string
   fitOnStyleLoad: boolean
@@ -35,18 +32,16 @@ export interface UseAlignmentMapStateParams {
 
 export function useAlignmentMapState({
   segments,
-  savedPavement,
+  surfaceSegments,
+  surfaceCoords,
+  surfaceKmPoints,
+  widthLabels,
   currentCoords,
   currentKmPoints,
   selectedSegmentId,
+  showSegmentBoundaries,
   setSelectedSegmentId,
   showToast,
-  stripWidthMeters,
-  slabLengthM,
-  slabThicknessCm,
-  contractionSpacingM,
-  expansionSpacingM,
-  expansionGapMm,
   initialCoords,
   initialStationText,
   fitOnStyleLoad,
@@ -59,8 +54,6 @@ export function useAlignmentMapState({
   const popupRef = useRef<maplibregl.Popup | null>(null)
 
   const [mapLayer, setMapLayer] = useState<'SATELLITE' | 'VECTOR'>('SATELLITE')
-  const [showSlabsAndJoints, setShowSlabsAndJoints] = useState<boolean>(true)
-  const slabGridVisible = useRef(showSlabsAndJoints); slabGridVisible.current = showSlabsAndJoints
   const [rulerActive, setRulerActive] = useState<boolean>(false)
   const [rulerPoints, setRulerPoints] = useState<[number, number][]>([])
 
@@ -81,11 +74,10 @@ export function useAlignmentMapState({
   // Ref theo dõi tọa độ và lý trình trục chính để tránh stale closure trong các event listener của bản đồ
   const coordsRef = useRef<[number, number][]>(currentCoords)
   const kmPointsRef = useRef<number[]>(currentKmPoints)
-  const customCfg = { stripWidthMeters, slabLenM: slabLengthM, thicknessCm: slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm }
-  const pavementPreview = useMemo(() => savedPavement || buildSlabsAndJointsGeoJSON(segments, currentCoords, currentKmPoints, customCfg, branches),
-    [savedPavement, segments, currentCoords, currentKmPoints, branches, stripWidthMeters, slabLengthM, slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm])
-  const latestMapData = useRef({ segments, currentCoords, currentKmPoints, selectedSegmentId, branches, customCfg, pavementPreview, fitOnStyleLoad })
-  latestMapData.current = { segments, currentCoords, currentKmPoints, selectedSegmentId, branches, customCfg, pavementPreview, fitOnStyleLoad }
+  const roadSurface = [surfaceSegments ?? segments, surfaceCoords, surfaceKmPoints] as const
+  const data = { segments, roadSurface, widthLabels, currentCoords, currentKmPoints, selectedSegmentId, showSegmentBoundaries, branches, fitOnStyleLoad }
+  const latestMapData = useRef(data)
+  latestMapData.current = data
 
   useEffect(() => {
     coordsRef.current = currentCoords
@@ -132,23 +124,18 @@ export function useAlignmentMapState({
   ) => {
     syncMapDataDirect(
       mapRef.current,
-      updatedSegs,
+      coords === currentCoords ? segments : [],
       selId,
       coords,
       kmPts,
       markersRef,
-      setSelectedSegmentId,
+      (id, branchId) => onSelectSegmentRef?.current ? onSelectSegmentRef.current(id, branchId) : setSelectedSegmentId(id),
       showToast,
-      {
-        stripWidthMeters,
-        slabLenM: slabLengthM,
-        thicknessCm: slabThicknessCm,
-        contractionSpacingM,
-        expansionSpacingM,
-        expansionGapMm
-      },
       brList,
-      savedPavement || (updatedSegs === segments && coords === currentCoords && kmPts === currentKmPoints && brList === branches ? pavementPreview : undefined)
+      (updatedSegs === segments || updatedSegs === surfaceSegments) && coords === currentCoords && kmPts === currentKmPoints ? roadSurface : [
+        updatedSegs, coords === currentCoords ? surfaceCoords : coords, kmPts === currentKmPoints ? surfaceKmPoints : kmPts
+      ],
+      { selectedSegmentId: selId, showSegmentBoundaries, isPickingRef, widthLabels }
     )
   }
 
@@ -285,16 +272,33 @@ export function useAlignmentMapState({
         isPickingRef,
         onSelectSegmentRef
       })
-      setSlabGridVisibility(map, slabGridVisible.current)
       const { selectedSegmentId, currentCoords, fitOnStyleLoad } = latestMapData.current
       if (fitOnStyleLoad && (!selectedSegmentId || selectedSegmentId === 'ALL') && currentCoords.length) handleFitBounds(currentCoords)
     })
 
+    map.on('load', () => {
+      try {
+        map.resize()
+      } catch {
+        // ignore if disposing
+      }
+    })
+    map.on('moveend', () => syncBoundaryLabelVisibility(map, markersRef.current))
+
     mapRef.current = map
+    const initResizeRaf = requestAnimationFrame(() => {
+      try {
+        map.resize()
+      } catch {
+        // ignore if disposing
+      }
+    })
 
     return () => {
+      cancelAnimationFrame(initResizeRaf)
       markersRef.current.forEach((m) => m.remove())
       pickingMarkersRef.current.forEach((m) => m.remove())
+      mapRef.current = null
       map.remove()
     }
   }, [])
@@ -302,24 +306,22 @@ export function useAlignmentMapState({
   // A popup describes a source feature; remove it when its configuration changes.
   useEffect(() => {
     popupRef.current?.remove()
-  }, [segments, stripWidthMeters, slabLengthM, slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm])
+  }, [segments, surfaceSegments])
 
   // Đồng bộ GeoJSON và Markers khi state thay đổi
   useEffect(() => {
     syncMap(segments, selectedSegmentId, currentCoords, currentKmPoints, branches)
   }, [
     segments,
+    surfaceSegments,
+    surfaceCoords,
+    surfaceKmPoints,
+    widthLabels,
     selectedSegmentId,
+    showSegmentBoundaries,
     currentCoords,
     currentKmPoints,
     branches,
-    stripWidthMeters,
-    slabLengthM,
-    slabThicknessCm,
-    contractionSpacingM,
-    expansionSpacingM,
-    expansionGapMm,
-    savedPavement
   ])
 
   // Chuyển đổi lớp bản đồ
@@ -336,14 +338,7 @@ export function useAlignmentMapState({
     }
   }, [mapLayer])
 
-  // Bật/tắt hiển thị Lưới tấm bê tông & Khe nối
-  useEffect(() => {
-    if (!mapRef.current) return
-    const map = mapRef.current
-    if (!hasMapBaseStyle(map)) return
 
-    setSlabGridVisibility(map, showSlabsAndJoints)
-  }, [showSlabsAndJoints])
 
   // Đổi con trỏ chuột sang crosshair khi đang trong chế độ chấm điểm
   useEffect(() => {
@@ -540,15 +535,12 @@ export function useAlignmentMapState({
   }
 
   return {
-    pavementPreview,
     mapContainerRef,
     mapRef,
     popupRef,
     markersRef,
     mapLayer,
     setMapLayer,
-    showSlabsAndJoints,
-    setShowSlabsAndJoints,
     rulerActive,
     setRulerActive,
     setRulerPoints,

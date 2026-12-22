@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { RgInput, StickyFormFooter } from '../../../components/ui/FormControls'
@@ -56,16 +56,13 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
   }
 
   return (
-    <PageModalSlot
-      isOpen={isOpen && !!user}
-      onClose={handleClose}
-      breadcrumbs={[
-        { label: 'Nhân sự & Phân quyền' },
-        { label: 'Đặt lại mật khẩu' }
-      ]}
+    <AppDialog
+      open={isOpen && !!user}
+      onOpenChange={open => { if (!open) handleClose() }}
       title="Đặt lại mật khẩu nhân sự"
-      subtitle={user ? `${user.full_name} · ${user.email}` : undefined}
-      backLabel="Quay lại danh sách nhân sự"
+      size="md"
+      description={user ? `${user.full_name} · ${user.email}` : undefined}
+      preventClose={isSubmitting}
     >
       {user && (
       <div className="rg-holo-card max-w-xl w-full overflow-hidden flex flex-col">
@@ -184,6 +181,6 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
         )}
       </div>
       )}
-    </PageModalSlot>
+    </AppDialog>
   )
 }

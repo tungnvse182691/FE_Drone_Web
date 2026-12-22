@@ -1,14 +1,26 @@
+import { surveyScopeLength, surveyScopeLengthError } from '../../utils/surveyScope'
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { surveyPlanningService, type SurveyScope } from './surveyPlanningService'
 import { readAssignedSurveyPlanId } from './surveyActions'
-export interface SurveyCreateInput {scope: SurveyScope[]; plannedAt: string; surveyType: 'BASELINE'|'PERIODIC'|'AD_HOC'; operatorId: string; dueAt?: string; warrantyId?: string; recurrence?: {frequency: 'WEEKLY'|'MONTHLY'; untilWarrantyEnd: true}}
+import type { SurveyAccessPoint } from '../../utils/accessPoint'
+export interface SurveyCreateInput {scope: SurveyScope[]; plannedAt: string; surveyType: 'BASELINE'|'PERIODIC'|'AD_HOC'; operatorId: string; dueAt?: string; warrantyId?: string; recurrence?: {frequency: 'WEEKLY'|'MONTHLY'; untilWarrantyEnd: true}; accessPoint?: SurveyAccessPoint}
+function validateAccessPointInput(ap: SurveyCreateInput['accessPoint']): string | null {
+  if (ap === undefined) return null
+  if (!ap || typeof ap !== 'object' || !ap.point || typeof ap.point !== 'object') return 'Điểm tiếp cận không hợp lệ.'
+  const { longitude, latitude } = ap.point
+  if (typeof longitude !== 'number' || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return 'Kinh độ điểm tiếp cận phải nằm trong khoảng -180 đến 180.'
+  if (typeof latitude !== 'number' || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) return 'Vĩ độ điểm tiếp cận phải nằm trong khoảng -90 đến 90.'
+  if (!['MANUAL', 'EXIF', 'SURVEY', 'DERIVED'].includes(ap.source)) return 'Nguồn tọa độ điểm tiếp cận không hợp lệ.'
+  if (ap.accuracyMeters !== undefined && ap.accuracyMeters !== null && (typeof ap.accuracyMeters !== 'number' || !Number.isFinite(ap.accuracyMeters) || ap.accuracyMeters < 0)) return 'Độ chính xác điểm tiếp cận phải là số không âm.'
+  if (ap.capturedAt !== undefined && ap.capturedAt !== null && (typeof ap.capturedAt !== 'string' || !Number.isFinite(Date.parse(ap.capturedAt)))) return 'Thời điểm ghi nhận điểm tiếp cận không hợp lệ.'
+  return null
+}
 interface Command {actor: string; projectId: string; input: SurveyCreateInput; planKey: string; taskKey: string; planId?: string; taskId?: string; occurrenceId?: string; planAttempted?:boolean; taskAttempted?:boolean; taskRejected?:boolean; planReceived?:boolean; taskReceived?:boolean; phase:'PLAN'|'TASK'|'READBACK'|'DONE'; lastError?: {status?: number; code?: string; correlationId?: string}}
 // A fresh POST can be released only for a documented domain rejection of that step.
-const planRejections = new Set(['survey_time_range_invalid','survey_warranty_required','survey_warranty_selection_required','survey_outside_warranty','survey_recurrence_invalid','survey_recurrence_empty','survey_schedule_conflict','survey_active_plan_conflict'])
-const taskRejections = new Set(['survey_time_range_invalid','survey_outside_warranty','survey_schedule_conflict'])
-const ACTIVE_PLAN = ['PLANNED', 'IN_PROGRESS']
+const planRejections = new Set(['survey_time_range_invalid','survey_warranty_required','survey_warranty_selection_required','survey_outside_warranty','survey_recurrence_invalid','survey_recurrence_empty','survey_schedule_conflict','survey_active_plan_conflict','survey_scope_overlap','survey_scope_comparison_required','survey_scope_length_exceeded','survey_source_scope_invalid'])
+const taskRejections = new Set(['survey_time_range_invalid','survey_outside_warranty','survey_schedule_conflict','survey_scope_overlap','survey_scope_comparison_required','survey_scope_length_exceeded','survey_source_scope_invalid'])
 const running = new Set<string>()
 const key = (project: string) => `rg_web_survey_create_${useAuthStore.getState().user?.id}_${project}`
 const same = (a: unknown,b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -31,12 +43,6 @@ export const surveyCreateCommands = {
     command.taskAttempted = false
     sessionStorage.setItem(key(projectId), JSON.stringify(command))
   },
-  /** Kế hoạch đang hoạt động (PLANNED/IN_PROGRESS) cùng route, segment set và dải với phạm vi đã chọn — chỉ từ GET survey-plans của BE. */
-  async activePlansForScope(projectId: string, scope: SurveyScope[]) {
-    const plans = await surveyPlanningService.records(projectId, 'PLAN') as Array<{id: string; status: string; plannedAt?: string; scopeSummary?: Array<{routeVersionId: string; segmentSetId: string; targetBand: string}>}>
-    return plans.filter(p => ACTIVE_PLAN.includes(p.status) && Array.isArray(p.scopeSummary) && scope.every(s => p.scopeSummary!.some(x => x.routeVersionId === s.routeVersionId && x.segmentSetId === s.segmentSetId && x.targetBand === s.targetBand)))
-      .map(p => ({id: p.id, status: p.status, plannedAt: p.plannedAt}))
-  },
   async discard(projectId: string): Promise<{released: boolean; reason?: 'running' | 'plan-exists' | 'partial' | 'unknown'; planId?: string; plan?: {id: string; status: string; plannedAt?: string}}> {
     const k = key(projectId)
     if (running.has(k)) return {released: false, reason: 'running'}
@@ -53,7 +59,20 @@ export const surveyCreateCommands = {
     if(c&&input&&!same(c.input,input))throw new Error('Giữ nguyên yêu cầu đang chờ; không tạo lại kế hoạch.')
     if(!c){
       if(!input||!input.scope.length||!['BASELINE','PERIODIC','AD_HOC'].includes(input.surveyType)||!Number.isFinite(Date.parse(input.plannedAt))||input.dueAt&&!Number.isFinite(Date.parse(input.dueAt)))throw new Error('Thiếu phạm vi, loại khảo sát hoặc lịch hợp lệ.')
+      const nowMs = Date.now()
+      const plannedMs = Date.parse(input.plannedAt)
+      if (plannedMs <= nowMs) throw new Error('Lịch bay dự kiến phải lớn hơn thời điểm hiện tại (UTC+07:00).')
+      if (input.dueAt) {
+        const dueMs = Date.parse(input.dueAt)
+        if (dueMs <= nowMs) throw new Error('Hạn hoàn thành nhiệm vụ phải lớn hơn thời điểm hiện tại (UTC+07:00).')
+        if (dueMs <= plannedMs) throw new Error('Hạn hoàn thành nhiệm vụ phải lớn hơn thời gian dự kiến bay (UTC+07:00).')
+      }
+      const accessPointError = validateAccessPointInput(input.accessPoint)
+      if (accessPointError) throw new Error(accessPointError)
       c={actor,projectId,input:JSON.parse(JSON.stringify(input)),planKey:crypto.randomUUID(),taskKey:crypto.randomUUID(),phase:'PLAN'}
+    } else if (c.input.accessPoint !== undefined) {
+      const accessPointError = validateAccessPointInput(c.input.accessPoint)
+      if (accessPointError) throw new Error(accessPointError)
     }
     if(running.has(journal))throw new Error('Đang xử lý kế hoạch/nhiệm vụ.')
     // persisted: chỉ ghi journal khi đã qua bước kiểm tra trước khi gửi (hoặc journal đã tồn tại); lỗi kiểm tra không được khóa form.
@@ -69,6 +88,8 @@ export const surveyCreateCommands = {
         const projects=await surveyPlanningService.projects(),project=projects.find(p=>p.projectId===projectId);if(!project)throw new Error('Dự án không thuộc phiên PM.');
         const routes=await surveyPlanningService.routes(project);
         for(const s of c.input.scope){const r=routes.find(r=>r.routeVersionId===s.routeVersionId&&r.serverSet?.id===s.segmentSetId);if(!r||!s.segmentIds.length||s.segmentIds.some(id=>!r.serverSet!.segments.some(seg=>seg.id===id))||!['SURFACE','LEFT_EDGE','RIGHT_EDGE'].includes(s.targetBand))throw new Error('Scope không còn thuộc bộ PUBLISHED vừa đọc.')}
+        const lengthError = surveyScopeLengthError(surveyScopeLength(c.input.scope, routes.flatMap(r => r.serverSet ? [r.serverSet] : [])))
+        if (lengthError) throw new Error(lengthError)
       }
       active();save();persisted=true
       if(c.planReceived&&!c.planId||c.taskReceived&&!c.taskId)throw new Error('Receipt thiếu ID; chưa thể đọc lại, không POST lại để đoán kết quả.')
@@ -95,6 +116,7 @@ export const surveyCreateCommands = {
           planId:c.planId, ...(c.occurrenceId ? {occurrenceId:c.occurrenceId} : {}),
           scope:c.input.scope, surveyType:c.input.surveyType, operatorId:c.input.operatorId,
           ...(c.input.dueAt ? {dueAt:c.input.dueAt} : {}),
+          ...(c.input.accessPoint ? {accessPoint:c.input.accessPoint} : {}),
         }, {headers:{'Idempotency-Key':c.taskKey}})
         c.taskReceived = true
         c.taskId = r.data?.projectId === projectId ? r.data.id : undefined

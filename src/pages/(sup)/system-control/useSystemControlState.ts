@@ -17,13 +17,21 @@ function apiErrorText(e: any): string {
 
 export function useSystemControlState(
   currentUser: { id?: string; full_name?: string; role?: RoleCode } | null,
-  isSupervisor: boolean,
-  activeTab: 'retention-legal-hold' | 'defect-catalog',
+  isSupervisor: boolean
 ) {
   const isPM = currentUser?.role === RoleCode.PROJECT_MANAGER
+  const [activeTab, setActiveTab] = useState<'retention-legal-hold' | 'defect-catalog'>(
+    'retention-legal-hold'
+  )
+
+  useEffect(() => {
+    if (!isSupervisor && !isPM) {
+      setActiveTab('retention-legal-hold')
+    }
+  }, [isSupervisor, isPM])
+
   const [defectCatalog, setDefectCatalog] = useState<DefectTypeOption[]>([])
   const [defectCatalogLoading, setDefectCatalogLoading] = useState(false)
-  const [catalogRevision, setCatalogRevision] = useState(0)
   const [defectCatalogError, setDefectCatalogError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -48,7 +56,7 @@ export function useSystemControlState(
         if (!ctrl.signal.aborted) setDefectCatalogLoading(false)
       })
     return () => ctrl.abort()
-  }, [isPM, activeTab, currentUser?.id, catalogRevision])
+  }, [isPM, activeTab, currentUser?.id])
 
   const show = useToastStore(state => state.show)
   const triggerNotice = (msg: string) => {
@@ -59,10 +67,11 @@ export function useSystemControlState(
 
   return {
     isPM,
+    activeTab,
+    setActiveTab,
     defectCatalog,
     defectCatalogLoading,
     defectCatalogError,
-    retryDefectCatalog: () => setCatalogRevision(revision => revision + 1),
     triggerNotice,
     ...legalHold
   }

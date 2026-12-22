@@ -1,3 +1,4 @@
+import { shortDisplayCode } from '../../utils/shortDisplayCodes'
 import { missingAssigneeName, taskAssigneeDisplayName, taskAssigneeService, type TaskAssignee } from './taskAssigneeService'
 import { apiClient } from '../client'
 import { FieldTask, FieldTaskStatus, HubProject } from '../../types/domain'
@@ -105,7 +106,7 @@ export function fieldTaskStatusLabel(status?: string | null): string {
 
 export function fieldTaskCodeLabel(code?: string | null): string {
   if (code == null) return 'Máy chủ chưa cung cấp mã'
-  return code === '' ? 'Chưa có mã' : code
+  return code === '' ? 'Chưa có mã' : shortDisplayCode(code, 'TASK')
 }
 
 function generateUuid(): string {
@@ -123,7 +124,7 @@ export const fieldTaskService = {
   /**
    * Lấy danh sách nhiệm vụ đo đạc hiện trường từ CSDL Backend (GET /api/v1/projects/{projectId}/field-inspection-tasks)
    */
-  async getTaskPage(project: HubProject, filters: FieldTaskFilterParams, signal?: AbortSignal): Promise<{items: FieldTask[]; nextCursor: string | null}> {
+  async getTaskPage(project: Pick<HubProject, 'id' | 'name'>, filters: FieldTaskFilterParams, signal?: AbortSignal): Promise<{items: FieldTask[]; nextCursor: string | null}> {
     const search = filters.search?.trim()
     if (search && search.length > 80) throw new Error('Mã tìm kiếm tối đa 80 ký tự.')
     const { data } = await apiClient.get<{ items: BackendFieldTaskViewFact[]; nextCursor: string | null }>(

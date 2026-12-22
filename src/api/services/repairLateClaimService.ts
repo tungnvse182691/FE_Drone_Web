@@ -263,6 +263,11 @@ export function lateClaimErrorText(error: unknown): string {
     return withSuffix('Không tìm thấy hồ sơ khai báo muộn hoặc bối cảnh nhiệm vụ trong phạm vi quyền.')
   }
   if (status === 409) {
+    if (code === 'late_claim_source_invalid') return withSuffix('Chưa đủ căn cứ nguồn đã ký để mở hồ sơ ngoại lệ. Giữ nguyên hồ sơ nguồn và đối chiếu lại kết quả đồng bộ.')
+    if (code === 'late_claim_exists') return withSuffix('Nguồn START này đã có hồ sơ ngoại lệ. Hãy tải lại danh sách để mở hồ sơ hiện có.')
+    if (code === 'late_claim_evidence_time_conflict') return withSuffix('Thời điểm khai báo của minh chứng mâu thuẫn với nguồn hồ sơ. Hãy đối chiếu lại, không sửa giờ gốc.')
+    if (code === 'evidence_pending') return withSuffix('Ảnh minh chứng đang chờ xác minh. Hãy tải lại hồ sơ sau khi ảnh được xác minh.')
+    if (code === 'evidence_version_mismatch') return withSuffix('Phiên bản ảnh minh chứng đã thay đổi. Hãy đọc lại hồ sơ và đối chiếu đúng ảnh.')
     if (code === 'concurrency_conflict') return withSuffix('Hồ sơ đã thay đổi trên máy chủ. Đã giữ bản nháp; hãy đọc lại chi tiết rồi xác nhận ý định mới.')
     if (code === 'idempotency_key_reused') return withSuffix('Khóa Idempotency-Key đã dùng cho nội dung khác. Hãy đối chiếu lệnh đang chờ.')
     if (code === 'late_claim_sources_incomplete') return withSuffix('Hồ sơ chưa đủ nguồn/điều kiện hiện hành để ACCEPT_RESULT. Không thể ép chấp nhận; hãy đối soát hoặc yêu cầu Crew bổ sung.')
@@ -421,36 +426,39 @@ export const repairLateClaimService = {
     activeWrites.add(storeKey)
     try {
       sessionStorage.setItem(storeKey, JSON.stringify(journal))
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': journal.key,
-        'If-Match': journal.etag,
-      }
-      if (!useAuthStore.getState().token) {
-        headers['X-CSRF-TOKEN'] = await useAuthStore.getState().ensureCsrfToken()
-      }
-      assertActorScope(scope)
+      let replayed = Boolean(journal.received)
+      if (!journal.received) {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': journal.key,
+          'If-Match': journal.etag,
+        }
+        if (!useAuthStore.getState().token) {
+          headers['X-CSRF-TOKEN'] = await useAuthStore.getState().ensureCsrfToken()
+        }
+        assertActorScope(scope)
 
-      const response = await apiClient.post(journal.path, journal.bodyJson, {
-        headers,
-        transformRequest: [
-          (data: unknown) => {
-            assertActorScope(scope)
-            return typeof data === 'string' ? data : JSON.stringify(data)
-          },
-        ],
-      })
-      assertActorScope(scope)
+        const response = await apiClient.post(journal.path, journal.bodyJson, {
+          headers,
+          transformRequest: [
+            (data: unknown) => {
+              assertActorScope(scope)
+              return typeof data === 'string' ? data : JSON.stringify(data)
+            },
+          ],
+        })
+        assertActorScope(scope)
 
-      if (response.status !== 200 && response.status !== 201) {
-        throw new Error(`Phản hồi quyết định không đúng contract (HTTP ${response.status}).`)
+        if (response.status !== 200 && response.status !== 201) {
+          throw new Error(`Phản hồi quyết định không đúng contract (HTTP ${response.status}).`)
+        }
+        journal.received = true
+        sessionStorage.setItem(storeKey, JSON.stringify(journal))
+
+        replayed =
+          response.status === 200 ||
+          String(response.headers?.['idempotency-replayed'] || '').toLowerCase() === 'true'
       }
-      journal.received = true
-      sessionStorage.setItem(storeKey, JSON.stringify(journal))
-
-      const replayed =
-        response.status === 200 ||
-        String(response.headers?.['idempotency-replayed'] || '').toLowerCase() === 'true'
 
       // Always GET fresh detail readback so UI reflects current authoritative state (especially on 200 replay)
       const freshDetail = await this.detail(ctx, claimId)

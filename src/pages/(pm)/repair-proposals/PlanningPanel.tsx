@@ -71,7 +71,7 @@ export const PlanningPanel: React.FC<{ projectId: string; packageId: string; ite
   }
 
   return (
-    <PanelShell icon="event_note" title="Kế hoạch điều phối (PM)" data-testid="planning-panel">
+    <PanelShell title="Kế hoạch điều phối (PM)" data-testid="planning-panel">
       <select aria-label="Đối tượng lập kế hoạch" className="rg-field !w-auto" value={target} disabled={busy} onChange={(e) => { setTarget(e.target.value); setReason('') }}>
         <option value="package">Gói sửa chữa</option>
         {items.map((i, index) => <option key={i.id} value={i.id}>Hạng mục {index + 1}</option>)}

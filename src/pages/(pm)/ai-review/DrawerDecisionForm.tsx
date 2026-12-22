@@ -1,10 +1,9 @@
 import { CaseClassification } from './CaseClassification'
-import { ReportDefectIntake } from './ReportDefectIntake'
+import { ReportDefectIntake, type IntakeRepairSummary } from './ReportDefectIntake'
 import type { ReportDecisionResult } from '../../../api/services/reportKeepNewCommands'
 import type { CaseEvidenceRequestState } from './useCaseEvidenceRequest'
 import React, { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { RgTextarea } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 import { useAuthStore } from '../../../store/authStore'
@@ -26,7 +25,6 @@ export interface DrawerDecisionFormProps {
   currentNotes: string
   setCurrentNotes: (n: string) => void
   isSupervisor?: boolean
-  onVerifyDefect: (c?: TriageCase) => void
   onOpenNoDefectModal: (c?: TriageCase) => void
   onConclusionOutOfScope: (c?: TriageCase) => void
   onOpenRequestSurveyModal: (c?: TriageCase) => void
@@ -47,10 +45,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
   setCurrentArea,
   currentDepth,
   setCurrentDepth,
-  currentNotes,
-  setCurrentNotes,
   isSupervisor = false,
-  onVerifyDefect,
   onOpenNoDefectModal,
   onConclusionOutOfScope,
   onOpenRequestSurveyModal,
@@ -77,26 +72,32 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
   }, [sourceScope])
   const currentSource = sourceDecisions?.scope === sourceScope ? sourceDecisions : undefined
   const activeSource = currentSource?.reportId === activeReportId ? currentSource : undefined
+  const [repairSummary, setRepairSummary] = useState<IntakeRepairSummary>({
+    hasRecordedDefect: false,
+    defectClosed: false,
+    hasActiveRepair: false,
+    allAccepted: false,
+  })
   const hasReportSources = !isSupervisor && !!selectedCase.project_id && !!selectedCase.report_ids?.length
-  const reportIntake = <ReportDefectIntake selectedCase={selectedCase} onRecorded={onDefectRecorded} onSourceDecision={onSourceDecision} />
+  const reportIntake = (
+    <ReportDefectIntake
+      selectedCase={selectedCase}
+      onRecorded={onDefectRecorded}
+      onSourceDecision={onSourceDecision}
+      onRepairSummary={setRepairSummary}
+    />
+  )
+  const hasRecordedDefect = repairSummary.hasRecordedDefect || Boolean(selectedCase.defect_ids?.length)
+  const canPublishProgress =
+    !isSupervisor &&
+    Boolean(selectedCase.project_id) &&
+    (selectedCase.source === 'CITIZEN' || Boolean(selectedCase.report_ids?.length)) &&
+    (Boolean(selectedCase.conclusion) || hasRecordedDefect)
   const navigate = useNavigate()
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   return (
     <div className="space-y-3.5">
-      {/* Supervisor Read-only Banner */}
-      {isSupervisor && (
-        <div className="bg-[var(--surface-muted)] border border-[var(--border)] rounded-lg p-2.5 flex items-start gap-2 text-[var(--foreground)] text-xs">
-          <Icon name="visibility" size={16} className="text-[var(--text-secondary)] shrink-0 mt-0.5" />
-          <div>
-            <div className="font-bold text-[12px] text-[var(--foreground)]">Chế độ Giám sát (Chỉ đọc)</div>
-            <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-              Hồ sơ khiếm khuyết do Chỉ huy trưởng (PM) phụ trách thẩm định, phân loại kỹ thuật và lập đề xuất sửa chữa.
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Thông số kỹ thuật từ CSDL Candidate3 */}
       <div className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-3.5 grid grid-cols-2 gap-3 text-xs shadow-xs">
         <div>
@@ -164,7 +165,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
           {selectedCase.is_published && (
             <div className="text-[11px] text-sky-700 dark:text-sky-300 flex items-center gap-1 pt-1.5 border-t border-[var(--border-subtle)]">
               <Icon name="campaign" size={14} className="text-sky-600 dark:text-sky-400" />
-              <span>Đã công bố tiến độ cho người dân ({selectedCase.published_at || 'Hôm nay'})</span>
+              <span>Đã công bố tiến độ cho người dân{selectedCase.published_at ? ` (${selectedCase.published_at})` : ''}</span>
             </div>
           )}
         </div>
@@ -176,7 +177,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
             <span>Chờ Giám sát (Supervisor) điều phối dự án</span>
           </div>
           <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
-            Theo quy định Spec 17_10, phản ánh hiện trường phải được Giám sát điều phối gán vào dự án cụ thể trước khi Chỉ huy trưởng (PM) có thẩm quyền kết luận thẩm định.
+            Phản ánh hiện trường cần được Giám sát điều phối vào dự án cụ thể trước khi Chỉ huy trưởng (PM) có thẩm quyền kết luận thẩm định.
           </p>
         </div>
       ) : selectedCase.conclusion ? (
@@ -187,7 +188,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
             <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center justify-between">
               <span>Kết luận thẩm định kỹ thuật</span>
               <span className="text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
-                Đã ghi nhận CSDL
+                Đã ghi nhận
               </span>
             </div>
 
@@ -213,7 +214,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
               {selectedCase.conclusion === 'OUT_OF_SCOPE' && (
                 <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 px-3 py-1.5 rounded-lg border border-amber-500/25 w-full">
                   <Icon name="warning" size={16} className="text-amber-600 dark:text-amber-400" />
-                  <span>Ngoài phạm vi bảo hành Hoàng Hải</span>
+                  <span>Ngoài phạm vi bảo hành</span>
                 </div>
               )}
             </div>
@@ -241,46 +242,54 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
           </div>
         </div>
       ) : (
-        /* Khi hồ sơ chưa thẩm định: Hiển thị bộ nút thao tác thẩm định chuẩn nghiệp vụ */
+        /* Khi hồ sơ chưa có kết luận Case: hiển thị ghi nhận phản ánh, công bố tiến độ nếu đã có Defect, và chỉ hiện Báo sai / Bổ sung bằng chứng khi chưa ghi nhận Defect */
         <div className="space-y-2.5 pt-1">
           {reportIntake}
-          <details className="rounded-xl border border-[var(--border)] p-3 space-y-2 bg-[var(--surface-raised)]">
-            <summary className="cursor-pointer text-xs font-bold text-[var(--foreground)]">Yêu cầu bổ sung bằng chứng</summary>
-            <RgTextarea
-              label="Lý do yêu cầu bổ sung bằng chứng"
-              aria-label="Lý do yêu cầu bổ sung bằng chứng"
-              rows={3}
-              value={currentNotes}
-              disabled={!!evidenceRequest?.busy || !!evidenceRequest?.pending}
-              onChange={e => setCurrentNotes(e.target.value)}
-              placeholder="Nhập lý do yêu cầu người phản ánh bổ sung bằng chứng…"
-            />
-          <button
-            type="button"
-            onClick={() => onVerifyDefect(selectedCase)}
-            disabled={!evidenceRequest?.canRequest}
-            title={evidenceRequest?.blockedReason || (!currentNotes.trim() ? 'Nhập lý do yêu cầu bổ sung bằng chứng' : evidenceRequest?.busy ? 'Đang xử lý yêu cầu' : undefined)}
-            className="w-full py-3 px-4 rounded-xl text-[var(--cta-fg)] text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)]"
-          >
-            <Icon name="straighten" size={16} />
-            <span>Yêu cầu bổ sung bằng chứng</span>
-          </button>
-          </details>
-
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenNoDefectModal(selectedCase)}
-              disabled={selectedCase.case_status !== 'OPEN' || !selectedCase.project_id || !!evidenceRequest?.busy || !!evidenceRequest?.pending}
-              className="border px-3 py-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer bg-[var(--surface-raised)] border-[var(--border)] hover:bg-rose-500/10 text-rose-600 dark:text-rose-400"
-              title="Không có khiếm khuyết (Báo sai)"
-            >
-              <Icon name="close" size={15} />
-              <span>Báo sai (Không có lỗi)</span>
-            </button>
-
-
-          </div>
+          {canPublishProgress && (
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                data-testid="open-publish-progress-btn"
+                onClick={() => onOpenPublishModal(selectedCase)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 cursor-pointer ${
+                  repairSummary.allAccepted
+                    ? 'bg-[#f97316] hover:bg-[#ea580c] text-white border-[#ea580c] shadow-xs'
+                    : 'bg-sky-500/12 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                }`}
+              >
+                <Icon name="campaign" size={15} />
+                <span>
+                  {repairSummary.allAccepted
+                    ? 'Công bố kết quả cho người dân'
+                    : selectedCase.is_published
+                      ? 'Cập nhật tiến độ cho người dân'
+                      : 'Công bố tiến độ cho người dân'}
+                </span>
+              </button>
+            </div>
+          )}
+          {!hasRecordedDefect && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {selectedCase.case_status === 'OPEN' && <button
+                type="button"
+                onClick={() => onOpenRequestSurveyModal(selectedCase)}
+                disabled={!!evidenceRequest?.busy || !!evidenceRequest?.pending || !!evidenceRequest?.blockedReason}
+                className="rg-btn text-xs"
+              >
+                Yêu cầu bổ sung bằng chứng
+              </button>}
+              <button
+                type="button"
+                onClick={() => onOpenNoDefectModal(selectedCase)}
+                disabled={selectedCase.case_status !== 'OPEN' || !selectedCase.project_id || !!evidenceRequest?.busy || !!evidenceRequest?.pending}
+                className="border px-3 py-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer bg-[var(--surface-raised)] border-[var(--border)] hover:bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                title="Không có khiếm khuyết (Báo sai)"
+              >
+                <Icon name="close" size={15} />
+                <span>Báo sai (Không có lỗi)</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

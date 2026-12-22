@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronRight } from 'lucide-react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import * as DropdownPrimitive from '@radix-ui/react-dropdown-menu'
 import { useAuthStore } from '../../store/authStore'
@@ -24,11 +23,11 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarRail,
+  SidebarSeparator,
   useSidebar,
 } from '../ui/sidebar'
 import {
   getNavGroups,
-  isDirectPathActive,
   isSubItemActive,
 } from '../../config/navigation'
 
@@ -38,37 +37,40 @@ export interface SidebarProps {
   onCloseMobile?: () => void
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
+export const Sidebar: React.FC<SidebarProps> = React.memo(({ onCloseMobile }) => {
   const user = useAuthStore((s) => s.user)
   const queryClient = useQueryClient()
-  const { pathname, search, hash } = useLocation()
+  const { pathname } = useLocation()
   const navigate = useNavigate()
   const { state, isMobile, setOpenMobile } = useSidebar()
-  const { pendingPath, markNavigating, scopePath } = useNavigationIntent()
-  const effectivePath = pendingPath ?? (
-    pathname === '/pm/ai-inbox' && new URLSearchParams(search).get('tab') === 'ai-candidates' ? pathname + '?tab=ai-candidates' :
-    pathname === '/pm/dashboard' && hash === '#work-calendar' ? pathname + hash :
-    pathname === '/pm/field-tasks' && new URLSearchParams(search).get('view') === 'policy'
-      ? pathname + '?view=policy' : pathname
-  )
-  const handlePrefetch = (path: string) => prefetchRouteIntent(path, queryClient)
+  const { pendingPath, markNavigating } = useNavigationIntent()
+  const effectivePath = pendingPath ?? pathname
+  const handlePrefetch = useCallback((path: string) => prefetchRouteIntent(path, queryClient), [queryClient])
 
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
-  const roleLabel = isSupervisor ? 'Giám sát' : 'Chỉ huy trưởng'
-  const displayName = user?.full_name || user?.email?.split('@')[0] || roleLabel
-  const initials = displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('vi')).join('')
-  const navGroups = getNavGroups(user?.role)
+  const roleLabel = isSupervisor ? 'Kỹ sư Giám sát · SUP' : 'Chỉ huy trưởng · PM'
+  const navGroups = useMemo(() => getNavGroups(user?.role), [user?.role])
   const isCollapsed = state === 'collapsed' && !isMobile
 
-  const [openGroup, setOpenGroup] = useState<string | null>('projects')
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    dashboard: true,
+    surveys: true,
+    construction: true,
+    approval: true,
+    reports: false,
+  })
   const [openFlyoutId, setOpenFlyoutId] = useState<string | null>(null)
 
   useEffect(() => {
     const matchingGroup = navGroups.find((group) =>
       group.items?.some((item) => isSubItemActive(effectivePath, item)),
     )
-    if (matchingGroup) setOpenGroup(matchingGroup.id)
+    if (matchingGroup) {
+      setOpenGroups((prev) =>
+        prev[matchingGroup.id] ? prev : { ...prev, [matchingGroup.id]: true },
+      )
+    }
     setOpenFlyoutId(null)
   }, [effectivePath, pathname, user?.role])
 
@@ -82,16 +84,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   }
 
   const toggleGroup = (groupId: string) => {
-    setOpenGroup(current => current === groupId ? null : groupId)
+    setOpenGroups((prev) => ({
+      ...prev,
+      [groupId]: !prev[groupId],
+    }))
   }
 
   return (
     <UiSidebar
+      id="roadguard-navigation"
       collapsible="icon"
-      aria-label="Điều hướng chính Hoàng Hải"
-      className="rg-office-sidebar-frame select-none"
+      aria-label="Điều hướng chính RoadGuard"
+      className="select-none border-r border-[var(--sidebar-outer-border)]"
     >
-      <SidebarHeader className="p-0">
+      <SidebarHeader className="h-16 flex justify-center border-b border-sidebar-border px-3 py-0 group-data-[collapsible=icon]:px-2">
         <button
           type="button"
           onPointerDown={() => handlePrefetch(`${basePath}/dashboard`)}
@@ -99,53 +105,59 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
           onFocus={() => handlePrefetch(`${basePath}/dashboard`)}
           onClick={() => {
             markNavigating(`${basePath}/dashboard`)
-            navigate(scopePath(`${basePath}/dashboard`))
+            navigate(`${basePath}/dashboard`)
             closeMobileIfNeeded()
           }}
-          className="rg-office-brand cursor-pointer"
-          title={`Về Tổng quan Hoàng Hải – ${roleLabel}`}
+          className="flex w-full items-center gap-3 rounded-lg p-1 text-left transition-colors hover:bg-[var(--sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0.5 cursor-pointer"
+          title="Về trang Tổng quan RoadGuard"
         >
           <img
             src={brandLogoUrl}
-            alt=""
-            width={40}
-            height={40}
+            alt="Logo Hoàng Hải"
+            width={36}
+            height={36}
             decoding="async"
-            className="shrink-0 rounded-[10px] object-contain"
+            className="size-9 shrink-0 rounded-full object-cover ring-2 ring-[#f97316]/55 shadow-sm bg-white"
           />
-          <span className="rg-office-rail-label">
-            Hoàng Hải
-            <small>Hệ thống bảo trì bảo hành</small>
-          </span>
+          <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
+            <span className="truncate text-[13.5px] font-extrabold tracking-[0.04em] text-sidebar-foreground">
+              HOÀNG HẢI
+            </span>
+            <span className="truncate text-[11px] font-medium text-sidebar-muted">
+              {roleLabel}
+            </span>
+          </div>
         </button>
       </SidebarHeader>
 
-      <SidebarContent id="roadguard-navigation" role="navigation" aria-label="Điều hướng chính Hoàng Hải" className="rg-office-navigation overflow-hidden">
+      <SidebarContent className="overflow-hidden">
         <ScrollArea
           orientation="vertical"
+          fade={16}
           scrollbars="auto"
           label="Danh mục chức năng"
           className="rg-rail-scroll h-full w-full"
-          viewportClassName="rg-office-nav-viewport"
+          viewportClassName="px-2 py-2.5 group-data-[collapsible=icon]:px-1.5"
         >
           <SidebarGroup className="p-0">
             <SidebarGroupContent>
-              <SidebarMenu className="gap-0">
+              <SidebarMenu className="gap-1">
                 {navGroups.map((group) => {
                   const GroupIcon = group.icon
 
                   if (group.directPath) {
-                    const directActive = isDirectPathActive(effectivePath, group.directPath)
+                    const directActive = isSubItemActive(effectivePath, { id: group.id, path: group.directPath })
                     return (
-                      <SidebarMenuItem key={group.id} className="rg-office-direct-item">
+                      <SidebarMenuItem key={group.id}>
                         <SidebarMenuButton
                           asChild
                           isActive={directActive}
                           tooltip={openFlyoutId ? undefined : group.title}
-                          className="rg-rail-button"
+                          className="rg-rail-button h-9 px-2.5 text-[13px] font-semibold"
                         >
-                          <Link
-                            aria-current={directActive ? 'page' : undefined} to={scopePath(group.directPath)}
+                          <NavLink
+                            to={group.directPath}
+                            aria-label={group.title}
                             onPointerDown={() => handlePrefetch(group.directPath!)}
                             onMouseEnter={() => handlePrefetch(group.directPath!)}
                             onFocus={() => handlePrefetch(group.directPath!)}
@@ -155,14 +167,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                             }}
                           >
                             <GroupIcon className="size-4 shrink-0" />
-                            <span>{group.title}</span>
-                          </Link>
+                            <span className="truncate group-data-[collapsible=icon]:hidden">{group.title}</span>
+                          </NavLink>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     )
                   }
 
-                  const isOpen = openGroup === group.id
+                  const isOpen = Boolean(openGroups[group.id])
                   const hasActiveChild = Boolean(
                     group.items?.some((item) => isSubItemActive(effectivePath, item)),
                   )
@@ -170,7 +182,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
 
                   if (isCollapsed && group.items?.length) {
                     return (
-                      <SidebarMenuItem key={group.id} className="rg-office-group-item">
+                      <SidebarMenuItem key={group.id} className="mt-0.5">
                         <DropdownPrimitive.Root
                           open={flyoutOpen}
                           onOpenChange={(nextOpen) => setOpenFlyoutId(nextOpen ? group.id : null)}
@@ -185,7 +197,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                               aria-haspopup="menu"
                               aria-expanded={flyoutOpen}
                               tooltip={openFlyoutId ? undefined : group.title}
-                              className="rg-rail-button"
+                              className="rg-rail-button h-9 px-2.5 text-[13px] font-semibold"
                             >
                               <GroupIcon className="size-4 shrink-0" />
                             </SidebarMenuButton>
@@ -195,7 +207,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                             <DropdownPrimitive.Content
                               side="right"
                               align="start"
-                              sideOffset={17}
+                              sideOffset={18}
                               collisionPadding={12}
                               loop
                               className="rg-rail-flyout z-[70]"
@@ -218,7 +230,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                                       onSelect={() => {
                                         setOpenFlyoutId(null)
                                         markNavigating(subItem.path)
-                                        navigate(scopePath(subItem.path))
+                                        navigate(subItem.path)
                                       }}
                                       className="rg-rail-flyout-item"
                                     >
@@ -226,7 +238,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                                       <span className="flex-1 truncate">{subItem.label}</span>
                                       {active && (
                                         <span
-                                          className="size-1.5 rounded-full bg-current shrink-0"
+                                          className="size-1.5 rounded-full bg-[var(--sidebar-primary)] shrink-0"
                                           aria-hidden="true"
                                         />
                                       )}
@@ -242,7 +254,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                   }
 
                   return (
-                    <SidebarMenuItem key={group.id} className="rg-office-group-item">
+                    <SidebarMenuItem key={group.id} className="mt-0.5">
                       <SidebarMenuButton
                         type="button"
                         isActive={hasActiveChild && isCollapsed}
@@ -250,7 +262,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                         aria-expanded={!isCollapsed ? isOpen : undefined}
                         tooltip={group.title}
                         onClick={() => toggleGroup(group.id)}
-                        className="rg-rail-button"
+                        className="rg-rail-button h-9 px-2.5 text-[13px] font-semibold"
                       >
                         <GroupIcon className="size-4 shrink-0" />
                         <span className="flex-1 truncate text-left group-data-[collapsible=icon]:hidden">
@@ -270,7 +282,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                           aria-hidden={!isOpen || isCollapsed}
                         >
                           <div className="rg-accordion-inner">
-                            <SidebarMenuSub className="rg-office-subnav">
+                            <SidebarMenuSub className="ml-3.5 mr-0 border-l border-sidebar-border pl-2.5 pr-0.5 py-1">
                               {group.items.map((subItem) => {
                                 const SubIcon = subItem.icon
                                 const active = isSubItemActive(effectivePath, subItem)
@@ -279,10 +291,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                                     <SidebarMenuSubButton
                                       asChild
                                       isActive={active}
-                                      className="rg-rail-subbutton"
+                                      className="rg-rail-subbutton h-8 px-2.5 text-[12.5px]"
                                     >
-                                      <Link
-                                        aria-current={active ? 'page' : undefined} to={scopePath(subItem.path)}
+                                      <NavLink
+                                        to={subItem.path}
                                         tabIndex={isOpen && !isCollapsed ? undefined : -1}
                                         onPointerDown={() => handlePrefetch(subItem.path)}
                                         onMouseEnter={() => handlePrefetch(subItem.path)}
@@ -294,7 +306,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                                       >
                                         <SubIcon className="size-3.5 shrink-0" />
                                         <span>{subItem.label}</span>
-                                      </Link>
+                                      </NavLink>
                                     </SidebarMenuSubButton>
                                   </SidebarMenuSubItem>
                                 )
@@ -313,25 +325,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
       </SidebarContent>
 
       <SidebarFooter className="p-0">
-        <NavLink
-          to={scopePath(`${basePath}/profile`)}
-          className="rg-office-identity"
-          aria-label={`Hồ sơ cá nhân – ${displayName}`}
-          onClick={() => {
-            markNavigating(`${basePath}/profile`)
-            closeMobileIfNeeded()
-          }}
-        >
-          <span className="rg-office-avatar" aria-hidden="true">{initials}</span>
-          <span className="rg-office-rail-label">
-            {displayName}
-            <small>{roleLabel}</small>
-          </span>
-          <ChevronRight size={16} aria-hidden="true" className="rg-office-identity-chevron" />
-        </NavLink>
+        <SidebarSeparator className="mx-3 opacity-35" />
+        <div className="px-3.5 py-2.5 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
+          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+            <div className="whitespace-normal break-words text-[11px] font-semibold leading-snug text-sidebar-foreground">
+              CÔNG TY TNHH XÂY DỰNG BÊ TÔNG HOÀNG HẢI
+            </div>
+          </div>
+          <div
+            className="hidden size-7 items-center justify-center rounded-md border border-sidebar-border font-mono text-[10px] font-bold text-sidebar-accent-foreground group-data-[collapsible=icon]:flex"
+            title="CÔNG TY TNHH XÂY DỰNG BÊ TÔNG HOÀNG HẢI"
+          >
+            HH
+          </div>
+        </div>
       </SidebarFooter>
 
       <SidebarRail aria-label="Thu gọn hoặc mở rộng thanh điều hướng" title="Ctrl+B để thu gọn/mở rộng" />
     </UiSidebar>
   )
-}
+})
+Sidebar.displayName = 'Sidebar'

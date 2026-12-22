@@ -1,13 +1,18 @@
+import { formatKmTrunc2 } from './ai-review/drawerPresentation'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../api/client'
+import { scrollMainTo } from '../../utils/mainScroll'
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { useParams, Link, useNavigate, useSearchParams, useLocation, useBlocker } from 'react-router-dom'
+import { useRecordProject } from '../../components/layout/OfficeProject'
 import { useAuthStore } from '../../store/authStore'
+import { useToastStore } from '../../store/toastStore'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { surveyBaselineKey } from './surveys/surveyMissionQuery'
 import { aiReviewMissionQuery } from './drone-review/aiReviewMissionQuery'
 import { RoleCode } from '../../types/enums'
 import { surveyService, type SurveyMissionItem } from '../../api/services'
-import { Icon } from '../../components/ui/Icon'
+import { ArrowLeft, Bot, Clock, Info, PlaneTakeoff, RefreshCw } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { AppDialog } from '../../components/ui/OverlayKit'
 import { ErrorState } from '../../components/ui/StateBlocks'
@@ -20,21 +25,8 @@ import { useBackgroundFramePrefetch } from './drone-review/DetectionFrame'
 import { DefectDetailVerify } from './DefectDetailVerify'
 import { surveyListSearch } from './surveys/surveyListNavigation'
 import './drone-review/reviewWorkspace.css'
-import './surveys/flightWorkspace.css'
-import { flightSession } from '../../api/services/pm12FlightService'
-import { FlightCandidateWorkspace } from './drone-review/FlightCandidateWorkspace'
 
 export const DroneMissionAIReview: React.FC = () => {
-  const { id } = useParams<{ id: string }>()
-  const [params] = useSearchParams()
-  const session = flightSession(useAuthStore())
-  return params.get('mode') === 'b6'
-    ? session ? <FlightCandidateWorkspace key={JSON.stringify(session)} session={session} missionId={id} />
-      : <p role="alert">Chỉ Quản lý dự án được đọc chuyến bay B6.</p>
-    : <LegacyDroneMissionAIReview />
-}
-
-const LegacyDroneMissionAIReview: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -69,36 +61,72 @@ const LegacyDroneMissionAIReview: React.FC = () => {
   const [legacySurveyError, setSurveyError] = useState('')
   const [legacySurveyLoading, setIsLoadingSurvey] = useState<boolean>(true)
   const currentSurvey = datasetId ? (mission.isError ? null : mission.data ?? null) : legacySurvey
+  useRecordProject(currentSurvey?.project_id)
   const surveyError = datasetId ? (mission.isError ? 'Không tải được nhiệm vụ khảo sát.' : '') : legacySurveyError
   const isLoadingSurvey = datasetId
     ? (mission.isPending || (mission.isFetching && !mission.data))
     : legacySurveyLoading
 
   const draft = useRef(false)
+  const staleNotes = useRef<{ scope: string; text: string } | null>(null)
   const decisionBusy = useRef(false)
   const [pendingDiscardAction, setPendingDiscardAction] = useState<(() => void) | null>(null)
   const selectDetectionRef = useRef<((nextId: string) => void) | null>(null)
-  const onDraftChange = useCallback((dirty: boolean) => { draft.current = dirty }, [])
+  const onDraftChange = useCallback((dirty: boolean) => {
+    draft.current = dirty
+    if (!dirty) staleNotes.current = null
+  }, [])
   const onBusyChange = useCallback((busy: boolean) => { decisionBusy.current = busy }, [])
   const canLeave = useCallback(() => {
     if (decisionBusy.current) return false
     if (!draft.current) return true
     setPendingDiscardAction(() => () => {
-      draft.current = false
+      onDraftChange(false)
       navigate(-1)
     })
     return false
-  }, [navigate])
+  }, [navigate, onDraftChange])
+
+  const navBlocker = useBlocker(({ currentLocation, nextLocation }) => {
+    if (useAuthStore.getState().authEpoch !== authEpoch) return false
+    if (currentLocation.pathname === nextLocation.pathname) return false
+    return draft.current || decisionBusy.current
+  })
+
+  useEffect(() => {
+    if (navBlocker.state !== 'blocked') return
+    if (decisionBusy.current) {
+      navBlocker.reset()
+      useToastStore.getState().show('info', 'Hồ sơ đang được cập nhật. Vui lòng đợi thao tác hoàn tất.')
+    }
+  }, [navBlocker])
+
+  const surveyBreadcrumbLabel = currentSurvey
+    ? currentSurvey.code && currentSurvey.title && !currentSurvey.title.toLowerCase().includes(currentSurvey.code.toLowerCase())
+      ? `${currentSurvey.code} · ${currentSurvey.title}`
+      : currentSurvey.code || currentSurvey.title || undefined
+    : !isLoadingSurvey && surveyError
+      ? 'Không tìm thấy đợt bay'
+      : undefined
+  useRouteBreadcrumb({
+    currentLabel: surveyBreadcrumbLabel,
+    parentOverride: { href: listHref, state: listState },
+  })
   const canSelect = useCallback((nextId: string, currentId: string) => {
     if (nextId === currentId) return true
     if (decisionBusy.current) return false
     if (!draft.current) return true
     setPendingDiscardAction(() => () => {
-      draft.current = false
+      onDraftChange(false)
       selectDetectionRef.current?.(nextId)
     })
     return false
   }, [])
+
+  useEffect(() => {
+    scrollMainTo(0, 'auto')
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [id, workId, jobId, datasetId])
 
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -159,6 +187,14 @@ const LegacyDroneMissionAIReview: React.FC = () => {
   })
 
   const filtered = filterDetections(detections, statusFilter)
+  const selectedIndex = filtered.findIndex(item => item.id === selectedDetectionId)
+  const prevSelectedIndexRef = useRef(selectedIndex)
+  const navDirectionRef = useRef<1 | -1>(1)
+  if (selectedIndex >= 0 && prevSelectedIndexRef.current >= 0 && selectedIndex !== prevSelectedIndexRef.current) {
+    navDirectionRef.current = selectedIndex > prevSelectedIndexRef.current ? 1 : -1
+  }
+  prevSelectedIndexRef.current = selectedIndex
+  const navDirection = navDirectionRef.current
   const { prefetchedFrameCount, totalUniqueFrames } = useBackgroundFramePrefetch(
     filtered,
     viewerMode === 'ORTHO' && !isLoadingDetections,
@@ -168,11 +204,7 @@ const LegacyDroneMissionAIReview: React.FC = () => {
     const target = detections.find((d) => d.id === nextId)
     if (target) handleSelectDetection(target)
   }
-  const selectedIndex = filtered.findIndex(item => item.id === selectedDetectionId)
   const projectId = currentSurvey?.project_id
-  const verifyParams = new URLSearchParams(searchParams)
-  verifyParams.delete('det')
-  if (selectedItem?.projectId) verifyParams.set('project', selectedItem.projectId)
   const baseline = useQuery({
     queryKey: [...surveyBaselineKey(authEpoch, projectId), id, datasetId],
     enabled: !!(projectId && id && datasetId && currentSurvey?.reviewDataset?.id === datasetId),
@@ -271,7 +303,7 @@ const LegacyDroneMissionAIReview: React.FC = () => {
         data-testid="ai-review-loading"
         className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-12 flex flex-col items-center justify-center space-y-3 min-h-[400px]"
       >
-        <Icon name="sync" size={32} className="text-[var(--accent-ink)] animate-spin" />
+        <RefreshCw aria-hidden="true" size={32} className="text-[var(--accent-ink)] animate-spin"/>
         <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải hồ sơ đợt bay và dữ liệu thẩm định AI từ máy chủ...</p>
       </div>
     )
@@ -304,24 +336,21 @@ const LegacyDroneMissionAIReview: React.FC = () => {
 
   // TRƯỜNG HỢP: ĐỢT BAY ĐANG LÊN LỊCH BAY (CHƯA THỰC HIỆN BAY - CHƯA CÓ DỮ LIỆU AI)
   if (currentSurvey && currentSurvey.status === 'SCHEDULED') {
+    const startKm = currentSurvey.start_km.trim() ? Number(currentSurvey.start_km) : Number.NaN
+    const endKm = currentSurvey.end_km.trim() ? Number(currentSurvey.end_km) : Number.NaN
     return (
       <div className="space-y-4">
-        {/* Breadcrumb */}
-        <div className="bg-[var(--surface-raised)] rounded-xl px-5 py-3.5 shadow-2xs border border-[var(--border)] flex items-center justify-between">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] font-medium">
-            <Link to={`${basePath}/dashboard`} className="hover:text-[var(--accent-ink)] transition-colors flex items-center gap-1">
-              <Icon name="home" size={14} />
-              <span>Trang chủ</span>
-            </Link>
-            <Icon name="chevron_right" size={14} className="text-[var(--text-muted)]" />
-            <Link to={listHref} state={listState} className="hover:text-[var(--accent-ink)] transition-colors">
-              Khảo sát & Đợt bay Drone
-            </Link>
-            <Icon name="chevron_right" size={14} className="text-[var(--text-muted)]" />
-            <span className="text-[var(--foreground)] font-semibold truncate">{currentSurvey.code}</span>
-          </nav>
+        <div className="bg-[var(--surface-raised)] rounded-xl px-5 py-3.5 shadow-2xs border border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to={listHref}
+            state={listState}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:underline transition-colors md:hidden"
+          >
+            <ArrowLeft aria-hidden="true" size={14}/>
+            <span>Quay lại danh sách đợt bay</span>
+          </Link>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]">
-            <Icon name="schedule" size={14} className="text-[var(--accent-ink)]" />
+            <Clock aria-hidden="true" size={14} className="text-[var(--accent-ink)]"/>
             Trạng thái: Lên lịch bay
           </span>
         </div>
@@ -330,7 +359,7 @@ const LegacyDroneMissionAIReview: React.FC = () => {
         <div className="bg-[var(--surface-raised)] rounded-xl p-6 shadow-2xs border border-[var(--border)] space-y-6">
           <div className="border-b border-[var(--border)] pb-4">
             <div className="flex items-center gap-2 text-[var(--foreground)]">
-              <Icon name="flight_takeoff" size={24} className="text-[var(--accent-ink)]" />
+              <PlaneTakeoff aria-hidden="true" size={24} className="text-[var(--accent-ink)]"/>
               <h1 className="text-lg font-bold">{currentSurvey.title}</h1>
             </div>
             <p className="text-xs text-[var(--text-secondary)] mt-1">
@@ -339,7 +368,7 @@ const LegacyDroneMissionAIReview: React.FC = () => {
           </div>
 
           <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-4 flex items-start gap-3">
-            <Icon name="info" size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <Info aria-hidden="true" size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"/>
             <div className="text-xs text-[var(--foreground)] leading-relaxed">
               <p className="font-bold mb-1">Chuyến bay đang ở trạng thái Chuẩn bị / Lên lịch bay:</p>
               <p className="text-[var(--text-secondary)]">
@@ -352,7 +381,9 @@ const LegacyDroneMissionAIReview: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
             <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
               <span className="text-[var(--text-muted)] block text-[11px]">Đoạn lý trình:</span>
-              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{currentSurvey.start_km} → {currentSurvey.end_km}</span>
+              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{Number.isFinite(startKm) && Number.isFinite(endKm)
+                ? <>Km {formatKmTrunc2(startKm)} → Km {formatKmTrunc2(endKm)}</>
+                : 'Chưa có lý trình'}</span>
             </div>
             <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
               <span className="text-[var(--text-muted)] block text-[11px]">Phi công chỉ định:</span>
@@ -368,18 +399,6 @@ const LegacyDroneMissionAIReview: React.FC = () => {
             </div>
           </div>
 
-          {/* Nút hành động */}
-          <div className="flex items-center justify-between pt-4 border-t border-[var(--border)]">
-            <button
-              type="button"
-              onClick={() => navigate(listHref, { state: listState })}
-              className="px-4 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <Icon name="arrow_back" size={16} />
-              <span>Quay lại danh sách khảo sát</span>
-            </button>
-
-          </div>
         </div>
       </div>
     )
@@ -392,13 +411,15 @@ const LegacyDroneMissionAIReview: React.FC = () => {
     if (datasetId) backSearch.set('datasetId', datasetId)
   }
 
+  const decisionScope = JSON.stringify([authEpoch, projectId, id, runId, datasetId, workId, jobId, selectedItem?.id])
+
   // TRƯỜNG HỢP: ĐÃ BAY VÀ SẴN SÀNG THẨM ĐỊNH AI CANVAS
   return (
     <div className="ai-review space-y-3">
       {!id && <div role="alert" className="rg-alert rg-alert-warn"><p className="flex-1 min-w-0">Chưa chọn đợt khảo sát: đường dẫn thiếu mã nhiệm vụ. Mở từ danh sách khảo sát để xem phát hiện AI của đúng đợt.</p></div>}
       {(runId || workId) && (
         <div role="note" data-testid="ai-run-scope-banner" className="rg-alert bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--foreground)]">
-          <Icon name="smart_toy" size={16} className="text-[var(--accent-ink)] shrink-0" />
+          <Bot aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0"/>
           <p className="flex-1 min-w-0 text-xs">
             {datasetId ? 'Kết quả nhận diện từ bản nộp khảo sát' : 'Kết quả nhận diện khảo sát'}{workId ? ' · AI thực' : ''}.
           </p>
@@ -430,8 +451,8 @@ const LegacyDroneMissionAIReview: React.FC = () => {
         reviewProgressPercent={reviewProgressPercent}
       />
 
-      <details open className="rg-panel p-3">
-        <summary className="cursor-pointer font-semibold">Hàng chờ thẩm định</summary>
+      <div className="ai-review-workspace grid gap-3">
+        {/* Detection rail */}
         <MissionTriageList
           prioritySelectedItem={selectedItem}
           playbackDetectionId={isPlaying ? playbackDetectionId : null}
@@ -456,22 +477,32 @@ const LegacyDroneMissionAIReview: React.FC = () => {
           rejectedCount={rejectedCount}
           pendingCount={pendingCount}
         />
-      </details>
 
-      <div className="ai-review-workspace grid items-start gap-3">
         {/* Main review canvas */}
         <MissionViewer
           previousItem={selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined}
           nextItem={selectedIndex >= 0 ? filtered[selectedIndex + 1] : undefined}
           prefetchItems={selectedIndex >= 0
-            ? [
-                selectedItem ?? undefined,
-                filtered[selectedIndex + 1],
-                selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined,
-                filtered[selectedIndex + 2],
-                filtered[selectedIndex + 3],
-                selectedIndex > 1 ? filtered[selectedIndex - 2] : undefined,
-              ]
+            ? (navDirection >= 0
+                ? [
+                    selectedItem ?? undefined,
+                    filtered[selectedIndex + 1],
+                    filtered[selectedIndex + 2],
+                    filtered[selectedIndex + 3],
+                    filtered[selectedIndex + 4],
+                    filtered[selectedIndex + 5],
+                    filtered[selectedIndex + 6],
+                    selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined,
+                  ]
+                : [
+                    selectedItem ?? undefined,
+                    selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined,
+                    selectedIndex > 1 ? filtered[selectedIndex - 2] : undefined,
+                    selectedIndex > 2 ? filtered[selectedIndex - 3] : undefined,
+                    selectedIndex > 3 ? filtered[selectedIndex - 4] : undefined,
+                    selectedIndex > 4 ? filtered[selectedIndex - 5] : undefined,
+                    filtered[selectedIndex + 1],
+                  ])
             : [selectedItem ?? undefined]}
           position={selectedIndex >= 0 ? selectedIndex + 1 : undefined}
           filteredCount={filtered.length}
@@ -502,14 +533,17 @@ const LegacyDroneMissionAIReview: React.FC = () => {
           showToast={showToast}
         />
 
-        <aside className="ai-review-decision min-w-0 space-y-2" aria-label="Quyết định thẩm định">
+        <aside className="ai-review-decision min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 rg-holo-card"
+          aria-label={isSupervisor ? 'Thẩm tra kỹ thuật khiếm khuyết' : 'Quyết định thẩm định'}>
           {selectedItem?.detailState === 'ready' && selectedItem.projectId ? (
-            <DefectDetailVerify key={JSON.stringify([authEpoch, projectId, id, runId, datasetId, workId, jobId, selectedItem.id])}
+            <DefectDetailVerify key={decisionScope}
               workspace={{ item: selectedItem, update: updateDetection, gps: droneGps?.(selectedItem), retryGps: reloadDroneGps,
+                initialNotes: staleNotes.current?.scope === decisionScope ? staleNotes.current.text : '',
+                preserveNotes: text => { staleNotes.current = { scope: decisionScope, text } },
                 baselineLocked: isBaselineLocked || currentSurvey?.status === 'BASELINE_LOCKED', onDraftChange, onBusyChange }} />
           ) : (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-sm space-y-2.5" role="status" data-testid="ai-review-detail-placeholder">
-              <h2 className="font-bold text-[var(--foreground)]">Quyết định thẩm định</h2>
+            <div className="text-sm space-y-2.5" role="status" data-testid="ai-review-detail-placeholder">
+              <h2 className="font-bold text-[var(--foreground)]">{isSupervisor ? 'Thẩm tra kỹ thuật khiếm khuyết' : 'Quyết định thẩm định'}</h2>
               {selectedItem?.detailState === 'error' ? (
                 <>
                   <p className="text-xs text-[var(--danger)]">
@@ -540,41 +574,30 @@ const LegacyDroneMissionAIReview: React.FC = () => {
               )}
             </div>
           )}
-          {!isSupervisor && selectedItem?.detailState === 'ready' && selectedItem.projectId && (
-            <Link
-              to={basePath + '/defects/' + encodeURIComponent(selectedItem.id) + '/verify-a?' + verifyParams.toString()}
-              state={{ from: window.location.pathname + '?' + searchParams.toString() }}
-              onClick={event => {
-                if (decisionBusy.current) {
-                  event.preventDefault()
-                  return
-                }
-                if (draft.current) {
-                  event.preventDefault()
-                  const dest = basePath + '/defects/' + encodeURIComponent(selectedItem.id) + '/verify-a?' + verifyParams.toString()
-                  const from = window.location.pathname + '?' + searchParams.toString()
-                  setPendingDiscardAction(() => () => {
-                    draft.current = false
-                    navigate(dest, { state: { from } })
-                  })
-                }
-              }}
-              className="inline-block px-2 text-xs text-[var(--accent-ink)] underline"
-            >
-              Mở chi tiết và ảnh đa kỳ
-            </Link>
-          )}
         </aside>
       </div>
 
       <AppDialog
-        open={Boolean(pendingDiscardAction)}
-        onOpenChange={(open) => { if (!open) setPendingDiscardAction(null) }}
+        open={Boolean(pendingDiscardAction) || (navBlocker.state === 'blocked' && !decisionBusy.current)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDiscardAction(null)
+            if (navBlocker.state === 'blocked') navBlocker.reset()
+          }
+        }}
         title="Thay đổi chưa được lưu"
         size="sm"
         footer={
           <>
-            <ArcButton type="button" variant="secondary" size="sm" onClick={() => setPendingDiscardAction(null)}>
+            <ArcButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setPendingDiscardAction(null)
+                if (navBlocker.state === 'blocked') navBlocker.reset()
+              }}
+            >
               Ở lại
             </ArcButton>
             <ArcButton
@@ -583,7 +606,14 @@ const LegacyDroneMissionAIReview: React.FC = () => {
               onClick={() => {
                 const action = pendingDiscardAction
                 setPendingDiscardAction(null)
-                action?.()
+                if (action) {
+                  action()
+                  return
+                }
+                if (navBlocker.state === 'blocked') {
+                  onDraftChange(false)
+                  navBlocker.proceed()
+                }
               }}
             >
               Bỏ thay đổi và tiếp tục

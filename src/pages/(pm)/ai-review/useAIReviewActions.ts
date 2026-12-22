@@ -2,7 +2,6 @@ import { caseNoDefectService } from '../../../api/services/caseNoDefectService'
 import React, { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { TriageCase } from './types'
-import { useAIReviewSurveyActions } from './useAIReviewSurveyActions'
 import { triageService } from '../../../api/services/triageService'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -57,20 +56,6 @@ export const useAIReviewActions = ({
   // Modal Công bố kết quả sửa chữa cho người dân 
   const [isPublishModalOpen, setIsPublishModalOpen] = useState<boolean>(false)
   const [publishPublicNote, setPublishPublicNote] = useState<string>('')
-
-  // Sub-hook: Survey actions
-  const surveyActions = useAIReviewSurveyActions({
-    setCases,
-    selectedCase,
-    showToast,
-    targetTriageCase,
-    setTargetTriageCase,
-  })
-
-  // Handlers for Triage Decision Actions
-  const handleVerifyDefect = async (_c?: TriageCase) => {
-    showToast('Chưa đủ nguồn Defect đã xác minh và bằng chứng để kết luận có lỗi. Chưa gửi lệnh CONFIRMED.')
-  }
 
   const handleOpenNoDefectModal = (c?: TriageCase) => {
     const target = c || selectedCase
@@ -154,7 +139,17 @@ export const useAIReviewActions = ({
   const latestPublication = useRef({ scope: publicationScope })
   if (latestPublication.current.scope !== publicationScope) latestPublication.current = { scope: publicationScope }
   const publishing = useRef(false)
-  const handleConfirmPublishResult = async ({ reportIds = [], defectIds = [], evidenceIds = [] }: { reportIds?: string[]; defectIds?: string[]; evidenceIds?: string[] } = {}) => {
+  const handleConfirmPublishResult = async ({
+    reportIds = [],
+    defectIds = [],
+    evidenceIds = [],
+    repairProgressStatus,
+  }: {
+    reportIds?: string[]
+    defectIds?: string[]
+    evidenceIds?: string[]
+    repairProgressStatus?: 'NOT_STARTED' | 'IN_PROGRESS' | 'ACCEPTED'
+  } = {}) => {
     if (publishing.current || useAuthStore.getState().user?.role !== RoleCode.PROJECT_MANAGER) return
     const target = targetTriageCase || selectedCase
     if (!publishPublicNote.trim()) { showToast('Vui lòng nhập nội dung công bố.'); return }
@@ -169,7 +164,8 @@ export const useAIReviewActions = ({
         version: target.version,
         reportIds,
         defectIds,
-        evidenceIds
+        evidenceIds,
+        ...(repairProgressStatus ? { repairProgressStatus } : {}),
       })
 
       if (!isCurrent() || useAuthStore.getState().authEpoch !== publicationEpoch || latestPublication.current !== publicationContext) return
@@ -183,13 +179,9 @@ export const useAIReviewActions = ({
     } catch (e: any) {
       console.error('❌ Lỗi khi xuất bản kết quả tới backend:', e)
       if (!isCurrent() || useAuthStore.getState().authEpoch !== publicationEpoch || latestPublication.current !== publicationContext) return
-      const errorMsg = e?.response?.data?.message || e?.message || 'Lỗi khi xuất bản kết quả tới backend'
-      showToast(`❌ Lỗi Backend: ${errorMsg}`)
+      const errorMsg = e?.response?.data?.message || e?.message || 'Không thể công bố kết quả cho người dân.'
+      showToast(`Không thể công bố kết quả: ${errorMsg}`)
     } finally { publishing.current = false }
-  }
-
-  const handleExecuteMerge = () => {
-    showToast('Gợi ý trùng không tự gộp hồ sơ. Hãy chọn các Case và dùng Liên kết báo cáo để gửi command có version hợp lệ.')
   }
 
   return {
@@ -203,19 +195,6 @@ export const useAIReviewActions = ({
     setIsPublishModalOpen,
     publishPublicNote,
     setPublishPublicNote,
-    isRequestSurveyModalOpen: surveyActions.isRequestSurveyModalOpen,
-    setIsRequestSurveyModalOpen: surveyActions.setIsRequestSurveyModalOpen,
-    surveyMode: surveyActions.surveyMode,
-    setSurveyMode: surveyActions.setSurveyMode,
-    surveyReason: surveyActions.surveyReason,
-    setSurveyReason: surveyActions.setSurveyReason,
-    surveyAssignedCrew: surveyActions.surveyAssignedCrew,
-    setSurveyAssignedCrew: surveyActions.setSurveyAssignedCrew,
-    surveySlaHours: surveyActions.surveySlaHours,
-    setSurveySlaHours: surveyActions.setSurveySlaHours,
-    handleOpenRequestSurveyModal: surveyActions.handleOpenRequestSurveyModal,
-    handleConfirmRequestSurvey: surveyActions.handleConfirmRequestSurvey,
-    handleVerifyDefect,
     handleRejectDefect,
     handleNavigateFastTrack,
     handleOpenNoDefectModal,
@@ -225,6 +204,5 @@ export const useAIReviewActions = ({
     handleResetConclusion,
     handleOpenPublishModal,
     handleConfirmPublishResult,
-    handleExecuteMerge
   }
 }

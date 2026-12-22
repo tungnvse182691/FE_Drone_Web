@@ -1,6 +1,10 @@
-import './field-tasks/crewScreens.css'
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
-import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
+import { Link, useSearchParams, useNavigate, useLocation } from 'react-router-dom'
+import { DefectGroupsWorkspace, useGroupScope } from './field-tasks/DefectGroupsWorkspace'
+import { Button } from '@/components/arc/button/button'
+import { RgSelect } from '@/components/ui/FormControls'
+import { EmptyState, ErrorState, SkeletonLayout } from '@/components/ui/StateBlocks'
+import { getMainScrollTop, scrollMainTo } from '../../utils/mainScroll'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { FieldTaskFilterResponseError, fieldTaskService } from '../../api/services/fieldTaskService'
@@ -13,23 +17,9 @@ import { FieldTasksHeader } from './field-tasks/FieldTasksHeader'
 import { MeasurementsTab } from './field-tasks/MeasurementsTab'
 import { reportKeepNewCommands } from '../../api/services/reportKeepNewCommands'
 
-import { CrewFieldTasks } from './field-tasks/CrewFieldTasks'
-import { CrewFastTrackPolicy } from './field-tasks/CrewFastTrackPolicy'
-
 const resourceId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 export const FieldTasks: React.FC = () => {
-  const [params] = useSearchParams()
-  const { user } = useAuthStore()
-  const legacyLink = ['taskId', 'highlightCode', 'defectId', 'tab'].some(key => params.has(key))
-  if (user?.role === RoleCode.PROJECT_MANAGER && params.get('view') === 'policy') return <CrewFastTrackPolicy />
-  if (user?.role === RoleCode.PROJECT_MANAGER && (params.has('crewTaskId') || (!legacyLink && params.get('view') !== 'legacy'))) {
-    return <CrewFieldTasks />
-  }
-  return <LegacyFieldTasks />
-}
-
-export const LegacyFieldTasks: React.FC = () => {
   const [searchParams,setSearchParams] = useSearchParams()
   const requestedProject=searchParams.get('projectId') || 'ALL',linkedDefect=searchParams.get('defectId') || ''
   const tabParam = searchParams.get('tab')
@@ -40,24 +30,26 @@ export const LegacyFieldTasks: React.FC = () => {
   const taskReference = taskId && resourceId.test(taskId) && resourceId.test(taskProjectId)
     ? { id: taskId, projectId: taskProjectId } : null
   const detailOpen = !!taskId
+  const { key: taskGroupKey } = useGroupScope(taskReference?.projectId ?? '')
 
   const { user, authEpoch } = useAuthStore()
   const actorScope = `${authEpoch}:${user?.id}:${user?.role}`
   const queryClient = useQueryClient()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const isPM = user?.role === RoleCode.PROJECT_MANAGER
+  const showGroups = isSupervisor && tabParam === 'GROUPS' && !detailOpen
 
   const navigate = useNavigate()
   const location = useLocation()
   const listScroll = useRef(0)
   const openedTask = useRef<{ actorScope: string; task: FieldTask } | null>(null)
   useLayoutEffect(() => {
-    window.scrollTo(0, detailOpen ? 0 : listScroll.current)
+    scrollMainTo(detailOpen ? 0 : listScroll.current, 'auto')
   }, [detailOpen])
 
   const openTask = (task: FieldTask) => {
     if (!task.project_id || !resourceId.test(task.project_id) || !resourceId.test(task.id)) return
-    listScroll.current = window.scrollY
+    listScroll.current = getMainScrollTop()
     openedTask.current = { actorScope, task }
     const next = new URLSearchParams(searchParams)
     next.set('taskId', task.id)
@@ -73,6 +65,7 @@ export const LegacyFieldTasks: React.FC = () => {
     const next = new URLSearchParams(searchParams)
     next.delete('taskId')
     next.delete('taskProjectId')
+    if (taskReference) next.set('projectId', taskReference.projectId)
     if (linkedTaskId) next.delete('highlightCode')
     setSearchParams(next, { replace: true, preventScrollReset: true })
   }
@@ -87,14 +80,13 @@ export const LegacyFieldTasks: React.FC = () => {
   // Danh mục tuyến đường / dự án lấy thật 100% từ CSDL Backend
   const catalog = useQuery({ ...projectCatalogQuery(authEpoch, user?.id, user?.role), enabled: !!user && !detailOpen })
   const availableProjects = catalog.data ?? []
-  const [selectedProjectId, setSelectedProjectId] = useState<string>(requestedProject)
+  const selectedProjectId = requestedProject
   const linkedReport = searchParams.get('reportId')
   const linkedSourceScope = isPM && requestedProject !== 'ALL' && linkedDefect && linkedReport
     ? JSON.stringify([actorScope, requestedProject, linkedDefect, linkedReport]) : ''
   const [linkedSource, setLinkedSource] = useState<{ scope: string; error: string }>()
   const linkedSourceError = linkedSource?.scope === linkedSourceScope ? linkedSource.error : ''
   const linkedSourceReady = !linkedSourceScope || linkedSource?.scope === linkedSourceScope && !linkedSourceError
-  useEffect(()=>{setSelectedProjectId(requestedProject)},[requestedProject,actorScope])
   useEffect(() => {
     if (!linkedSourceScope || !linkedReport) return
     const controller = new AbortController()
@@ -140,7 +132,7 @@ export const LegacyFieldTasks: React.FC = () => {
   const tasks = useQuery({
     queryKey: [...taskPrefix, project?.id, filterStatus, searchCode, page.afterId],
     queryFn: ({ signal }) => fieldTaskService.getTaskPage(project!, { status: filterStatus, search: searchCode, afterId: page.afterId }, signal),
-    enabled: !!project && !detailOpen && !searching && searchCode.length <= 80,
+    enabled: !!project && !detailOpen && !showGroups && !searching && searchCode.length <= 80,
   })
   const fieldTasks = searching ? [] : tasks.data?.items ?? []
   const nextCursor = tasks.data?.nextCursor ?? null
@@ -184,19 +176,37 @@ export const LegacyFieldTasks: React.FC = () => {
     })
   }
 
-  const handleSelectProject = (projId: string) => {
-    setProjectPage({ scope: '', index: 0, afterId: undefined, previous: [] })
-    setPageError('')
-    setSelectedProjectId(projId)
-    const next=new URLSearchParams(searchParams);next.set('projectId',projId);next.delete('defectId');next.delete('reportId');next.delete('decisionId');setSearchParams(next,{replace:true})
-    const p = availableProjects.find((x) => x.id === projId)
-    if (p) {
-      showToast(`Đã lọc tuyến đường: ${p.code} - ${p.name}`, 'info')
-    } else {
-      showToast('Đang hiển thị toàn bộ các tuyến đường phụ trách', 'info')
-    }
-  }
 
+  const groupView = (projectId: string, groupId?: string, batchId?: string) => {
+    const next = new URLSearchParams({ projectId, tab: 'GROUPS' })
+    if (groupId) next.set('groupId', groupId)
+    if (batchId) next.set('batchId', batchId)
+    setSearchParams(next)
+  }
+  if (showGroups) {
+    const accessible = availableProjects.some(item => item.id === selectedProjectId)
+    const batchOpen = accessible && !!searchParams.get('groupId') && !!searchParams.get('batchId')
+    return <div className="space-y-4">
+      {!batchOpen && <>
+        <h1 className="text-2xl font-bold">Duyệt theo lô NORMAL</h1>
+        <p className="text-sm text-[var(--text-secondary)]">{searchParams.get('groupId')
+          ? 'Chọn “Xem lô đo” để kiểm tra các đề xuất sửa chữa đang chờ duyệt.'
+          : 'Chọn “Xem nhóm”, sau đó mở lô đo có đề xuất sửa chữa cần duyệt.'}</p>
+        <Link className="rg-link" to={'/sup/field-tasks?' + new URLSearchParams({ projectId: selectedProjectId })}>Về nhiệm vụ đo đạc</Link>
+      </>}
+      {catalog.isPending && <SkeletonLayout />}
+      {catalog.isError && <ErrorState message="Không tải được danh sách dự án." onRetry={() => void catalog.refetch()} />}
+      {!batchOpen && catalog.isSuccess && availableProjects.length > 0 && <div className="max-w-sm">
+        <RgSelect label="Dự án" value={accessible ? selectedProjectId : ''} onValueChange={value => groupView(value)}
+          options={availableProjects.map(item => ({ value: item.id, label: item.name }))} />
+      </div>}
+      {catalog.isSuccess && !accessible && <EmptyState title={availableProjects.length ? "Chọn dự án để xem nhóm lỗi" : "Chưa có dự án được phân quyền"} />}
+      {accessible && <DefectGroupsWorkspace projectId={selectedProjectId}
+        key={[actorScope, selectedProjectId, searchParams.get('groupId')].join(':')}
+        groupId={searchParams.get('groupId') || undefined} batchId={searchParams.get('batchId') || undefined}
+        onSelection={(groupId, batchId) => groupView(selectedProjectId, groupId, batchId)} />}
+    </div>
+  }
 
   return (
     <div className="space-y-4">
@@ -241,21 +251,31 @@ export const LegacyFieldTasks: React.FC = () => {
 
       {/* Header & 4 Thẻ KPI Đo Đạc Hiện Trường */}
       {!detailOpen && <FieldTasksHeader
+        actions={(isSupervisor || isPM) && <Button variant="primary" size="sm" onClick={() => isSupervisor
+          ? groupView(selectedProjectId)
+          : navigate('/pm/defect-stock?' + new URLSearchParams({ tab: 'measurement', ...(selectedProjectId !== 'ALL' && { projectId: selectedProjectId }) }))}>
+          {isSupervisor ? 'Duyệt theo lô NORMAL' : 'Nhóm lỗi và lô đo'}
+          <Icon name="arrow_forward" size={16} />
+        </Button>}
         isSupervisor={isSupervisor}
-        isPM={isPM}
         fieldTasks={fieldTasks}
         taskPageReady={!!tasks.data}
-        projects={availableProjects}
-        selectedProjectId={selectedProjectId}
-        onSelectProject={handleSelectProject}
       />}
 
       {/* Bảng Nhật Ký Nhiệm Vụ Đo Đạc Hiện Trường */}
       <MeasurementsTab
         key={`${actorScope}:${selectedProjectId}`}
         fieldTasks={fieldTasks}
+        taskPageReady={!!tasks.data}
         onRefreshTasks={refreshTasks}
-        onTaskChanged={refreshTasks}
+        onTaskChanged={projectId => {
+          if (useAuthStore.getState().authEpoch !== authEpoch) return
+          void refreshTasks(projectId)
+          if (projectId === taskReference?.projectId) {
+            void queryClient.invalidateQueries({ queryKey: [...taskGroupKey, 'batch'] })
+            void queryClient.invalidateQueries({ queryKey: [...taskGroupKey, 'batches'] })
+          }
+        }}
         detailOpen={detailOpen}
         taskReference={taskReference}
         openedTask={openedTask.current?.actorScope === actorScope ? openedTask.current.task : undefined}
@@ -272,7 +292,7 @@ export const LegacyFieldTasks: React.FC = () => {
         selectedProjectId={selectedProjectId}
         projects={availableProjects}
         linkedDefectId={linkedSourceReady ? linkedDefect : ''}
-        onOpenFastTrack={defectId=>navigate(`${isSupervisor?'/sup':'/pm'}/fast-track?${new URLSearchParams({projectId:selectedProjectId,...(defectId?{defectId,open:'prepare'}:{})})}`)}
+        onOpenFastTrack={isPM || isSupervisor ? () => navigate(`${isSupervisor ? '/sup' : '/pm'}/fast-track?${new URLSearchParams({ projectId: selectedProjectId })}`) : undefined}
       />
       {!detailOpen && project && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>{selectedProjectId === 'ALL' ? project.name + ' · ' : ''}{fieldTasks.length} nhiệm vụ trên trang</span>

@@ -1,0 +1,17 @@
+/* Google Material Symbols Outlined subset for Inbox. See material-symbols-license.txt. */
+@font-face {
+  font-family: 'RoadGuard Inbox Symbols';
+  src: url('./inbox-material-symbols.woff2?inline') format('woff2');
+  font-display: block;
+  font-style: normal;
+  font-weight: 400;
+}
+
+/* Inbox detail dialogs and the photo subview use portals outside the workspace. */
+:is(.inbox-workspace, body:has(.inbox-workspace) :is(#rg-main-subview, [role='dialog'])) .material-symbols-outlined {
+  font-family: 'RoadGuard Inbox Symbols', 'Material Symbols Outlined', sans-serif;
+  font-feature-settings: 'liga';
+  letter-spacing: normal;
+  line-height: 1;
+  white-space: nowrap;
+}

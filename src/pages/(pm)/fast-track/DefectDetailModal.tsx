@@ -1,3 +1,4 @@
+import { repairScopeDecimalError } from '../../../utils/repairScopeDecimal'
 import { fastTrackTypeName, fastTrackCrewLabel } from './defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
@@ -5,27 +6,30 @@ import { useQueryClient } from '@tanstack/react-query'
 import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { RgInput, RgNumberField, RgSelect, StickyFormFooter } from '../../../components/ui/FormControls'
+import { RgTextarea, RgNumberField, RgSelect, StickyFormFooter } from '../../../components/ui/FormControls'
 import { fastTrackService, type RepairPolicyView } from '../../../api/services/fastTrackService'
 import { useAuthStore } from '../../../store/authStore'
 import { exportError } from '../../../api/services/projectExportService'
 import { fastTrackStorage } from '../../../api/services/fastTrackJournal'
-import { Icon } from '../../../components/ui/Icon'
+import { TriangleAlert } from 'lucide-react'
 import { defectNotice, defectSeverity, defectStatus } from './defectPresentation'
 import { DefectItem, type RoadCoverageFact } from './types'
-import { ProposalSourcePanel } from '../repair-proposals/ProposalSourcePanel'
+import { ProposalChainagePicker } from '../repair-proposals/ProposalChainagePicker'
 import { useProposalChainage } from '../repair-proposals/useProposalChainage'
 import { dispatchPreparation } from './dispatchPreparation'
+import { truncateKmDisplay } from '../../../utils/projectDistanceDisplay'
+
+const formatMetersDisplay = (value: number) => truncateKmDisplay(value).replace(/\.00$/, '')
 
 const preparationFields = {
-  fromMeters: 'Từ lý trình (m)',
-  toMeters: 'Đến lý trình (m)',
-  offsetFromMeters: 'Độ lệch từ (m)',
-  offsetToMeters: 'Độ lệch đến (m)',
+  fromMeters: 'Lý trình bắt đầu (m)',
+  toMeters: 'Lý trình kết thúc (m)',
+  offsetFromMeters: 'Độ lệch ngang từ (m)',
+  offsetToMeters: 'Độ lệch ngang đến (m)',
   segmentSetId: 'Bộ phân đoạn đã công bố (nếu có)',
-  repairPlan: 'Phương án kỹ thuật',
-  checklistVersion: 'Checklist áp dụng',
-  reason: 'Căn cứ lập nghĩa vụ',
+  repairPlan: 'Phương án và căn cứ sửa chữa',
+  checklistVersion: 'Danh sách kiểm tra áp dụng',
+  reason: 'Căn cứ đề xuất sửa chữa',
 }
 const preparationFieldKeys = Object.keys(preparationFields) as Array<keyof typeof preparationFields>
 
@@ -92,6 +96,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
     setPreparing(true);setPrepareError('')
     try {
       if (!pending && !chainage.canSubmit) throw new Error(chainage.status || chainage.errors.fromMeters || chainage.errors.toMeters || 'Nhập đủ lý trình từ và đến.')
+      if (!pending) { const decimalError = repairScopeDecimalError(form); if (decimalError) throw new Error(decimalError) }
       if (!heldInput && !chosenPolicy) throw new Error('Chọn checklist từ chính sách đã ban hành của đúng loại khiếm khuyết.')
       if (!heldScope && (!form.offsetFromMeters || !form.offsetToMeters)) throw new Error('Nhập độ lệch từ và đến.')
       const result = await fastTrackService.prepareItem(detailDefect,heldInput ?? {
@@ -102,7 +107,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
         segmentSetId:heldScope ? heldScope.segmentSetId : form.segmentSetId || null,
         layoutRevisionId:heldScope?.layoutRevisionId ?? null,
         slabId:heldScope?.slabId ?? null,
-        repairPlan:form.repairPlan,checklistVersion:form.checklistVersion,reason:pending?.original?.reason ?? form.reason,
+        repairPlan:form.repairPlan,checklistVersion:form.checklistVersion,reason:pending?.original?.reason ?? form.repairPlan,
       },check.signal)
       const session = useAuthStore.getState()
       if (session.authEpoch === epoch) {
@@ -115,7 +120,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
     } catch(e){if(!check.signal.aborted)setPrepareError(exportError(e))}finally{setPreparing(false)}
   }
   const isEligible = detailDefect?.isFastTrackEligible === true
-  const missingReasons = detailDefect?.violationReason ? detailDefect.violationReason.split(';').filter((r) => r.trim()).map(r => defectNotice(r)) : []
+  const missingReasons = detailDefect?.violationReason ? defectNotice(detailDefect.violationReason).split('\n') : []
   const normalScopes = detailDefect && canPrepare && roadCoverage?.projectId === detailDefect.projectId
     ? roadCoverage.scopes?.filter(scope =>
       scope.defectId === detailDefect.defectId && detailDefect.repairProfiles?.some(profile =>
@@ -135,15 +140,21 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
       subtitle={`Loại khiếm khuyết: ${detailDefect?.defectTypeCode ? fastTrackTypeName(detailDefect.defectTypeCode, typeNames) : 'Chưa có thông tin'}`}
       badge={
         detailDefect ? (
-          <span
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-              isEligible
-                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
-            }`}
-          >
-            {isEligible ? 'Đạt chuẩn xử lý nhanh' : 'Chưa đủ căn cứ thi công'}
-          </span>
+          !detailDefect.itemId && canPrepare ? (
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border)]">
+              Chưa lập phương án
+            </span>
+          ) : (
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                isEligible
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                  : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+              }`}
+            >
+              {isEligible ? 'Đạt chuẩn xử lý nhanh' : 'Chưa đủ căn cứ thi công'}
+            </span>
+          )
         ) : undefined
       }
       backLabel="Quay lại xử lý nhanh"
@@ -170,12 +181,10 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
             <div>Đội hiện trường phụ trách: <strong>{fastTrackCrewLabel(detailDefect)}</strong></div>
           </div>
 
-          <details open><summary className="text-xs font-semibold cursor-pointer">Nguồn khiếm khuyết và đo hiện trường</summary><ProposalSourcePanel key={`${detailDefect.originProjectId || detailDefect.projectId}:${detailDefect.defectId || detailDefect.id}`} projectId={detailDefect.originProjectId || detailDefect.projectId} defectId={detailDefect.defectId || detailDefect.id} defectCode={detailDefect.code} transferred={!!detailDefect.originProjectId && detailDefect.originProjectId !== detailDefect.projectId} hidePmRange fastTrackUi /></details>
-
-          {!isEligible && (
+          {!isEligible && (!!detailDefect.itemId || !canPrepare) && missingReasons.length > 0 && (
             <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
-                <Icon name="report" size={14} className="shrink-0" />
+                <TriangleAlert aria-hidden size={14} className="shrink-0" />
                 <span>Lý do không đủ điều kiện xử lý nhanh:</span>
               </div>
               <ul className="list-disc list-inside text-[11px] text-rose-700 dark:text-rose-300 space-y-0.5 font-medium">
@@ -193,7 +202,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
         </div>}<ArcButton type="button" variant="secondary" size="sm" disabled={reading} onClick={()=>setReadRevision(n=>n+1)}>Đọc lại hồ sơ phương án</ArcButton></div>}
         {preparation?.reason && <p className="text-xs text-amber-700 dark:text-amber-400">{preparation.reason}</p>}
         {canPrepare && <div className="space-y-3 border-t border-[var(--border)] pt-4">
-          <h4 className="font-bold text-sm">Lập nghĩa vụ và hạng mục xử lý nhanh</h4>
+          <h4 className="font-bold text-sm">Lập phương án sửa chữa nhanh</h4>
           <p className="text-xs text-[var(--text-secondary)]">Tuyến lấy theo hồ sơ hiện hành của khiếm khuyết. Phạm vi dưới đây phải có căn cứ thực địa; không suy từ AI.</p>
           {!!normalScopes?.length && (
             <div className="space-y-1 text-xs text-[var(--text-secondary)]">
@@ -201,17 +210,26 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
               <ul className="list-disc pl-4">
                 {normalScopes.map(scope => (
                   <li key={scope.obligationId}>
-                    {scope.from} – {scope.to} m · Độ lệch {scope.offsetFrom} – {scope.offsetTo} m
+                    {formatMetersDisplay(scope.from)} – {formatMetersDisplay(scope.to)} m · Độ lệch {formatMetersDisplay(scope.offsetFrom)} – {formatMetersDisplay(scope.offsetTo)} m
                   </li>
                 ))}
               </ul>
             </div>
           )}
           {!pending && <p className="text-xs text-[var(--text-secondary)]" role="status">{chainage.bounds
-            ? `Phạm vi lý trình hợp lệ: ${chainage.bounds.min} – ${chainage.bounds.max} m`
+            ? `Phạm vi lý trình hợp lệ: ${formatMetersDisplay(chainage.bounds.min)} – ${formatMetersDisplay(chainage.bounds.max)} m`
             : chainage.status}</p>}
+          {!pending && !heldScope && <ProposalChainagePicker projectId={detailDefect.projectId}
+            defectId={detailDefect.defectId || detailDefect.id} segmentSetId={form.segmentSetId}
+            bounds={chainage.bounds} disabled={preparing || (!!detailDefect.originProjectId && detailDefect.originProjectId !== detailDefect.projectId)}
+            onConfirm={range => { setForm(current => ({ ...current, ...range })); setPrepareError('') }} />}
+          {!pending && detailDefect.originProjectId && detailDefect.originProjectId !== detailDefect.projectId &&
+            <p className="text-xs text-[var(--text-secondary)]">Hồ sơ chuyển dự án: cần đối chiếu tuyến tại dự án chịu trách nhiệm hoặc giao đo đạc; không chuyển lý trình từ GPS nguồn.</p>}
+
+          <p className="text-xs text-[var(--text-secondary)]">Độ lệch ngang xác định phạm vi ngang mặt đường, không phải sai số lý trình.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {preparationFieldKeys.map(key=>{
+              if (key === 'reason') return null
               const station = key==='fromMeters' || key==='toMeters'
               const numeric = station || key==='offsetFromMeters' || key==='offsetToMeters'
               const error = station && !pending ? chainage.errors[key] : undefined
@@ -219,9 +237,8 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
               if (heldScope && (key==='fromMeters' || key==='toMeters' || key==='offsetFromMeters' || key==='offsetToMeters' || key==='segmentSetId')) {
                 value = String(heldScope[key] ?? '')
               }
-              if (heldInput && (key==='repairPlan' || key==='checklistVersion' || key==='reason')) value = heldInput[key]
-              else if (pending?.original && key==='reason') value = pending.original.reason
-              const disabled = preparing || !!heldInput || !!heldScope && (numeric || key==='segmentSetId' || key==='reason')
+              if (heldInput && (key==='repairPlan' || key==='checklistVersion')) value = heldInput[key]
+              const disabled = preparing || !!heldInput || !!heldScope && (numeric || key==='segmentSetId')
               const change = (next:string)=>{
                 setPrepareError('')
                 setForm(previous=>({...previous,[key]:next}))
@@ -246,13 +263,13 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
                   <>
                     <RgSelect
                       hideLabel
-                      label="Checklist áp dụng"
-                      placeholder={policies.status==='loading'?'Đang đọc chính sách…':matchingPolicies.length?'Chọn checklist từ chính sách':'Chưa có chính sách phù hợp'}
+                      label="Danh sách kiểm tra áp dụng"
+                      placeholder={policies.status==='loading'?'Đang đọc chính sách…':matchingPolicies.length?'Chọn danh sách kiểm tra từ chính sách':'Chưa có chính sách phù hợp'}
                       value={chosenPolicy?.id || (heldInput ? value : '')}
                       onValueChange={val=>change(matchingPolicies.find(r=>r.id===val)?.checklistVersion || '')}
                       disabled={disabled || policies.status!=='ready' || !matchingPolicies.length}
                       options={[
-                        { value: '', label: policies.status==='loading'?'Đang đọc chính sách…':matchingPolicies.length?'Chọn checklist từ chính sách':'Chưa có chính sách phù hợp' },
+                        { value: '', label: policies.status==='loading'?'Đang đọc chính sách…':matchingPolicies.length?'Chọn danh sách kiểm tra từ chính sách':'Chưa có chính sách phù hợp' },
                         ...(heldInput && !chosenPolicy ? [{ value, label: value }] : []),
                         ...matchingPolicies.map(r=>({
                           value: r.id,
@@ -275,7 +292,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
                     error={error}
                   />
                 ) : (
-                  <RgInput
+                  <RgTextarea
                     hideLabel
                     label={key}
                     value={value}

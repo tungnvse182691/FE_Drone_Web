@@ -56,10 +56,12 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['"Be Vietnam Pro"', 'Roboto', 'sans-serif'],
-        headline: ['"Be Vietnam Pro"', 'Roboto', 'Arial', 'sans-serif'],
-        sansation: ['"Be Vietnam Pro"', 'Roboto', 'Arial', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        sans: ['var(--font-body)', '"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+        body: ['var(--font-body)', '"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', '"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+        headline: ['var(--font-display)', '"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+        sansation: ['var(--font-display)', '"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-mono)', '"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       backdropBlur: {
         xs: '2px',

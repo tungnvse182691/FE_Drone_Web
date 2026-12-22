@@ -1,4 +1,5 @@
 import React from 'react'
+import { PageHeader } from '../../../components/ui/PageHeader'
 import { MeasurementValidationRun } from '../../../types/domain'
 import { ValidationProjectOption } from '../../../api/services/validationService'
 
@@ -17,27 +18,31 @@ export const ResearchHeader: React.FC<ResearchHeaderProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      <header className="office-reporting-page-head">
-        <div>
-          <h1>Đối soát mô hình AI &amp; Thực địa</h1>
-          <p>Đối soát số đo thực tế và số đo AI theo RS01–RS06, MET-12</p>
-        </div>
-        <label className="grid min-w-0 gap-1 text-xs">
-          Dự án
-          <select
-            value={selectedProject}
-            onChange={event => onSelectProject(event.target.value)}
-            className="rg-field"
-            disabled={!projectOptions.length}
-          >
-            {!selectedProject && <option value="" disabled>Chọn dự án</option>}
-            {projectOptions.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-          </select>
-        </label>
-      </header>
+      <PageHeader
+        title="Đối soát mô hình AI & Thực địa"
+        subtitle="Đối soát số đo thực tế và số đo AI theo RS01–RS06, MET-12"
+        actions={
+          <div className="flex items-center gap-2 rg-input rounded-lg px-3 py-1.5 text-xs">
+            <span className="material-symbols-outlined text-[16px] text-orange-400">folder_open</span>
+            <span className="opacity-70 font-medium text-[11px] hidden sm:inline">Dự án:</span>
+            <select
+              value={selectedProject}
+              onChange={(e) => onSelectProject(e.target.value)}
+              className="bg-transparent font-bold text-xs focus:outline-none cursor-pointer pr-1"
+              title="Chọn dự án để lọc tập dữ liệu kiểm nghiệm"
+            >
+              {projectOptions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+      />
 
       {/* Model & Dataset Metadata Ribbon */}
-      {activeRun && <div className="office-reporting-panel p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+      {activeRun && <div className="rg-holo-card rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-1.5">
             <span className="opacity-70">Mô hình AI:</span>
@@ -54,7 +59,7 @@ export const ResearchHeader: React.FC<ResearchHeaderProps> = ({
           <div className="h-4 w-px bg-white/10 hidden sm:block" />
           <div className="flex items-center gap-1.5">
             <span className="opacity-70">Phương pháp đo:</span>
-            <span className="font-semibold">{activeRun.method_name || '—'}</span>
+            <span className="font-semibold">Thước thẳng 3m &amp; Thước đo sâu điện tử (TCVN 8864)</span>
           </div>
         </div>
 

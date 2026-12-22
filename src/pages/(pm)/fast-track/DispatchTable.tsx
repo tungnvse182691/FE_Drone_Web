@@ -1,11 +1,12 @@
+import { shortDisplayCodes } from '../../../utils/shortDisplayCodes'
 import { fastTrackTypeName, fastTrackCrewLabel } from './defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
-import React, { useState } from 'react'
+import React from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
-import { Icon } from '../../../components/ui/Icon'
+import { ChevronRight } from 'lucide-react'
 import { DefectItem } from './types'
-import { defectNotice, defectSeverity, defectStatus } from './defectPresentation'
+import { defectNotice, defectSeverity, defectStatus, fastTrackCardStatus } from './defectPresentation'
 import { DefectRepairProfiles } from '../repair-proposals/DefectRepairProfiles'
 import type { RepairPolicyView } from '../../../api/services/fastTrackService'
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
@@ -24,9 +25,14 @@ interface DispatchTableProps {
   isSupervisor?: boolean
 }
 
-function rowAction(item: DefectItem, policies: RepairPolicyView[] | null, policyError: string) {
+function rowAction(item: DefectItem, policies: RepairPolicyView[] | null, policyError: string, taskLabel?: string) {
+  const taskAction = { kind: 'task', label: taskLabel ? `Xem nhiệm vụ ${taskLabel}` : 'Xem nhiệm vụ', title: item.fieldTaskCode || undefined, reason: undefined } as const
+  const canOpenTask = item.crewReadState === 'ready' || !!item.assignedCrewId
   try {
-    if (item.itemId && item.packageId && item.defectId && fastTrackPending(item.projectId, `assign:${item.itemId}`)) {
+    const pending = item.itemId && item.packageId && item.defectId
+      ? fastTrackPending(item.projectId, `assign:${item.itemId}`) : null
+    if (pending?.reconciled && canOpenTask) return taskAction
+    if (pending) {
       return { kind: 'dispatch', label: 'Đối chiếu lệnh đã gửi' } as const
     }
   } catch {
@@ -46,7 +52,7 @@ function rowAction(item: DefectItem, policies: RepairPolicyView[] | null, policy
       policy.defectTypeCode === item.defectTypeCode && policy.checklistVersion === item.checklistVersion)
     return match ? { kind: 'dispatch', label: 'Giao việc' } as const : { kind: 'policy', label: 'Cấu hình chính sách' } as const
   }
-  if (item.crewReadState === 'ready' || item.assignedCrewId) return { kind: 'task', label: item.fieldTaskCode ? 'Xem nhiệm vụ · ' + item.fieldTaskCode : 'Xem nhiệm vụ' } as const
+  if (canOpenTask) return taskAction
   if (item.crewReadState === 'forbidden') return { reason: 'Không có quyền đọc nhiệm vụ của hạng mục.' }
   if (item.crewReadState === 'error') return { reason: 'Không đọc được dữ liệu giao việc của hạng mục.' }
   return { reason: `Chưa thể giao việc ở trạng thái ${defectStatus(item.status)}.` }
@@ -60,125 +66,100 @@ const DefectCard: React.FC<{
   onAction: () => void
   onSetDetail: () => void
 }> = ({ defect, index, isSupervisor, action, onAction, onSetDetail }) => {
-  const isEligible = defect.isFastTrackEligible
-  const missingReasons = defect.violationReason ? [defect.violationReason] : []
-  const [isHovered, setIsHovered] = useState(false)
   const { names: typeNames } = useDefectTypeNames()
-
-  const cfg = (() => {
-    if (defect.severity === 'CRITICAL') {
-      return {
-        border: '#E6A8A8',
-        gradient: 'linear-gradient(90deg, #B91C1C 0%, #7F1D1D 100%)',
-        dot: '#B91C1C',
-        halo: 'rgba(185, 28, 28, 0.15)',
-        bgTint: 'linear-gradient(180deg, #FEF2F2 0%, #ffffff 45%)',
-        hoverShadow: '0 12px 28px rgba(185, 28, 28, 0.15)'
-      }
-    }
-    return {
-      border: '#CBD5E1',
-      gradient: 'linear-gradient(90deg, #64748B 0%, #475569 100%)',
-      dot: '#64748B',
-      halo: 'rgba(100, 116, 139, 0.15)',
-      bgTint: '#FFFFFF',
-      hoverShadow: '0 12px 28px rgba(100, 116, 139, 0.12)'
-    }
-  })()
+  const isCritical = defect.severity === 'CRITICAL'
+  const shortDefectCode = defect.code ? defect.code.replace(/\s*·\s*FT.*$/, '') : ''
+  const hasAssignedInfo = Boolean(defect.assignedCrew?.trim()) || defect.crewReadState === 'forbidden' || defect.crewReadState === 'error'
+  const showProfiles = Boolean(defect.repairProfilesIncomplete) || Boolean(defect.repairProfiles?.length)
 
   return (
     <div
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      style={{
-        border: `1.5px solid ${cfg.border}`,
-        background: cfg.bgTint,
-        transform: isHovered ? 'translateY(-4px)' : 'translateY(0)',
-        boxShadow: isHovered
-          ? cfg.hoverShadow
-          : '0 1px 3px rgba(0, 0, 0, 0.04)',
-        transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
-      }}
-      className="relative rounded-2xl p-4 flex flex-col justify-between group"
+      className={`relative rg-holo-card rounded-2xl p-4 flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 overflow-hidden ${
+        isCritical ? 'border-rose-500/40' : ''
+      }`}
     >
+      {isCritical && <div className="absolute top-0 left-0 right-0 h-[3px] bg-[var(--danger)]" />}
+
       <div className="space-y-3">
-        {/* Header thẻ: Mã khiếm khuyết & Mức độ */}
+        {/* Header thẻ: Loại khiếm khuyết & mã ngắn */}
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
-              style={{ backgroundColor: cfg.dot, boxShadow: `0 0 0 4px ${cfg.halo}` }}
-            />
-            <div>
-              <span className="text-sm font-bold text-slate-800">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  isCritical ? 'bg-[var(--danger)]' : 'bg-[var(--accent)]'
+                }`}
+              />
+              <span className="text-sm font-semibold text-[var(--foreground)] truncate" title={defect.defectTypeCode ? fastTrackTypeName(defect.defectTypeCode, typeNames) : undefined}>
                 {defect.defectTypeCode ? fastTrackTypeName(defect.defectTypeCode, typeNames) : 'Chưa có thông tin'}
               </span>
             </div>
+            {shortDefectCode && (
+              <span className="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                {shortDefectCode}
+              </span>
+            )}
           </div>
 
-          {isSupervisor && <span className="w-6 h-6 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 text-[11px] font-bold flex items-center justify-center">
-            #{index + 1}
-          </span>}
+          {isSupervisor && (
+            <span className="w-6 h-6 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--text-muted)] text-[11px] font-semibold flex items-center justify-center shrink-0">
+              #{index + 1}
+            </span>
+          )}
         </div>
 
-        {/* Thông tin kỹ thuật từ CSDL */}
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="bg-slate-50 p-2 rounded-lg border border-slate-200/80">
-            <span className="text-[10px] text-slate-400 block font-medium">Mức độ nghiêm trọng</span>
-            <span className={`font-bold ${
-              defect.severity === 'CRITICAL' ? 'text-rose-700' : defect.severity === 'HIGH' ? 'text-orange-700' : 'text-slate-800'
+        {/* Metadata gọn gàng trên một dải phẳng (không card-in-card) */}
+        <div className="grid grid-cols-2 gap-3 border-y border-[var(--border-subtle)] py-2 text-xs">
+          <div className="min-w-0">
+            <span className="text-[11px] text-[var(--text-muted)] block">Mức độ</span>
+            <span className={`font-semibold ${
+              isCritical
+                ? 'text-[var(--danger)]'
+                : defect.severity === 'HIGH'
+                  ? 'text-[var(--accent-ink)]'
+                  : 'text-[var(--foreground)]'
             }`}>
               {defectSeverity(defect.severity)}
             </span>
           </div>
-          <div className="bg-slate-50 p-2 rounded-lg border border-slate-200/80">
-            <span className="text-[10px] text-slate-400 block font-medium">Trạng thái</span>
-            <span className="font-bold text-slate-800">{defectStatus(defect.status)}</span>
+          <div className="min-w-0">
+            <span className="text-[11px] text-[var(--text-muted)] block">Trạng thái</span>
+            <span className="font-semibold text-[var(--foreground)]">{!defect.itemId && ['OPEN', 'VERIFIED'].includes(defect.status.toUpperCase()) ? 'Chưa lập phương án' : fastTrackCardStatus(defect.status)}</span>
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] text-slate-700">
-          <DefectRepairProfiles projectId={defect.projectId} profiles={defect.repairProfiles}
-            isSupervisor={isSupervisor} incomplete={defect.repairProfilesIncomplete} hideCodes />
-        </div>
-
-        {/* Trạng thái thỏa mãn tiêu chuẩn xử lý nhanh */}
-        <div className="pt-1">
-          {isEligible ? (
-            <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
-              <Icon name="check_circle" size={13} className="text-emerald-600 shrink-0" />
-              <span>{isSupervisor ? 'Đủ điều kiện xử lý nhanh' : 'Đủ điều kiện thi công'}</span>
-            </div>
-          ) : (
-            <div className="space-y-1">
-              <div className="flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                <Icon name="error" size={13} className="text-rose-600 shrink-0" />
-                <span>Chưa đủ căn cứ thi công</span>
-              </div>
-              {missingReasons.length > 0 && (
-                <p className="text-[10px] text-rose-600 leading-tight">
-                  {defectNotice(missingReasons.join('; '))}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
+        {showProfiles && (
+          <div className="text-[11px] text-[var(--text-secondary)]">
+            <DefectRepairProfiles projectId={defect.projectId} profiles={defect.repairProfiles}
+              isSupervisor={isSupervisor} incomplete={defect.repairProfilesIncomplete} hideCodes />
+          </div>
+        )}
       </div>
 
-      {!isSupervisor && defect.itemId && defect.packageId && <p className="mt-2 text-[11px] opacity-75">
-        Hạng mục trong gói sửa chữa
-      </p>}
-      {action?.reason && <p className="mt-2 text-xs text-amber-400">{action.reason}</p>}
+      {action?.reason && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{defectNotice(action.reason, 'read')}</p>}
       {action?.kind && (
-        <ArcButton type="button" size="sm" variant="secondary" className="mt-3 self-start" onClick={onAction}>
+        <ArcButton
+          type="button"
+          size="sm"
+          variant={action.kind === 'dispatch' ? 'primary' : 'secondary'}
+          className="mt-3 self-start"
+          title={'title' in action ? action.title : undefined}
+          onClick={onAction}
+        >
           {action.label}
         </ArcButton>
       )}
 
       {/* Footer thẻ */}
-      <div className="pt-3 mt-3 border-t border-white/10 flex items-center justify-between text-xs gap-2">
-        <div className="text-[11px] opacity-75 truncate">
-          Phụ trách: <strong>{fastTrackCrewLabel(defect)}</strong>
+      <div className="pt-3 mt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs gap-2">
+        <div className="text-[11px] text-[var(--text-secondary)] truncate space-y-0.5" title={hasAssignedInfo ? fastTrackCrewLabel(defect) : undefined}>
+          {hasAssignedInfo ? (
+            <div>
+              Phụ trách: <strong className="text-[var(--foreground)]">{fastTrackCrewLabel(defect)}</strong>
+            </div>
+          ) : (
+            <span className="text-[var(--text-muted)]">Chưa phân công</span>
+          )}
         </div>
         <ArcButton
           type="button"
@@ -188,10 +169,10 @@ const DefectCard: React.FC<{
             e.stopPropagation()
             onSetDetail()
           }}
-          className="text-orange-400 font-bold text-xs gap-1 shrink-0"
+          className="text-[var(--accent-ink)] font-semibold text-xs gap-1 shrink-0"
         >
           <span>Chi tiết</span>
-          <Icon name="chevron_right" size={14} />
+          <ChevronRight aria-hidden size={14} />
         </ArcButton>
       </div>
     </div>
@@ -203,6 +184,7 @@ export const DispatchTable: React.FC<DispatchTableProps> = ({
   filteredDefects, setDetailDefect, dispatchPolicies, policyError, onOpenPolicy, onOpenDispatch, onOpenTask,
   isSupervisor = false
 }) => {
+  const taskLabels = shortDisplayCodes(filteredDefects.flatMap(defect => defect.fieldTaskCode ? [defect.fieldTaskCode] : []), 'TASK')
   return (
     <div className="space-y-4">
       {/* Grid danh sách thẻ */}
@@ -214,14 +196,14 @@ export const DispatchTable: React.FC<DispatchTableProps> = ({
           description={
             readError
               ? 'Xem thông báo lỗi phía trên; không dùng dữ liệu thay thế.'
-              : 'CSDL hiện tại chưa ghi nhận khiếm khuyết nào khớp với bộ lọc được chọn.'
+              : 'Chưa có khiếm khuyết phù hợp với bộ lọc.'
           }
           icon="inbox"
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredDefects.map((defect, index) => {
-            const action = isSupervisor || loading ? undefined : rowAction(defect, dispatchPolicies, policyError)
+            const action = isSupervisor || loading ? undefined : rowAction(defect, dispatchPolicies, policyError, defect.fieldTaskCode ? taskLabels.get(defect.fieldTaskCode) : undefined)
             return (
               <DefectCard
                 key={defect.id}

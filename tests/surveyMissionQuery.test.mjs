@@ -31,9 +31,9 @@ const fixture = {
   },
 }
 globalThis.surveyMissionQueryFixture = fixture
-const imports = 'const { queryOptions, surveyPlanningService, useAuthStore } = globalThis.surveyMissionQueryFixture\nconst readSurveyMissions = async (projects, filters, signal) => ({ missions: await surveyPlanningService.missions(projects, signal) })\n'
+const imports = 'const { queryOptions, surveyPlanningService, useAuthStore } = globalThis.surveyMissionQueryFixture\n'
 const { code } = await transform(imports + source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'esm' })
-const { surveyMissionQuery, surveyBaselineKey, surveyWarrantyKey, mergeSurveyMatches } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const { surveyMissionQuery, surveyBaselineKey, surveyWarrantyKey } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 test('StrictMode-style detach and immediate reattach only read one survey catalogue and one mission batch', async () => {
   assert.equal(typeof surveyMissionQuery, 'function')
@@ -75,28 +75,6 @@ test('survey cache keys isolate different accounts, roles and auth epochs', () =
   }
 })
 
-test('survey cache keys isolate project, text, route version and station from the readback list', () => {
-  const filtered = { ...inputs, projectId: 'project', filters: { search: 'open', routeVersionId: 'r1', stationM: 0 } }
-  const key = surveyMissionQuery(filtered).queryKey
-  assert.deepEqual(key.slice(0, 4), surveyMissionQuery(inputs).queryKey)
-  assert.notDeepEqual(surveyMissionQuery({ ...filtered, projectId: 'other' }).queryKey, key)
-  assert.notDeepEqual(surveyMissionQuery({ ...inputs, projectId: 'project' }).queryKey, surveyMissionQuery(inputs).queryKey)
-  for (const change of [{ search: 'closed' }, { routeVersionId: 'r2' }, { stationM: 12.5 }, { stationM: undefined }]) {
-    assert.notDeepEqual(surveyMissionQuery({ ...filtered, filters: { ...filtered.filters, ...change } }).queryKey, key)
-  }
-})
-
-test('survey matches outside the earlier list remain selectable without replacing existing lineage', () => {
-  const task = { id: 'same', project_id: 'p1', serverRecordKind: 'TASK', parent_task_id: 'parent',
-    serverStatus: 'OPEN', title: 'Nhiệm vụ khảo sát bổ sung', pilot_name: 'An' }
-  const plan = { id: 'same', project_id: 'p1', serverRecordKind: 'PLAN' }
-  const newTask = { id: 'same', project_id: 'p2', serverRecordKind: 'TASK' }
-  const match = { ...task, parent_task_id: null, title: 'Nhiệm vụ khảo sát', serverStatus: 'CANCELLED' }
-  assert.deepEqual(mergeSurveyMatches([task], [match, plan, newTask]), [
-    { ...task, serverStatus: 'CANCELLED' }, plan, newTask,
-  ])
-})
-
 test('leaving the survey screen aborts the active read and skips the mission batch', async () => {
   const client = new QueryClient()
   const originalProjects = fixture.surveyPlanningService.projects
@@ -133,7 +111,7 @@ test('locking a baseline makes the derived count stale for every dataset in the 
   const { code } = await transform(action, { loader: 'ts' })
   const createLock = new Function('bindings', `const {
     run, dataset, assessment, surveyDatasetService, record, baselineReason, pickedItems,
-    setBaselineId, notify, setAssessment, useAuthStore, authEpoch, queryClient, surveyBaselineKey
+    setBaselineId, setMessage, notify, setAssessment, useAuthStore, authEpoch, queryClient, surveyBaselineKey
   } = bindings; ${code}; return lock`)
   const client = new QueryClient()
   const epoch = inputs.authEpoch
@@ -150,7 +128,7 @@ test('locking a baseline makes the derived count stale for every dataset in the 
     const lock = createLock({
       run: (_name, fn) => fn(), dataset: {}, assessment: { id: 'assessment' },
       surveyDatasetService: { lockBaseline: async () => ({ id: 'selection' }) },
-      record: { projectId: 'project' }, setBaselineId() {}, notify() {}, setAssessment() {},
+      record: { projectId: 'project' }, setBaselineId() {}, setMessage() {}, notify() {}, setAssessment() {},
       useAuthStore: fixture.useAuthStore, authEpoch: epoch, queryClient: client, surveyBaselineKey,
     })
     await lock()

@@ -1,43 +1,22 @@
 import { queryOptions } from '@tanstack/react-query'
 import { surveyPlanningService } from '../../../api/services/surveyPlanningService'
-import { readSurveyMissions, type SurveyReadFilters } from '../../../api/services/pm12SurveyReadService'
 import { useAuthStore } from '../../../store/authStore'
 import type { HubProject } from '../../../types/domain'
-import type { SurveyMissionItem } from '../../../api/services/surveyService'
 
 interface SurveySession {
   authEpoch: number
   userId?: string
   role?: string
-  catalogProjects?: readonly HubProject[]
   projectId?: string
-  filters?: SurveyReadFilters
+  catalogProjects?: readonly HubProject[]
 }
 
 export const surveyWarrantyKey = (authEpoch: number, projectId: string) => ['survey-warranty', authEpoch, projectId] as const
 export const surveyBaselineKey = (authEpoch: number, projectId: string | undefined) => ['ai-review-baseline', authEpoch, projectId] as const
 
-export const surveyMissionKey = (mission: SurveyMissionItem) => `${mission.project_id}:${mission.serverRecordKind}:${mission.id}`
-
-export function mergeSurveyMatches(missions: SurveyMissionItem[], matches: SurveyMissionItem[]) {
-  const byKey = new Map(missions.map(mission => [surveyMissionKey(mission), mission]))
-  // Filtered rows carry current fields but may omit tasks used to derive lineage and plan operators.
-  for (const match of matches) {
-    const key = surveyMissionKey(match)
-    const previous = byKey.get(key)
-    byKey.set(key, previous ? {
-      ...match,
-      parent_task_id: match.parent_task_id ?? previous.parent_task_id,
-      title: previous.parent_task_id && !match.parent_task_id ? previous.title : match.title,
-      pilot_name: match.serverRecordKind === 'PLAN' ? previous.pilot_name || match.pilot_name : match.pilot_name,
-    } : match)
-  }
-  return [...byKey.values()]
-}
-
-export function surveyMissionQuery({ authEpoch, userId, role, catalogProjects, projectId, filters }: SurveySession) {
+export function surveyMissionQuery({ authEpoch, userId, role, catalogProjects, projectId }: SurveySession) {
   return queryOptions({
-    queryKey: ['survey-missions', authEpoch, userId, role, ...(projectId || filters ? [projectId, filters] : [])],
+    queryKey: ['survey-missions', authEpoch, userId, role, ...(projectId ? [projectId] : [])],
     staleTime: 30_000,
     retry: false,
     queryFn: async ({ signal }) => {
@@ -61,9 +40,10 @@ export function surveyMissionQuery({ authEpoch, userId, role, catalogProjects, p
           }))
         : await surveyPlanningService.projects(signal)
       checkScope()
-      const result = await readSurveyMissions(projectId ? projects.filter(project => project.projectId === projectId) : projects, filters ?? {}, signal)
+      const scopedProjects = projectId ? projects.filter(project => project.projectId === projectId) : projects
+      const missions = await surveyPlanningService.missions(scopedProjects, signal)
       checkScope()
-      return { projects, ...result }
+      return { projects: scopedProjects, missions }
     },
   })
 }

@@ -1,4 +1,6 @@
+import { Activity, Bot } from 'lucide-react'
 import React, { useEffect, useRef, useState } from 'react'
+import { getMainScrollTop } from '../../../utils/mainScroll'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { aiRunDetailService, isAiRunTerminal, type AiRunDetail } from '../../../api/services/aiRunDetailService'
@@ -21,9 +23,9 @@ const dt = (v?: string | null) => (v ? new Date(v).toLocaleString('vi-VN') : '�
  */
 export const AiRunTracker: React.FC<{
   projectId: string; taskId: string; datasetId: string
-  refreshKey: number; highlightRunId?: string
+  refreshKey: number; gpsPassedKey: string; highlightRunId?: string
   onViewJob: (jobId: string) => void
-}> = ({ projectId, taskId, datasetId, refreshKey, highlightRunId, onViewJob }) => {
+}> = ({ projectId, taskId, datasetId, refreshKey, gpsPassedKey, highlightRunId, onViewJob }) => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
@@ -54,11 +56,11 @@ export const AiRunTracker: React.FC<{
     }
     setRuns(null); setError(''); setStalled(false); void load()
     return () => { alive = false; ctl.abort(); if (timer) clearTimeout(timer) }
-  }, [projectId, taskId, datasetId, refreshKey, manual])
+  }, [projectId, taskId, datasetId, refreshKey, gpsPassedKey, manual])
 
   const open = (r: AiRunDetail) => navigate(
     `/pm/surveys/${taskId}?work=${encodeURIComponent(r.workId!)}&job=${encodeURIComponent(r.processingJobId!)}&dataset=${encodeURIComponent(datasetId)}${r.firstDetectionId ? `&det=${encodeURIComponent(r.firstDetectionId)}` : ''}`,
-    { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: window.scrollY } },
+    { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: getMainScrollTop() } },
   )
 
   const prepareReview = async (run: AiRunDetail) => {
@@ -86,20 +88,20 @@ export const AiRunTracker: React.FC<{
 
   return (
     <div className="space-y-2" data-testid="ai-run-tracker">
-      <SectionTitle icon="timeline">Các lần chạy AI của bản nộp này</SectionTitle>
+      <SectionTitle icon={<Activity aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Các lần chạy AI của bản nộp này</SectionTitle>
       {error && <p role="alert" className="rg-alert rg-alert-error text-xs">{error} <button type="button" className="underline ml-2" onClick={() => setManual((n) => n + 1)}>Thử lại</button></p>}
       {runs === null && !error && <Loading>Đang đọc các lần chạy AI…</Loading>}
-      {runs && runs.length === 0 && !error && <Empty icon="smart_toy">Bản nộp này chưa có lần chạy AI.</Empty>}
+      {runs && runs.length === 0 && !error && <Empty icon={<Bot aria-hidden="true" size={18} className="text-[var(--accent-ink)] shrink-0" />}>Bản nộp này chưa có lần chạy AI.</Empty>}
       {stalled && <p role="note" className="rg-alert rg-alert-warn text-xs">Đã ngừng tự đọc lại sau {Math.round((MAX_POLLS * POLL_MS) / 60000)} phút mà lần chạy vẫn chưa kết thúc. <button type="button" className="underline ml-2" onClick={() => setManual((n) => n + 1)}>Đọc lại</button></p>}
       {runs?.map((r) => (
-        <div key={r.id} data-testid="ai-run-row" data-run-id={r.id} data-status={r.status || ''} className={`rg-row space-y-1.5 ${highlightRunId === r.id ? '!border-brand-navy' : ''}`}>
+        <div key={r.id} data-testid="ai-run-row" data-run-id={r.id} data-status={r.status || ''} className={`rg-row space-y-1.5 ${highlightRunId === r.id ? '!border-[var(--accent)]' : ''}`}>
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={STATUS_TONE(r.status)}>{surveyDetailLabel(r.status)}</Pill>
-            <span className="text-[11px] text-slate-500">{surveyDetailLabel(r.stage)}{r.datasetVersionNo ? ` · bản nộp ${r.datasetVersionNo}` : ''} · {dt(r.createdAt)}</span>
+            <span className="text-[11px] text-[var(--text-muted)]">{surveyDetailLabel(r.stage)}{r.datasetVersionNo ? ` · bản nộp ${r.datasetVersionNo}` : ''} · {dt(r.createdAt)}</span>
             {highlightRunId === r.id && <span className="rg-pill rg-pill-info">Vừa tạo</span>}
           </div>
-          {/^FAIL/i.test(String(r.status)) && <p role="alert" className="text-xs text-rose-700 break-words">Lần xử lý AI thất bại.</p>}
-          {!isAiRunTerminal(r.status) && <p className="text-[11px] text-slate-500">Đang chờ BE xử lý, tự đọc lại sau mỗi {POLL_MS / 1000} giây…</p>}
+          {/^FAIL/i.test(String(r.status)) && <p role="alert" className="text-xs text-[var(--danger)] break-words">Lần xử lý AI thất bại.</p>}
+          {!isAiRunTerminal(r.status) && <p className="text-[11px] text-[var(--text-muted)]">Đang chờ hệ thống xử lý, tự đọc lại sau mỗi {POLL_MS / 1000} giây…</p>}
           <div className="rg-footer">
             {r.processingJobId && <PanelButton onClick={() => onViewJob(r.processingJobId!)}>Xem xử lý</PanelButton>}
             {/^SUCCE/i.test(String(r.status)) && <PanelButton variant="primary"

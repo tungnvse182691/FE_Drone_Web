@@ -7,10 +7,11 @@ export enum RoleCode {
 }
 
 export enum DefectStatus {
-  OPEN     = 'OPEN',     // AI mới phát hiện, chưa duyệt
+  OPEN     = 'OPEN',     // Mới phát hiện / đang mở
   VERIFIED = 'VERIFIED', // PM đã thẩm định đúng
   REJECTED = 'REJECTED', // PM từ chối (báo giả)
   RESOLVED = 'RESOLVED', // Đã sửa chữa & nghiệm thu hoàn thành
+  CLOSED   = 'CLOSED',   // Giám sát đã đóng khiếm khuyết (LD06)
 }
 
 export enum DefectType {

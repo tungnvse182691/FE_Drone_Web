@@ -1,5 +1,6 @@
 import { fastTrackTypeName, fastTrackPolicyVersion } from './defectPresentation'
 import React, { useState, useEffect } from 'react'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgCheckbox, RgInput, RgMultiSelect, RgNumberField, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
@@ -9,8 +10,8 @@ import { fastTrackService, type RepairPolicyView } from '../../../api/services/f
 import { policyRuleSupported, policyRuleText } from '../../../api/services/fastTrackPolicyRules'
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { exportError } from '../../../api/services/projectExportService'
-import { Icon } from '../../../components/ui/Icon'
-import { PolicyThresholdConfig, PolicyRuleSelection } from './types'
+import { CircleCheck } from 'lucide-react'
+import { PolicyRuleSelection } from './types'
 
 export interface PolicyModalProps {
   policyEditor:FastTrackPolicyEditor
@@ -20,7 +21,6 @@ export interface PolicyModalProps {
   actionError: string
   isOpen: boolean
   onClose: () => void
-  currentPolicy: PolicyThresholdConfig | null
   formVersionName: string
   setFormVersionName: (v: string) => void
   formMaxArea: string
@@ -38,7 +38,6 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
   projectId, actionError,
   isOpen,
   onClose,
-  currentPolicy,
   formVersionName,
   setFormVersionName,
   formMaxArea,
@@ -77,20 +76,21 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
     return()=>{active=false}
   },[isOpen,projectId,policyEditor.record?.id,policyEditor.record?.version])
   const available=policies.filter(p=>referenceKind==='revisions' ? p.revision!=null && ['PUBLISHED','REVOKED'].includes(p.state) : p.state==='DRAFT')
-  useEffect(()=>{const row=policyEditor.record;if(row){setReference(row.id);setReferenceKind(row.revision!=null?'revisions':'drafts')}else if(policyEditor.mode==='new')setReference('');const held=row?.revision!=null?fastTrackPending(projectId,`policy-revoke:${row.id}`):null;setRevokeOpen(!!held);setRevokeReason((held?.body as {reason?:string})?.reason || '');setRevokeAcknowledged(false)},[policyEditor.record?.id,policyEditor.record?.state,policyEditor.mode])
+  useEffect(()=>{const row=policyEditor.record;if(row){setReference(row.id);setReferenceKind(row.revision!=null?'revisions':'drafts')}else if(policyEditor.mode==='new')setReference('');const held=row?.revision!=null?fastTrackPending(projectId,`policy-revoke:${row.id}`):null;setRevokeOpen(false);setRevokeReason((held?.body as {reason?:string})?.reason || '');setRevokeAcknowledged(false)},[policyEditor.record?.id,policyEditor.record?.state,policyEditor.mode])
   const revokePending=policyEditor.record?.revision!=null?fastTrackPending(projectId,`policy-revoke:${policyEditor.record.id}`):null
 
   const readReference=async()=>{try{setError('');setNotice('');const row=available.find(p=>p.id===reference);if(!row)throw new Error('Chọn chính sách từ hồ sơ đã đọc.');if(await policyEditor.read(row))setNotice('Đã tải chính sách đã chọn.')}catch(e){setError(exportError(e))}}
-  const savedStops = policyEditor.record?.stopConditions ?? []
+  const record = policyEditor.mode === 'new' ? null : policyEditor.record
+  const savedStops = record?.stopConditions ?? []
   const catalogStops = policies.filter(p=>p.defectTypeCode===type).flatMap(p=>p.stopConditions ?? [])
     .filter(code=>code.trim() && code.length<=200)
   const stopCodes=[...new Set([...catalogStops,...savedStops,...ruleSelection.stopConditions])]
   const unsupportedPending=!!(policyEditor.pendingInput || policyEditor.record)?.measurements.some(r=>!policyRuleSupported(r))
   const locked=unsupportedPending || policyEditor.pending || policyEditor.busy || policyEditor.mode==='view'
   const canCreate=!locked && !loading && types.some(t=>t.code===type) && !!formVersionName.trim() && formVersionName.length<=200 && !!formPolicyNote.trim() && formPolicyNote.length<=2000 && (ruleSelection.area || ruleSelection.depth) && (!ruleSelection.area || fastTrackService.policyBound(formMaxArea)!==null) && (!ruleSelection.depth || ['mm','cm','m'].includes(ruleSelection.depthUnit) && fastTrackService.policyBound(formMaxDepth)!==null) && ruleSelection.stopConditions.every(code=>savedStops.includes(code) || catalogStops.includes(code))
-  const currentArea=(policyEditor.record?.measurements || currentPolicy?.rules)?.find(r=>r.code==='Area'),currentDepth=(policyEditor.record?.measurements || currentPolicy?.rules)?.find(r=>r.code==='DepressionDepth')
-  const additionalRules = policyEditor.record?.measurements.filter(rule => !['Area', 'DepressionDepth'].includes(rule.code)) || []
-  const record = policyEditor.record
+  const currentArea = record?.measurements.find(rule => rule.code === 'Area')
+  const currentDepth = record?.measurements.find(rule => rule.code === 'DepressionDepth')
+  const additionalRules = record?.measurements.filter(rule => !['Area', 'DepressionDepth'].includes(rule.code)) || []
   const viewing = policyEditor.mode === 'view'
   const viewReason = viewing ? record?.publishReason || record?.reason : undefined
   const additionalReasons = [
@@ -247,7 +247,18 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
 
           {additionalReasons.map(item => <p key={item.label} className="text-[var(--text-secondary)] whitespace-pre-wrap break-words"><strong>{item.label}</strong> · {item.value}</p>)}
 
-          {policyEditor.mode==='view' && (policyEditor.record?.state==='PUBLISHED' || !!revokePending) && <div className="space-y-2"><ArcButton type="button" variant="danger" size="sm" disabled={policyEditor.busy} onClick={()=>setRevokeOpen(v=>!v)}>Thu hồi chính sách</ArcButton>{revokeOpen && <div className="space-y-2 text-xs p-3 rounded-xl border border-rose-500/30 bg-rose-500/5"><RgTextarea label="Lý do thu hồi" required aria-label="Lý do thu hồi chính sách" value={revokeReason} maxLength={2000} disabled={policyEditor.busy || !!revokePending} onChange={e=>setRevokeReason(e.target.value)} /><RgCheckbox aria-label="Xác nhận ảnh hưởng thu hồi" checked={revokeAcknowledged} disabled={policyEditor.busy} onCheckedChange={checked=>setRevokeAcknowledged(!!checked)} label="Tôi hiểu bản thu hồi không được chọn cho lệnh mới. Nhiệm vụ cũ giữ nguyên pin; BE có thể chặn quyền thực hiện tiếp theo. Không tự thay policy của nhiệm vụ cũ." /><ArcButton type="button" variant="danger" size="sm" disabled={policyEditor.busy || (!revokePending?.receipt && !revokeAcknowledged) || !revokeReason.trim()} onClick={()=>policyEditor.record && policyEditor.revoke(policyEditor.record,revokeReason)}>{revokePending?'Đối chiếu yêu cầu thu hồi':'Xác nhận thu hồi chính sách'}</ArcButton></div>}</div>}
+          {policyEditor.mode === 'view' && (policyEditor.record?.state === 'PUBLISHED' || !!revokePending) && <>
+            <ArcButton type="button" variant="danger" size="sm" disabled={policyEditor.busy} onClick={() => setRevokeOpen(true)}>Thu hồi chính sách</ArcButton>
+            <AppDialog open={revokeOpen} onOpenChange={setRevokeOpen} title="Thu hồi chính sách" size="sm"
+              preventClose={policyEditor.busy} footer={<>
+                <ArcButton type="button" variant="secondary" size="sm" disabled={policyEditor.busy} onClick={() => setRevokeOpen(false)}>Hủy</ArcButton>
+                <ArcButton type="button" variant="danger" size="sm" disabled={policyEditor.busy || (!revokePending?.receipt && !revokeAcknowledged) || !revokeReason.trim()} onClick={async () => { if (policyEditor.record && await policyEditor.revoke(policyEditor.record, revokeReason)) setRevokeOpen(false) }}>{revokePending?'Đối chiếu yêu cầu thu hồi':'Xác nhận thu hồi chính sách'}</ArcButton>
+              </>}>
+              <RgTextarea label="Lý do thu hồi" required aria-label="Lý do thu hồi chính sách" value={revokeReason} maxLength={2000} disabled={policyEditor.busy || !!revokePending} onChange={e=>setRevokeReason(e.target.value)} />
+              <RgCheckbox aria-label="Xác nhận ảnh hưởng thu hồi" checked={revokeAcknowledged} disabled={policyEditor.busy} onCheckedChange={checked=>setRevokeAcknowledged(!!checked)} label="Tôi hiểu bản thu hồi không được chọn cho lệnh mới. Nhiệm vụ cũ giữ nguyên pin; BE có thể chặn quyền thực hiện tiếp theo. Không tự thay policy của nhiệm vụ cũ." />
+              {actionMessage && <p role="alert" className="text-[var(--danger)]">{actionMessage}</p>}
+            </AppDialog>
+          </>}
         </div>
 
         <StickyFormFooter
@@ -278,7 +289,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
             className="gap-1.5"
             title="Xuất bản phiên bản chính sách để chọn cho lệnh phù hợp; không cấp quyền thi công"
           >
-            <Icon name="check_circle" size={14} />
+            <CircleCheck aria-hidden size={14} />
             <span>Xuất bản chính sách</span>
           </ArcButton>
         </StickyFormFooter>

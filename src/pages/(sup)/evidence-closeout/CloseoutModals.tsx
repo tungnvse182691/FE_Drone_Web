@@ -1,3 +1,4 @@
+import type { OfflineReviewInput } from '../../../api/services/acceptanceService'
 import React from 'react'
 import { CaseItem } from './types'
 import { ReworkModal } from './ReworkModal'
@@ -12,7 +13,7 @@ export interface CloseoutModalsProps {
   currentPackage?: AcceptancePackage | null
   isDeclareModalOpen?: boolean
   setIsDeclareModalOpen?: (open: boolean) => void
-  onConfirmDeclaration?: (notes: string) => void
+  onConfirmDeclaration?: (notes: string, offline?: OfflineReviewInput) => void
   reviewVariant?: ReviewModalVariant
   busy?: boolean
   modalError?: string
@@ -124,6 +125,7 @@ export const CloseoutModals: React.FC<CloseoutModalsProps> = ({
       {/* MODAL 4: PM REVIEW ACCEPT / FAST TRACK / GIÁM SÁT XÁC NHẬN CUỐI */}
       {isDeclareModalOpen && setIsDeclareModalOpen && onConfirmDeclaration && (
         <DeclareConstructionModal
+          key={currentItem.id + ":" + currentItem.submission_id + ":" + currentItem.item_version + ":" + reviewVariant}
           isOpen={isDeclareModalOpen}
           onClose={() => setIsDeclareModalOpen(false)}
           currentPackage={currentPackage || null}

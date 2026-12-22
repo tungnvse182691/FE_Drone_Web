@@ -333,11 +333,6 @@ async function readCandidateState(projectId: string, detectionId: string, initia
   const useDisposition = supervisor || mode === 'list'
   if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đã thay đổi; bỏ dữ liệu AI cũ.')
   if (useDisposition && !facts.disposition?.decisionId) return { facts, decision: null }
-  // REAL facts and current-decision read the same source head. Require both fields to be explicitly null.
-  if (mode === 'real-review' && user?.role === 'PROJECT_MANAGER' && facts.mode === 'REAL' &&
-      facts.schemaVersion === 'anh02.ai-candidate.v1' && facts.disposition === null && facts.dispositionVersion === null) {
-    return { facts, decision: null }
-  }
   try {
     const decision = useDisposition
       ? await surveyService.getCandidateDecision(projectId, facts.disposition!.decisionId, signal)
@@ -1016,11 +1011,16 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
             current()
             sessionStorage.removeItem(journalKey)
           }
-          if (body.sourceKind === 'AI_DETECTION' && !command.receipt &&
-              error?.response?.status === 409 && error.response.data?.code === 'candidate_stale') {
-            current()
-            sessionStorage.removeItem(journalKey)
-            throw new AiDecisionSourceChanged()
+          if (body.sourceKind === 'AI_DETECTION' && !command.receipt) {
+            const status = error?.response?.status
+            const code = error?.response?.data?.code
+            const sourceChanged = (status === 409 && code === 'candidate_stale') ||
+              (status === 412 && code === 'concurrency_conflict')
+            if (sourceChanged || (status === 400 && code === 'validation_error')) {
+              current()
+              sessionStorage.removeItem(journalKey)
+              if (sourceChanged) throw new AiDecisionSourceChanged()
+            }
           }
           throw error
         }

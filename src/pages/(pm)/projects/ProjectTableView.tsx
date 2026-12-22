@@ -2,10 +2,12 @@ import React from 'react'
 import { Archive, ExternalLink, Lock, MapPin, Pencil } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { TableCellTitle, TablePagination } from '../../../components/ui/DataTable'
+import { TruncatedText } from '../../../components/ui/TruncatedText'
 import { hasWarrantyData } from '../../../utils/projectWarranty'
 import { ProjectLegalHoldBadge } from './ProjectLegalHoldBadge'
 import { HubProject } from './types'
-import { projectClosureAction, projectClosureLabel } from './projectClosureQuery'
+import { projectClosureAction } from './projectClosureQuery'
+import { ProjectStatusDot } from './ProjectStatusDot'
 
 interface ProjectTableViewProps {
   filteredProjects: HubProject[]
@@ -25,26 +27,22 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      <div className="office-panel overflow-hidden">
-        <div className="office-scroll-table" role="region" aria-label="Danh sách dự án" tabIndex={0}>
+      <div className="rg-holo-card overflow-hidden">
+        <div className="overflow-x-auto">
           <table className="rg-table text-left">
-            <thead className="office-column-label">
+            <thead>
               <tr>
-                <th scope="col" className="office-stt">STT</th>
-                <th scope="col">Dự án &amp; phạm vi lý trình</th>
-                <th scope="col">PM phụ trách</th>
-                <th scope="col" className="text-center">Tiến độ bảo hành</th>
-                <th scope="col" className="text-center">Lỗi mở</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col" className="text-right">Thao tác</th>
+                <th className="w-14 text-center">STT</th>
+                <th>Dự án &amp; phạm vi lý trình</th>
+                <th>PM phụ trách</th>
+                <th className="text-center">Tiến độ bảo hành</th>
+                <th className="text-center">Lỗi mở</th>
+                <th>Trạng thái</th>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {filteredProjects.map((prj, idx) => {
-                const closureLabel =
-                  prj.operationalClosure !== 'UNKNOWN'
-                    ? projectClosureLabel(prj.operationalClosure)
-                    : undefined
                 const closeAction =
                   isSupervisor && onOpenCloseModal && projectClosureAction(prj)
                 return (
@@ -68,12 +66,14 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                       }
                     />
                   </td>
-                  <td>
+                  <td className="min-w-0 max-w-[200px]">
                     {prj.is_assigned ? (
-                      <div className="space-y-0.5">
-                        <div className="font-semibold text-xs text-[var(--rg-text)]">
-                          {prj.pm_name}
-                        </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <TruncatedText
+                          text={prj.pm_name}
+                          compactName
+                          className="font-semibold text-xs text-[var(--rg-text)]"
+                        />
                         <span className="inline-block text-[10px] px-1.5 py-0.5 rounded bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-muted)] font-mono">
                           {prj.pm_role_badge}
                         </span>
@@ -105,19 +105,7 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                   </td>
                   <td>
                     <div className="flex flex-wrap items-center gap-1">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
-                          prj.operationalClosure === 'CONFIRMED' || prj.status === 'CLOSED'
-                            ? 'bg-slate-500/15 text-[var(--rg-text-secondary)] border-slate-500/30'
-                            : prj.status === 'NEAR_EXPIRY'
-                            ? 'bg-rose-500/15 text-rose-500 border-rose-500/35'
-                            : prj.status === 'PENDING_ALIGNMENT'
-                            ? 'bg-amber-500/15 text-amber-500 border-amber-500/35'
-                            : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/35'
-                        }`}
-                      >
-                        {closureLabel ?? prj.status_label}
-                      </span>
+                      <ProjectStatusDot project={prj} />
                       <ProjectLegalHoldBadge projectId={prj.id} />
                     </div>
                   </td>

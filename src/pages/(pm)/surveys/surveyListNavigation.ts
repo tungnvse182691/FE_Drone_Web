@@ -1,6 +1,6 @@
 import type { SurveyCalendarView } from './surveyCalendarDates'
 
-const listKeys = ['flightView', 'flightFilter', 'flightProject', 'flightSearch', 'flightDate', 'surveyRouteVersion', 'surveyStationM'] as const
+const listKeys = ['flightView', 'flightFilter', 'projectId', 'flightProject', 'flightSearch', 'flightDate'] as const
 
 export function surveyListSearch(params: URLSearchParams) {
   const result = new URLSearchParams()
@@ -11,28 +11,6 @@ export function surveyListSearch(params: URLSearchParams) {
   return result
 }
 
-export function surveyFilterSearch(params: URLSearchParams, key: string, value: string) {
-  const next = new URLSearchParams(params)
-  if (value) next.set(key, value)
-  else next.delete(key)
-  if (key === 'flightProject') next.delete('surveyRouteVersion')
-  if (key === 'flightProject' || key === 'surveyRouteVersion') next.delete('surveyStationM')
-  return next
-}
-
-export function parseSurveyStation(value: string) {
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) return undefined
-  const meters = Number(value)
-  return Number.isFinite(meters) ? meters : undefined
-}
-
-export function flightListReturnSearch(savedSearch: string | undefined, projectId: string) {
-  const next = new URLSearchParams(savedSearch)
-  next.set('flightMode', 'b6')
-  if (savedSearch === undefined && projectId) next.set('flightProject', projectId)
-  return next
-}
-
 export function surveyListView(params: URLSearchParams) {
   const mode = params.get('flightView')
   const view: SurveyCalendarView | null = mode === 'list' ? null : mode === 'DAY' || mode === 'MONTH' ? mode : 'WEEK'
@@ -41,5 +19,5 @@ export function surveyListView(params: URLSearchParams) {
   const date = params.get('flightDate') ?? ''
   const timestamp = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : NaN
   const anchor = Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === date ? timestamp : undefined
-  return { view, tab, project: params.get('flightProject') || 'ALL', search: params.get('flightSearch') ?? '', anchor } as const
+  return { view, tab, project: params.get('projectId') || params.get('flightProject') || 'ALL', search: params.get('flightSearch') ?? '', anchor } as const
 }

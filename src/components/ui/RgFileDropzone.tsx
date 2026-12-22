@@ -59,10 +59,35 @@ export const RgFileDropzone: React.FC<RgFileDropzoneProps> = ({
     hadFileRef.current = Boolean(file)
   }, [file])
 
+  const formatAcceptHint = (raw: string): string => {
+    const map: Record<string, string> = {
+      'application/pdf': 'PDF',
+      '.pdf': 'PDF',
+      'image/png': 'PNG',
+      '.png': 'PNG',
+      'image/jpeg': 'JPG',
+      'image/jpg': 'JPG',
+      '.jpg': 'JPG',
+      '.jpeg': 'JPG',
+      'image/webp': 'WEBP',
+      '.webp': 'WEBP',
+      'image/*': 'Ảnh',
+      'video/*': 'Video',
+    }
+    const labels: string[] = []
+    for (const part of raw.split(',')) {
+      const key = part.trim().toLowerCase()
+      if (!key) continue
+      const label = map[key] ?? (key.startsWith('.') ? key.slice(1).toUpperCase() : part.trim())
+      if (!labels.includes(label)) labels.push(label)
+    }
+    return labels.join(', ')
+  }
+
   const computedNote =
     note ??
     (accept
-      ? `Định dạng chấp nhận: ${accept}${maxSize ? ` · Tối đa ${Math.round(maxSize / (1024 * 1024))} MB` : ''}`
+      ? `Định dạng chấp nhận: ${formatAcceptHint(accept)}${maxSize ? ` · Tối đa ${Math.round(maxSize / (1024 * 1024))} MB` : ''}`
       : maxSize
         ? `Dung lượng tối đa ${Math.round(maxSize / (1024 * 1024))} MB`
         : 'Kéo thả hoặc bấm để chọn tệp')

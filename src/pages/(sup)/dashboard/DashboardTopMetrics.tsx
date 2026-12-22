@@ -1,18 +1,22 @@
 import React from 'react'
-import { BarChart3, AlarmClock, TriangleAlert, Route as RouteIcon, TrendingUp, Bug } from 'lucide-react'
+import { BarChart3, AlarmClock, CheckSquare, ClipboardCheck } from 'lucide-react'
 import { CountUpNumber, StaggerReveal } from '../../../components/ui/StateBlocks'
 
 export interface DashboardTopMetricsProps {
+  /** Số hạng mục Normal đang chờ Giám sát phê duyệt (AwaitingApproval); null khi lỗi/đang tải. */
+  pendingNormalApprovals: number | null
+  /** Số hồ sơ Normal đang chờ Giám sát xác nhận nghiệm thu (Reviewed); null khi lỗi/đang tải. */
+  pendingNormalAcceptances: number | null
   /** Số dự án ACTIVE (GET /projects); null khi chưa tải được. */
   totalActiveProjects: number | null
-  /** Tổng chiều dài các tuyến hiện hành (mét) từ GET /projects/overviews; null nếu BE chưa đủ dữ liệu. */
-  totalLengthMeters: number | null
-  lengthIncomplete: boolean
-  /** Số dự án có hồ sơ bảo hành hết hạn trong 30 ngày tới (từ warranties[].endDate); null khi chưa tải được. */
-  expiringSoon: number | null
-  /** Tổng số khiếm khuyết mở (OpenDefectMetric defect.open.v2); null nếu có dự án INCOMPLETE. */
-  openDefects: number | null
+  /** Số công việc quá hạn thuộc trách nhiệm SUP (SupervisorInitialApproval / SupervisorFinalConfirmation); null khi lỗi/đang tải. */
+  overdueSupClocks: number | null
   isLoading: boolean
+  workQueueLoading?: boolean
+  onNavigateProposals?: () => void
+  onNavigateAcceptance?: () => void
+  onNavigateProjects?: () => void
+  onScrollToActionQueue?: () => void
 }
 
 const Card: React.FC<{
@@ -23,10 +27,25 @@ const Card: React.FC<{
   value: number | null
   isLoading: boolean
   note: string
-  noteIcon: React.ReactNode
-}> = ({ index, title, icon, tone, value, isLoading, note, noteIcon }) => (
+  onClick?: () => void
+}> = ({ index, title, icon, tone, value, isLoading, note, onClick }) => (
   <StaggerReveal index={index}>
-    <div className="rg-holo-card p-5 h-full flex flex-col justify-between transition-all hover:border-[#f97316]/50">
+    <div
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onClick()
+              }
+            }
+          : undefined
+      }
+      className={`rg-holo-card p-5 h-full flex flex-col justify-between transition-all hover:border-[#f97316]/50 ${onClick ? 'cursor-pointer' : ''}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <span className="text-xs font-bold uppercase tracking-wider text-[var(--rg-text-secondary)]">
           {title}
@@ -43,58 +62,67 @@ const Card: React.FC<{
             <span className="tabular-nums">{isLoading ? '…' : '—'}</span>
           )}
         </div>
-        <div className="flex items-center gap-1.5 mt-2 text-xs text-[var(--rg-text-muted)] font-medium leading-relaxed">
-          <span className="shrink-0">{noteIcon}</span>
-          <span>{note}</span>
-        </div>
+        <p className="mt-2 text-xs text-[var(--rg-text-muted)] font-medium leading-relaxed">
+          {note}
+        </p>
       </div>
     </div>
   </StaggerReveal>
 )
 
 export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
+  pendingNormalApprovals,
+  pendingNormalAcceptances,
   totalActiveProjects,
-  totalLengthMeters,
-  lengthIncomplete,
-  expiringSoon,
-  openDefects,
+  overdueSupClocks,
   isLoading,
+  workQueueLoading = false,
+  onNavigateProposals,
+  onNavigateAcceptance,
+  onNavigateProjects,
+  onScrollToActionQueue,
 }) => {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <Card
         index={0}
-        title="Dự án đang bảo hành"
-        icon={<BarChart3 className="w-4 h-4" />}
+        title="Hạng mục sửa chữa chờ phê duyệt"
+        icon={<CheckSquare className="w-4 h-4" />}
         tone="text-[var(--accent-ink)] bg-[var(--accent-subtle)] border-[var(--accent-border)]"
-        value={totalActiveProjects}
-        isLoading={isLoading}
-        note={
-          totalLengthMeters != null
-            ? `Tổng chiều dài tuyến hiện hành: ${(totalLengthMeters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 3 })} km${lengthIncomplete ? ' (chưa đủ dự án)' : ''}`
-            : 'Chưa có chiều dài tuyến từ máy chủ'
-        }
-        noteIcon={<RouteIcon className="w-3.5 h-3.5 text-[var(--accent-ink)]" />}
+        value={pendingNormalApprovals}
+        isLoading={isLoading || workQueueLoading}
+        note="Đề xuất sửa chữa thông thường chờ Giám sát phê duyệt"
+        onClick={onNavigateProposals}
       />
       <Card
         index={1}
-        title="Dự án sắp hết hạn (≤30 ngày)"
-        icon={<AlarmClock className="w-4 h-4" />}
-        tone="text-[var(--text-secondary)] bg-[var(--surface-subtle)] border-[var(--border)]"
-        value={expiringSoon}
-        isLoading={isLoading}
-        note="Theo ngày kết thúc hồ sơ bảo hành do máy chủ trả"
-        noteIcon={<TriangleAlert className="w-3.5 h-3.5 text-rose-500" />}
+        title="Hồ sơ chờ nghiệm thu"
+        icon={<ClipboardCheck className="w-4 h-4" />}
+        tone="text-[var(--accent-ink)] bg-[var(--accent-subtle)] border-[var(--accent-border)]"
+        value={pendingNormalAcceptances}
+        isLoading={isLoading || workQueueLoading}
+        note="Hồ sơ đã được PM chấp nhận, chờ Giám sát xác nhận cuối"
+        onClick={onNavigateAcceptance}
       />
       <Card
         index={2}
-        title="Khiếm khuyết đang mở"
-        icon={<Bug className="w-4 h-4" />}
+        title="Dự án đang bảo hành"
+        icon={<BarChart3 className="w-4 h-4" />}
         tone="text-[var(--text-secondary)] bg-[var(--surface-subtle)] border-[var(--border)]"
-        value={openDefects}
+        value={totalActiveProjects}
         isLoading={isLoading}
-        note="Trạng thái OPEN/VERIFIED (defect.open.v2)"
-        noteIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--accent-ink)]" />}
+        note="Dự án đang trong hiệu lực theo dõi bảo hành"
+        onClick={onNavigateProjects}
+      />
+      <Card
+        index={3}
+        title="Công việc quá hạn của Giám sát"
+        icon={<AlarmClock className="w-4 h-4" />}
+        tone="text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/25"
+        value={overdueSupClocks}
+        isLoading={isLoading || workQueueLoading}
+        note="Nghĩa vụ phê duyệt hoặc nghiệm thu cuối đã quá hạn"
+        onClick={onScrollToActionQueue}
       />
     </div>
   )

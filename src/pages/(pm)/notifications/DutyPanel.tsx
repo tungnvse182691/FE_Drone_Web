@@ -113,7 +113,7 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
   const cls = 'rg-field'
 
   return (
-    <PanelShell icon="assignment_ind" title="Yêu cầu tiếp nhận và phân công nghiệp vụ" className="!p-5 space-y-5" data-testid="duty-panel"
+    <PanelShell title="Yêu cầu tiếp nhận và phân công nghiệp vụ" className="!p-5 space-y-5" data-testid="duty-panel"
       actions={<>
         <div className="min-w-[12rem] max-w-full">
           <RgSelect
@@ -141,7 +141,7 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
       <Feedback error={error} />
 
       <div data-testid="duty-requests" className="space-y-2">
-        <SectionTitle icon="inbox">Yêu cầu tiếp nhận ({requests.length})</SectionTitle>
+        <SectionTitle>Yêu cầu tiếp nhận ({requests.length})</SectionTitle>
         {loading && requests.length === 0 && <Loading />}
         {readSucceeded && !loading && requests.length === 0 && <Empty icon="inbox">Chưa có yêu cầu tiếp nhận trong dự án này.</Empty>}
         {requests.map((r) => {
@@ -195,7 +195,7 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
 
       {(isSupervisor || linkedClock) && (
         <div id="duty-clocks" data-testid="duty-clocks" className="space-y-2">
-          <SectionTitle icon="timer">Thời hạn xử lý</SectionTitle>
+          <SectionTitle>Thời hạn xử lý</SectionTitle>
           {readSucceeded && !loading && clocks.length === 0 && <Empty icon="timer_off">Chưa có thời hạn xử lý trong dự án này.</Empty>}
           {readSucceeded && linkedClock && !clocks.some(clock=>clock.id===linkedClock) && <Empty>Chưa đọc được thời hạn trong thông báo.</Empty>}
           {clocks.filter(c => linkedClock ? c.id===linkedClock : !c.completedAt).map((c) => {
@@ -232,25 +232,34 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
       )}
 
       <div id="duty-digest" data-testid="duty-digest" className="space-y-2">
-        <SectionTitle icon="summarize">Bản tóm tắt tuần</SectionTitle>
-        <div className="flex items-end gap-2">
-          <div className="flex-1 space-y-1">
-            <span className="rg-label block">Mã bản tóm tắt tuần</span>
-            <RgInput hideLabel label="Mã bản tóm tắt tuần" value={digestId} disabled={!!busy} onChange={(e) => setDigestId(e.target.value)} placeholder="Nhập mã từ thông báo tóm tắt tuần" className="font-mono" />
+        <details open={Boolean(digest || digestSource)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-[var(--foreground)]">
+            Bản tóm tắt tuần (tra cứu theo mã nâng cao)
+          </summary>
+          <div className="mt-3 space-y-2.5">
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Khi mở từ thông báo tóm tắt tuần, hệ thống tự nạp dữ liệu. Chỉ cần nhập mã thủ công khi đối soát kỹ thuật.
+            </p>
+            <div className="flex items-end gap-2">
+              <div className="flex-1 space-y-1">
+                <span className="rg-label block">Mã bản tóm tắt tuần</span>
+                <RgInput hideLabel label="Mã bản tóm tắt tuần" value={digestId} disabled={!!busy} onChange={(e) => setDigestId(e.target.value)} placeholder="Nhập mã từ thông báo tóm tắt tuần" className="font-mono" />
+              </div>
+              <PanelButton disabled={!!busy || !projectId || !digestId.trim()} onClick={() => { void run('digest', async () => setDigest(await dutyService.digest(projectId, digestId)), 'Đã đọc bản tóm tắt tuần.') }}>Đọc</PanelButton>
+            </div>
+            {digest && (
+              <div className="rg-subcard">
+                <KV items={[
+                  { k: 'Lên lịch', v: fmt(digest.scheduledAtUtc) },
+                  { k: 'Khôi phục', v: fmt(digest.recoveredAtUtc) },
+                  { k: 'Kỳ bù', v: digest.recoveryPeriods?.join(', ') || '—' },
+                ]} />
+                {(digest.pendingAtRecovery || []).length === 0 && <Empty icon="task_alt">Không có nghĩa vụ tồn đọng.</Empty>}
+                {(digest.pendingAtRecovery || []).map((d) => (<p key={d.clockId} className="rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] px-3 py-2">{dutyLabel(d.kind)} · hạn {fmt(d.dueAtRecoveryUtc)}</p>))}
+              </div>
+            )}
           </div>
-          <PanelButton disabled={!!busy || !projectId || !digestId.trim()} onClick={() => { void run('digest', async () => setDigest(await dutyService.digest(projectId, digestId)), 'Đã đọc bản tóm tắt tuần.') }}>Đọc</PanelButton>
-        </div>
-        {digest && (
-          <div className="rg-subcard">
-            <KV items={[
-              { k: 'Lên lịch', v: fmt(digest.scheduledAtUtc) },
-              { k: 'Khôi phục', v: fmt(digest.recoveredAtUtc) },
-              { k: 'Kỳ bù', v: digest.recoveryPeriods?.join(', ') || '—' },
-            ]} />
-            {(digest.pendingAtRecovery || []).length === 0 && <Empty icon="task_alt">Không có nghĩa vụ tồn đọng.</Empty>}
-            {(digest.pendingAtRecovery || []).map((d) => (<p key={d.clockId} className="rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] px-3 py-2">{dutyLabel(d.kind)} · hạn {fmt(d.dueAtRecoveryUtc)}</p>))}
-          </div>
-        )}
+        </details>
       </div>
     </PanelShell>
   )

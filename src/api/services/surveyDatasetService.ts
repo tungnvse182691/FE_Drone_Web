@@ -1,13 +1,20 @@
 import { apiClient } from '../client'
+import type { SurveyAccessPoint } from '../../utils/accessPoint'
 import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 
 // Dữ liệu thật từ BE (SurveyV2 / SurveyAssessments / ProcessingV2). Route chưa mở cookie đi qua Bearer tạm [TEMP-BEARER].
 export type Verdict = 'PASS' | 'FAIL' | 'UNKNOWN'
 export interface BandScope { routeVersionId: string; segmentSetId: string; segmentIds: string[]; targetBand: 'SURFACE' | 'LEFT_EDGE' | 'RIGHT_EDGE' }
+export interface VideoGpsCheck {
+  videoFileId: string
+  status: 'PENDING' | 'PASSED' | 'SUPPLEMENT_REQUIRED' | 'SYSTEM_RETRY' | 'SYSTEM_ERROR'
+  reasonCode: 'NO_SUBTITLE_STREAM' | 'INVALID_TELEMETRY' | 'GPS_COVERAGE_GAP' | 'SRT_CHECK_RETRY' | 'SRT_CHECK_FAILED' | null
+}
 export interface DatasetDetail {
   id: string; surveyTaskId: string; projectId: string; submittedAt?: string | null; recordedAt?: string | null
   scope: BandScope[]; integrityStatus?: string | null; telemetryStatus?: string | null; version: string
+  videoGpsChecks?: VideoGpsCheck[]
   sourceFiles: { fileId: string; checksumSha256?: string; sizeBytes?: number; mediaType?: string; purpose?: string }[]
 }
 export interface DatasetListItem { id: string; surveyTaskId: string; versionNo: number; submittedAt?: string | null; integrityStatus?: string | null; version: string; assessmentId?: string | null }
@@ -33,13 +40,13 @@ async function readAiGeometryVersion(projectId: string, { routeVersionId, segmen
 
 export const surveyDatasetService = {
   /** GET /datasets/{id}. Kiểm dataset đúng nhiệm vụ + dự án đang xem. */
-  async dataset(datasetId: string, expect: { taskId: string; projectId: string }) {
+  async dataset(datasetId: string, expect: { taskId: string; projectId: string }, signal?: AbortSignal) {
     if (!GUID.test(datasetId.trim())) throw new Error('Mã bộ dữ liệu phải là GUID.')
-    const { data, headers } = await apiClient.get<DatasetDetail>(`/datasets/${datasetId.trim()}`)
+    const { data, headers } = await apiClient.get<DatasetDetail>(`/datasets/${datasetId.trim()}`, { signal, headers: { 'Cache-Control': 'no-cache' } })
     const etag = verifiedVersionEtag(headers.etag, data?.version)
     if (data?.id !== datasetId.trim().toLowerCase() || !etag || !/^"[A-Za-z0-9+/]+={0,2}"$/.test(etag)) throw new Error('BE trả bộ dữ liệu sai ID/version/ETag.')
     if (data.projectId !== expect.projectId || data.surveyTaskId !== expect.taskId) throw new Error('Bộ dữ liệu này không thuộc nhiệm vụ/dự án đang xem.')
-    return { dataset: data, etag }
+    return { dataset: data, etag, correlationId: typeof headers['x-correlation-id'] === 'string' ? headers['x-correlation-id'] : undefined }
   },
   /** GET /datasets/{datasetId}/coverage. */
   async coverage(datasetId: string) {
@@ -66,9 +73,9 @@ export const surveyDatasetService = {
     datasetPageReads.set(key, request)
     return request
   },
-  /** GET /survey-tasks/{taskId}/work-package — gói công việc của nhiệm vụ khảo sát (hạn, phạm vi, tham chiếu hình học). */
+  /** GET /survey-tasks/{taskId}/work-package — gói công việc của nhiệm vụ khảo sát (hạn, phạm vi, điểm tiếp cận, tham chiếu hình học). */
   async workPackage(taskId: string) {
-    const { data } = await apiClient.get<{ schemaVersion?: string; task?: { id: string; status?: string; operatorId?: string }; dueAt?: string; geometryRefs?: { routeVersionId: string; segmentSetId: string; segmentIds: string[] }[]; scopeVersion?: string }>(`/survey-tasks/${taskId}/work-package`)
+    const { data } = await apiClient.get<{ schemaVersion?: string; task?: { id: string; status?: string; operatorId?: string }; dueAt?: string; accessPoint?: SurveyAccessPoint | null; geometryRefs?: { routeVersionId: string; segmentSetId: string; segmentIds: string[] }[]; scopeVersion?: string }>(`/survey-tasks/${taskId}/work-package`)
     if (data?.task?.id !== taskId) throw new Error('BE trả gói công việc sai nhiệm vụ.')
     return data
   },
@@ -103,8 +110,8 @@ export const surveyDatasetService = {
     return res.data
   },
   /** Baseline đang áp dụng theo đoạn/dải của một bộ phân đoạn: GET /projects/{p}/baseline-selections?segmentSetId= (Bearer tạm). */
-  async currentBaselines(projectId: string, segmentSetId: string) {
-    const { data } = await apiClient.get<{ items?: { selectionId: string; segmentId: string; targetBand: string; datasetId: string; assessmentId: string }[] }>(`/projects/${projectId}/baseline-selections`, { params: { segmentSetId } })
+  async currentBaselines(projectId: string, segmentSetId: string, signal?: AbortSignal) {
+    const { data } = await apiClient.get<{ items?: { selectionId: string; segmentId: string; targetBand: string; datasetId: string; assessmentId: string }[] }>(`/projects/${projectId}/baseline-selections`, { params: { segmentSetId }, signal })
     if (!Array.isArray(data?.items)) throw new Error('BE trả baseline-selections sai contract.')
     return data.items
   },
@@ -171,6 +178,21 @@ export const surveyDatasetService = {
   async retryJob(jobId: string, reason: string) {
     if (!reason.trim()) throw new Error('Cần nhập lý do chạy lại.')
     const { job, etag } = await this.job(jobId)
-    return (await apiClient.post(`/processing-jobs/${job.id}/retry`, { reason: reason.trim() }, { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': etag } })).data
+    const { status, data, headers } = await apiClient.post<{ gpsRecheckDatasetId?: string; gpsRecheckVideoFileId?: string }>(
+      `/processing-jobs/${job.id}/retry`, { reason: reason.trim() },
+      { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': etag } },
+    )
+    if (status !== 202) return { kind: 'processing' as const }
+
+    const datasetId = data?.gpsRecheckDatasetId
+    const videoFileId = data?.gpsRecheckVideoFileId
+    if (!datasetId || !videoFileId || !GUID.test(datasetId) || !GUID.test(videoFileId)) {
+      throw new Error('BE chưa trả đúng bộ dữ liệu và video cần kiểm lại GPS.')
+    }
+    const location = typeof headers.location === 'string' ? headers.location : ''
+    if (!/(?:^|\/)datasets\/[^/?#]+\/?$/.test(location) || location.replace(/\/$/, '').split('/').at(-1) !== datasetId) {
+      throw new Error('BE trả Location sai bộ dữ liệu cần kiểm lại GPS.')
+    }
+    return { kind: 'gps-recheck' as const, datasetId, videoFileId }
   },
 }

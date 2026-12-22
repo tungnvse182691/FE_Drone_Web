@@ -13,23 +13,24 @@ export function useCaseEvidenceRequest(selected: TriageCase | null, reason: stri
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('')
+  const [reasonError, setReasonError] = useState('')
   const [pending, setPending] = useState<ReturnType<typeof caseEvidenceRequestService.pending>>(null)
   const [reviewed, setReviewed] = useState<TriageCase | null>(null)
   const [comparison, setComparison] = useState(''), [version, setVersion] = useState('')
   useEffect(() => {
-    running.current = false; setBusy(false); setError(''); setMessage(''); setReviewed(null); setComparison(''); setVersion('')
+    running.current = false; setBusy(false); setError(''); setReasonError(''); setMessage(''); setReviewed(null); setComparison(''); setVersion('')
     try { setPending(selected?.id ? caseEvidenceRequestService.pending(selected.id) : null) }
     catch (e) { setPending(null); setError(caseIntakeError(e)) }
   }, [scope])
   const blockedReason = selected?.id ? caseEvidenceRequestService.pendingConclusionReason?.(selected.id) || '' : ''
-  const canRequest = !blockedReason && auth.user?.role === RoleCode.PROJECT_MANAGER && selected?.case_status === 'OPEN' && !!selected.project_id && !!reason.trim() && !busy && !pending
+  const canRequest = !blockedReason && auth.user?.role === RoleCode.PROJECT_MANAGER && selected?.case_status === 'OPEN' && !!selected.project_id && !!reason.trim() && reason.trim().length <= 1000 && !busy && !pending
   const execute = async (retry = false) => {
     if (running.current || !selected || auth.user?.role !== RoleCode.PROJECT_MANAGER) return
     const blocker = caseEvidenceRequestService.pendingConclusionReason?.(selected.id)
     if (!retry && blocker) { setError(blocker); return }
     if (!retry && !canRequest) return
     const start = scope, current = () => mounted.current && latest.current === start && useAuthStore.getState().authEpoch === auth.authEpoch
-    running.current = true; setBusy(true); setError(''); setMessage('')
+    running.current = true; setBusy(true); setError(''); setReasonError(''); setMessage('')
     try {
       const held = caseEvidenceRequestService.pending(selected.id)
       if (retry && !held) throw new Error('Không có yêu cầu bổ sung đang chờ.')
@@ -37,8 +38,12 @@ export function useCaseEvidenceRequest(selected: TriageCase | null, reason: stri
       if (!current()) return
       apply(result.record); setPending(null); setVersion('')
       setMessage(result.requestVerified ? 'Đã đọc lại hồ sơ: Chờ bổ sung bằng chứng.' : 'Đã đọc trạng thái hiện tại từ máy chủ. Phiên bản đã đổi sau phản hồi lệnh; không gửi lại yêu cầu cũ.')
-    } catch (e) {
+    } catch (e: any) {
       if (!current()) return
+      const status = e?.response?.status
+      const field = e?.response?.data?.errors?.reason
+      const reasonMessage = Array.isArray(field) ? field.find(value => typeof value === 'string' && value.trim()) : field
+      if ((status === 400 || status === 422) && typeof reasonMessage === 'string' && reasonMessage.trim()) setReasonError(reasonMessage)
       setError(caseIntakeError(e))
       try { setPending(caseEvidenceRequestService.pending(selected.id)) } catch { setError('Không đọc được yêu cầu đang chờ; chưa gửi lệnh mới.') }
     } finally { if (current()) { running.current = false; setBusy(false) } }
@@ -56,9 +61,9 @@ export function useCaseEvidenceRequest(selected: TriageCase | null, reason: stri
   }
   const accept = () => {
     if (!selected || busy || !reviewed || reviewed.id !== selected.id || reviewed.project_id !== selected.project_id || reviewed.case_status !== 'OPEN') return
-    caseEvidenceRequestService.revise(selected.id); setVersion(reviewed.etag || reviewed.version || ''); setPending(null); setReviewed(null); setError(''); setComparison('Đã đối chiếu. Lý do được giữ; bạn tự bấm yêu cầu bổ sung khi phù hợp.')
+    caseEvidenceRequestService.revise(selected.id); setVersion(reviewed.etag || reviewed.version || ''); setPending(null); setReviewed(null); setError(''); setReasonError(''); setComparison('Đã đối chiếu. Lý do được giữ; bạn tự bấm yêu cầu bổ sung khi phù hợp.')
   }
-  return { busy, error, message, comparison, blockedReason, canRequest, pending: !!pending, retry: pending && !pending.rejected ? () => execute(true) : undefined,
+  return { busy, error, reasonError, pendingReason: pending?.body.reason, message, comparison, blockedReason, canRequest, pending: !!pending, retry: pending && !pending.rejected ? () => execute(true) : undefined,
     retryLabel: pending?.received ? 'Đọc lại kết quả yêu cầu' : 'Thử lại yêu cầu đang chờ', read: pending?.rejected ? read : undefined,
     accept: reviewed?.case_status === 'OPEN' && pending?.rejected ? accept : undefined, execute: () => execute() }
 }

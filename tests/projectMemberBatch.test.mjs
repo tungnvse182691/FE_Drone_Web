@@ -16,19 +16,19 @@ function setup(send, readback = members => [...members.values()]) {
   const deps = {
     '../client': { apiClient: {
       async post(path, { userId }, config) {
-        assert.equal(path, '/projects/project/members')
+        const sup = auth.user.role === 'SUPERVISOR'
+        assert.equal(path, sup ? '/projects/project/supervisor-members' : '/projects/project/members')
         const key = config.headers['Idempotency-Key']
         assert.match(key, /^[0-9a-f-]{36}$/i)
         writes.push({ userId, key })
         await send(userId)
-        const member = { userId, membershipId: userId, role: 'CREW', status: 'ACTIVE' }
+        const member = { userId, membershipId: userId, role: sup ? 'SUPERVISOR' : 'CREW', status: 'ACTIVE', validFrom: '2020-01-01' }
         members.set(userId, member)
-        return { data: member }
+        return { data: member, status: 201 }
       },
     } },
-    '../../types/enums': { RoleCode: { PROJECT_MANAGER: 'PROJECT_MANAGER' } },
-    './projectService': { projectService: { readAddedProjectMember: async (_project, userId, role) =>
-      (await readback(members)).find(row => row.userId === userId && (!role || row.role === role) && row.status === 'ACTIVE') } },
+    '../../types/enums': { RoleCode: { PROJECT_MANAGER: 'PROJECT_MANAGER', SUPERVISOR: 'SUPERVISOR' } },
+    './projectService': { projectService: { fetchProjectMembers: async () => readback(members) } },
     './userDirectory': {},
     '../../store/authStore': { useAuthStore: { getState: () => auth } },
   }
@@ -39,6 +39,31 @@ function setup(send, readback = members => [...members.values()]) {
   } })
   return { service: module.exports.personnelService, writes, auth }
 }
+
+test('only SUP syncs missing active supervisors once, including self, preserving historical removals', async () => {
+  const { service, writes, auth } = setup(() => {}, members => [
+    { userId: 'old', status: 'REVOKED' }, ...members.values(),
+  ])
+  service.fetchStaffDirectory = async () => ['self', 'other', 'other', 'old', 'off', 'crew'].map(userId => ({
+    userId, role: userId === 'crew' ? 'CREW' : 'SUPERVISOR', status: userId === 'off' ? 'INACTIVE' : 'ACTIVE',
+  }))
+  assert.equal(await service.syncProjectSupervisors('project'), false)
+  auth.user = { id: 'self', role: 'SUPERVISOR' }
+  const first = service.syncProjectSupervisors('project')
+  assert.equal(service.syncProjectSupervisors('project'), first)
+  assert.equal(await first, true)
+  assert.equal(await service.syncProjectSupervisors('project'), false)
+  assert.deepEqual(writes.map(w => w.userId), ['self', 'other'])
+})
+
+test('SUP retries ambiguous writes with the same key and checks conflicts against membership', async () => {
+  const { service, writes, auth } = setup(() => { throw writes.length === 1 ? new Error('timeout') : reject(409, 'conflict') })
+  auth.user = { id: 'self', role: 'SUPERVISOR' }
+  service.fetchStaffDirectory = async () => [{ userId: 'self', role: 'SUPERVISOR', status: 'ACTIVE' }]
+  await assert.rejects(service.syncProjectSupervisors('project'), /timeout/)
+  await assert.rejects(service.syncProjectSupervisors('project'), /Chưa xác nhận/)
+  assert.equal(writes[0].key, writes[1].key)
+})
 
 test('batch continues after a definite conflict and retries only the unsuccessful selection', async () => {
   let rejected = true

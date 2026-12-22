@@ -1,21 +1,26 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgTextarea } from '../../../components/ui/FormControls'
 import { AppDialog } from '../../../components/ui/OverlayKit'
+import type { RepairItem } from '../../../api/services/repairWorkflowService'
 import { RepairItemDetail } from './types'
 import { BatchApproveModal } from './BatchApproveModal'
 import { DefectPhotoModal } from './DefectPhotoModal'
 
 export interface ApprovalModalsProps {
   packageCode: string
-  stats: { total: number; approved: number; evidence: number; reconsider: number; rejected: number; pending: number; percent: number; approvedArea: number; totalProposedArea: number }
-  onViewPhoto: (item: RepairItemDetail) => void
+  projectId: string
+  packageId: string
+  sourceItem?: RepairItem
 
   isBatchApproveConfirmOpen: boolean
   onCloseBatchApproveConfirm: () => void
+  batchPendingCount: number
+  batchResults: React.ComponentProps<typeof BatchApproveModal>['results']
   onBatchApproveAll: (reason: string) => void | Promise<void>
 
   pendingApproveItemId: string | null
+  approvalError: string
   onCloseQuickApprove: () => void
   onConfirmQuickApprove: (itemId: string, reason: string) => void | Promise<void>
 
@@ -25,11 +30,16 @@ export interface ApprovalModalsProps {
 
 export const ApprovalModals: React.FC<ApprovalModalsProps> = ({
   packageCode,
-  stats,
+  projectId,
+  packageId,
+  sourceItem,
   isBatchApproveConfirmOpen,
   onCloseBatchApproveConfirm,
   onBatchApproveAll,
+  batchPendingCount,
+  batchResults,
   pendingApproveItemId,
+  approvalError,
   onCloseQuickApprove,
   onConfirmQuickApprove,
   viewingPhotoItem,
@@ -37,6 +47,7 @@ export const ApprovalModals: React.FC<ApprovalModalsProps> = ({
 }) => {
   const [quickReason, setQuickReason] = useState('')
   const [quickError, setQuickError] = useState('')
+  const reasonField = useRef<HTMLTextAreaElement>(null)
   const [quickSubmitting, setQuickSubmitting] = useState(false)
 
   useEffect(() => {
@@ -51,6 +62,7 @@ export const ApprovalModals: React.FC<ApprovalModalsProps> = ({
     if (!pendingApproveItemId) return
     if (!quickReason.trim()) {
       setQuickError('Cần nhập lý do để phê duyệt.')
+      reasonField.current?.focus()
       return
     }
     setQuickSubmitting(true)
@@ -84,7 +96,10 @@ export const ApprovalModals: React.FC<ApprovalModalsProps> = ({
         <div className="space-y-1.5">
           <RgTextarea
             label="Lý do phê duyệt hạng mục *"
+            ref={reasonField}
             rows={3}
+            aria-invalid={Boolean(quickError)}
+            aria-describedby={quickError ? 'repair-approval-reason-error' : undefined}
             value={quickReason}
             onValueChange={(val) => {
               setQuickReason(val)
@@ -92,7 +107,8 @@ export const ApprovalModals: React.FC<ApprovalModalsProps> = ({
             }}
             placeholder="Nhập lý do phê duyệt hạng mục..."
           />
-          {quickError && <p className="text-xs text-rose-500 font-medium">{quickError}</p>}
+          {quickError && <p id="repair-approval-reason-error" role="alert" className="text-xs text-rose-500 font-medium">{quickError}</p>}
+          {approvalError && <p role="alert" className="text-xs text-rose-500 font-medium">{approvalError}</p>}
         </div>
       </AppDialog>
 
@@ -101,13 +117,17 @@ export const ApprovalModals: React.FC<ApprovalModalsProps> = ({
         isOpen={isBatchApproveConfirmOpen}
         onClose={onCloseBatchApproveConfirm}
         packageCode={packageCode}
-        stats={stats}
+        stats={{ pending: batchPendingCount }}
+        results={batchResults}
         onConfirm={onBatchApproveAll}
       />
 
       {/* MODAL 4: DEFECT ORIGINAL PHOTO & EXIF LIGHTBOX MODAL */}
       <DefectPhotoModal
         viewingPhotoItem={viewingPhotoItem}
+        projectId={projectId}
+        packageId={packageId}
+        sourceItem={sourceItem}
         onClose={onCloseViewingPhoto}
       />
     </>

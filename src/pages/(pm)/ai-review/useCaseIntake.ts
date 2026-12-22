@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { getMainScrollTop } from '../../../utils/mainScroll'
 import { discardCaseReports } from '../../../api/queryClient'
 import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { useCaseReporterInfo } from './useCaseReporterInfo'
@@ -163,7 +164,7 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
     const { caseInboxOrigin, caseInboxScroll, ...listState } = location.state ?? {}
     setParams(next, {
       replace: !!caseId,
-      state: !id ? listState : caseId ? location.state : { ...listState, caseInboxOrigin: true, caseInboxScroll: window.scrollY },
+      state: !id ? listState : caseId ? location.state : { ...listState, caseInboxOrigin: true, caseInboxScroll: getMainScrollTop() },
     })
   }
   const openLinkedMaster = (master: TriageCase) => {

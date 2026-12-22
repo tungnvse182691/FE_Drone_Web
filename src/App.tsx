@@ -8,6 +8,7 @@ import {
   RouterProvider,
   Route,
   Navigate,
+  useLocation,
 } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import { useToastStore } from './store/toastStore'
@@ -23,7 +24,8 @@ import {
   ForcePasswordRoute,
 } from './components/layout/ProtectedRoute'
 
-// Auth Pages
+// Public Landing & Auth Pages
+import { LandingPage } from './pages/LandingPage'
 import { Login } from './pages/(auth)/Login'
 const ForceChangePassword = lazy(() => import('./pages/(auth)/ForceChangePassword').then(module => ({ default: module.ForceChangePassword })))
 const AcceptInvitation = lazy(() => import('./pages/(auth)/AcceptInvitation').then(module => ({ default: module.AcceptInvitation })))
@@ -31,13 +33,13 @@ const AcceptInvitation = lazy(() => import('./pages/(auth)/AcceptInvitation').th
 const PMLayout = lazy(() => import('./pages/(pm)/PMLayout').then(module => ({ default: module.PMLayout })))
 const SupLayout = lazy(() => import('./pages/(sup)/SupLayout').then(module => ({ default: module.SupLayout })))
 // PM Pages
-const OfficeMap = lazy(() => import('./pages/(pm)/OfficeMap'))
 const PMDashboard = lazy(() => import('./pages/(pm)/PMDashboard').then(module => ({ default: module.PMDashboard })))
 const ProjectList = lazy(() => import('./pages/(pm)/ProjectList').then(module => ({ default: module.ProjectList })))
 const ProjectOverview = lazy(() => import('./pages/(pm)/ProjectOverview').then(module => ({ default: module.ProjectOverview })))
 const AlignmentSegments = lazy(() => import('./pages/(pm)/AlignmentSegments').then(module => ({ default: module.AlignmentSegments })))
 const SurveyRequests = lazy(() => import('./pages/(pm)/SurveyRequests').then(module => ({ default: module.SurveyRequests })))
 const CreateSurvey = lazy(() => import('./pages/(pm)/CreateSurvey').then(module => ({ default: module.CreateSurvey })))
+const DefectStock = lazy(() => import('./pages/(pm)/DefectStock'))
 const AIReviewInbox = lazy(() => import('./pages/(pm)/AIReviewInbox').then(module => ({ default: module.AIReviewInbox })))
 function lazyWithRetry<T extends React.ComponentType<any>>(factory: () => Promise<{ default: T }>) {
   return lazy(async () => {
@@ -73,7 +75,7 @@ const RiskAnalytics = lazy(() => import('./pages/(sup)/RiskAnalytics').then(modu
 const ReportingMenu = lazy(() => import('./pages/(sup)/risk-analytics/ReportingMenu').then(module => ({ default: module.ReportingMenu })))
 const ResearchValidation = lazy(() => import('./pages/(sup)/ResearchValidation').then(module => ({ default: module.ResearchValidation })))
 const ResearchWorkspace = lazy(() => import('./pages/(sup)/research/ResearchWorkspace').then(module => ({ default: module.ResearchWorkspace })))
-const AuditTrail = lazy(() => import('./pages/(sup)/AuditTrail').then(module => ({ default: module.AuditTrail })))
+const ProjectTimelinePage = lazy(() => import('./pages/(pm)/project-timeline/ProjectTimelinePage').then(module => ({ default: module.ProjectTimelinePage })))
 const SystemControl = lazy(() => import('./pages/(sup)/SystemControl').then(module => ({ default: module.SystemControl })))
 const PersonnelManagement = lazy(() => import('./pages/(sup)/PersonnelManagement').then(module => ({ default: module.PersonnelManagement })))
 const ProfilePage = lazy(() => import('./pages/(pm)/ProfilePage').then(module => ({ default: module.ProfilePage })))
@@ -91,6 +93,11 @@ function OfficeRedirect({ destination }: { destination: 'dashboard' | 'notificat
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const basePath = user?.role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
   return <Navigate to={isAuthenticated ? `${basePath}/${destination}` : '/login'} replace />
+}
+
+function LegacyTimelineRedirect({ basePath }: { basePath: '/pm' | '/sup' }) {
+  const location = useLocation()
+  return <Navigate to={{ pathname: `${basePath}/project-timeline`, search: location.search, hash: location.hash }} state={location.state} replace />
 }
 
 const router = createBrowserRouter(createRoutesFromElements(
@@ -117,7 +124,6 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="projects" element={<ProjectList />} />
         <Route path="projects/:id" element={<ProjectOverview />} />
         <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
-        <Route path="map" element={<OfficeMap />} />
         <Route path="alignment" element={<AlignmentSegments />} />
         <Route path="surveys" element={<SurveyRequests />} />
         <Route path="surveys/create" element={<CreateSurvey />} />
@@ -126,7 +132,9 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="drone-mission" element={<DroneMissionAIReview />} />
         <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
         <Route path="ai-inbox" element={<AIReviewInbox />} />
-        <Route path="defects" element={<OfficeMap defects />} />
+        <Route path="ai-inbox/defects/:id" element={<DefectDetailVerify />} />
+        <Route path="defect-stock" element={<DefectStock />} />
+        <Route path="defect-stock/:id" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify-a" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify-b" element={<DefectDetailVerify />} />
@@ -153,8 +161,9 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="acceptance/:batchId" element={<EvidenceCloseoutDetail />} />
         <Route path="research-validation" element={<ResearchWorkspace />} />
         <Route path="rpt-09" element={<ResearchValidation />} />
-        <Route path="audit-trail" element={<AuditTrail />} />
-        <Route path="rpt-10" element={<AuditTrail />} />
+        <Route path="project-timeline" element={<ProjectTimelinePage />} />
+        <Route path="audit-trail" element={<LegacyTimelineRedirect basePath="/pm" />} />
+        <Route path="rpt-10" element={<LegacyTimelineRedirect basePath="/pm" />} />
         <Route path="reports" element={<ReportingMenu />} />
         <Route path="risk-analytics" element={<RiskAnalytics />} />
         <Route path="retention" element={<SystemControl />} />
@@ -177,7 +186,6 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="projects" element={<ProjectList />} />
         <Route path="projects/:id" element={<ProjectOverview />} />
         <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
-        <Route path="map" element={<OfficeMap />} />
         <Route path="alignment" element={<AlignmentSegments />} />
         <Route path="surveys" element={<SurveyRequests />} />
         <Route path="surveys/:id" element={<DroneMissionAIReview />} />
@@ -186,6 +194,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
         <Route path="cases" element={<AIReviewInbox />} />
         <Route path="ai-inbox" element={<AIReviewInbox />} />
+        <Route path="ai-inbox/defects/:id" element={<DefectDetailVerify />} />
         <Route path="fast-track" element={<FastTrackDispatch />} />
         <Route path="dispatch" element={<FastTrackDispatch />} />
         <Route path="field-tasks" element={<FieldTasks />} />
@@ -205,8 +214,9 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="field-acceptance" element={<Navigate to="/sup/acceptance" replace />} />
         <Route path="research-validation" element={<ResearchWorkspace />} />
         <Route path="rpt-09" element={<ResearchValidation />} />
-        <Route path="audit-trail" element={<AuditTrail />} />
-        <Route path="rpt-10" element={<AuditTrail />} />
+        <Route path="project-timeline" element={<ProjectTimelinePage />} />
+        <Route path="audit-trail" element={<LegacyTimelineRedirect basePath="/sup" />} />
+        <Route path="rpt-10" element={<LegacyTimelineRedirect basePath="/sup" />} />
         <Route path="evidence-closeout" element={<EvidenceCloseoutDetail />} />
         <Route path="evidence-closeout/:id" element={<EvidenceCloseoutDetail />} />
         <Route path="reports" element={<RiskAnalytics />} />
@@ -224,8 +234,9 @@ const router = createBrowserRouter(createRoutesFromElements(
       </Route>
     </Route>
 
-    {/* Default route */}
-    <Route path="/" element={<OfficeRedirect destination="dashboard" />} />
+    {/* Public Landing Page at root */}
+    <Route path="/" element={<LandingPage />} />
+    <Route path="/landing" element={<LandingPage />} />
 
     {/* Top-level Notifications route */}
     <Route path="/notifications" element={<OfficeRedirect destination="notifications" />} />

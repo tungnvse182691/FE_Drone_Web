@@ -12,15 +12,12 @@ export function useGeometryReadModel(projectId: string) {
   const [submission, setSubmission] = useState<GeometrySubmission | null>(null), [submissionError, setSubmissionError] = useState(''), [submissionLoading, setSubmissionLoading] = useState(true), [submissionScope, setSubmissionScope] = useState('')
   const scope = `${projectId}:${useAuthStore(s => s.authEpoch)}`
   const activeSubmission = submissionScope === scope ? submission : null
-  const historicalLayout = !!params.get('layoutId') && !!params.get('roadSectionId') && !!params.get('routeVersionId') && activeSubmission?.status === 'CONFIRMED' && (params.get('roadSectionId') !== activeSubmission.roadSectionId || params.get('routeVersionId') !== activeSubmission.confirmedRouteVersionId)
   const explicitRoad = params.get('roadSectionId') || '', explicitVersion = params.get('routeVersionId') || ''
   const explicitGeometry = !!explicitRoad && !!explicitVersion
   const explicitDraft = params.get('draftId') || ''
   const newSectionDraft=params.get('newDraftSectionId')||''
   const newDraftVersion=params.get('newDraftVersionId')||''
-  const [newDraftBusy,setNewDraftBusy]=useState(false),[newDraftError,setNewDraftError]=useState('')
-  const opening=useRef(false),entryScope=useRef(scope);entryScope.current=scope
-  const submissionSelected = !!activeSubmission && !historicalLayout && (!explicitGeometry || explicitDraft === activeSubmission.draftId && explicitRoad === activeSubmission.roadSectionId && explicitVersion === activeSubmission.confirmedRouteVersionId)
+  const submissionSelected = !!activeSubmission && (!explicitGeometry || explicitDraft === activeSubmission.draftId && explicitRoad === activeSubmission.roadSectionId && explicitVersion === activeSubmission.confirmedRouteVersionId)
   const draftId = explicitDraft || (submissionSelected && activeSubmission?.status !== 'CONFIRMED' ? activeSubmission?.draftId || '' : '')
   const roadReference = explicitGeometry ? explicitRoad : ''
   const versionReference = explicitGeometry ? explicitVersion : ''
@@ -74,14 +71,14 @@ export function useGeometryReadModel(projectId: string) {
         .finally(() => { if (active) setDraftLoading(false) })
     }
     return () => { active = false }
-  }, [projectId, draftId, epoch, reload, activeSubmission, historicalLayout])
+  }, [projectId, draftId, epoch, reload, activeSubmission, explicitRoad, submissionSelected])
   useEffect(()=>{
-    if(!activeSubmission || historicalLayout || activeSubmission.status === 'CONFIRMED' || explicitGeometry)return
+    if(!activeSubmission || activeSubmission.status === 'CONFIRMED' || explicitGeometry)return
     const next=new URLSearchParams(params);next.set('draftId',activeSubmission.draftId)
-    if (params.get('draftId') !== activeSubmission.draftId || params.get('roadSectionId') !== roadReference || params.get('routeVersionId') !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId') }
+    if (params.get('draftId') !== activeSubmission.draftId || params.get('roadSectionId') !== roadReference || params.get('routeVersionId') !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId'); next.delete('publicationId') }
     next.delete('roadSectionId'); next.delete('routeVersionId')
     if(next.toString()!==params.toString())setParams(next,{replace:true})
-  },[activeSubmission,params,historicalLayout])
+  },[activeSubmission,params,explicitGeometry])
   const attempt = useRef(0)
   const selection = useRef({ projectId, epoch, roadReference, versionReference, draftId })
   selection.current = { projectId, epoch, roadReference, versionReference, draftId }
@@ -145,7 +142,7 @@ export function useGeometryReadModel(projectId: string) {
     finally {if (current()) setGeometryLoading(false)}
   }
   useEffect(() => {
-    if ((contextLoading || loading) && !historicalLayout || !activeContext && !explicitGeometry) { invalidate(); return }
+    if (contextLoading || loading || !activeContext && !explicitGeometry) { invalidate(); return }
     if (!!explicitRoad !== !!explicitVersion) { invalidate(); setGeometryError('Cần đủ cặp tuyến và phiên bản; không tự chọn thay reference thiếu.'); return }
     if (!projectId || !roadReference || !versionReference) { invalidate(); return }
     const controller = new AbortController()
@@ -157,11 +154,11 @@ export function useGeometryReadModel(projectId: string) {
     const next = new URLSearchParams(params)
     next.delete('newDraftSectionId');next.delete('newDraftVersionId')
     if (id) next.set('draftId', id); else next.delete('draftId')
-    next.delete('roadSectionId'); next.delete('routeVersionId'); next.delete('segmentSetId'); next.delete('layoutId'); setParams(next)
+    next.delete('roadSectionId'); next.delete('routeVersionId'); next.delete('segmentSetId'); next.delete('layoutId'); next.delete('publicationId'); setParams(next)
   }
   const openGeometry = (roadId: string, versionId: string) => {
     const next = new URLSearchParams(params)
-    if (roadId !== roadReference || versionId !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId') }
+    if (roadId !== roadReference || versionId !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId'); next.delete('publicationId') }
     next.delete('newDraftSectionId');next.delete('newDraftVersionId')
     next.delete('draftId')
     if (activeSubmission?.status === 'CONFIRMED' && activeSubmission.roadSectionId === roadId && activeSubmission.confirmedRouteVersionId === versionId) next.set('draftId', activeSubmission.draftId)
@@ -170,26 +167,11 @@ export function useGeometryReadModel(projectId: string) {
   const openConfirmed = (id: string, geometry: RoadGeometryVersionView) => {
     const next = new URLSearchParams(params)
     next.delete('newDraftSectionId');next.delete('newDraftVersionId')
-    if (id !== draftId || geometry.roadSectionId !== roadReference || geometry.routeVersionId !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId') }
+    if (id !== draftId || geometry.roadSectionId !== roadReference || geometry.routeVersionId !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId'); next.delete('publicationId') }
     next.set('draftId', id); next.set('roadSectionId', geometry.roadSectionId!); next.set('routeVersionId', geometry.routeVersionId)
     setParams(next)
   }
-  const newDraftAllowed=useAuthStore(s=>s.user?.role)===RoleCode.PROJECT_MANAGER && activeContext?.accessRole==='PM' && activeContext.status!=='CLOSED' && !contextLoading && !contextError && !submissionLoading && !submissionError && submissionScope===scope && !activeSubmission && !draftId
+  const newDraftAllowed=useAuthStore(s=>s.user?.role)===RoleCode.PROJECT_MANAGER && activeContext?.accessRole==='PM' && activeContext.status!=='CLOSED' && !contextLoading && !contextError && !submissionLoading && !submissionError && submissionScope===scope && (!activeSubmission || activeSubmission.status === 'CONFIRMED') && (!draftId || draft?.data.status === 'CONFIRMED' && draft.data.id === draftId)
   const newDraftTargetValid=!newSectionDraft || !!newDraftVersion && !!activeContext?.roadSections.some(r=>r.roadSectionId===newSectionDraft&&r.currentVersionId===newDraftVersion)
-  const openNewSectionDraft=async(sectionId:string)=>{
-    if(!newDraftAllowed||opening.current)return
-    const auth=useAuthStore.getState(),selectedScope=scope,selectedRoad=roadReference,selectedVersion=versionReference
-    const current=()=>entryScope.current===selectedScope&&useAuthStore.getState().authEpoch===auth.authEpoch&&useAuthStore.getState().user?.id===auth.user?.id&&selection.current.roadReference===selectedRoad&&selection.current.versionReference===selectedVersion
-    opening.current=true;setNewDraftBusy(true);setNewDraftError('')
-    try{
-      const [fresh,lookup]=await Promise.all([alignmentService.readProjectContext(projectId),geometrySubmissionService.read(projectId, { fresh: true })])
-      if(!current())return
-      const section=fresh.roadSections.find(r=>r.roadSectionId===sectionId&&r.currentVersionId)
-      if(fresh.projectId!==projectId||fresh.accessRole!=='PM'||fresh.status==='CLOSED'||lookup||!section||sectionId!==selectedRoad||section.currentVersionId!==selectedVersion)throw new Error('Quyền, hồ sơ trình hoặc phiên bản tuyến đã thay đổi. Hãy đọc lại trước khi lập nháp.')
-      invalidate();setContext(fresh);setContextScope(scope)
-      const next=new URLSearchParams();next.set('newDraftSectionId',sectionId);next.set('newDraftVersionId',section.currentVersionId);setParams(next)
-    }catch(e:any){if(current())setNewDraftError(e?.response?`Không kiểm tra được điều kiện lập nháp: HTTP ${e.response.status} ${e.response.data?.code||''}`:e.message)}
-    finally{opening.current=false;if(entryScope.current===selectedScope)setNewDraftBusy(false)}
-  }
-  return {newSectionDraft,newDraftVersion,newDraftAllowed,newDraftTargetValid,newDraftBusy,newDraftError,openNewSectionDraft,submission:activeSubmission,submissionError,submissionLoading,submissionReady:submissionScope===scope, draftId,roadReference,versionReference,openDraft,openGeometry,openConfirmed,setReadiness,draft,readiness,draftLoading,draftError,profiles,profilesLoading,profileError,projects,loading,error,context:activeContext,currentRoutes,contextLoading,contextError,geometry,geometryLoading,geometryError,read,invalidate,retry:()=>setReload(value=>value+1)}
+  return {newSectionDraft,newDraftVersion,newDraftAllowed,newDraftTargetValid,submission:activeSubmission,submissionError,submissionLoading,submissionReady:submissionScope===scope, draftId,roadReference,versionReference,openDraft,openGeometry,openConfirmed,setReadiness,draft,readiness,draftLoading,draftError,profiles,profilesLoading,profileError,projects,loading,error,context:activeContext,currentRoutes,contextLoading,contextError,geometry,geometryLoading,geometryError,read,invalidate,retry:()=>setReload(value=>value+1)}
 }

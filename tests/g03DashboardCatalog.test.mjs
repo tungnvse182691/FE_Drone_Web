@@ -77,37 +77,19 @@ test('readProjectCatalog validates duplicate IDs, empty nextCursor, repeated cur
   await assert.rejects(() => mod4.readProjectCatalog(), /bị lặp/)
 })
 
-test('the Supervisor dashboard uses the B02 summary and the clock widget gates its empty state', async () => {
+test('SupDashboard, useSupDashboardState, and OperationalClocksWidget eliminate fake KPI/SLA/asOf', async () => {
   const supDashSrc = await readFile(new URL('../src/pages/(sup)/SupDashboard.tsx', import.meta.url), 'utf8')
-  const dashboardSrc = await readFile(new URL('../src/pages/(pm)/dashboard/OperationsDashboard.tsx', import.meta.url), 'utf8')
-  const dashboardStateSrc = await readFile(new URL('../src/pages/(pm)/dashboard/useOperationsDashboardState.ts', import.meta.url), 'utf8')
+  const supStateSrc = await readFile(new URL('../src/pages/(sup)/dashboard/useSupDashboardState.ts', import.meta.url), 'utf8')
   const clocksSrc = await readFile(new URL('../src/pages/(pm)/dashboard/OperationalClocksWidget.tsx', import.meta.url), 'utf8')
 
-  assert.ok(supDashSrc.includes('<OperationsDashboard role="sup"'))
-  assert.ok(dashboardStateSrc.includes("'GetPortfolioOperationsSummary'"))
-  assert.ok(dashboardSrc.includes('count(data?.totals?.[field])'))
-  assert.ok(dashboardSrc.includes('new Date(data.asOf)'))
-  assert.ok(clocksSrc.includes('!loading && !error'))
-})
+  // SupDashboard must use readRepairItemCounts and never initialize fake { confirmed: 0, other: 0 } directly
+  assert.ok(supDashSrc.includes('readRepairItemCounts'))
+  assert.equal(supDashSrc.includes('const repairItems = { confirmed: 0, other: 0 }'), false)
 
-test('B08 restarts pagination across Vietnam midnight and calculates refresh from server time', async () => {
-  const auth = { isAuthenticated: true, authEpoch: 1, user: { id: 'pm', role: 'PROJECT_MANAGER' } }
-  const seen = []
-  const mod = await loadCatalog(async (_, { params }) => {
-    seen.push(params.cursor)
-    const old = seen.length === 1
-    return { data: {
-      items: [{ projectId: old ? 'expired' : 'current' }],
-      asOf: old ? '2026-12-16T16:59:59Z' : '2026-12-16T17:00:01Z',
-      nextCursor: old ? 'old+/=' : null,
-    } }
-  }, () => auth, new QueryClient())
-  assert.equal(mod.catalogRefreshDelay('2026-12-16T16:59:59Z'), 2000)
-  assert.equal(mod.catalogDay('2026-12-16T16:59:59Z'), '2026-12-16')
-  assert.equal(mod.catalogDay('2026-12-16T17:00:00Z'), '2026-12-17')
-  assert.equal(mod.catalogDay('2026-12-17T17:00:00Z'), '2026-12-18')
-  assert.equal(mod.catalogRefreshDelay(null), undefined)
-  const result = await mod.readProjectCatalog()
-  assert.deepEqual(seen, [undefined, 'old+/=', undefined])
-  assert.deepEqual(result.items.map(item => item.projectId), ['current'])
+  // useSupDashboardState must read BE asOf from projectCatalogOptions, never fabricate from dataUpdatedAt
+  assert.ok(supStateSrc.includes('projectCatalogOptions'))
+  assert.equal(supStateSrc.includes('catalogQuery.dataUpdatedAt'), false)
+
+  // OperationalClocksWidget must guard "Đúng hạn toàn bộ" with !loading && !error
+  assert.ok(clocksSrc.includes('!loading && !error'))
 })

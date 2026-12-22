@@ -1,6 +1,7 @@
 import React from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { ButtonGroup, type ButtonGroupItem } from '@/components/arc/button-group/button-group'
+import { Tooltip } from './Tooltip'
 
 export interface SortableThProps {
   label: string
@@ -23,7 +24,7 @@ export const SortableTh: React.FC<SortableThProps> = ({
 }) => {
   const alignClass = align === 'right' ? 'justify-end text-right' : align === 'center' ? 'justify-center text-center' : 'justify-start text-left'
   return (
-    <th scope="col" className={className} title={title} aria-sort={onSort && active ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+    <th className={className} title={title}>
       {onSort ? (
         <button
           type="button"
@@ -33,12 +34,12 @@ export const SortableTh: React.FC<SortableThProps> = ({
           <span>{label}</span>
           {active ? (
             direction === 'asc' ? (
-              <ArrowUp aria-hidden="true" className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+              <ArrowUp className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
             ) : (
-              <ArrowDown aria-hidden="true" className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+              <ArrowDown className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
             )
           ) : (
-            <ArrowUpDown aria-hidden="true" className="w-3.5 h-3.5 opacity-45 shrink-0" />
+            <ArrowUpDown className="w-3.5 h-3.5 opacity-45 shrink-0" />
           )}
         </button>
       ) : (
@@ -63,25 +64,40 @@ export const TableCellTitle: React.FC<TableCellTitleProps> = ({
   meta,
   onClick,
   titleAttr,
-}) => (
-  <div className="min-w-[220px] py-0.5">
-    {onClick ? (
-      <button
-        type="button"
-        onClick={onClick}
-        title={titleAttr}
-        className="rg-row-title text-left hover:text-[#f97316] transition-colors cursor-pointer"
-      >
-        {title}
-      </button>
-    ) : (
-      <span className="rg-row-title" title={titleAttr}>
-        {title}
-      </span>
-    )}
-    {meta && <div className="rg-row-meta">{meta}</div>}
-  </div>
-)
+}) => {
+  const fullTitle = titleAttr ?? (typeof title === 'string' ? title : undefined)
+  const titleNode = onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={fullTitle}
+      className="rg-row-title text-left hover:text-[#f97316] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2 rounded-xs"
+    >
+      {title}
+    </button>
+  ) : (
+    <span
+      tabIndex={fullTitle ? 0 : undefined}
+      aria-label={fullTitle}
+      className="rg-row-title focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2 rounded-xs"
+    >
+      {title}
+    </span>
+  )
+
+  return (
+    <div className="min-w-0 py-0.5">
+      {fullTitle ? (
+        <Tooltip content={fullTitle} className="block w-full min-w-0 max-w-full">
+          {titleNode}
+        </Tooltip>
+      ) : (
+        titleNode
+      )}
+      {meta && <div className="rg-row-meta min-w-0">{meta}</div>}
+    </div>
+  )
+}
 
 export interface TablePaginationProps {
   currentPage: number
@@ -149,19 +165,4 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
       <ButtonGroup label="Phân trang bảng" size="sm" items={items} collapseLabels={false} />
     </div>
   )
-}
-
-const sttColumnClass = 'w-12 px-2 text-center text-xs text-[var(--text-secondary)]'
-
-export function TableSttHeading() {
-  return <th scope="col" className={sttColumnClass}>STT</th>
-}
-
-export function PmStt({ index, offset = 0 }: { index: number; offset?: number }) {
-  const position = offset + index + 1
-  return <span className="font-mono tabular-nums">{String(position).padStart(2, '0')}</span>
-}
-
-export function TableSttCell({ index, offset }: { index: number; offset?: number }) {
-  return <td className={sttColumnClass}><PmStt index={index} offset={offset} /></td>
 }

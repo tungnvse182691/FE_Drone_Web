@@ -1,13 +1,8 @@
 import React from 'react'
-import { Link } from 'react-router-dom'
-import { History } from 'lucide-react'
-import './officeReporting.css'
+import { PageHeader } from '../../../components/ui/PageHeader'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgSearchField, RgSelect } from '../../../components/ui/FormControls'
 import { ProjectConfig } from './types'
-import { HubProject } from '../../../api/services/projectService'
-import { useAuthStore } from '../../../store/authStore'
-import { RoleCode } from '../../../types/enums'
 
 interface RiskHeaderProps {
   currentProject: ProjectConfig
@@ -15,8 +10,6 @@ interface RiskHeaderProps {
   handleRefresh: () => void
   setIsTimeRangeModalOpen: (open: boolean) => void
   setIsExportModalOpen: (open: boolean) => void
-  selectedProject: string
-  setSelectedProject: (val: string) => void
   selectedTimeRange: string
   setSelectedTimeRange: (val: string) => void
   sortField: 'as_of_timestamp' | 'code' | 'scope_display' | 'file_size_mb' | 'status'
@@ -29,8 +22,6 @@ interface RiskHeaderProps {
   setSearchQuery: (val: string) => void
   resetFilters: () => void
   showToast: (msg: string) => void
-  projects: HubProject[]
-  projectsConfig: Record<string, ProjectConfig>
 }
 
 export const RiskHeader: React.FC<RiskHeaderProps> = ({
@@ -39,8 +30,6 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
   handleRefresh,
   setIsTimeRangeModalOpen,
   setIsExportModalOpen,
-  selectedProject,
-  setSelectedProject,
   selectedTimeRange,
   setSelectedTimeRange,
   sortField,
@@ -53,91 +42,65 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
   setSearchQuery,
   resetFilters,
   showToast,
-  projects,
-  projectsConfig
 }) => {
-  const role = useAuthStore((s) => s.user?.role)
-  const rolePrefix = role === RoleCode.PROJECT_MANAGER ? '/pm' : '/sup'
-  const hasProject = selectedProject !== 'ALL'
-  const scope = hasProject ? '?' + new URLSearchParams({ projectId: selectedProject }) : ''
-
   return (
     <div className="space-y-4">
-      <header className="office-reporting-page-head">
-        <div>
-          <Link className="text-xs text-[var(--text-secondary)] hover:underline" to={`${rolePrefix}/dashboard` + scope}>Trang chủ</Link>
-          <h1>Báo cáo KPI &amp; Hồ sơ</h1>
-          <p>{hasProject ? currentProject.name : 'Chọn dự án để xem báo cáo'}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link className="rg-btn" to={rolePrefix + '/audit-trail' + scope}>
-            <History size={16} aria-hidden="true" /> Nhật ký
-          </Link>
-          <ArcButton
-            onClick={() => setIsTimeRangeModalOpen(true)}
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="gap-1.5"
-          >
-            <span className="material-symbols-outlined text-[16px]">calendar_month</span>
-            <span>Giới hạn nguồn KPI</span>
-          </ArcButton>
-
-          <ArcButton
-            onClick={() => setIsExportModalOpen(true)}
-            type="button"
-            size="sm"
-            className="gap-1.5"
-          >
-            <span className="material-symbols-outlined text-[16px]">folder_zip</span>
-            <span>Xuất báo cáo tổng hợp</span>
-          </ArcButton>
-
-          <ArcButton
-            onClick={handleRefresh}
-            type="button"
-            variant="secondary"
-            size="sm"
-            title="Làm mới số liệu"
-            aria-label="Làm mới số liệu"
-            className="px-2.5"
-          >
-            <span className={`material-symbols-outlined text-[17px] ${isRefreshing ? 'animate-spin text-orange-400' : ''}`}>
-              refresh
+      <PageHeader
+        title="Báo cáo KPI & Hồ sơ"
+        subtitle="Danh mục export đọc lại định kỳ từ máy chủ"
+        badge={
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] font-mono text-xs font-semibold border border-[var(--border)]">
+              {currentProject.chainage}
             </span>
-          </ArcButton>
-        </div>
-      </header>
+          </div>
+        }
+        actions={
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <ArcButton
+              onClick={() => setIsTimeRangeModalOpen(true)}
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="gap-1.5"
+            >
+              <span className="material-symbols-outlined text-[16px]">calendar_month</span>
+              <span>Giới hạn nguồn KPI</span>
+            </ArcButton>
+
+            <ArcButton
+              onClick={() => setIsExportModalOpen(true)}
+              type="button"
+              size="sm"
+              className="gap-1.5"
+            >
+              <span className="material-symbols-outlined text-[16px]">folder_zip</span>
+              <span>Xuất báo cáo tổng hợp</span>
+            </ArcButton>
+
+            <ArcButton
+              onClick={handleRefresh}
+              type="button"
+              variant="secondary"
+              size="sm"
+              title="Làm mới số liệu"
+              className="px-2.5"
+            >
+              <span className={`material-symbols-outlined text-[17px] ${isRefreshing ? 'animate-spin text-orange-400' : ''}`}>
+                refresh
+              </span>
+            </ArcButton>
+          </div>
+        }
+      />
 
       {/* 3. MULTI-DIMENSIONAL FILTER CONTROLS */}
-      <div className="office-reporting-panel p-4 space-y-3">
+      <div className="rg-holo-card rounded-xl p-4 space-y-3">
         {/* Row 1: Primary Filters */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
-            {/* Project Selector */}
-            <div className="min-w-0 w-full sm:w-64">
-              <RgSelect
-                hideLabel
-                label="Chọn dự án báo cáo"
-                value={selectedProject}
-                onValueChange={(value) => {
-                  setSelectedProject(value)
-                  const pName = projectsConfig[value]?.name || projects.find((p) => p.id === value)?.name || 'Dự án'
-                  showToast(`Đã chuyển bộ số liệu sang: ${pName}`)
-                }}
-                options={[
-                  { value: 'ALL', label: `Toàn bộ danh mục (${projects.length} Dự án)` },
-                  ...projects.map((p) => ({
-                    value: p.id,
-                    label: `${p.code} - ${p.name} (${p.stationing_text || (p.length_km ? `${p.length_km} km` : 'Chưa có tim tuyến')})`,
-                  })),
-                ]}
-              />
-            </div>
-
             {/* Time Period Selector */}
-            <div className="min-w-0 w-full sm:w-56">
+            <div className="min-w-[200px]">
               <RgSelect
                 hideLabel
                 label="Chọn khoảng thời gian"

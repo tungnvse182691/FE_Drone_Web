@@ -1,22 +1,18 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { PanelButton, PanelShell } from '../../components/ui/PanelKit'
+import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { scrollMainTo } from '../../utils/mainScroll'
 import { ArrowLeft } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { useAuthStore } from '../../store/authStore'
+import { NormalDispatchGroups, NormalDispatchDetail } from './repair-proposals/NormalDispatchGroups'
 import { ProposalHeader } from './repair-proposals/ProposalHeader'
-import { ProposalStats } from './repair-proposals/ProposalStats'
 import { ProposalTable } from './repair-proposals/ProposalTable'
 import { ProposalModals } from './repair-proposals/ProposalModals'
 import { ProposalDetailModal } from './repair-proposals/ProposalDetailModal'
 import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
-import { ObligationTransferPanel } from './repair-proposals/ObligationTransferPanel'
-import { ResponsibilityItemPanel } from './repair-proposals/ResponsibilityItemPanel'
-import type { ProjectChoice } from './repair-proposals/ProjectSelect'
 import { useRepairProposalsState } from './repair-proposals/useRepairProposalsState'
-import { selectPm12Session } from '../../api/pm12'
-import { PmRepairWorkspace } from './repair-proposals/PmRepairWorkspace'
 import type {
   ProposalWorkPackage,
   UnassignedDefectItem,
@@ -31,66 +27,19 @@ export type {
   RouteOption,
 }
 
-const transferTabs = [
-  { id: 'transfer', label: 'Chuyển giao nghĩa vụ', Panel: ObligationTransferPanel },
-  { id: 'received', label: 'Hồ sơ nhận chuyển', Panel: ResponsibilityItemPanel },
-] as const
-
-function RepairTransferSection({ projects, initialProjectId }: { projects: ProjectChoice[]; initialProjectId?: string }) {
-  const sectionId = useId()
-  const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState<(typeof transferTabs)[number]['id']>('transfer')
-  const [tabProjects, setTabProjects] = useState<Partial<Record<typeof tab, ProjectChoice[]>>>({})
-
-  // Keep visited panels mounted so switching tabs preserves form input and pending transfers.
-  useEffect(() => {
-    if (open) setTabProjects(previous => previous[tab] === projects ? previous : { ...previous, [tab]: projects })
-  }, [open, projects, tab])
-
-  return <PanelShell icon="swap_horiz" title="Chuyển giao nghĩa vụ sửa chữa"
-    className={open ? '' : '[&>.rg-panel-head]:border-b-0 [&>.rg-panel-head]:pb-0'}
-    actions={<PanelButton aria-expanded={open} aria-controls={sectionId} onClick={() => setOpen(current => !current)}>
-      {open ? 'Thu gọn' : 'Mở rộng'}
-    </PanelButton>}>
-    <div id={sectionId} hidden={!open}>
-      <div role="tablist" aria-label="Chuyển giao nghĩa vụ sửa chữa" className="mb-3 flex flex-wrap gap-x-5 border-b border-[var(--border)]"
-        onKeyDown={event => {
-          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-          event.preventDefault()
-          const next = event.key === 'Home' ? 'transfer' : event.key === 'End' ? 'received' : tab === 'transfer' ? 'received' : 'transfer'
-          setTab(next)
-          event.currentTarget.querySelector<HTMLButtonElement>(`[data-transfer-tab="${next}"]`)?.focus()
-        }}>
-        {transferTabs.map(({ id, label }) => <button key={id} type="button" role="tab" id={`${sectionId}-${id}-tab`}
-          data-transfer-tab={id} aria-controls={`${sectionId}-${id}`} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1}
-          onClick={() => setTab(id)} className={`border-b-2 px-1 py-2 text-sm font-semibold transition-colors cursor-pointer ${tab === id ? 'border-[#f97316] text-[var(--foreground)]' : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--foreground)]'}`}>
-          {label}
-        </button>)}
-      </div>
-      {transferTabs.map(({ id, Panel }) => <div key={id} id={`${sectionId}-${id}`} role="tabpanel"
-        aria-labelledby={`${sectionId}-${id}-tab`} hidden={tab !== id}>
-        {tabProjects[id] && <Panel projects={tabProjects[id]} initialProjectId={initialProjectId} />}
-      </div>)}
-    </div>
-  </PanelShell>
-}
-
-export const RepairProposals: React.FC = () => {
-  const authEpoch = useAuthStore(state => state.authEpoch)
-  const user = useAuthStore(state => state.user)
-  const isAuthenticated = useAuthStore(state => state.isAuthenticated)
-  const status = useAuthStore(state => state.status)
-  const mustChangePassword = useAuthStore(state => state.mustChangePassword)
-  const [params] = useSearchParams()
-  const session = selectPm12Session({ authEpoch, user, isAuthenticated, status, mustChangePassword })
-  const pmWorkspace = session?.[2] === 'PROJECT_MANAGER' && params.get('legacy') !== '1'
-
-  return <CaseNavigationGuard recordParameter="repairPackageId">
-    {pmWorkspace ? <PmRepairWorkspace key={session.join(':')} session={session} /> : <RepairProposalsContent />}
-  </CaseNavigationGuard>
-}
+export const RepairProposals: React.FC = () => (
+  <CaseNavigationGuard recordParameter="repairPackageId"><RepairProposalsContent /></CaseNavigationGuard>
+)
 
 function RepairProposalsContent() {
+  const [params] = useSearchParams()
+  const groupId = params.get('normalGroupId')
+  const projectId = params.get('projectId') ?? ''
+  if (groupId) return <NormalDispatchDetail key={projectId + ':' + groupId} projectId={projectId} groupId={groupId} />
+  return <RepairProposalsList />
+}
+
+function RepairProposalsList() {
   const authEpoch = useAuthStore(state => state.authEpoch)
   const navigate = useNavigate()
   const location = useLocation()
@@ -114,7 +63,6 @@ function RepairProposalsContent() {
     pageSize,
     totalPages,
     advRoute,
-    setAdvRoute,
     advScale,
     setAdvScale,
     advContractor,
@@ -163,14 +111,14 @@ function RepairProposalsContent() {
     if (detailOpen) {
       listScroll.current = location.state?.proposalListScroll ?? 0
       detailHeading.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: 0, behavior: 'instant' })
+      scrollMainTo(0, 'instant')
     } else if (wasDetailOpen.current) {
       list.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: listScroll.current, behavior: 'instant' })
+      scrollMainTo(listScroll.current, 'instant')
     }
     wasDetailOpen.current = detailOpen
   }, [detailOpen, location.state, packageId])
-  const closePackage = () => {
+  const closePackage = useCallback(() => {
     if (location.state?.proposalListEntry === true) {
       navigate(-1)
       return
@@ -178,44 +126,43 @@ function RepairProposalsContent() {
     const next = new URLSearchParams(params)
     next.delete('repairPackageId')
     setParams(next, { replace: true })
-  }
+  }, [location.state, navigate, params, setParams])
+
+  const detailTrail = useMemo(() => {
+    if (!detailOpen) return undefined
+    const label = selectedPackage
+      ? selectedPackage.view.code &&
+        selectedPackage.view.title &&
+        !selectedPackage.view.title.toLowerCase().includes(selectedPackage.view.code.toLowerCase())
+        ? `${selectedPackage.view.code} · ${selectedPackage.view.title}`
+        : selectedPackage.view.code || selectedPackage.view.title || 'Chi tiết gói sửa chữa'
+      : loading
+        ? 'Chi tiết gói sửa chữa'
+        : 'Không tìm thấy gói sửa chữa'
+    return [{ label }]
+  }, [detailOpen, selectedPackage, loading])
+
+  useRouteBreadcrumb(
+    detailTrail
+      ? { trailExtension: detailTrail, onExitTrailExtension: closePackage }
+      : null,
+  )
 
   return (
     <>
     <div ref={list} tabIndex={-1} hidden={detailOpen} className="min-w-0 space-y-5">
-      {isPM && params.get('legacy') === '1' && <Link className="text-sm underline"
-        to={'?' + new URLSearchParams(advRoute === 'ALL' ? {} : { projectId: advRoute })}>Về gói sửa chữa</Link>}
       {/* 1. WORKSPACE HEADER & BREADCRUMB */}
       <ProposalHeader
         basePath={basePath}
         totalPackagesCount={loading || apiError ? undefined : packages.length}
         isPM={isPM}
+        onOpenBatchApproval={isSupervisor ? () => navigate('/sup/field-tasks?' + new URLSearchParams({ projectId: advRoute, tab: 'GROUPS' })) : undefined}
         onOpenCreateModal={() => setIsCreateModalOpen(true)}
         projectName={currentProject?.name}
         projectCode={currentProject?.code}
       />
 
-      {/* 2. STATS SUMMARY CARDS (reserve exact height during initial load to prevent CLS) */}
-      {loading && !apiError ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-hidden="true">
-          {[0, 1, 2, 3].map((idx) => (
-            <div
-              key={idx}
-              className="h-[136px] rounded-[18px] border border-[var(--border)] bg-[var(--surface-subtle)] animate-pulse"
-            />
-          ))}
-        </div>
-      ) : (
-        !apiError && (
-          <ProposalStats
-            stats={stats}
-            activeFilterTab={activeFilterTab}
-            onTabChange={handleTabChange}
-          />
-        )
-      )}
-
-      {/* 3. PACKAGES TABLE & ACTION HUB */}
+      {/* 2. PACKAGES TABLE & COMPACT STATUS BAR */}
       <ProposalTable
         loading={loading || searchLoading}
         hasList={hasList}
@@ -244,15 +191,11 @@ function RepairProposalsContent() {
         onDeleteDraft={handleDeleteDraft}
         onQuickApprove={handleQuickApprove}
         showToast={showToast}
-        advRoute={advRoute}
-        onRouteFilterChange={setAdvRoute}
         advScale={advScale}
         onScaleFilterChange={setAdvScale}
         advContractor={advContractor}
         onContractorFilterChange={setAdvContractor}
-        projects={projects}
         onResetFilters={() => {
-          setAdvRoute('ALL')
           setAdvScale('ALL')
           setAdvContractor('ALL')
           setCurrentPage(1)
@@ -260,8 +203,8 @@ function RepairProposalsContent() {
         }}
       />
 
-      {(isPM || isSupervisor) && <RepairTransferSection key={`${authEpoch}:${advRoute}`}
-        projects={projects} initialProjectId={advRoute === 'ALL' ? undefined : advRoute} />}
+      {(isPM || isSupervisor) && <NormalDispatchGroups key={`normal:${authEpoch}:${advRoute}`} projects={projects} initialProjectId={advRoute === 'ALL' ? undefined : advRoute} />}
+
 
       {/* 4. MODALS HUB */}
       <ProposalModals
@@ -297,7 +240,7 @@ function RepairProposalsContent() {
       />
     </div>
     {detailOpen && <div ref={detailHeading} tabIndex={-1} className="min-w-0 space-y-4">
-      <div>
+      <div className="md:hidden">
         <ArcButton type="button" variant="secondary" size="sm" onClick={closePackage}>
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Gói sửa chữa</span>

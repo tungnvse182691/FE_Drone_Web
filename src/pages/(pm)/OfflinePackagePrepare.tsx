@@ -45,7 +45,7 @@ export function OfflinePackagePrepare({ projectId, onPrepared }: {
     }
   }
 
-  return <details className="office-support-panel">
+  return <details className="rg-holo-card rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]">
     <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[var(--foreground)]">Chuẩn bị gói ngoại tuyến</summary>
     <div className="space-y-3 border-t border-[var(--border)] p-4">
       {journalError ? <Feedback error="Không đọc được yêu cầu đang chờ." /> : <>

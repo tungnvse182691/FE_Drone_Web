@@ -1,9 +1,15 @@
-import { slabPopupValues } from './alignmentSlabPopup'
 import * as maplibregl from 'maplibre-gl'
 import { ALIGNMENT_FLIGHT_DURATION, flyToAlignmentBounds } from './alignmentSelection'
 
 // Biến lưu trữ marker ghim vị trí toàn cục trong tương tác bản đồ
 let activePinMarker: maplibregl.Marker | null = null
+
+export function clearAlignmentFocusPin() {
+  if (activePinMarker) {
+    activePinMarker.remove()
+    activePinMarker = null
+  }
+}
 
 export function setupAlignmentMapInteractions(
   map: maplibregl.Map,
@@ -13,6 +19,13 @@ export function setupAlignmentMapInteractions(
   onSelectSegmentRef?: React.RefObject<((id: string, branchId?: string, feature?: any) => void) | null>
 ) {
   let lastHandledClick: Event | undefined
+  const isWidthEditActive = () => map.getContainer()?.dataset?.widthEditActive === '1'
+  const isSegmentPlanning = () => map.getContainer().dataset.segmentBoundaries === '1'
+  const hitBox = (point: maplibregl.Point): [maplibregl.PointLike, maplibregl.PointLike] => [
+    [point.x - 8, point.y - 8],
+    [point.x + 8, point.y + 8]
+  ]
+  const segmentLines = ['segments-dash-layer', 'branches-line-layer']
   const triggerSelectSegment = (id: string, branchId?: string, feature?: any) => {
     if (onSelectSegmentRef?.current) {
       onSelectSegmentRef.current(id, branchId, feature)
@@ -99,11 +112,14 @@ export function setupAlignmentMapInteractions(
 
   // Feature click handler cho phân đoạn (Cả tuyến chính lẫn tuyến nhánh)
   const handleFeatureClick = (e: maplibregl.MapLayerMouseEvent) => {
-    if (isPickingRef?.current) return
+    if (isPickingRef?.current || isWidthEditActive()) return
     if (!e.features || e.features.length === 0) return
     if (e.originalEvent && e.originalEvent === lastHandledClick) return
 
-    const f = e.features[0]
+    const f = isSegmentPlanning()
+      ? map.queryRenderedFeatures(hitBox(e.point), { layers: segmentLines.filter(id => map.getLayer(id)) })[0]
+      : e.features[0]
+    if (!f) return
     const p = f.properties || {}
     const segId = p.segmentId || p.id
     const branchId = p.branchId
@@ -185,127 +201,28 @@ export function setupAlignmentMapInteractions(
   }
 
   // Click vào tấm bê tông để kích hoạt chọn phân đoạn & xem popup kỹ thuật
-  const openSlabPopup = (e: maplibregl.MapLayerMouseEvent) => {
-    if (isPickingRef?.current) return
-    if (!e.features || e.features.length === 0) return
-    if (e.originalEvent && e.originalEvent === lastHandledClick) return
-    lastHandledClick = e.originalEvent
-
-    const f = e.features[0]
-    const p = f.properties || {}
-    if (!p) return
-
-    const targetSegId = p.segmentId || p.id
-    const targetBranchId = p.branchId
-    const content = slabPopupValues(p)
-
-    // 1. Kích hoạt chọn phân đoạn và chuyển đúng tuyến (Trục chính hoặc Nhánh)
-    triggerSelectSegment(targetSegId, targetBranchId, f)
-
-    // Keep close inspection zoom; do not hide labels by zooming out after a cell click.
-    pinAndFocusFeature(e.lngLat, f, content.code, Math.max(map.getZoom(), 18.5))
-
-    // 3. Mở popup chi tiết tấm phong cách RoadGuard Dark
-    if (popupRef.current) popupRef.current.remove()
-    popupRef.current = new maplibregl.Popup({ offset: 14, closeButton: true, className: 'roadguard-maplibre-popup' })
-      .setLngLat(e.lngLat)
-      .setHTML(`
-        <div class="bg-slate-900 text-slate-100 p-3 text-xs font-sans min-w-[240px]">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-700/80 mb-2">
-            <span class="font-bold text-white text-sm flex items-center gap-1.5">
-              <span>🧱</span>
-              <span>${content.code}</span>
-            </span>
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">${content.status}</span>
-          </div>
-          <div class="space-y-1.5 text-slate-300">
-            <div>📍 <strong>Lý trình:</strong> <span class="font-mono text-amber-400">${content.station}</span> (${content.lane})</div>
-            <div>📐 <strong>Kích thước tấm:</strong> <span class="font-mono font-bold text-white">${content.dimensions}</span></div>
-            ${p.layoutKind === 'AS_BUILT' ? `<div><strong>Nguồn ghi nhận:</strong> ${content.captureSource}</div><div><strong>Trạng thái nguồn từ máy chủ:</strong> ${content.provenance}</div>` : ''}
-            ${p.layoutKind === 'AS_BUILT' && p.dimensionUnknownReason ? `<div><strong>Lý do chưa biết kích thước:</strong> ${content.dimensionReason}</div>` : ''}
-            <div>🛣️ <strong>${content.lateralLabel}:</strong> <span class="font-mono text-sky-400 font-semibold">${content.edgeOffset}</span></div>
-          </div>
-        </div>
-      `)
-      .addTo(map)
-  }
-
-  // Popup cho feature khe co/khe giãn thực và nhãn tương ứng.
-  const openJointPopup = (e: maplibregl.MapLayerMouseEvent) => {
-    if (isPickingRef?.current) return
-    if (!e.features || e.features.length === 0) return
-    if (e.originalEvent && e.originalEvent === lastHandledClick) return
-    lastHandledClick = e.originalEvent
-
-    const f = e.features[0]
-    const p = f.properties || {}
-    if (!p) return
-
-    const targetSegId = p.segmentId || p.id
-    const targetBranchId = p.branchId
-    const jointName = p.isExpansion ? 'Khe giãn' : 'Khe co'
-    triggerSelectSegment(targetSegId, targetBranchId, f)
-    pinAndFocusFeature(e.lngLat, f, p.code || p.id, Math.max(map.getZoom(), 18.5))
-
-    if (popupRef.current) popupRef.current.remove()
-    popupRef.current = new maplibregl.Popup({ offset: 14, closeButton: true, className: 'roadguard-maplibre-popup' })
-      .setLngLat(e.lngLat)
-      .setHTML(`
-        <div class="bg-slate-900 text-slate-100 p-3 text-xs font-sans min-w-[240px]">
-          <div class="font-bold ${p.isExpansion ? 'text-orange-400' : 'text-red-400'} flex items-center gap-1.5 border-b border-slate-700/80 pb-2 mb-2 text-sm">
-            <span>⚡</span>
-            <span>${jointName} — ${p.code || p.id}</span>
-          </div>
-          <div class="space-y-1.5 text-slate-300">
-            <div class="text-sky-300">Preview — chưa lưu/chưa xác nhận</div>
-            <div>📍 <strong>Vị trí:</strong> <span class="font-mono font-bold text-white">${p.station}</span></div>
-            <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-800">🛣️ <strong>Bề rộng mặt đường tại khe:</strong> <span class="font-mono font-semibold text-sky-400">${p.roadWidthM}m</span></div>
-          </div>
-        </div>
-      `)
-      .addTo(map)
-  }
-  for (const layer of ['joints-contraction-layer', 'joints-expansion-layer', 'joints-contraction-label-layer', 'joints-expansion-label-layer']) map.on('click', layer, openJointPopup)
-  for (const layer of ['slabs-fill-layer', 'slabs-outline-layer', 'slabs-label-layer']) map.on('click', layer, openSlabPopup)
-
   // Đăng ký sự kiện click cho Trục chính & Tuyến nhánh
   map.on('click', ['segments-surface-layer', 'segments-dash-layer', 'branches-surface-layer', 'branches-line-layer'], handleFeatureClick)
 
   // Cursor pointers
-  map.on('mouseenter', 'segments-surface-layer', () => { map.getCanvas().style.cursor = 'pointer' })
-  map.on('mouseleave', 'segments-surface-layer', () => { map.getCanvas().style.cursor = '' })
-  map.on('mouseenter', 'branches-surface-layer', () => { map.getCanvas().style.cursor = 'pointer' })
-  map.on('mouseleave', 'branches-surface-layer', () => { map.getCanvas().style.cursor = '' })
-  for (const layer of ['slabs-fill-layer', 'slabs-outline-layer', 'slabs-label-layer']) {
-    map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = '' })
-  }
-  for (const layer of ['joints-contraction-layer', 'joints-expansion-layer', 'joints-contraction-label-layer', 'joints-expansion-label-layer']) {
-    map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = '' })
-  }
-
+  map.on('mouseenter', 'segments-surface-layer', () => { if (!isWidthEditActive()) map.getCanvas().style.cursor = 'pointer' })
+  map.on('mouseleave', 'segments-surface-layer', () => { if (!isWidthEditActive()) map.getCanvas().style.cursor = '' })
+  map.on('mouseenter', 'branches-surface-layer', () => { if (!isWidthEditActive()) map.getCanvas().style.cursor = 'pointer' })
+  map.on('mouseleave', 'branches-surface-layer', () => { if (!isWidthEditActive()) map.getCanvas().style.cursor = '' })
   // Click toàn cục trên bản đồ (vùng lân cận con trỏ chuột) để bắt trúng khi click vào bất kỳ vị trí nào trên tuyến
   map.on('click', (e) => {
-    if (isPickingRef?.current) return
+    if (isPickingRef?.current || isWidthEditActive()) return
     // Nếu sự kiện click đã được xử lý bởi layer handler thì bỏ qua
     if (e.originalEvent && e.originalEvent === lastHandledClick) return
 
-    const bbox: [maplibregl.PointLike, maplibregl.PointLike] = [
-      [e.point.x - 8, e.point.y - 8],
-      [e.point.x + 8, e.point.y + 8]
-    ]
-
-    const targetLayers = [
+    const targetLayers = (isSegmentPlanning() ? segmentLines : [
       'branches-surface-layer',
       'branches-line-layer',
       'segments-surface-layer',
       'segments-dash-layer',
-      'slabs-outline-layer',
-      'joints-expansion-layer'
-    ].filter((lid) => map.getLayer(lid))
+    ]).filter((lid) => map.getLayer(lid))
 
-    const features = map.queryRenderedFeatures(bbox, { layers: targetLayers })
+    const features = map.queryRenderedFeatures(hitBox(e.point), { layers: targetLayers })
     if (!features || features.length === 0) return
 
     const f = features[0]

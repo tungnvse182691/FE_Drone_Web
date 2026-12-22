@@ -1,7 +1,5 @@
 # AGENTS.md — RoadGuard FE_Web (Hoàng Hải Dashboard)
 
-**PM và Giám sát · ưu tiên giao diện** — [HTML B đã duyệt và quy trình đối chiếu](docs/design/pm-rebuild/README.md) quyết định bố cục, màu, chữ, khoảng cách và tương tác khi có khác biệt với V2, Stitch hoặc Mobile. Với màn riêng của Giám sát, dựng HTML cùng khung B và đúng quyền trước. Chỉ chuyển từng màn sang React sau khi kiểm ảnh sáng/tối, phạm vi dự án và responsive. Dữ liệu mẫu chỉ dùng trong HTML và kiểm thử.
-
 > **Nguồn-sự-thật cho mọi AI làm việc trong repo này.**  
 > Dự án do **Hoàng** phụ trách solo frontend web. Đọc hết file này TRƯỚC khi viết code.
 
@@ -59,9 +57,9 @@ Nguyên nhân AI "ngáo": **viết trước khi đọc đủ** (premature commit
 ### Checklist Chống Bịa (Kiểm tra trước mỗi lần sinh code)
 - [ ] **Đường dẫn file:** Đã kiểm tra file tồn tại trong cấu trúc phẳng `src/pages/(pm)/` hoặc `src/pages/(sup)/`.
 - [ ] **Bảo tồn giao diện:** Không xóa bỏ hoặc rút gọn bất kỳ UI component hay tương tác người dùng nào hiện có.
-- [ ] **Tham khảo Stitch:** Tham khảo bố cục khung hình và vị trí thành phần từ `docs/stitch-designs/`. Đối chiếu màu với token V2. Không bê nguyên text/nội dung/dữ liệu giả của Stitch vào.
+- [ ] **Tham khảo Stitch:** Chỉ tham khảo bố cục khung hình, vị trí thành phần và mã màu từ `docs/stitch-designs/`. Không bê nguyên text/nội dung/dữ liệu giả của Stitch vào.
 - [ ] **Nội dung & Dữ liệu chuẩn 17_10:** Nghiệp vụ, field dữ liệu, nhãn hiển thị đối chiếu 100% theo tài liệu `17_10` (`docs/specs/17_10/`), `src/types/domain.ts` và `src/types/enums.ts`.
-- [ ] **Màu sắc & Phông chữ:** Dùng token ngữ nghĩa Web V2 trong `src/components/arc/foundation.css` và component hiện có.
+- [ ] **Màu sắc & Phông chữ:** Dùng đúng tokens trong `src/design-tokens.ts` (Vàng đồng `#C9A227`, Navy `#2D3748`, Dark `#1A1D20`).
 - [ ] **Không scope creep & không suy luận thêm:** Chỉ sửa/tạo đúng màn hình hoặc tính năng Hoàng yêu cầu, spec không có thì không tự vẽ ra.
 - [ ] **100% Dữ liệu Database thật khi gắn API:** Không âm thầm nuốt lỗi rồi trả mock data giả mạo. API lỗi thì báo lỗi rõ ràng, CSDL rỗng thì hiển thị trạng thái rỗng (Empty state), tuyệt đối không tự chèn mock data vào.
 
@@ -93,7 +91,7 @@ Phiên bản Web Dashboard phục vụ **2 vai trò chính tại văn phòng**:
 7. **Đổi mật khẩu lần đầu (`force-change-password`):** Nếu `user.must_change_password === true`, mọi route phải bị chặn và bắt buộc chuyển hướng đến trang đổi mật khẩu.
 8. **Trạng thái đợt sửa (`RepairBatchStatus`):** Tuân thủ đúng máy trạng thái: `DRAFT` $\rightarrow$ `PENDING_APPROVAL` $\rightarrow$ `APPROVED` hoặc `REVISION_REQUIRED` $\rightarrow$ `ASSIGNED` $\rightarrow$ `IN_PROGRESS` $\rightarrow$ `PENDING_INSPECTION` $\rightarrow$ `COMPLETED`.
 9. **Ký số đóng đợt (`Sign-off`):** Chỉ thực hiện được khi 100% hạng mục trong đợt đã qua bước Nghiệm thu đạt yêu cầu (`PASSED`).
-10. **Design System:** Dùng Solar Orange Light và Obsidian Dark. Màu cam thương hiệu dành cho hành động chính, lựa chọn đang hoạt động và điểm nhấn có chủ đích.
+10. **Design System:** Màu vàng đồng `#C9A227` là màu thương hiệu Hoàng Hải — chỉ dành cho 1 nút CTA chính/màn, tab đang chọn hoặc chỉ số KPI nổi bật. Không lạm dụng làm màu nền tràn lan.
 
 ---
 
@@ -175,16 +173,6 @@ Mọi Developer hoặc AI Coding Agent khi bắt đầu task trên repository n�
 10. Báo cáo trung thực mọi regression, blocker hoặc phần chưa đo trên backend thật (`NOT VERIFIED`).
 11. Cập nhật tài liệu trong `docs/ai-handover/` ngay trong cùng PR nếu thay đổi component dùng chung, token, query convention, auth hoặc baseline hiệu năng.
 
-### Thông báo cập nhật máy chủ khi làm Web
-
-Trước khi kiểm thử tích hợp, khi mất kết nối và trước khi thử lại lệnh ghi, kiểm tra `G:/My Drive/ChatGPTRP/News/news.md` cùng bản bàn giao mới nhất trong `News/Web` dưới cùng thư mục ChatGPTRP. Xem thêm `News/Mobile` nếu thử luồng liên vai trò. Nếu có lịch gián đoạn, ghi nhận thời gian dự kiến, tiếp tục kiểm thử cục bộ và kiểm tra lại thông báo cùng trạng thái API khi hết thời gian chờ. Không coi thiếu thông báo hoặc hết giờ dự kiến là bằng chứng máy chủ đã sẵn sàng. Đối chiếu phiên bản, phạm vi dữ liệu và biên nhận trước khi tiếp tục. Không tự phát lại lệnh ghi chưa rõ kết quả.
-
-### Thiết kế Web đồng bộ với Mobile
-
-Trước khi triển khai danh sách PM hoặc gắn API, đọc [quyền PM, cột STT, bộ lọc và câu hỏi gửi BE](docs/design/pm-task-1/PM-BO-LOC-BE-11.md). Đối chiếu bản bàn giao đợt 06 và Swagger đích. Cập nhật bảng khi BE phản hồi. Đặt STT ở cột riêng theo kết quả đã lọc, giữ mã nghiệp vụ và số ghim bản đồ. PM chỉ xem dự án Giám sát bàn giao. Theo quyết định ngày 17/12/2026, PM được thêm người bay và đội hiện trường vào dự án theo PM12. Danh bạ có cột trạng thái tham gia. Tách thành viên hiện hành, ứng viên gia nhập và người đủ điều kiện giao việc. Ưu tiên PM12 b3efaa3b, PM11, R4/B6 rồi PM06. Phân biệt lọc dữ liệu đã tải với truy vấn toàn phạm vi được phép.
-
-Với tác vụ UI Web, mở [skill RoadGuard Web](skills/roadguard-web/SKILL.md), [rule layout](.agents/rules/web-layout.md), [DESIGN.md](skills/roadguard-web/DESIGN.md) và [hướng dẫn dựng màn](docs/ai-handover/WEB-MOBILE-LAYOUT-GUIDE.md) và [quy trình từ HTML đến triển khai](docs/ai-handover/HTML-FIRST-UI-WORKFLOW.md). Dùng Superpowers theo giai đoạn và UI/UX Pro Max khi có trong môi trường. Với màn mới hoặc thay đổi thứ tự thao tác, chuẩn bị preview để duyệt trước khi nối API. Dùng HTML B làm mẫu nhận diện PM và Giám sát, giữ quyền và nghiệp vụ theo hợp đồng Web.
-
 ### Task-Based Reading Matrix
 
 | Loại công việc | Tài liệu cần đọc trong `docs/ai-handover/` |
@@ -196,3 +184,80 @@ Với tác vụ UI Web, mở [skill RoadGuard Web](skills/roadguard-web/SKILL.md
 | **Thêm tính năng mới** | `09_FEATURE_DEVELOPMENT.md` + `12_AI_PROMPT_LIBRARY.md` |
 | **Sửa bug / Regression** | `11_KNOWN_ISSUES.md` + tài liệu kiến trúc vùng ảnh hưởng |
 | **Trước khi mở PR / Merge** | `10_QUALITY_GATE.md` + `13_VISUAL_BASELINE.md` + `14_PERFORMANCE_BASELINE.md` |
+
+---
+
+## ✨ ROADGUARD AUTONOMOUS PRODUCT QUALITY GATE (PERMANENT RULE)
+
+Khi thực hiện **bất kỳ nhiệm vụ nào có ảnh hưởng đến giao diện RoadGuard**, AI Coding Agent bắt buộc chủ động đánh giá chất lượng UI/UX của phần được sửa và các component liên quan trực tiếp — **không chỉ hoàn thành tối thiểu yêu cầu chức năng**.
+
+1. **Information Minimalism:**
+   - Không hiển thị dữ liệu chỉ vì backend trả về; không đưa metadata kỹ thuật nội bộ (UUID dài, File ID, SHA-256, raw payload, câu nội bộ `BE`/`FE`) lên UI thông thường.
+   - Không lặp lại nội dung, trạng thái, mức độ hay mô tả trùng với button/title; không tạo card-in-card, badge hay separator thừa; không hiển thị hướng dẫn dài dòng hoặc placeholder thiếu dữ liệu phụ (như "Chưa có tọa độ quan sát") tràn lan.
+   - Phân tầng rõ P0 (Essential) → P1 (Supporting) → P2 (Contextual / Progressive disclosure) → P3 (Internal technical — ẩn khỏi UI thường nhưng bảo toàn dữ liệu & khả năng kiểm toán).
+2. **Theme, Typography & Action Hierarchy:**
+   - Tuyệt đối dùng semantic CSS tokens (`--foreground`, `--text-secondary`, `--text-muted`, `--surface-raised`, `--surface-subtle`, `--border`, `--row-hover`, `--accent`, `--danger`, `rg-badge-*`) và Lucide `<Icon />`; **CẤM** hardcode nền sáng (`bg-white`, `bg-[#FFF...]`, `bg-slate-50`, `bg-rose-50`, `text-brand-navy`, `text-[#1E293B]`), rainbow KPI cards, hoặc `material-symbols-outlined`.
+   - Kiểm tra độ tương phản WCAG 2.2 AA trên cả Solar Orange Light và Obsidian Dark ở mọi trạng thái (default, hover, active, selected, focus, disabled, error).
+   - Phân cấp hành động rõ Primary / Secondary / Tertiary / Destructive bằng `ArcButton`; không dùng màu cam cho mọi nút và không nhồi UUID dài vào tên nút.
+3. **Responsive Data Workspace:**
+   - Không horizontal overflow toàn trang (`documentElement.scrollWidth <= clientWidth`) và hạn chế tối đa cuộn ngang ở bảng danh sách thông thường.
+   - Ưu tiên phân cấp cột (Essential → Supporting → Secondary chuyển vào chi tiết); ưu tiên hiển thị 1 dòng (`whitespace-nowrap truncate` + `title` / detail view) cho tên dự án, tên nhân sự, email, mã hồ sơ; không thu nhỏ chữ quá mức hoặc dùng `overflow-hidden` để che lỗi cắt nội dung.
+4. **Performance, Business Preservation & Definition of Done:**
+   - Bảo toàn 100% RBAC, Zero Money, APPROVED read-only, WebSession Cookie + CSRF, `authEpoch`, `ETag`/`If-Match`, `Idempotency-Key`, audit trail, evidence integrity và các tối ưu hiệu năng (lazy loading, scoped query cache, `AbortSignal`, `ObjectURL` cleanup).
+   - Các quyết định presentation an toàn được phép thực hiện tự chủ mà không hỏi lại từng chi tiết nhỏ; thay đổi business rules/API/security phải xin xác nhận.
+   - **Build PASS không đồng nghĩa với hoàn thành:** Tác vụ UI chỉ xong khi đã kiểm tra trực quan (Light + Dark), responsive, interaction, nghiệp vụ liên quan và chạy đủ cổng kiểm chứng (`node --test`, clean `npm run build` với `LAB_CHUNKS=0`).
+
+---
+
+## 🧩 NGUYÊN TẮC VALIDATION 4 LỚP (PERMANENT WORKING RULE)
+
+Mọi form, modal, picker và command ghi dữ liệu trên RoadGuard Web **BẮT BUỘC** triển khai đầy đủ 4 lớp validation độc lập; FE phải chủ động chặn dữ liệu sai định dạng hoặc bất hợp lý ngay cả khi BE chưa chặn (và ghi nhận `BE_VALIDATION_GAP` để BE bổ sung chống bypass API trực tiếp), đồng thời tuyệt đối không tự sáng tạo giới hạn nghiệp vụ chưa có căn cứ:
+
+1. **`INPUT_VALIDATION` (Tính hợp lệ định dạng & kiểu dữ liệu):**
+   - Kiểm tra bắt buộc/tùy chọn, trim whitespace, kiểu số hữu hạn (`Number.isFinite`, chặn `NaN`/`Infinity`), miền tọa độ WGS84 (`longitude ∈ [-180, 180]`, `latitude ∈ [-90, 90]`), định dạng UUID, lịch Gregorian thực (chặn ngày không tồn tại như `29/02` năm không nhuận, `31/04`, năm bất thường, chặn JS `Date` rollover), độ dài chuỗi theo DTO.
+2. **`LOGICAL_VALIDATION` (Tính hợp lý giữa các trường & thời gian thực):**
+   - Kiểm tra quan hệ liên trường (ví dụ: `dueAt > plannedAt`, `toMilliseconds > fromMilliseconds`), chặn lịch tạo mới / dời lịch sang thời điểm đã qua (`<= now` theo `Asia/Ho_Chi_Minh` UTC+07:00), kiểm tra lại ngay trước khi submit và ở tầng command — nhưng **không bao giờ** dùng đồng hồ hiện tại để chặn replay nguyên bản của journal/command đã gửi với cùng `Idempotency-Key`.
+   - Không tự bịa giới hạn nghiệp vụ tùy ý (như bán kính tối đa cho `AccessPoint`, thời lượng bay tối thiểu hay giới hạn số lượt ngoài contract).
+3. **`BUSINESS_VALIDATION` (Quy tắc nghiệp vụ đã xác nhận từ Backend):**
+   - Kiểm tra cửa sổ bảo hành (`startDate..endDate` theo ngày Việt Nam UTC+07:00), trạng thái hợp lệ (`SUPPLEMENT_REQUIRED`, `SUBMITTED`, `IN_PROGRESS`), quyền vai trò (PM vs Supervisor), phạm vi thuộc bộ phân đoạn `PUBLISHED` và `If-Match` / `Idempotency-Key`.
+4. **`SERVER_VALIDATION` (Backend là nguồn quyết định cuối cùng):**
+   - Tái sử dụng `src/utils/serverValidation.ts` để ánh xạ `HTTP 400/403/409/412/422`, `ProblemDetails.errors` (kể cả field lồng nhau như `accessPoint.point.latitude`), `code`, `reasonCode` và `correlationId` về đúng trường inline trên UI, giữ nguyên dữ liệu người dùng đã nhập và có fallback rõ ràng.
+
+### Quy trình 4 bước Đồng bộ & Duy trì Validation Backend–Frontend (BẮT BUỘC)
+
+Áp dụng cho mọi module hiện tại và các module tiếp theo của RoadGuard Web:
+
+1. **Bước 1 — Đồng bộ validation Backend trước:** Chủ động đọc toàn bộ DTO, validators, services, `docs/contracts/openapi.json` và tài liệu nghiệp vụ BE; tích hợp đầy đủ mọi điều kiện, giới hạn, quan hệ liên trường, quyền hạn và mã lỗi hiện có của BE vào FE trước.
+2. **Bước 2 — Rà soát validation còn thiếu:** Kiểm tra các trường hợp dữ liệu sai định dạng, bất hợp lý hoặc thiếu nhất quán mà BE chưa kiểm soát. Triển khai `INPUT_VALIDATION` và `LOGICAL_VALIDATION` phù hợp ngữ cảnh, không mâu thuẫn contract; tuyệt đối không tự đặt giới hạn nghiệp vụ tùy ý.
+3. **Bước 3 — Ghi nhận vào file tích lũy duy nhất `docs/ROADGUARD-BE-VALIDATION-GAPS.md`:**
+   - Mọi ứng viên thiếu validation hoặc điểm contract chưa rõ phải ghi đủ: Mã vấn đề, Module, Màn hình & trường, Endpoint, Validation BE hiện tại, Validation còn thiếu/cần xác minh, Trường hợp dữ liệu không hợp lý, Cách FE xử lý, Đề xuất BE bổ sung, Test case và Trạng thái xác minh.
+   - Phân biệt rõ trạng thái: `BE_MISSING_CONFIRMED` (đã xác minh BE thiếu), `NEEDS_BE_VERIFICATION` (chưa đủ bằng chứng), `CONTRACT_UNVERIFIED` (nghiệp vụ/contract chưa rõ), `BE_FIXED`, `FE_ALIGNED`. **Không kết luận BE thiếu validation chỉ vì OpenAPI chưa khai báo.**
+4. **Bước 4 — Duy trì tích lũy & không sửa Backend:** Khi audit module mới, bổ sung tiếp vào `docs/ROADGUARD-BE-VALIDATION-GAPS.md` (không xóa, không ghi đè, không tạo trùng mục của module trước); khi BE cập nhật thì đối chiếu và cập nhật trạng thái. Tuyệt đối không tự sửa source Backend.
+
+---
+
+## 🎯 UI/UX INFORMATION SIMPLIFICATION & DATA QUALITY (PERMANENT WORKING RULE)
+
+Áp dụng bắt buộc song song với Backend-first validation, FE proactive validation, API-driven UI, Design System, Browser verification và Acceptance Matrix cho **mọi module RoadGuard Web**:
+
+1. **Chủ động rà soát từng màn hình theo góc nhìn người dùng thực tế (PM & Supervisor):**
+   - Kiểm tra toàn bộ Header, Dashboard, thẻ thống kê, danh sách, bảng, bộ lọc, tab, card, chi tiết, modal, drawer, bản đồ, timeline, tooltip, thông báo và form.
+   - Không hiển thị một trường chỉ vì Backend trả về. Đánh giá rõ từng thông tin: có giúp nhận diện/tìm kiếm/ra quyết định không, có bị trùng lặp ở chỗ khác không, có dữ liệu thật từ BE không, có thể đưa vào phần chi tiết mở rộng/đối soát không.
+2. **Loại bỏ thông tin không cần thiết & dữ liệu giả:**
+   - Loại bỏ/tinh gọn: thông tin trùng lặp, card thống kê không có giá trị, mô tả dư thừa, dữ liệu hardcode giả, KPI/SLA/tỷ lệ % không có căn cứ, giá trị mặc định giả (như `'Hôm nay'`, `'N/A'` thay cho dữ liệu thật), trạng thái nghiệp vụ tự suy diễn, UUID nội bộ dài trên UI thường, enum thô, JSON thô, SHA-256, ETag, Idempotency-Key, OriginId, thuật ngữ kỹ thuật nội bộ (`Spec 17_10`, `CSDL`, `BE`/`FE`), nút vô hiệu hóa không có chức năng (pagination giả), placeholder legacy.
+   - Không xóa nhãn tĩnh, design tokens hoặc hằng số hợp lệ; không tạo dữ liệu giả để lấp đầy giao diện; không xóa lịch sử, bằng chứng, cảnh báo phục vụ kiểm toán.
+3. **Giữ thông tin nghiệp vụ quan trọng & Mã nhận diện/tìm kiếm:**
+   - Ưu tiên hiển thị mã nghiệp vụ chính thức thay vì UUID nội bộ. Nếu chỉ có UUID, hiển thị dạng rút gọn không gây nhầm lẫn (ví dụ `OBS-XXXXXXXX`, `#DEF-XXXXXXXX`), kèm xem/đối soát mã đầy đủ khi cần (`title` hoặc khối thông tin đối soát mở rộng), không tự sinh mã giả và không thay đổi ID gốc.
+   - Bảo đảm tìm kiếm hoạt động chính xác theo cả mã đầy đủ và mã đang hiển thị trong phạm vi dữ liệu/API hỗ trợ.
+4. **Chuẩn hóa cách hiển thị dữ liệu:**
+   - **Lý trình Km và chiều dài đoạn lý trình:** **Cắt lấy đúng 2 chữ số sau dấu thập phân, KHÔNG làm tròn** (ví dụ `1.27999` hiển thị `1.27`, `0.001` hiển thị `0.00`). Tuyệt đối giữ nguyên độ chính xác của dữ liệu gốc, payload API, database và các phép tính. Không áp dụng máy móc cho tọa độ WGS84 hay các đại lượng có yêu cầu độ chính xác khác.
+   - **Mã hiển thị ngắn:** Ưu tiên mã nghiệp vụ hoặc tên từ API. Dùng `shortDisplayCode` cho mã FIELD/REPAIR được sinh từ 32 ký tự hex hoặc UUID có prefix hiển thị phù hợp. Giữ tám ký tự hex đầu viết hoa và giữ số 0 đầu. Dùng `shortDisplayCodes` trong danh sách để hiện giá trị đầy đủ khi trùng nhãn, kể cả khác hoa/thường. Giữ giá trị gốc trong tooltip, chi tiết kỹ thuật và sao chép. Đường dẫn, payload, trạng thái, khóa, ETag và dữ liệu đối soát luôn dùng giá trị gốc. Tìm kiếm phía client có thể nhận nhãn đang hiển thị khi dữ liệu đã được tải.
+   - Trạng thái và mã lý do phải được Việt hóa theo đúng nghĩa nghiệp vụ; ngày giờ dùng định dạng dễ đọc theo `Asia/Ho_Chi_Minh` (`UTC+07:00`); tuyệt đối không hiển thị `null`, `undefined`, `NaN` hoặc enum thô trên UI nghiệp vụ.
+5. **Tiêu chuẩn nghiệm thu bắt buộc:**
+   - Mỗi tài liệu Acceptance Matrix phải có mục riêng **`UI/UX Information Simplification & Data Quality`** báo cáo cụ thể: thông tin trùng lặp/dư thừa/hardcode giả đã loại bỏ, thông tin chuyển sang chi tiết mở rộng, mã nghiệp vụ giữ lại, cải thiện tìm kiếm, ảnh BEFORE/AFTER và kết quả browser verification. Không đánh dấu UI/UX `PASS` chỉ vì không overflow hay đúng màu/font.
+
+## Nghiệm thu module theo vai trò PM và Supervisor
+
+- Đăng nhập bằng từng vai trò và kiểm tra menu, submenu, route, deep link, chi tiết, drawer, modal và hành động được cung cấp trong phạm vi dự án.
+- Với từng vai trò, ghi bằng chứng riêng về quyền, phạm vi dự án, API, validation, UI/UX, responsive và hành vi trình duyệt. Kết quả của component dùng chung phải được kiểm tra trong phiên của mỗi vai trò.
+- Với chức năng chỉ đọc, xác minh quyền đọc và chặn thao tác ghi trái quyền theo contract Backend. Ghi `NOT_APPLICABLE` kèm căn cứ cho ca ngoài phạm vi của vai trò.

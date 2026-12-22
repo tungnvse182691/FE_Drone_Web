@@ -6,6 +6,7 @@ import { assertPolicyRules } from '../../../api/services/fastTrackPolicyRules'
 import { fastTrackService, type RepairPolicyDefinitionInput, type RepairPolicyView, type RoadCoverageReadFact } from '../../../api/services/fastTrackService'
 import { fastTrackStorage, fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { exportError } from '../../../api/services/projectExportService'
+import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
 import { useAuthStore } from '../../../store/authStore'
 
 export const fastTrackPolicyQuery = (epoch: number, id: string | undefined, role: string | undefined, projectId: string) => ({
@@ -77,8 +78,8 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
     if(!activeScope(selectedProjectId,epoch))return
     const gen=++generation.current
     const coverageGen = coverageGeneration.current
+    if(!selectedProjectId){setPolicyRead({project:'',epoch,status:'ready'});setPolicies([]);setCurrentPolicy(null);setRoadCoverage(null);return}
     setPolicyRead({project:selectedProjectId,epoch,status:'loading'})
-    if(!selectedProjectId){setPolicies([]);setCurrentPolicy(null);setRoadCoverage(null);return}
     const policies = fastTrackPolicyQuery(epoch, userId, role, selectedProjectId)
     const coverage = roadCoverageQuery(epoch, userId, role, selectedProjectId)
     if (refresh) {
@@ -103,18 +104,24 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
     if (coverageGeneration.current === coverageGen) {
       if(cov.status==='fulfilled'){
         const selected = localStorage.getItem(fastTrackStorage(selectedProjectId,'coverage-scope')) || undefined
-        const { readFact, etag, coverageReadAt } = cov.value
-        setRoadCoverage(readFact && etag ? coverageScopeView(readFact, etag, selected, coverageReadAt) : cov.value)
+        const { readFact, etag, coverageReadAt, scopes: visibleScopes, scopeModeLabels } = cov.value
+        const validSelected = selected && visibleScopes?.some(s => s.obligationId === selected) ? selected : undefined
+        setRoadCoverage(
+          readFact && etag
+            ? { ...coverageScopeView({ ...readFact, scopes: visibleScopes ?? readFact.scopes }, etag, validSelected, coverageReadAt), readFact, scopeModeLabels }
+            : cov.value,
+        )
         setCoverageError(null);setAuditLogs((cov.value.history||[]).filter(h=>h.projectId===selectedProjectId).map(h=>({title:'Xác nhận độ phủ đã lưu',time:h.confirmedAtUtc,user:h.actorId,actorDisplay:h.actorDisplay,actorDisplaySemantics:h.actorDisplaySemantics,actorUnavailableReason:h.actorUnavailableReason,hash:h.id,note:h.reason,provenance:h.provenance})))
       }else{setRoadCoverage(null);setAuditLogs([]);setCoverageError(exportError(cov.reason))}
     }
     setHistoryScope({project:selectedProjectId,epoch})
+    return cov.status==='fulfilled'
   },[selectedProjectId,epoch,userId,role,client])
   useEffect(() => {
     void loadPolicyData(undefined, false)
     const refresh = (event: Event) => {
       if (event instanceof CustomEvent && event.detail !== selectedProjectId) return
-      void loadPolicyData()
+      void loadPolicyData().then(ready=>{if(ready && activeScope(selectedProjectId,epoch))showToast('Đã cập nhật thông tin độ phủ')})
     }
     window.addEventListener('fasttrack-refresh', refresh)
     return () => {
@@ -217,20 +224,28 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
     if(busy.current || pending)return false
     busy.current=true;setPolicyBusy(true)
     const p=selectedProjectId,version=epoch
-    try{const result=await fastTrackService.revokePolicy(p,row.id,reason);if(!activeScope(p,version))return false;adopt({...result,draftId:row.draftId,draftVersion:row.draftVersion,draftChangeReason:row.draftChangeReason});await loadPolicyData(result.id);showToast('Đã xác nhận thu hồi chính sách.');return true}catch(e){setPolicyError(exportError(e));return false}finally{busy.current=false;setPolicyBusy(false)}
+    try{const result=await fastTrackService.revokePolicy(p,row.id,reason,row.version);if(!activeScope(p,version))return false;adopt({...result,draftId:row.draftId,draftVersion:row.draftVersion,draftChangeReason:row.draftChangeReason});await loadPolicyData(result.id);showToast('Đã xác nhận thu hồi chính sách.');return true}catch(e){setPolicyError(exportError(e));return false}finally{busy.current=false;setPolicyBusy(false)}
   }
   const handleReadHistory=(id:string)=>{const row=policies.find(r=>r.id===id);if(row){setIsPolicyModalOpen(true);void readPolicy(row)}}
   const handleActivateDraft=async(item:PolicyHistoryItem)=>{if(item.id)handleReadHistory(item.id)}
-  const selectCoverageScope=(id:string)=>{localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),id);setRoadCoverage(current=>current?.readFact && current.etag ? coverageScopeView(current.readFact,current.etag,id,current.coverageReadAt):current)}
+  const selectCoverageScope=(id:string)=>{localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),id);setRoadCoverage(current=>current?.readFact && current.etag ? {...coverageScopeView({...current.readFact, scopes: current.scopes ?? current.readFact.scopes},current.etag,id,current.coverageReadAt), readFact: current.readFact, scopeModeLabels: current.scopeModeLabels}:current)}
   const adoptCoverage = (data: RoadCoverageReadFact, etag: string) => {
     if (!activeScope(data.projectId, epoch)) return
     coverageGeneration.current++
-    setRoadCoverage(current => coverageScopeView(data, etag, current?.scopeObligationId))
+    setRoadCoverage(current => {
+      const visibleIds = current?.scopes ? new Set(current.scopes.map(s => s.obligationId)) : null
+      const visibleScopes = visibleIds ? data.scopes.filter(s => visibleIds.has(s.obligationId)) : data.scopes
+      return {
+        ...coverageScopeView({ ...data, scopes: visibleScopes }, etag, current?.scopeObligationId),
+        readFact: data,
+        scopeModeLabels: current?.scopeModeLabels,
+      }
+    })
     setCoverageError(null)
   }
   const handleConfirmRoadCoverage=async(input:RoadCoverageInputDto)=>{
     if(busy.current)return;busy.current=true;setIsSubmittingCoverage(true);setCoverageError(null)
-    try{if(!roadCoverage?.etag)throw new Error('Đọc lại phiên bản độ phủ.');await fastTrackService.confirmRoadCoverage(selectedProjectId,input,roadCoverage.etag);if(!activeScope(selectedProjectId,epoch))return;localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),input.scopeObligationId);await loadPolicyData();setIsRoadCoverageModalOpen(false);showToast('Đã đối chiếu xác nhận độ phủ.')}catch(e){setCoverageError(exportError(e))}finally{busy.current=false;setIsSubmittingCoverage(false)}
+    try{if(!roadCoverage?.etag)throw new Error('Đọc lại phiên bản độ phủ.');await fastTrackService.confirmRoadCoverage(selectedProjectId,input,roadCoverage.etag);if(!activeScope(selectedProjectId,epoch))return;localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),input.scopeObligationId);invalidateRepairWorkflow(client,epoch,userId,role,selectedProjectId);await loadPolicyData();setIsRoadCoverageModalOpen(false);showToast('Đã xác nhận độ phủ tuyến.')}catch(e){setCoverageError(exportError(e))}finally{busy.current=false;setIsSubmittingCoverage(false)}
   }
   const policyEditor={mode,record,dirty,busy:policyBusy,pending,pendingInput,formType,setFormType,read:readPolicy,newPolicy,revoke:revokePolicy,pendingRead,pendingNew,cancelRead:()=>{setPendingRead(null);setPendingNew(false)}}
   const policyReadStatus = policyRead.project === selectedProjectId && policyRead.epoch === epoch ? policyRead.status : 'loading'

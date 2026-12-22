@@ -40,6 +40,7 @@ export const fieldTaskActions = {
    */
   async run(projectId: string, taskId: string, action: TaskAction, input: TaskActionInput, resume = false) {
     if (!resume && !input.reason.trim()) throw new Error('Cần nhập lý do.')
+    if (!resume && input.reason.trim().length > 2000) throw new Error('Lý do không được vượt quá 2000 ký tự.')
     if (!resume && action !== 'cancel' && !input.assignedToUserId) throw new Error('Chọn Crew nhận việc.')
     const { user, authEpoch } = useAuthStore.getState()
     if (user?.role !== 'PROJECT_MANAGER') throw new Error('Bạn không có quyền cập nhật nhiệm vụ.')
@@ -61,6 +62,12 @@ export const fieldTaskActions = {
         if (action !== 'cancel') body.assignedToUserId = input.assignedToUserId
         if (task.firstStartOriginId) {
           if (!input.handover || !input.handover.summary.trim()) throw new Error('Nhiệm vụ đã bắt đầu: cần nhập tóm tắt bàn giao phần việc đã làm.')
+          if (!['NONE', 'PARTIAL', 'CAPTURED_INTAKE', 'UNKNOWN'].includes(input.handover.performedPortionState)) throw new Error('Chọn tình trạng công việc thực tế.')
+          if (input.handover.summary.trim().length > 2000) throw new Error('Nội dung bàn giao không được vượt quá 2000 ký tự.')
+          if (input.handover.performedPortionState === 'CAPTURED_INTAKE') {
+            if (!task.latestSubmissionId) throw new Error('Nhiệm vụ chưa có bản nộp hợp lệ.')
+            await fieldTaskReadService.submission(projectId, taskId, task.latestSubmissionId)
+          }
           body.handover = {
             performedPortionState: input.handover.performedPortionState,
             summary: input.handover.summary.trim(),
@@ -123,6 +130,14 @@ export const fieldTaskActions = {
    * action: VERIFY | CONTINUE | STOP | REASSIGN; REASSIGN cần Crew nhận; nhiệm vụ đã bắt đầu cần handover.
    */
   async locationImpact(projectId: string, taskId: string, input: { impactId: string; action: 'VERIFY' | 'CONTINUE' | 'STOP' | 'REASSIGN'; reason: string; assignedToUserId?: string; handover?: TaskActionInput['handover'] }) {
+    const { user, authEpoch } = useAuthStore.getState()
+    if (user?.role !== 'PROJECT_MANAGER') throw new Error('Bạn không có quyền cập nhật nhiệm vụ.')
+    const active = () => {
+      const current = useAuthStore.getState()
+      if (current.authEpoch !== authEpoch || current.user?.id !== user.id || current.user?.role !== user.role) {
+        throw new Error('Phiên làm việc đã thay đổi.')
+      }
+    }
     if (!input.impactId) throw new Error('Chọn đánh giá ảnh hưởng hình học.')
     if (!input.reason.trim()) throw new Error('Cần nhập lý do.')
     if (input.action === 'REASSIGN' && !input.assignedToUserId) throw new Error('Chọn Crew nhận việc.')
@@ -140,6 +155,7 @@ export const fieldTaskActions = {
         recipientUserId: input.action === 'REASSIGN' ? input.assignedToUserId : null,
       }
     }
-    return (await apiClient.post(`/projects/${projectId}/field-inspection-tasks/${taskId}/location-impact-decisions`, body, { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': quote(task.version) } })).data
+    active()
+    return (await apiClient.post(`/projects/${projectId}/field-inspection-tasks/${taskId}/location-impact-decisions`, body, { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': quote(task.version) }, transformRequest: [(data: unknown) => { active(); return JSON.stringify(data) }] })).data
   },
 }

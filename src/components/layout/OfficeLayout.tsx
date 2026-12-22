@@ -1,21 +1,19 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { ArcProvider, type ArcLinkProps } from '@/components/arc/lib/arc-provider'
 import { useAuthStore } from '../../store/authStore'
 import { scheduleAuthenticatedPreload } from '../../utils/appPreloader'
 import { NavigationIntentContext } from './navigationIntent'
+import { BreadcrumbProvider } from './BreadcrumbContext'
 import { SidebarInset, SidebarProvider } from '../ui/sidebar'
 import { Header } from './Header'
+import { OfficeProjectOutlet, OfficeProjectSelect, useOfficeProject } from './OfficeProject'
 import { Sidebar } from './Sidebar'
-import { OfficeProjectPicker } from './OfficeProjectPicker'
-import { projectNavigationPath, projectSwitchPath, readOfficeProjectIds } from './officeProjectScope'
-import { catalogDay, catalogRefreshDelay, projectCatalogOptions } from '../../api/services/projectCatalog'
 const CommandPaletteDialog = lazy(() =>
   import('./CommandPaletteDialog').then((m) => ({ default: m.CommandPaletteDialog })),
 )
 import {
-  ErrorState,
   RouteSuspenseFallback,
   finishRouteProgress,
   startRouteProgress,
@@ -23,6 +21,7 @@ import {
 } from '../ui/StateBlocks'
 import { RouteErrorBoundary } from '../ui/ErrorBoundaries'
 import { isFullBleedWorkspace } from '../../config/navigation'
+import { scrollMainTo } from '../../utils/mainScroll'
 import './officeLayout.css'
 
 const SIDEBAR_STORAGE_KEY = 'roadguard.sidebar.open'
@@ -59,17 +58,12 @@ function initialSidebarOpen(): boolean {
   } catch {
     // Storage can be unavailable in a restricted browser session.
   }
-  return true
+  return window.matchMedia('(min-width: 1024px)').matches
 }
 
 export function OfficeLayout() {
-  const actorKey = useAuthStore((state) => JSON.stringify([state.authEpoch, state.user?.id, state.user?.role]))
-  return <OfficeSession key={actorKey} />
-}
-
-function OfficeSession() {
   const { pathname, search } = useLocation()
-  const navigate = useNavigate()
+  const workspace = useOfficeProject()
   const queryClient = useQueryClient()
   const authStatus = useAuthStore((s) => s.status)
   const authEpoch = useAuthStore((s) => s.authEpoch)
@@ -79,42 +73,11 @@ function OfficeSession() {
   const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen)
   const [commandOpen, setCommandOpen] = useState(false)
   const [commandMounted, setCommandMounted] = useState(false)
-  const commandOrigin = useRef<HTMLElement | null>(null)
   const [pendingPath, setPendingPath] = useState<string | null>(null)
-
-  const catalog = useQuery({
-    ...projectCatalogOptions(authEpoch, userId, userRole),
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-  })
-  const serverTime = catalog.data?.asOf
-  useEffect(() => {
-    const delay = catalogRefreshDelay(serverTime)
-    if (!delay || !userId || !userRole) return
-    const timer = window.setTimeout(() => {
-      for (const key of ['project-catalog-raw', 'project-catalog', 'pm12-project-list', 'project-overviews', 'project-list']) {
-        void queryClient.invalidateQueries({ queryKey: [key, authEpoch, userId, userRole] })
-      }
-    }, Math.max(0, catalog.dataUpdatedAt + delay - Date.now()))
-    return () => window.clearTimeout(timer)
-  }, [serverTime, catalog.dataUpdatedAt, authEpoch, userId, userRole, queryClient])
-  const catalogLoading = catalog.isPending || (!catalog.isFetchedAfterMount && catalog.isFetching)
-  const catalogStatus = (catalog.error as { response?: { status?: number } } | null)?.response?.status
-  const catalogError = catalog.isError
-    ? catalogStatus === 403 ? 'Bạn không có quyền đọc danh mục dự án.' : 'Không tải được danh mục dự án. Vui lòng thử lại.'
-    : undefined
-  const projects = catalogLoading || catalogError ? [] : catalog.data?.items ?? []
-  const projectIds = readOfficeProjectIds(pathname, search)
-  const projectId = projectIds[0]
-  const allowedIds = new Set(projects.map((project) => project.projectId.toLowerCase()))
-  const projectDenied = projectIds.some((id) => !allowedIds.has(id.toLowerCase()))
-  const selectedId = projectId && !projectDenied ? projectId : ''
-  const scopePath = useCallback((target: string) => projectNavigationPath(target, selectedId), [selectedId])
-  const retryCatalog = () => { void catalog.refetch() }
 
   const markNavigating = useCallback(
     (targetPath: string) => {
-      const next = targetPath.split(/[?#]/)[0]
+      const next = targetPath.split('?')[0]
       if (!next || next === pathname) return
       setPendingPath(next)
       startRouteProgress()
@@ -123,15 +86,12 @@ function OfficeSession() {
   )
 
   const navIntentValue = useMemo(
-    () => ({ pendingPath, markNavigating, scopePath }),
-    [pendingPath, markNavigating, scopePath],
+    () => ({ pendingPath, markNavigating }),
+    [pendingPath, markNavigating],
   )
 
   const handleCommandOpenChange = useCallback((nextOpen: boolean) => {
-    if (nextOpen) {
-      commandOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      setCommandMounted(true)
-    }
+    if (nextOpen) setCommandMounted(true)
     setCommandOpen(nextOpen)
   }, [])
 
@@ -145,17 +105,19 @@ function OfficeSession() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         event.stopPropagation()
-        handleCommandOpenChange(!commandOpen)
+        setCommandMounted(true)
+        setCommandOpen((prev) => !prev)
       }
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [commandOpen, handleCommandOpenChange])
+  }, [])
 
-  // Settle top route progress bar & clear pending navigation state once route settles
+  // Settle top route progress bar, clear pending navigation state, and reset scroll on route change
   useEffect(() => {
     setPendingPath(null)
     finishRouteProgress()
+    scrollMainTo(0, 'auto')
   }, [pathname])
 
   const handleSidebarOpenChange = useCallback((nextOpen: boolean) => {
@@ -167,21 +129,34 @@ function OfficeSession() {
     }
   }, [])
 
+  const handleOpenCommandPalette = useCallback(() => {
+    handleCommandOpenChange(true)
+  }, [handleCommandOpenChange])
+
   const skeletonVariant = inferSkeletonVariant(pathname)
   const isFullBleed = isFullBleedWorkspace(pathname)
 
   return (
     <NavigationIntentContext.Provider value={navIntentValue}>
+      <BreadcrumbProvider>
       <ArcProvider link={ArcRouterLink}>
-      <div className="rg-office-layout min-h-svh relative">
+      <div className="rg-office-layout min-h-dvh md:h-dvh md:overflow-hidden relative">
+        {/* Ambient Holographic Stage */}
+        <div className="rg-ambient-stage" aria-hidden="true">
+          <div className="rg-orb rg-orb-1" />
+          <div className="rg-orb rg-orb-2" />
+          <div className="rg-orb rg-orb-3" />
+          <div className="rg-ambient-grid" />
+        </div>
+
         <SidebarProvider
           open={sidebarOpen}
           onOpenChange={handleSidebarOpenChange}
-          className="relative z-10 min-h-svh w-full"
+          className="relative z-10 min-h-dvh md:h-full md:min-h-0 md:overflow-hidden w-full"
           style={
             {
-              '--sidebar-width': '15.25rem',
-              '--sidebar-width-icon': '4.25rem',
+              '--sidebar-width': '16rem',
+              '--sidebar-width-icon': '4rem',
             } as React.CSSProperties
           }
         >
@@ -195,50 +170,27 @@ function OfficeSession() {
 
           <Sidebar />
 
-          <SidebarInset>
-            <Header
-              onOpenCommandPalette={() => handleCommandOpenChange(true)}
-              projectPicker={
-                <OfficeProjectPicker
-                  projects={projects}
-                  selectedId={projectId}
-                  effectiveDay={catalogDay(serverTime)}
-                  loading={catalogLoading}
-                  error={catalogError}
-                  onRetry={retryCatalog}
-                  onSelect={(id) => navigate(projectSwitchPath(pathname, search, id))}
-                />
-              }
-            />
+          <SidebarInset className="md:h-full md:min-h-0 md:overflow-hidden">
+            <Header onOpenCommandPalette={handleOpenCommandPalette}
+              projectSelector={<OfficeProjectSelect workspace={workspace} />} />
 
             <main
               id="main-content"
-              tabIndex={-1}
-              className={
-                isFullBleed
-                  ? 'flex-1 min-w-0 w-full px-3 py-3 sm:px-4 sm:py-4'
-                  : 'rg-office-main flex-1 min-w-0 w-full max-w-[1640px] mx-auto'
-              }
+              className="flex-1 min-h-0 min-w-0 w-full md:overflow-y-auto md:overscroll-contain"
             >
-              <div id="rg-main-stage" className="min-w-0 space-y-5">
+              <div
+                id="rg-main-stage"
+                className={
+                  isFullBleed
+                    ? 'min-w-0 w-full space-y-5 px-3 py-3 sm:px-4 sm:py-4'
+                    : 'min-w-0 w-full max-w-[1640px] mx-auto space-y-5 px-4 py-5 sm:px-6 sm:py-6 xl:px-8'
+                }
+              >
                 <div id="rg-main-subview" className="min-w-0" />
                 <div id="rg-main-content" className="min-w-0">
                   <RouteErrorBoundary resetKeys={[pathname, search]}>
                     <Suspense fallback={<RouteSuspenseFallback variant={skeletonVariant} />}>
-                      {projectId && catalogLoading ? (
-                        <RouteSuspenseFallback variant={skeletonVariant} />
-                      ) : projectId && catalogError ? (
-                        <ErrorState message={catalogError} onRetry={retryCatalog} />
-                      ) : projectId && projectDenied ? (
-                        <ErrorState
-                          title="403 — Không có quyền xem dự án"
-                          message="Dự án không thuộc phạm vi tài khoản hiện tại."
-                          retryLabel="Về danh sách dự án"
-                          onRetry={() => navigate(`/${pathname.split('/')[1]}/projects`, { replace: true })}
-                        />
-                      ) : (
-                        <Outlet key={JSON.stringify(projectIds)} />
-                      )}
+                      <OfficeProjectOutlet workspace={workspace} />
                     </Suspense>
                   </RouteErrorBoundary>
                 </div>
@@ -248,19 +200,13 @@ function OfficeSession() {
 
           {commandMounted && (
             <Suspense fallback={null}>
-              <CommandPaletteDialog
-                open={commandOpen}
-                onOpenChange={handleCommandOpenChange}
-                restoreFocus={() => {
-                  if (commandOrigin.current?.isConnected) commandOrigin.current.focus()
-                  commandOrigin.current = null
-                }}
-              />
+              <CommandPaletteDialog open={commandOpen} onOpenChange={handleCommandOpenChange} />
             </Suspense>
           )}
         </SidebarProvider>
       </div>
     </ArcProvider>
+      </BreadcrumbProvider>
     </NavigationIntentContext.Provider>
   )
 }

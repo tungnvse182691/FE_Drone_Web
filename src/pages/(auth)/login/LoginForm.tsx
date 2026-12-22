@@ -1,6 +1,13 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useToastStore } from '../../../store/toastStore'
 import { requestPasswordRecoveryApi } from '../../../api/auth'
+import {
+  formatRecoveryRateLimitMessage,
+  formatRetryButtonLabel,
+  isAuthRateLimitError,
+  parseRetryAfterSeconds,
+} from '../../../api/authRateLimit'
+import { useRateLimitCooldown } from './useRateLimitCooldown'
 import { normalizeAppError } from '../../../utils/errorNormalizer'
 import { Button } from '@/components/arc/button/button'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
@@ -23,6 +30,7 @@ export interface LoginFormProps {
   onDismissError?: () => void
   onRetryLogout?: () => void
   isLoading: boolean
+  cooldownSeconds?: number
   onSubmit: (e: React.FormEvent) => void
   onSwitchToForce?: () => void
 }
@@ -43,33 +51,50 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   onDismissError,
   onRetryLogout,
   isLoading,
+  cooldownSeconds = 0,
   onSubmit,
   onSwitchToForce,
 }) => {
   const toast = useToastStore.getState()
+  const [recoveryLoading, setRecoveryLoading] = useState(false)
+  const recoveryCooldown = useRateLimitCooldown()
 
   const requestRecovery = async () => {
+    if (recoveryLoading || recoveryCooldown.isCoolingDown) return
     if (!email.trim()) {
       toast.info('Nhập email công vụ vào ô Email rồi bấm "Quên mật khẩu?" để gửi yêu cầu khôi phục.', {
         id: 'auth:password-recovery',
       })
       return
     }
+    setRecoveryLoading(true)
     try {
       await requestPasswordRecoveryApi(email)
+      recoveryCooldown.clearCooldown()
       toast.success('Đã ghi nhận yêu cầu khôi phục mật khẩu. Nếu email thuộc tài khoản hợp lệ, hướng dẫn sẽ được gửi.', {
         id: 'auth:password-recovery',
       })
     } catch (e) {
-      const normalized = normalizeAppError(e, {
-        operation: 'auth:password-recovery',
-        fallbackMessage: 'Không thể gửi yêu cầu khôi phục mật khẩu. Vui lòng thử lại.',
-      })
-      toast.error(normalized.message, {
-        id: 'auth:password-recovery',
-        title: normalized.title,
-        correlationId: normalized.correlationId,
-      })
+      if (isAuthRateLimitError(e)) {
+        const waitSec = parseRetryAfterSeconds(e)
+        recoveryCooldown.startCooldown(waitSec)
+        toast.warning(formatRecoveryRateLimitMessage(waitSec), {
+          id: 'auth:password-recovery',
+          title: 'Tạm giới hạn yêu cầu',
+        })
+      } else {
+        const normalized = normalizeAppError(e, {
+          operation: 'auth:password-recovery',
+          fallbackMessage: 'Không thể gửi yêu cầu khôi phục mật khẩu. Vui lòng thử lại.',
+        })
+        toast.error(normalized.message, {
+          id: 'auth:password-recovery',
+          title: normalized.title,
+          correlationId: normalized.correlationId,
+        })
+      }
+    } finally {
+      setRecoveryLoading(false)
     }
   }
 
@@ -132,12 +157,18 @@ export const LoginForm: React.FC<LoginFormProps> = ({
 
           <button
             type="button"
+            disabled={recoveryLoading || recoveryCooldown.isCoolingDown}
             onClick={() => {
               void requestRecovery()
             }}
-            className="text-xs font-semibold text-[var(--rg-brand-text)] hover:underline transition-colors cursor-pointer shrink-0"
+            data-testid="forgot-password-btn"
+            className="text-xs font-semibold text-[var(--rg-brand-text)] hover:underline transition-colors cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed disabled:no-underline"
           >
-            Quên mật khẩu?
+            {recoveryLoading
+              ? 'Đang gửi…'
+              : recoveryCooldown.isCoolingDown
+                ? formatRetryButtonLabel(recoveryCooldown.remainingSeconds)
+                : 'Quên mật khẩu?'}
           </button>
         </div>
 
@@ -147,10 +178,18 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             variant="primary"
             size="lg"
             loading={isLoading}
+            disabled={isLoading || cooldownSeconds > 0}
+            data-testid="login-submit-btn"
             className="w-full"
           >
-            <span>{isLoading ? 'Đang xác thực...' : 'Vào hệ thống'}</span>
-            {!isLoading && <ArrowRight className="w-4 h-4" />}
+            <span>
+              {isLoading
+                ? 'Đang xác thực...'
+                : cooldownSeconds > 0
+                  ? formatRetryButtonLabel(cooldownSeconds)
+                  : 'Vào hệ thống'}
+            </span>
+            {!isLoading && cooldownSeconds <= 0 && <ArrowRight className="w-4 h-4" />}
           </Button>
         </div>
       </form>

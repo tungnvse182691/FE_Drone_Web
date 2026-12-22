@@ -2,15 +2,16 @@ import { apiClient } from '../client'
 import { verifiedVersionEtag } from '../versionEtag'
 
 type Kind = 'DeclareConstruction' | 'ConfirmConstruction'
-interface Action { id: string; projectId: string; kind: Kind; actorId: string; at: string; sourceActionId: string | null; factsJson: string }
-interface ViewDto { projectId: string; version: string; constructionCompletion: 'UNKNOWN' | 'CONFIRMED'; actions: Action[] }
+export interface ConstructionAction { id: string; projectId: string; kind: Kind; actorId: string; at: string; sourceActionId: string | null; factsJson: string }
+interface HistoryEntry { id: string; kind: string; actorId: string; recordedAtUtc: string; reason?: string; sourceDisposition?: string; authoritySourceReference?: string }
+interface ViewDto { projectId: string; version: string; constructionCompletion: 'UNKNOWN' | 'CONFIRMED'; actions: ConstructionAction[]; history?: HistoryEntry[] }
 export interface ConstructionView extends ViewDto { etag: string }
 export interface ConstructionFile { id: string; kind: 'HANDOVER' | 'MAINTENANCE_BASIS'; provenance?: string }
 interface Input { reason: string; evidenceFileIds: string[]; sourceActionId?: string }
 export interface ConstructionAttempt {
   readonly projectId: string; readonly actorId: string; readonly kind: Kind; readonly key: string; readonly etag: string
   readonly body: Input; readonly previousIds: Set<string>
-  received?: boolean; action?: Action
+  received?: boolean; action?: ConstructionAction
 }
 
 const guid = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) && id !== '00000000-0000-0000-0000-000000000000'
@@ -27,16 +28,29 @@ function parseView(projectId: string, data: ViewDto, header: unknown): Construct
   return { ...data, etag, actions: data.actions.filter(a => a?.projectId === projectId && guid(a.id) && (a.kind === 'DeclareConstruction' || a.kind === 'ConfirmConstruction')) }
 }
 
-function evidenceIds(action: Action): string[] | undefined {
+function evidenceIds(action: ConstructionAction): string[] | undefined {
   try {
     const ids: unknown = JSON.parse(action.factsJson)?.evidenceFileIds
     if (Array.isArray(ids) && ids.every(guid)) return ids
   } catch { /* Malformed action facts cannot confirm a write. */ }
 }
 
-export const constructionEvidenceIds = (action: Action) => evidenceIds(action) ?? []
+export const constructionEvidenceIds = (action: ConstructionAction) => evidenceIds(action) ?? []
 
-function matches(attempt: ConstructionAttempt, action: Action) {
+export function constructionOptions(view: ConstructionView) {
+  const declarations = view.actions.filter(action => action.kind === 'DeclareConstruction')
+  const confirmed = view.constructionCompletion === 'CONFIRMED'
+  return {
+    declarations,
+    confirmed,
+    canDeclare: !confirmed && declarations.length === 0,
+    confirmationSources: confirmed ? [] : declarations.filter(action =>
+      constructionEvidenceIds(action).length > 0 &&
+      !view.actions.some(link => link.kind === 'ConfirmConstruction' && link.sourceActionId === action.id)),
+  }
+}
+
+function matches(attempt: ConstructionAttempt, action: ConstructionAction) {
   const ids = evidenceIds(action)
   return ids !== undefined && action.kind === attempt.kind && action.actorId === attempt.actorId &&
     (action.sourceActionId ?? undefined) === attempt.body.sourceActionId &&
@@ -69,7 +83,9 @@ export const constructionLifecycleService = {
     const reason = input.reason.trim()
     const kind = sourceActionId === undefined ? 'DeclareConstruction' : 'ConfirmConstruction'
     if (!guid(actorId) || !reason || reason.length > 2000) throw new Error('Cần phiên hợp lệ và lý do tối đa 2.000 ký tự.')
-    if (kind === 'ConfirmConstruction' && !view.actions.some(a => a.id === sourceActionId && a.kind === 'DeclareConstruction' && constructionEvidenceIds(a).length)) {
+    const options = constructionOptions(view)
+    if (kind === 'DeclareConstruction' && !options.canDeclare) throw new Error('Dự án đã có hồ sơ hoàn thành thi công.')
+    if (kind === 'ConfirmConstruction' && !options.confirmationSources.some(action => action.id === sourceActionId)) {
       throw new Error('Chọn đúng bản khai báo có minh chứng của dự án.')
     }
     if ((kind === 'DeclareConstruction' && !evidenceFileIds.length) || evidenceFileIds.length > 100 ||

@@ -379,6 +379,13 @@ const isBaselineLocked = isLockedSuccess
     notify('success', message, 'amber')
     try {
       await updating
+      if (decisionCurrent() && session === reviewSession.current) {
+        void queryClient.invalidateQueries({
+          queryKey: ['ai-review-candidate', epoch, actor?.id, actor?.role, item.projectId],
+          predicate: query => query.queryKey.at(-1) === item.id,
+          refetchType: 'none',
+        })
+      }
     } catch (error) {
       console.warn('Không tải được chi tiết khiếm khuyết liên quan', error)
       if (decisionCurrent() && session === reviewSession.current) {
@@ -474,7 +481,7 @@ const isBaselineLocked = isLockedSuccess
     return gps.data ? gpsAtDetection(gps.data, item) : { text: 'Đang tải GPS drone…' }
   }
 
-  const selectedGps = selectedItem && gps.data ? gpsAtDetection(gps.data, selectedItem) : undefined
+  const selectedGps = selectedItem ? droneGps(selectedItem) : undefined
   const selectedGpsLng = selectedGps?.point?.lng
   const selectedGpsLat = selectedGps?.point?.lat
 
@@ -516,7 +523,7 @@ const isBaselineLocked = isLockedSuccess
           <div style="font-family:sans-serif; font-size:12px; padding:4px;">
             <strong style="color:#EA580C;">${selectedItem?.code || selectedItem?.id || 'Phát hiện AI'}</strong><br/>
             <span style="font-family:monospace;">${pt[1].toFixed(6)}, ${pt[0].toFixed(6)}</span><br/>
-            <span style="color:#64748B;">${selectedGps?.source || 'GPS từ telemetry drone'} · Vị trí thực, không tự gắn vào tim tuyến</span>
+            <span style="color:#64748B;">${selectedGps?.source || 'GPS từ telemetry drone'} · Vị trí drone lúc ghi hình</span>
           </div>
         `),
       )

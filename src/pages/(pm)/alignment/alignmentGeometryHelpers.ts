@@ -1,11 +1,11 @@
-import { SegmentItem, SlabItem } from './types'
-import { planMainlinePavement } from './alignmentPavementHelpers'
+import { SegmentItem } from './types'
 
 // Hàm nội suy tọa độ [lng, lat] theo Km lý trình
 export function interpolateCoordAtKm(
   km: number,
   coords: [number, number][],
-  kmPoints: number[]
+  kmPoints: number[],
+  preservePrecision = false
 ): [number, number] {
   if (!coords || coords.length === 0) return [108.0825, 16.2731]
   if (!kmPoints || kmPoints.length === 0) return coords[0]
@@ -19,7 +19,7 @@ export function interpolateCoordAtKm(
       const t = (km - kmPoints[i]) / span
       const lng = coords[i][0] + t * (coords[i + 1][0] - coords[i][0])
       const lat = coords[i][1] + t * (coords[i + 1][1] - coords[i][1])
-      return [Number(lng.toFixed(6)), Number(lat.toFixed(6))]
+      return preservePrecision ? [lng, lat] : [Number(lng.toFixed(6)), Number(lat.toFixed(6))]
     }
   }
   return coords[coords.length - 1]
@@ -104,29 +104,6 @@ export function checkAndEnrichSegmentsContinuity(segs: SegmentItem[]): SegmentIt
   })
 }
 
-// Tính toán danh sách tấm Slab hình học dựa trên phân đoạn và bề rộng thực tế của tuyến
-export function calculatePavementSlabs(
-  segments: SegmentItem[],
-  slabLengthM?: number,
-  slabThicknessCm?: number,
-  stripWidthMeters?: number
-): SlabItem[] {
-  return planMainlinePavement(segments, { slabLenM: slabLengthM, thicknessCm: slabThicknessCm, stripWidthMeters }).slabs
-}
-
-// Hàm tương thích ngược: nhận array SegmentItem hoặc trả về rỗng nếu không có dữ liệu thật
-export function generateMockSlabs(
-  segmentsOrCount: any,
-  slabLengthM?: number,
-  slabThicknessCm?: number
-): SlabItem[] {
-  if (Array.isArray(segmentsOrCount)) {
-    return calculatePavementSlabs(segmentsOrCount, slabLengthM, slabThicknessCm)
-  }
-  return []
-}
-
-// Tính tổng chiều dài thực tế (km) của chuỗi tọa độ WGS84 bằng công thức Haversine
 export function calculateCoordsLengthKm(coords: [number, number][]): number {
   if (!coords || coords.length < 2) return 0
   let totalMeters = 0

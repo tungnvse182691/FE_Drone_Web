@@ -1,3 +1,6 @@
+import type { FieldTaskDetail, FieldSubmission } from '../../../api/services/fieldTaskReadService'
+import type { RepairExecutionTime } from '../../../api/services/acceptanceService'
+import type { ExecutionPatternInfo, ResolvedAttemptExecutionTime } from '../../../api/services/acceptanceExecutionTime'
 import type { FieldCurrentRepair, FieldPhotoCoordinates } from '../../../api/services/fieldTaskReadService'
 
 export type RepairTrackType = 'APPROVAL_TRACK' | 'FAST_TRACK' | 'EMERGENCY'
@@ -19,7 +22,7 @@ export interface PhotoRef {
   repair?: { packageId: string; itemId: string }
 }
 
-export interface SubmissionMeasurement { sampleId?: string | null; type?: string | null; value?: number | null; state?: string | null; unit?: string | null; unknownReason?: string | null; instrument?: string | null; method?: string | null; notes?: string | null; locationReason?: string | null; longitude?: number | null; latitude?: number | null }
+export interface SubmissionMeasurement { sampleId?: string | null; type?: string | null; value?: number | null; state?: string | null; dimension?: string | null; unit?: string | null; unknownReason?: string | null; instrument?: string | null; method?: string | null; notes?: string | null; locationReason?: string | null; longitude?: number | null; latitude?: number | null }
 
 
 export interface CaseItem {
@@ -62,6 +65,7 @@ export interface CaseItem {
   rework_reason?: string
   rework_directives?: string[]
   // ---- Dữ liệu thật từ BE (RepairItemState / history / FIELD submission). Thiếu nguồn thì để undefined, UI ghi "Chưa có dữ liệu".
+  map_read?: { task: FieldTaskDetail; submission: FieldSubmission | null; attemptId: string | null }
   project_id?: string
   route_name?: string
   be_state?: string
@@ -69,11 +73,15 @@ export interface CaseItem {
   task_id?: string | null
   task_status?: string | null
   pending_step?: PendingStep
+  can_confirm?: boolean
   submission_id?: string | null
   submission_revision?: number | null
   submitted_at?: string | null
   construction_start?: string | null
   construction_end?: string | null
+  execution_time?: RepairExecutionTime | null
+  execution_time_display?: ResolvedAttemptExecutionTime | null
+  execution_pattern?: ExecutionPatternInfo | null
   time_provenance?: string | null
   crew_id?: string | null
   crew_display?: string | null

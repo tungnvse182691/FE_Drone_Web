@@ -13,7 +13,6 @@ interface SurveyTableProps {
   serverReadOnly?: boolean
   missions: SurveyMission[]
   filteredMissions: SurveyMission[]
-  filterStatus?: React.ReactNode
   activeTab: 'ALL' | 'PENDING' | 'SCHEDULED' | 'COMPLETED'
   setActiveTab: (tab: 'ALL' | 'PENDING' | 'SCHEDULED' | 'COMPLETED') => void
   searchQuery: string
@@ -29,6 +28,7 @@ interface SurveyTableProps {
   onAnchorChange: (day: number) => void
   selectedRecord?: string
   selectedKind?: string
+  showProjectName?: boolean
 }
 
 export const SurveyTable: React.FC<SurveyTableProps> = ({
@@ -37,7 +37,6 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   serverReadOnly = false,
   missions,
   filteredMissions,
-  filterStatus,
   activeTab,
   setActiveTab,
   searchQuery,
@@ -52,7 +51,8 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   anchor,
   onAnchorChange,
   selectedRecord,
-  selectedKind
+  selectedKind,
+  showProjectName
 }) => {
   const pendingCount = missions.filter((m) => m.status === 'PENDING_AI_REVIEW').length
   const scheduledCount = missions.filter((m) => m.status === 'SCHEDULED').length
@@ -68,12 +68,34 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   return (
     <div className="space-y-4">
       {/* TOOLBAR: Filter Tabs & Route / Search Controls */}
-      <div className="rg-panel p-4 space-y-3.5">
+      <div className="rg-holo-surface rounded-2xl p-4 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* 1. Filter Tabs & View Toggle */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setCalendarView('WEEK')} className={`h-9 px-3 rounded-lg text-xs font-semibold border transition-colors ${calendarView ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--accent-ink)]' : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'}`}>Lịch</button>
-            <button type="button" onClick={() => setCalendarView(null)} className={`h-9 px-3 rounded-lg text-xs font-semibold border transition-colors ${!calendarView ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--accent-ink)]' : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'}`}>Danh sách</button>
+          {/* 1. Separated View Mode Toggle (Lịch/Danh sách) & Record Type Filter */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              role="group"
+              aria-label="Chế độ xem"
+              className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-1 gap-1"
+            >
+              <button
+                type="button"
+                aria-pressed={Boolean(calendarView)}
+                onClick={() => setCalendarView('WEEK')}
+                className={`h-7 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${calendarView ? 'bg-[var(--selected-bg)] text-[var(--accent-ink)] ring-1 ring-[var(--accent-border)]' : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'}`}
+              >
+                Lịch
+              </button>
+              <button
+                type="button"
+                aria-pressed={!calendarView}
+                onClick={() => setCalendarView(null)}
+                className={`h-7 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${!calendarView ? 'bg-[var(--selected-bg)] text-[var(--accent-ink)] ring-1 ring-[var(--accent-border)]' : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'}`}
+              >
+                Danh sách
+              </button>
+            </div>
+            <span aria-hidden="true" className="hidden sm:inline-block h-5 w-px bg-[var(--border)]" />
+            <div role="group" aria-label="Lọc theo loại hồ sơ" className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('ALL')}
@@ -96,7 +118,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             >
               <span>{serverReadOnly ? 'Nhiệm vụ khảo sát' : 'Chờ Thẩm Định AI'}</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
                   activeTab === 'PENDING'
                     ? 'bg-black/20 text-current'
                     : 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
@@ -128,19 +150,17 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             >
               {serverReadOnly ? 'Chưa đọc trạng thái Baseline' : `Đã khóa Baseline (${completedCount})`}
             </button>}
+            </div>
           </div>
 
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-            {/* Search Box */}
             <div className="relative w-full sm:w-56">
               <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]">
                 <Icon name="search" size={15} />
               </div>
               <input
                 type="text"
-                placeholder="Tìm mã, loại, trạng thái, người bay…"
-                aria-label="Tìm hồ sơ khảo sát"
-                maxLength={255}
+                placeholder="Tìm dự án, tên tuyến, lý trình..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="h-9 w-full pl-8 pr-3 text-xs bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl text-[var(--foreground)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] focus:border-[var(--accent)] transition-all"
@@ -150,8 +170,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         </div>
       </div>
 
-      {filterStatus}
-      {!filterStatus && calendarView && (
+      {calendarView && (
         <div className="rg-holo-card rounded-2xl p-4 space-y-3">
           <div className="inline-flex items-center gap-1.5 flex-wrap">
             {(['DAY', 'WEEK', 'MONTH'] as const).map(view => (
@@ -170,6 +189,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             missions={filteredMissions}
             relations={relations}
             view={calendarView}
+            showProjectName={showProjectName}
             onOpen={onOpenSimulator}
             onList={() => setCalendarView(null)}
             selectedId={selectedRecord}
@@ -180,7 +200,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         </div>
       )}
 
-      {!filterStatus && !calendarView && <>{/* CARD GRID */}
+      {!calendarView && <>{/* CARD GRID */}
       {filteredMissions.length === 0 ? (
         <EmptyState
           title="Không tìm thấy đợt bay nào"
@@ -188,15 +208,13 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
           icon="flight_takeoff"
         />
       ) : (
-        <section className="rg-panel pm-flight-ledger" aria-label="Danh sách hồ sơ khảo sát">
-          <div className="pm-flight-ledger-label">STT</div>
-          <ol role="list">{visibleCards.map((survey, index) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {visibleCards.map((survey) => {
             const planTasks = survey.serverRecordKind === 'PLAN'
               ? (relations.tasksByPlan.get(survey) ?? []).filter(task => visible.has(task)) : undefined
             return (
-              <li key={`${survey.project_id}:${survey.serverRecordKind}:${survey.id}`} className="pm-flight-card">
-              <span className="pm-flight-meta pt-3">{index + 1}</span>
               <SurveyCard
+                key={`${survey.project_id}:${survey.serverRecordKind}:${survey.id}`}
                 survey={survey}
                 isHighlighted={matchesHighlight(survey) || planTasks?.some(matchesHighlight)}
                 basePath={basePath}
@@ -207,14 +225,13 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
                 taskCodes={taskCodes}
                 missingPlanLink={survey.serverRecordKind === 'TASK' && !relations.planByTask.has(survey)}
               />
-              </li>
             )
-          })}</ol>
-        </section>
+          })}
+        </div>
       )}</>}
 
       {/* Footer Info Note */}
-      {!filterStatus && <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-[var(--rg-text-muted)] pt-2 px-1 gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-[var(--rg-text-muted)] pt-2 px-1 gap-2">
         {!serverReadOnly && (
           <div className="flex items-center gap-1.5">
             <Icon name="info" size={15} className="text-[var(--rg-text-muted)]" />
@@ -228,7 +245,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             ? `Hiển thị ${filteredMissions.length}/${missions.length} hồ sơ kế hoạch và nhiệm vụ`
             : `${visibleCards.length} mục sau gom nhóm · ${filteredMissions.length}/${missions.length} hồ sơ`}
         </span>
-      </div>}
+      </div>
     </div>
   )
 }

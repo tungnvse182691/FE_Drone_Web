@@ -30,7 +30,7 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
           <Icon name="description" size={16} className="text-[var(--accent-ink)]" />
-          <span>Thông Tin Hồ Sơ</span>
+          <span>Thông tin hồ sơ</span>
         </span>
         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/12 text-blue-600 dark:text-blue-300 border border-blue-500/25">
           {sourceLabel}
@@ -39,17 +39,17 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
         <div className="min-w-0">
-          <span className="text-[10px] text-[var(--text-muted)] block">Trạng thái hồ sơ:</span>
+          <span className="text-[10px] text-[var(--text-muted)] block">Trạng thái</span>
           <span className="font-semibold text-[var(--foreground)]">{drawerStatus(selectedCase.case_status)}</span>
         </div>
         <div className="min-w-0">
-          <span className="text-[10px] text-[var(--text-muted)] block">Phương thức xác minh của hồ sơ:</span>
+          <span className="text-[10px] text-[var(--text-muted)] block">Phương thức xác minh</span>
           <p className="text-[var(--foreground)] leading-relaxed">{verificationMethod}</p>
         </div>
 
         {/* Triage Project Assignment Status (PA03) */}
-        <div className="min-w-0 flex flex-1 flex-col break-words">
-          <span className="text-[10px] text-[var(--text-muted)]">Dự án bảo hành phụ trách:</span>
+        <div className="min-w-0 flex flex-[1_0_100%] flex-col break-words sm:flex-[1_1_12rem]">
+          <span className="text-[10px] text-[var(--text-muted)]">Dự án phụ trách</span>
           <span className="font-semibold text-xs text-[var(--foreground)]">
             {selectedCase.project_id
               ? drawerName(selectedCase.project_name === 'Đã phân công — chưa có tên dự án' ? undefined : selectedCase.project_name)

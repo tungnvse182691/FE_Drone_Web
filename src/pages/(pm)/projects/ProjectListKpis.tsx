@@ -38,7 +38,7 @@ const KpiCard: React.FC<KpiCardProps> = ({
         {icon}
       </div>
       <div className="flex flex-col min-w-0 flex-1">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--rg-text-muted)] truncate">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--rg-text-muted)] leading-tight">
           {label}
         </span>
         <span

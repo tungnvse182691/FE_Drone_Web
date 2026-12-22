@@ -12,6 +12,26 @@ import { useAuthStore } from '../../store/authStore'
 export const HANDOVER_MAX_BYTES = 20 * 1024 * 1024
 interface Session { id: string; fileId: string; status: string; partSizeBytes: number; version: string }
 export interface HandoverStaged { fileId: string; etag: string; sha256: string; sizeBytes: number; fileName: string }
+export type HandoverUploadPhase =
+  | 'idle'
+  | 'hashing'
+  | 'creating'
+  | 'uploading'
+  | 'completing'
+  | 'verifying'
+  | 'verified'
+  | 'error'
+export interface HandoverUploadProgress {
+  phase: HandoverUploadPhase
+  label: string
+  uploadedParts?: number
+  totalParts?: number
+  fileId?: string
+  status?: string
+}
+export function handoverFileKey(file: File | null | undefined): string {
+  return file ? `${file.name}|${file.size}|${file.lastModified}` : ''
+}
 interface HandoverUploadJournal {
   intentKey: string
   session?: Session
@@ -32,12 +52,21 @@ export function validateHandoverFile(file: File | null | undefined): string {
 
 export const handoverUploadService = {
   /** scope.projectId: dự án ĐÃ tồn tại (bổ sung biên bản) → POST /uploads {projectId,targetId=projectId}; không có scope → staging trước khi tạo dự án. */
-  async stage(file: File, onStep?: (label: string) => void, scope?: { projectId: string }): Promise<HandoverStaged> {
+  async stage(
+    file: File,
+    onStep?: (label: string) => void,
+    scope?: { projectId: string },
+    onProgress?: (progress: HandoverUploadProgress) => void,
+  ): Promise<HandoverStaged> {
+    const report = (progress: HandoverUploadProgress) => {
+      onStep?.(progress.label)
+      onProgress?.(progress)
+    }
     const problem = validateHandoverFile(file)
     if (problem) throw new Error(problem)
     const st = useAuthStore.getState(), epoch = st.authEpoch, actor = st.user?.id
     const active = () => { const n = useAuthStore.getState(); if (n.authEpoch !== epoch || n.user?.id !== actor) throw new Error('Phiên đã thay đổi; hủy tải biên bản.') }
-    onStep?.('Đang tính SHA-256…')
+    report({ phase: 'hashing', label: 'Đang tính SHA-256…' })
     const bytes = new Uint8Array(await file.arrayBuffer())
     const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (v) => v.toString(16).padStart(2, '0')).join('')
     active()
@@ -49,7 +78,7 @@ export const handoverUploadService = {
       const journal: HandoverUploadJournal = saved ? JSON.parse(saved) : { intentKey: crypto.randomUUID(), leaseKeys: {}, parts: [] }
       const save = () => sessionStorage.setItem(storageKey, JSON.stringify(journal))
       if (!journal.session) {
-        onStep?.('Đang tạo phiên tải…')
+        report({ phase: 'creating', label: 'Đang tạo phiên tải…' })
         save()
         const body = { purpose: 'DOCUMENT', ...(scope ? { projectId: scope.projectId, targetId: scope.projectId } : {}), fileName: file.name, mediaType: 'application/pdf', sizeBytes: file.size, checksumSha256: sha }
         journal.session = (await apiClient.post<Session>(scope ? '/uploads' : '/projects/handover-upload-intents', body, {
@@ -80,7 +109,7 @@ export const handoverUploadService = {
         const total = Math.ceil(file.size / session.partSizeBytes)
         for (let part = 1; part <= total; part++) {
           if (journal.parts.some(savedPart => savedPart.partNumber === part)) continue
-          onStep?.('Đang tải lên (' + part + '/' + total + ')…')
+          report({ phase: 'uploading', label: 'Đang tải lên (' + part + '/' + total + ')…', uploadedParts: part - 1, totalParts: total, fileId: created.fileId, status: session.status })
           journal.leaseKeys[part] ||= crypto.randomUUID()
           save()
           const url = await readUploadPartUrl(created.id, part, journal.leaseKeys[part], () => {
@@ -105,12 +134,13 @@ export const handoverUploadService = {
           if (!eTag) throw new Error('Chưa xác minh được phần biên bản vừa tải.')
           journal.parts.push({ partNumber: part, eTag })
           save()
+          report({ phase: 'uploading', label: 'Đã tải phần ' + part + '/' + total + '…', uploadedParts: part, totalParts: total, fileId: created.fileId, status: session.status })
         }
         snapshot = await read()
         journal.completion = { key: crypto.randomUUID(), version: snapshot.data.version }
         save()
       }
-      onStep?.('Đang hoàn tất và xác minh…')
+      report({ phase: 'completing', label: 'Đang hoàn tất và xác minh…', fileId: created.fileId, status: snapshot.data.status })
       if (journal.completion && !journal.completion.acknowledged && !['VERIFYING', 'VERIFIED'].includes(snapshot.data.status)) {
         await apiClient.post(uploadPath + '/complete', { parts: journal.parts, checksumSha256: sha }, {
           headers: { 'Idempotency-Key': journal.completion.key, 'If-Match': '"' + journal.completion.version + '"' },
@@ -119,14 +149,19 @@ export const handoverUploadService = {
         save()
         active()
       }
+      report({ phase: 'verifying', label: 'Đã tải lên kho lưu trữ — đang xác minh tài liệu…', fileId: created.fileId, status: snapshot.data.status })
       for (let i = 0; i < 40 && snapshot.data.status !== 'VERIFIED'; i++) {
         if (i) await sleep(1500)
         snapshot = await read()
         if (unsuccessful(snapshot.data.status)) throw new Error('Tệp biên bản chưa qua xác minh.')
+        if (snapshot.data.status !== 'VERIFIED') {
+          report({ phase: 'verifying', label: 'Đã tải lên kho lưu trữ — đang xác minh tài liệu…', fileId: created.fileId, status: snapshot.data.status })
+        }
       }
       if (snapshot.data.status !== 'VERIFIED') throw new Error('Chưa xác minh xong biên bản. Chọn lại cùng tệp để đọc tiếp.')
       active()
       sessionStorage.removeItem(storageKey)
+      report({ phase: 'verified', label: 'Biên bản đã được xác minh (VERIFIED).', fileId: created.fileId, status: 'VERIFIED' })
       return { fileId: created.fileId, etag: snapshot.etag, sha256: sha, sizeBytes: file.size, fileName: file.name }
     } finally {
       pendingUploads.delete(storageKey)

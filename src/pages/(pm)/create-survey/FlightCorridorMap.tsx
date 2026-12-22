@@ -1,8 +1,9 @@
 import { surveyBandDisplay } from './surveyBandDisplay'
-import React, { useRef, useEffect } from 'react'
+import React, { useRef, useEffect, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../../utils/maplibre'
+import { formatCoord6, formatKm2, validateAccessPoint, type SurveyAccessPoint } from '../../../utils/accessPoint'
 import { Card } from '../../../components/ui/Card'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectRouteConfig } from './types'
@@ -14,7 +15,10 @@ interface FlightCorridorMapProps {
   surveySegmentCoords: [number, number][]
   sKm: number
   eKm: number
-  flightDistanceKm: number
+  flightDistanceKm?: number
+  accessPoint?: SurveyAccessPoint | null
+  replay: boolean
+  accessPointError?: string
 }
 
 export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
@@ -24,12 +28,17 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
   surveySegmentCoords,
   sKm,
   eKm,
-  flightDistanceKm
+  flightDistanceKm,
+  accessPoint = null,
+  replay,
+  accessPointError = '',
 }) => {
   const band = surveyBandDisplay(currentProject?.serverGeometry,currentProject?.serverSet,sKm,eKm,targetBand)
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef<maplibregl.Marker[]>([])
+  const accessPointMarkerRef = useRef<maplibregl.Marker | null>(null)
+  const [mapLoadError, setMapLoadError] = useState(false)
 
   const hasGeometry = !!currentProject?.hasAlignment && fullRouteCoords.length >= 2
   const lastFocus = useRef<[number, number][] | null>(null)
@@ -54,6 +63,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
 
     map.on('load', () => {
+      setMapLoadError(false)
       // Full Route Source
       map.addSource('full-route-source', {
         type: 'geojson',
@@ -128,6 +138,10 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
       map.addLayer({id:'selected-band-line',type:'line',source:'selected-band-source',paint:{'line-width':4,'line-color':'#f97316'}})
     })
 
+    map.on('error', () => {
+      setMapLoadError(true)
+    })
+
     const resize = new ResizeObserver(() => map.resize())
     resize.observe(map.getContainer())
     mapInstanceRef.current = map
@@ -135,11 +149,40 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
       resize.disconnect()
       markersRef.current.forEach(marker => marker.remove())
       markersRef.current = []
+      accessPointMarkerRef.current?.remove()
+      accessPointMarkerRef.current = null
       lastFocus.current = null
       map.remove()
       mapInstanceRef.current = null
     }
   }, [hasGeometry])
+
+  // Keep the access label below the route so it does not cover the start of the flight.
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    accessPointMarkerRef.current?.remove()
+    accessPointMarkerRef.current = null
+    if (!map || !hasGeometry || !accessPoint || validateAccessPoint(accessPoint)) return
+
+    const apEl = document.createElement('div')
+    apEl.setAttribute('data-testid', 'access-point-marker')
+    apEl.innerHTML = `
+      <div style="display:flex; flex-direction:column-reverse; align-items:center; pointer-events:none;">
+        <div style="background:#7C3AED; color:#FFFFFF; font-size:10px; font-weight:700; padding:2px 8px; border-radius:6px; border:1.5px solid #FFFFFF; box-shadow:0 3px 10px rgba(0,0,0,0.45); margin-top:3px; white-space:nowrap; font-family:'Be Vietnam Pro',sans-serif;">
+          Điểm tiếp cận
+        </div>
+        <div style="width:16px; height:16px; background:#7C3AED; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 12px rgba(124,58,237,0.85);"></div>
+      </div>
+    `
+    accessPointMarkerRef.current = new maplibregl.Marker({ element: apEl, anchor: 'top', offset: [0, -8] })
+      .setLngLat([accessPoint.point.longitude, accessPoint.point.latitude])
+      .addTo(map)
+
+    return () => {
+      accessPointMarkerRef.current?.remove()
+      accessPointMarkerRef.current = null
+    }
+  }, [hasGeometry, accessPoint])
 
   useEffect(() => {
     const map = mapInstanceRef.current
@@ -171,7 +214,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
         startEl.innerHTML = `
           <div style="display:flex; flex-direction:column; align-items:center; cursor:pointer;" class="group">
             <div style="background:#2F9E44; color:#FFFFFF; font-size:10px; font-weight:bold; padding:2px 7px; border-radius:6px; border:1px solid #FFFFFF; box-shadow:0 3px 8px rgba(0,0,0,0.5); margin-bottom:3px; white-space:nowrap; font-family:monospace;">
-              Đầu phạm vi: Km ${sKm}
+              Đầu phạm vi: Km ${formatKm2(sKm)}
             </div>
             <div style="width:14px; height:14px; background:#2F9E44; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 10px #2F9E44;"></div>
           </div>
@@ -186,7 +229,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
         endEl.innerHTML = `
           <div style="display:flex; flex-direction:column; align-items:center; cursor:pointer;" class="group">
             <div style="background:#E5484D; color:#FFFFFF; font-size:10px; font-weight:bold; padding:2px 7px; border-radius:6px; border:1px solid #FFFFFF; box-shadow:0 3px 8px rgba(0,0,0,0.5); margin-bottom:3px; white-space:nowrap; font-family:monospace;">
-              Cuối phạm vi: Km ${eKm}
+              Cuối phạm vi: Km ${formatKm2(eKm)}
             </div>
             <div style="width:14px; height:14px; background:#E5484D; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 10px #E5484D;"></div>
           </div>
@@ -202,6 +245,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
       if (lastFocus.current === focus) return
       const bounds = new maplibregl.LngLatBounds()
       focus.forEach(point => bounds.extend(point))
+      if (accessPoint) bounds.extend([accessPoint.point.longitude, accessPoint.point.latitude])
       const camera = map.cameraForBounds(bounds, {
         padding: { top: 85, bottom: 75, left: 65, right: 65 },
         maxZoom: 19,
@@ -215,7 +259,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
     if (map.getSource('full-route-source')) update()
     else map.once('load', update)
     return () => { map.off('load', update) }
-  }, [hasGeometry, sKm, eKm, fullRouteCoords, surveySegmentCoords, currentProject, targetBand])
+  }, [hasGeometry, sKm, eKm, fullRouteCoords, surveySegmentCoords, currentProject, targetBand, accessPoint])
 
   return (
     <Card>
@@ -257,13 +301,13 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
               <div className="text-[11px] text-[var(--text-secondary)] font-sans font-semibold truncate">
                 [{currentProject?.code}] {currentProject?.name}
               </div>
-              <div className="text-[var(--foreground)] font-bold text-xs break-words">
-                {Number.isFinite(sKm) && Number.isFinite(eKm) ? `Km ${sKm} → Km ${eKm} (${flightDistanceKm} km)` : 'Chưa chọn phạm vi segment'}
+              <div className="text-[var(--foreground)] font-bold text-xs break-words tabular-nums">
+                {Number.isFinite(sKm) && Number.isFinite(eKm) && flightDistanceKm !== undefined && Number.isFinite(flightDistanceKm) ? `Km ${formatKm2(sKm)} → Km ${formatKm2(eKm)} (${formatKm2(flightDistanceKm)} km)` : 'Chưa chọn phạm vi segment'}
               </div>
             </div>
 
             {/* Map Legend */}
-            <div className="absolute bottom-2.5 left-2.5 bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-sm text-[var(--foreground)] px-2 py-1.5 rounded-md text-[9px] pointer-events-none z-10 border border-[var(--border)] flex items-center gap-3">
+            <div className="absolute bottom-8 left-2.5 bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-sm text-[var(--foreground)] px-2 py-1.5 rounded-md text-[9px] pointer-events-none z-10 border border-[var(--border)] flex flex-wrap items-center gap-x-3 gap-y-1 max-w-[calc(100%-1.25rem)]">
               <div className="flex items-center gap-1">
                 <span className="w-3 h-1 bg-[var(--text-muted)] border border-[var(--border)]"></span>
                 <span>Toàn tuyến dự án</span>
@@ -272,6 +316,12 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
                 <span className="w-3 h-1.5 bg-[#f97316] rounded-xs shadow-xs"></span>
                 <span className="text-[var(--accent-ink)] font-bold">Đoạn chọn bay</span>
               </div>
+              {accessPoint && (
+                <div className="flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#7C3AED] border border-white"></span>
+                  <span className="font-semibold">Điểm tiếp cận</span>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -284,8 +334,8 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
               <Icon name="straighten" size={13} className="text-[var(--accent-ink)]" />
               <span>Cự ly khảo sát</span>
             </div>
-            <div className="font-bold text-[var(--foreground)] text-sm mt-0.5 font-mono">
-              {Number.isFinite(sKm) && Number.isFinite(eKm) ? `${flightDistanceKm.toFixed(3)} km` : 'Chưa chọn phạm vi'}
+            <div className="font-bold text-[var(--foreground)] text-sm mt-0.5 font-mono tabular-nums">
+              {flightDistanceKm !== undefined && Number.isFinite(flightDistanceKm) ? `${formatKm2(flightDistanceKm)} km` : 'Chưa chọn phạm vi'}
             </div>
           </div>
 
@@ -294,12 +344,59 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
               <Icon name="alt_route" size={13} className="text-sky-600" />
               <span>Đoạn lý trình</span>
             </div>
-            <div className="font-bold text-[var(--foreground)] text-xs mt-0.5 font-mono truncate" title={Number.isFinite(sKm) && Number.isFinite(eKm) ? `Km ${sKm} → Km ${eKm}` : undefined}>
-              {Number.isFinite(sKm) && Number.isFinite(eKm) ? `${sKm} → ${eKm}` : 'Chưa chọn phạm vi'}
+            <div className="font-bold text-[var(--foreground)] text-xs mt-0.5 font-mono tabular-nums truncate" title={Number.isFinite(sKm) && Number.isFinite(eKm) ? `Km ${formatKm2(sKm)} → Km ${formatKm2(eKm)}` : undefined}>
+              {Number.isFinite(sKm) && Number.isFinite(eKm) ? `${formatKm2(sKm)} → ${formatKm2(eKm)}` : 'Chưa chọn phạm vi'}
             </div>
           </div>
 
         </div>
+
+        {currentProject && (
+          <div
+            data-testid="access-point-section"
+            className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-2 text-xs"
+          >
+            <div className="flex items-center gap-1.5 font-semibold text-[var(--foreground)]">
+              <Icon name="pin_drop" size={15} className="text-[#7C3AED] shrink-0" />
+              <span>Điểm tiếp cận của phi công{!replay && accessPoint ? ' · Đầu tuyến' : ''}</span>
+            </div>
+            {accessPoint ? (
+              <div
+                data-testid="access-point-coords"
+                className="grid grid-cols-2 gap-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] px-2.5 py-2"
+              >
+                <div>
+                  <div className="text-[10px] text-[var(--text-muted)]">Vĩ độ (Latitude)</div>
+                  <div className="font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                    {formatCoord6(accessPoint.point.latitude)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-[var(--text-muted)]">Kinh độ (Longitude)</div>
+                  <div className="font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                    {formatCoord6(accessPoint.point.longitude)}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p data-testid="access-point-empty" className="text-[11px] text-[var(--text-secondary)]">
+                {replay ? 'Yêu cầu đã lưu không có điểm tiếp cận.' : 'Chưa xác định được tọa độ đầu tuyến.'}
+              </p>
+            )}
+
+            {accessPointError && (
+              <p role="alert" data-testid="access-point-error" className="text-[11px] text-[var(--danger)] font-medium">
+                {accessPointError}
+              </p>
+            )}
+
+            {mapLoadError && (
+              <p role="status" data-testid="map-load-error" className="text-[11px] text-[var(--warning)]">
+                Một phần nền bản đồ vệ tinh chưa tải được.
+              </p>
+            )}
+          </div>
+        )}
 
 
       </div>

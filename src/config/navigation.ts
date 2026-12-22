@@ -24,14 +24,23 @@ import { RoleCode } from '../types/enums'
 import {
   getNavGroupsData,
   getAuthorizedCommandsData,
+  getRoleDashboardPath,
+  getRouteRegistryForRole,
   isDirectPathActive,
   isSubItemActive,
   isFullBleedWorkspace,
+  matchRouteNode,
   resolveRouteMeta,
+  type BreadcrumbCore,
+  type DynamicBreadcrumbSlot,
   type NavIconId,
   type NavSubItemCore,
   type NavGroupCore,
+  type ResolveRouteOptions,
+  type RouteMatchResult,
   type RouteMeta,
+  type RoutePermissionTag,
+  type RouteRegistryNode,
   type CommandSpecCore,
 } from './navigationCore'
 
@@ -92,10 +101,19 @@ export function getAuthorizedCommands(role: RoleCode | undefined): CommandSpec[]
 }
 
 export {
+  getRoleDashboardPath,
+  getRouteRegistryForRole,
   isDirectPathActive,
   isSubItemActive,
   isFullBleedWorkspace,
+  matchRouteNode,
   resolveRouteMeta,
+  type BreadcrumbCore,
+  type DynamicBreadcrumbSlot,
   type NavIconId,
+  type ResolveRouteOptions,
+  type RouteMatchResult,
   type RouteMeta,
+  type RoutePermissionTag,
+  type RouteRegistryNode,
 }

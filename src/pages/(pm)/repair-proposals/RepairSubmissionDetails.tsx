@@ -1,3 +1,6 @@
+import { repairSubmissionLocationMatches } from '../../../api/services/repairLocationInstructions'
+import { RepairLocationPanel } from './RepairLocationPanel'
+import { shortDisplayCode } from '../../../utils/shortDisplayCodes'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { acceptanceService, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
@@ -141,7 +144,7 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
     <header className="space-y-1 text-[var(--text-secondary)]">
       <h5 className="text-sm font-bold text-[var(--foreground)]">Hồ sơ kết quả sửa chữa</h5>
       <p>Trạng thái hạng mục · <strong>{proposalStateLabel(item.state)}</strong></p>
-      {task.data?.taskCode && <p className="min-w-0 break-words">Nhiệm vụ liên kết · <strong>{task.data.taskCode}</strong></p>}
+      {task.data?.taskCode && <p className="min-w-0 break-words">Nhiệm vụ liên kết · <strong title={task.data.taskCode}>{shortDisplayCode(task.data.taskCode, 'TASK')}</strong></p>}
       {selectedPerson && <p>{selectedPerson}</p>}
       {currentAssigneeId && !selectedPerson && <p>Người đang được giao nhiệm vụ · <Account id={currentAssigneeId}
         name={currentAssignee?.userId === currentAssigneeId ? currentAssignee.displayName : undefined} /></p>}
@@ -198,6 +201,12 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
 
       <div className="min-w-0 space-y-3">
         {version && !taskId && <p className="text-[var(--text-secondary)]">Chưa xác định được nhiệm vụ của bản nộp đang xem.</p>}
+        <div className="space-y-1">
+          <h6 className="font-semibold">Đối chiếu vị trí thi công</h6>
+          {task.data && submission.data && version && selectedAttempt && repairSubmissionLocationMatches({projectId,item,task:task.data,submission:submission.data,version,attempt:selectedAttempt,binding:currentBinding})
+            ? <><p>{submission.data.captureType==='REPAIR_CLAIM' ? 'Vị trí khai báo trong hồ sơ sửa chữa' : 'Vị trí đánh giá trước thi công'}</p><RepairLocationPanel projectId={projectId} itemId={item.id} obligationId={item.obligationId} pins={task.data} observed={submission.data.locationProof?.observedChainageMeters} /></>
+            : <p>Chưa đủ căn cứ vị trí đúng bản nộp và lượt thi công; không dùng vị trí của hồ sơ khác.</p>}
+        </div>
         {submission.data && <>
           <div className="rounded-lg border border-[var(--border)] p-3 [&_[data-evidence-purpose]_button[aria-expanded=false]>img]:h-[min(42dvh,24rem)]">
             <h6 className="mb-2 text-xs font-semibold text-[var(--foreground)]">Ảnh minh chứng</h6>
@@ -218,13 +227,26 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
               : <p role="status" className="text-[var(--text-muted)]">Đang tải số đo và ảnh của bản nộp…</p>}
         </div>}
         {data.attempts.length > 0 && <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
-          <h6 className="font-semibold text-[var(--foreground)]">Lượt thi công thực tế</h6>
-          {data.attempts.map(attempt => <div key={attempt.id} className="space-y-0.5">
-            <p className="font-semibold">Lượt {attempt.number}{attempt.id === selectedAttempt?.id && ' · Bản nộp đang xem'}</p>
-            <p>Bắt đầu {fieldTime(attempt.startedAt)} · Kết thúc {fieldTime(attempt.finishedAt)}</p>
-            <p>{renderAttemptPerson(attempt)}</p>
-            {attempt.unperformedReason && <p className="whitespace-pre-wrap">{attempt.unperformedReason}</p>}
-          </div>)}
+          <h6 className="font-semibold text-[var(--foreground)]">Thời gian thi công</h6>
+          {data.attempts.map(attempt => {
+            const et = attempt.executionTime
+            const startDisplay = et ? et.start.displayAt : attempt.startedAt
+            const finishDisplay = et ? et.finish.displayAt : attempt.finishedAt
+            const startLabel = et?.start.status === 'CLAIMED_UNVERIFIED' ? 'Bắt đầu (khai báo)' : 'Bắt đầu'
+            const finishLabel = et?.finish.status === 'CLAIMED_UNVERIFIED' ? 'Kết thúc (khai báo)' : 'Kết thúc'
+            return (
+              <div key={attempt.id} className="space-y-0.5">
+                <p className="font-semibold">Lượt {attempt.number}{attempt.id === selectedAttempt?.id && ' · Bản nộp đang xem'}</p>
+                {et && !et.performed ? (
+                  <p>Chưa thực hiện thi công{et.unperformedReason ? ` (${et.unperformedReason})` : ''}</p>
+                ) : (
+                  <p>{startLabel} {fieldTime(startDisplay)} · {finishLabel} {fieldTime(finishDisplay)}</p>
+                )}
+                <p>{renderAttemptPerson(attempt)}</p>
+                {attempt.unperformedReason && et?.performed !== false && <p className="whitespace-pre-wrap">{attempt.unperformedReason}</p>}
+              </div>
+            )
+          })}
         </div>}
         {data.decisions.length > 0 && <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
           <h6 className="text-xs font-semibold text-[var(--foreground)]">Lịch sử quyết định của hạng mục</h6>

@@ -5,6 +5,7 @@ import { ArrowRight, Check, FolderOpen, XCircle } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { TableCellTitle } from '../../../components/ui/DataTable'
+import { TruncatedText } from '../../../components/ui/TruncatedText'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import {
   applyProjectOverviewToHub,
@@ -48,10 +49,6 @@ export const AlignmentApprovalList: React.FC = () => {
   return (
     <div className="space-y-5">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Tổng quan', to: '/sup/dashboard' },
-          { label: 'Thẩm định tim tuyến' },
-        ]}
         title="Thẩm định & Phê duyệt tim tuyến"
         subtitle="Kiểm tra hình học tim tuyến, bề rộng và nhánh rẽ trước khi khóa phiên bản chính thức."
         actions={
@@ -85,9 +82,9 @@ export const AlignmentApprovalList: React.FC = () => {
                   <th>Công trình &amp; địa bàn</th>
                   <th>Kỹ sư PM phụ trách</th>
                   <th>Khối lượng tim tuyến</th>
-                  <th className="text-center">Số tuyến</th>
-                  <th>Trạng thái hồ sơ</th>
-                  <th className="text-right">Thao tác</th>
+                  <th className="text-center whitespace-nowrap">Số tuyến</th>
+                  <th className="whitespace-nowrap">Trạng thái hồ sơ</th>
+                  <th className="text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -112,12 +109,14 @@ export const AlignmentApprovalList: React.FC = () => {
                           onClick={() => navigate(`/sup/projects/${prj.id}/alignment`)}
                         />
                       </td>
-                      <td>
-                        <div className="font-semibold text-xs text-[var(--rg-text)]">
-                          {prj.pm_name}
-                        </div>
+                      <td className="min-w-0 max-w-[200px]">
+                        <TruncatedText
+                          text={prj.pm_name}
+                          compactName
+                          className="font-semibold text-xs text-[var(--rg-text)]"
+                        />
                         {prj.pm_email && (
-                          <div className="font-mono text-[11px] text-[var(--rg-text-muted)] mt-0.5">
+                          <div className="font-mono text-[11px] text-[var(--rg-text-muted)] mt-0.5 truncate">
                             {prj.pm_email}
                           </div>
                         )}
@@ -146,36 +145,36 @@ export const AlignmentApprovalList: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td className="whitespace-nowrap">
                         {subQuery?.isPending ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--rg-surface-subtle)] text-[var(--rg-text-muted)] border border-[var(--rg-border)]">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 bg-[var(--rg-surface-subtle)] text-[var(--rg-text-muted)] border border-[var(--rg-border)]">
                             Đang kiểm tra...
                           </span>
                         ) : subQuery?.isError ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-500 border border-rose-500/35">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 bg-rose-500/15 text-rose-500 border border-rose-500/35">
                             Lỗi đọc hồ sơ
                           </span>
                         ) : isPending ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#f97316]/15 text-[#f97316] border border-[#f97316]/35">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 bg-[#f97316]/15 text-[#f97316] border border-[#f97316]/35">
                             Chờ Supervisor duyệt
                           </span>
                         ) : isConfirmed ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/35">
-                            <Check className="w-3 h-3" />
-                            Đã khóa tim tuyến
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/35">
+                            <Check className="w-3 h-3 shrink-0" />
+                            <span>Đã khóa tim tuyến</span>
                           </span>
                         ) : isRejected ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-500 border border-rose-500/35">
-                            <XCircle className="w-3 h-3" />
-                            Yêu cầu chỉnh sửa
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 bg-rose-500/15 text-rose-500 border border-rose-500/35">
+                            <XCircle className="w-3 h-3 shrink-0" />
+                            <span>Yêu cầu chỉnh sửa</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/35">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/35">
                             Chưa nộp hồ sơ tuyến
                           </span>
                         )}
                       </td>
-                      <td className="text-right">
+                      <td className="text-right whitespace-nowrap">
                         <ArcButton
                           variant={isPending ? 'primary' : 'secondary'}
                           size="sm"

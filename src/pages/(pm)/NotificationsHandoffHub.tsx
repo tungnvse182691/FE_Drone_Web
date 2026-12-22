@@ -1,7 +1,7 @@
-import './officeSupport.css'
+import { shortDisplayCodes } from '../../utils/shortDisplayCodes'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { useToastStore } from '../../store/toastStore'
-import { notificationTitle, notificationTime, notificationLink } from './notifications/notificationLabels'
+import { notificationTitle, notificationTime, notificationLink, localizeNotificationMessage } from './notifications/notificationLabels'
 import { RoleCode } from '../../types/enums'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { mapConcurrent } from '../../utils/mapConcurrent'
@@ -17,9 +17,8 @@ import { PageSubView } from '../../components/ui/PageSubView'
 import { RgCheckbox, RgSearchField, RgSelect } from '../../components/ui/FormControls'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ActionButton } from '@/components/arc/action-button/action-button'
-import { type QueryFunctionContext, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { applyNotificationRead } from '../../hooks/useNotificationInbox'
-import { pm12InfiniteQueryOptions, selectPm12Session } from '../../api/pm12'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { applyNotificationRead, useNotificationInbox } from '../../hooks/useNotificationInbox'
 import { fieldTaskReadService } from '../../api/services/fieldTaskReadService'
 import { repairWorkflowService } from '../../api/services/repairWorkflowService'
 import { PanelButton } from '../../components/ui/PanelKit'
@@ -37,7 +36,7 @@ function lookupNote(error: unknown, subject: string) {
 }
 
 /**
- * Trung tâm thông báo (SUP-09 / PM-12): GET /notifications/operations (+ /notifications/{id}, /notifications/{id}/scope), POST /notifications/{id}/read, POST /notifications/read-batch.
+ * Trung tâm thông báo (SUP-09 / PM-12): GET /notifications (+ /{id}, /{id}/scope), POST /notifications/{id}/read, POST /notifications/read-batch.
  * Chỉ dùng trường BE trả; mức ưu tiên do máy chủ tính; người gửi/hạn lấy từ scope khi mở chi tiết.
  */
 export const NotificationsHandoffHub: React.FC = () => {
@@ -57,9 +56,9 @@ const NotificationInbox: React.FC = () => {
     return mounted.current && latest.current === sessionScope &&
       state.authEpoch === epoch && state.user?.id === user?.id && state.user?.role === user?.role
   }
-  // Shared with the notifications badge so existing read actions also update its cache.
-  const queryKey = ['notification-inbox', epoch, user?.id, user?.role] as const
+  const { queryKey, head, page, history, items, repeatedCursor, hasNextPage, loadMore, refresh } = useNotificationInbox()
   const client = useQueryClient()
+  const loading = head.isPending
   const [apiError, setApiError] = useState('')
   const [busy, setBusy] = useState(false)
   const [details, setDetails] = useState<Record<string, Pick<NotificationItem, 'scope' | 'projectName' | 'code' | 'actionUrl' | 'actionLabel' | 'safetyMeasure' | 'sourceNotes'>>>({})
@@ -68,64 +67,15 @@ const NotificationInbox: React.FC = () => {
   const pendingDetail = useRef<AbortController | null>(null)
   const [priorityFilter, setPriorityFilter] = useState<NotificationPriorityFilter>('ALL')
   const [searchQuery, setSearchQuery] = useState(''), [unreadOnly, setUnreadOnly] = useState(false)
+  const [urlParams] = useSearchParams()
+  const hasDutyParams = Boolean(urlParams.get('dutyProject') || urlParams.get('clockId') || urlParams.get('digestId'))
+  const [activeTab, setActiveTab] = useState<'feed' | 'duty'>(hasDutyParams ? 'duty' : 'feed')
+  useEffect(() => {
+    if (hasDutyParams) setActiveTab('duty')
+  }, [hasDutyParams])
   const show = useToastStore(state => state.show)
   const [expanded, setExpanded] = useState<string | null>(null)
   const role = user?.role
-  const [params] = useSearchParams()
-  const projectFilter = params.get('projectId') === 'ALL' ? '' : params.get('projectId')
-  const [period, setPeriod] = useState('ALL')
-  const [periodEnd, setPeriodEnd] = useState(Date.now)
-  const periodHours = Number(period) || 0
-  const [revision, setRevision] = useState(0)
-  const session = selectPm12Session(useAuthStore.getState())
-  const allowed = role === RoleCode.PROJECT_MANAGER || role === RoleCode.SUPERVISOR
-  const options = pm12InfiniteQueryOptions(allowed ? session : null, 'ListOperationsNotifications', {
-    projectId: projectFilter || undefined, search: searchQuery, read: unreadOnly ? false : undefined,
-    from: periodHours ? new Date(periodEnd - periodHours * 3600000).toISOString() : undefined,
-    to: periodHours ? new Date(periodEnd).toISOString() : undefined,
-  })
-  const head = useInfiniteQuery({
-    queryKey: [...options.queryKey, revision] as const,
-    enabled: options.enabled === true,
-    retry: options.retry,
-    initialPageParam: options.initialPageParam,
-    getNextPageParam: options.getNextPageParam,
-    queryFn: (context: QueryFunctionContext<readonly unknown[], string | undefined>) =>
-      options.queryFn!({ ...context, queryKey: options.queryKey }),
-    gcTime: 0,
-    select: data => {
-      const rows = new Map<string, NotificationDto>()
-      for (const page of data.pages) {
-        if (!Array.isArray(page.items)) throw new Error('Danh sách thông báo sai cấu trúc.')
-        for (const { id, read, occurredAt, metadata, ...fields } of page.items) {
-          if (!id || typeof read !== 'boolean' || !occurredAt || !fields.version) {
-            throw new Error('Thông báo thiếu ID, trạng thái hoặc phiên bản.')
-          }
-          if (!rows.has(id)) rows.set(id, {
-            ...fields, id, read, occurredAt,
-            metadata: metadata ? {
-              eventCode: metadata.eventCode ?? null, senderKind: metadata.senderKind ?? null,
-              projectId: metadata.projectId ?? null, taskId: metadata.taskId ?? null,
-              taskProjectId: metadata.taskProjectId ?? null, taskCode: metadata.taskCode ?? null,
-              datasetId: metadata.datasetId ?? null, assessmentId: metadata.assessmentId ?? null,
-            } : null,
-          })
-        }
-      }
-      const next = data.pages.at(-1)?.nextCursor
-      return { items: [...rows.values()], asOf: data.pages[0]?.asOf, repeatedCursor: !!next && data.pageParams.includes(next) }
-    },
-  })
-  const items = head.isError ? [] : head.data?.items ?? []
-  const hasNextPage = head.hasNextPage
-  const repeatedCursor = head.data?.repeatedCursor
-  const refresh = async () => {
-    await client.cancelQueries({ queryKey: options.queryKey.slice(0, 5) })
-    if (!currentSession()) return
-    setPeriodEnd(Date.now())
-    setRevision(n => n + 1)
-    await client.invalidateQueries({ queryKey, exact: true })
-  }
   const basePath = role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
   const projectQuery = useQuery({
     ...projectCatalogQuery(epoch, user?.id, user?.role),
@@ -140,11 +90,12 @@ const NotificationInbox: React.FC = () => {
   const mapNotification = (n: NotificationDto, detail?: typeof details[string]): NotificationItem => {
     const identity = detail?.scope ?? n.metadata ?? undefined
     const projectName = n.metadata?.projectId ? projectNames.get(n.metadata.projectId) : undefined
+    const localized = localizeNotificationMessage(n.message, identity)
     return {
       ...detail,
       id: n.id,
       title: notificationTitle(identity),
-      message: n.message ?? 'Chưa có nội dung thông báo.',
+      message: localized.text,
       sender: identity?.senderKind === 'SYSTEM' && identity.eventCode ? 'Hệ thống' : '',
       code: detail?.scope ? detail.code : n.metadata?.taskCode?.trim() ? n.metadata.taskCode : undefined,
       projectName: projectName?.trim() ? projectName : detail?.projectName,
@@ -167,10 +118,7 @@ const NotificationInbox: React.FC = () => {
       const verified = await notificationService.markRead(id, target.version || '')
       if (!currentSession()) return
       await client.cancelQueries({ queryKey })
-      if (currentSession()) {
-        applyNotificationRead(client, queryKey, verified)
-        await refresh()
-      }
+      if (currentSession()) applyNotificationRead(client, queryKey, verified)
     } catch (error) {
       if (currentSession()) { setApiError(notificationError(error)); await refresh() }
     } finally {
@@ -181,7 +129,7 @@ const NotificationInbox: React.FC = () => {
     if (busy) return
     setBusy(true); setApiError('')
     try {
-      const updated = await notificationService.markAllRead(head.data?.asOf)
+      const updated = await notificationService.markAllRead(page?.serverTime)
       if (currentSession()) show('success', 'Đã đánh dấu ' + updated + ' thông báo đã đọc.', 'amber')
     } catch (error) { if (currentSession()) setApiError(notificationError(error)) }
     finally { if (currentSession()) { await refresh(); if (currentSession()) setBusy(false) } }
@@ -222,6 +170,7 @@ const NotificationInbox: React.FC = () => {
             : actionUrl && ['FieldTask', 'FieldInspectionTask', 'RepairWork'].includes(scope.sourceKind || '')
               ? 'Mở nhiệm vụ hiện trường' : undefined,
       }
+      setDetails(previous => ({ ...previous, [item.id]: detail }))
       const [projectResult, taskResult, safetyResult] = await Promise.allSettled([
         scope.projectId
           ? client
@@ -244,8 +193,6 @@ const NotificationInbox: React.FC = () => {
       if (!current()) return
       const notes: string[] = []
       const resolved = { ...detail, sourceNotes: notes }
-      const verifiedProject = !scope.projectId || (projectResult.status === 'fulfilled' &&
-        projectResult.value?.some(row => row.projectId === scope.projectId))
       if (projectResult.status === 'rejected') notes.push(lookupNote(projectResult.reason, 'tên dự án'))
       else if (scope.projectId) {
         const project = projectResult.value?.find(row => row.projectId === scope.projectId)
@@ -270,7 +217,7 @@ const NotificationInbox: React.FC = () => {
         }
         if (!scope.deadlines?.some(row => row.clockId)) notes.push('Thông báo chưa có thời hạn liên kết.')
       }
-      if (verifiedProject && scope.projectId && scope.sourceKind === 'RepairWork' && scope.eventCode &&
+      if (scope.projectId && scope.sourceKind === 'RepairWork' && scope.eventCode &&
         ['review.supervisor_required.v1', 'repair.work.submitted.v1', 'repair.work.fast_track_confirmed.v1'].includes(scope.eventCode)) {
         const project = scope.projectId
         try {
@@ -307,44 +254,47 @@ const NotificationInbox: React.FC = () => {
           notes.push(lookupNote(error, 'hạng mục sửa chữa'))
         }
       }
-      if (!verifiedProject) {
-        resolved.actionUrl = undefined
-        resolved.actionLabel = undefined
-      }
       if(current())setDetails(previous => ({...previous,[item.id]:resolved}))
     } catch(error) { if(current())setDetailError(notificationError(error)) }
     finally { if(current())setDetailLoading('') }
   }
 
-  const filtered = notifications.filter(n => priorityFilter === 'ALL' || n.priority === priorityFilter)
+  const codeLabels = useMemo(() => shortDisplayCodes(notifications.flatMap(item => item.code ? [item.code] : []), 'TASK'), [notifications])
+  const filtered = useMemo(() => notifications.filter((n) => {
+    if (priorityFilter !== 'ALL' && n.priority !== priorityFilter) return false
+    if (unreadOnly && n.read) return false
+    const q = searchQuery.trim().toLowerCase()
+    return !q || [n.message, n.title, n.code, n.code ? codeLabels.get(n.code) : undefined, n.projectName].some(value => value?.toLowerCase().includes(q))
+  }), [notifications, priorityFilter, unreadOnly, searchQuery, codeLabels])
   const unreadCount = notifications.filter((n) => !n.read).length
   const selectedItem = expanded ? filtered.find((n) => n.id === expanded) || notifications.find((n) => n.id === expanded) : undefined
 
   return (
-    <div className="office-support" data-testid="notifications-hub">
+    <div className="space-y-5" data-testid="notifications-hub">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${basePath}/dashboard` },
-          { label: 'Trung tâm thông báo' }
-        ]}
-        title="Trung tâm thông báo"
+        title="Thông báo"
+        subtitle={
+          head.isSuccess
+            ? `${unreadCount} chưa đọc / ${notifications.length} thông báo đã tải`
+            : undefined
+        }
         actions={
           <div className="flex flex-wrap gap-2">
             <ArcButton
               type="button"
               variant="secondary"
               size="sm"
-              disabled={head.isFetching || busy}
+              disabled={head.isFetching || history.isFetching || busy}
               onClick={() => { setApiError(''); void refresh() }}
             >
               Tải lại
             </ArcButton>
             <ActionButton
-              label={notificationService.hasPendingBatch() ? 'Đối soát đọc tất cả' : projectFilter ? 'Đánh dấu đã đọc toàn bộ hộp thư' : 'Đánh dấu tất cả đã đọc'}
+              label={notificationService.hasPendingBatch() ? 'Đối soát đọc tất cả' : 'Đánh dấu tất cả đã đọc'}
               pendingLabel="Đang đánh dấu..."
               successLabel="Đã đọc tất cả"
               onAction={async () => { await handleMarkAllAsRead() }}
-              disabled={busy || (!notificationService.hasPendingBatch() && (!head.isSuccess || !head.data?.asOf))}
+              disabled={busy || (!notificationService.hasPendingBatch() && (!head.isSuccess || (unreadCount === 0 && !hasNextPage)))}
             />
           </div>
         }
@@ -354,7 +304,7 @@ const NotificationInbox: React.FC = () => {
         <PageSubView
           breadcrumbs={[
             { label: 'Trung tâm thông báo', onClick: () => setExpanded(null) },
-            { label: selectedItem.code || selectedItem.title }
+            { label: (selectedItem.code && codeLabels.get(selectedItem.code)) || selectedItem.title }
           ]}
           title={selectedItem.title}
           subtitle={`${selectedItem.projectName ? `${selectedItem.projectName} · ` : ''}${selectedItem.timeAgo}`}
@@ -381,7 +331,7 @@ const NotificationInbox: React.FC = () => {
               }`}>
                 {selectedItem.priority === 'HIGH' ? 'Ưu tiên cao' : selectedItem.priority === 'NORMAL' ? 'Ưu tiên thường' : 'Chưa xác định ưu tiên'}
               </span>
-              {selectedItem.code && <span className="font-mono font-semibold px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)]">{selectedItem.code}</span>}
+              {selectedItem.code && <span className="font-mono font-semibold px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)]" title={selectedItem.code}>{codeLabels.get(selectedItem.code)}</span>}
             </div>
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{selectedItem.message}</p>
             <div className="space-y-2 border-t border-[var(--border)] pt-3">
@@ -409,15 +359,17 @@ const NotificationInbox: React.FC = () => {
               {selectedItem.scope?.deadlines?.map((deadline, index) => (
                 <p key={deadline.clockId || index}>
                   {deadline.completedAt ? 'Hoàn tất' : 'Hạn xử lý'} · {notificationTime(deadline.completedAt || deadline.dueAt)}
-                  {selectedItem.scope?.sourceKind === 'TemporarySafetyMeasure' && selectedItem.scope.projectId && projectQuery.isSuccess && projectNames.has(selectedItem.scope.projectId) && deadline.clockId && (
+                  {selectedItem.scope?.sourceKind === 'TemporarySafetyMeasure' && selectedItem.scope.projectId && deadline.clockId && (
                     <> · <Link className="font-semibold text-[var(--accent-ink)] underline" to={notificationClockLink(basePath, selectedItem.scope.projectId, deadline.clockId)}>Xem thời hạn</Link></>
                   )}
                 </p>
               ))}
               {selectedItem.actionUrl && detailLoading !== selectedItem.id ? (
                 <div className="pt-2">
-                  <Link className="office-support-link" to={selectedItem.actionUrl}>
-                    {selectedItem.actionLabel || 'Mở hồ sơ nguồn'}
+                  <Link to={selectedItem.actionUrl}>
+                    <ArcButton type="button" size="sm">
+                      {selectedItem.actionLabel || 'Mở hồ sơ nguồn'}
+                    </ArcButton>
                   </Link>
                 </div>
               ) : !detailError && !selectedItem.safetyMeasure && !selectedItem.sourceNotes?.length && detailLoading !== selectedItem.id && (
@@ -428,64 +380,79 @@ const NotificationInbox: React.FC = () => {
         </PageSubView>
       ) : (
         <>
-          <section aria-labelledby="notifications-inbox-title" className="office-support-panel">
-            <div className="office-support-head">
-              <h2 id="notifications-inbox-title">Hộp thông báo</h2>
-              {head.isSuccess && (
-                <p className="text-xs text-[var(--text-secondary)]">
-                  <strong>{unreadCount}</strong> chưa đọc / {notifications.length} đã tải
-                </p>
-              )}
-            </div>
-            <div className="office-support-tools text-xs">
-              <RgSearchField
-                aria-label="Tìm thông báo"
-                placeholder="Tìm theo thông báo, mã hoặc dự án"
-                maxLength={255}
-                value={searchQuery}
-                onValueChange={value => { setSearchQuery(value); setRevision(n => n + 1) }}
-                className="w-64 max-w-full"
-              />
-              <div className="w-44">
-                <RgSelect
-                  hideLabel
-                  label="Lọc theo ưu tiên"
-                  value={priorityFilter}
-                  onValueChange={(val) => { setPriorityFilter(val as NotificationPriorityFilter); setRevision(n => n + 1) }}
-                  options={[
-                    { value: 'ALL', label: 'Mọi mức ưu tiên' },
-                    { value: 'HIGH', label: 'Cao' },
-                    { value: 'NORMAL', label: 'Thường' },
-                    { value: 'UNKNOWN', label: 'Chưa xác định' },
-                  ]}
-                />
-              </div>
-              <RgCheckbox
-                checked={unreadOnly}
-                onCheckedChange={() => { setUnreadOnly(!unreadOnly); setRevision(n => n + 1) }}
-                label="Chỉ chưa đọc"
-              />
-              <div className="w-44">
-                <RgSelect hideLabel label="Khoảng thời gian thông báo" value={period}
-                  onValueChange={value => { setPeriod(value); setPeriodEnd(Date.now()); setRevision(n => n + 1) }}
-                  options={[
-                    { value: 'ALL', label: 'Mọi thời điểm' }, { value: '24', label: '24 giờ qua' },
-                    { value: '168', label: '7 ngày qua' }, { value: '720', label: '30 ngày qua' },
-                  ]} />
-              </div>
-              {priorityFilter !== 'ALL' && <span className="text-[var(--text-muted)]">Mức ưu tiên trong thông báo đã tải</span>}
-              {projectQuery.isError && <span className="text-rose-600 dark:text-rose-400" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
-            </div>
-            <NotificationsFeed expanded={expanded} loading={head.isLoading} error={apiError || (head.error ? notificationError(head.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} busy={busy} filteredNotifications={filtered} hasMore={hasNextPage} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
-            {hasNextPage && !repeatedCursor && (
-              <ArcButton type="button" variant="secondary" size="sm" className="m-3" disabled={head.isFetching || busy || head.isError} onClick={() => void head.fetchNextPage({ cancelRefetch: false })}>
-                Tải thêm thông báo
+          <div className="rg-holo-card p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div role="tablist" aria-label="Phân mục thông báo" className="inline-flex items-center gap-1.5">
+              <ArcButton
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'feed'}
+                size="sm"
+                variant={activeTab === 'feed' ? 'primary' : 'secondary'}
+                onClick={() => setActiveTab('feed')}
+              >
+                Hộp thư thông báo ({notifications.length})
               </ArcButton>
-            )}
-          </section>
-          <aside aria-label="Tiếp nhận và phân công" className="min-w-0">
-            <DutyPanel key={sessionScope} projects={projectCatalog} projectError={projectQuery.isError ? lookupNote(projectQuery.error, 'danh sách dự án') : ''} onRetryProjects={() => { void projectQuery.refetch() }} />
-          </aside>
+              <ArcButton
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'duty'}
+                size="sm"
+                variant={activeTab === 'duty' ? 'primary' : 'secondary'}
+                onClick={() => setActiveTab('duty')}
+              >
+                Tiếp nhận &amp; Phân công nghiệp vụ
+              </ArcButton>
+            </div>
+            <span className="text-[var(--text-muted)]">
+              {unreadCount > 0 ? `${unreadCount} thông báo chưa đọc` : 'Đã đọc hết thông báo đã tải'}
+            </span>
+          </div>
+
+          {activeTab === 'feed' ? (
+            <>
+              <div className="rg-holo-card p-4 flex flex-wrap items-center gap-3 text-xs">
+                <RgSearchField
+                  aria-label="Tìm trong thông báo đã tải"
+                  placeholder="Tìm theo nội dung, tên dự án, mã nhiệm vụ..."
+                  value={searchQuery}
+                  onValueChange={setSearchQuery}
+                  className="w-72 max-w-full"
+                />
+                <div className="w-44">
+                  <RgSelect
+                    hideLabel
+                    label="Lọc theo ưu tiên"
+                    value={priorityFilter}
+                    onValueChange={(val) => setPriorityFilter(val as NotificationPriorityFilter)}
+                    options={[
+                      { value: 'ALL', label: 'Mọi mức ưu tiên' },
+                      { value: 'HIGH', label: 'Ưu tiên cao' },
+                      { value: 'NORMAL', label: 'Ưu tiên thường' },
+                      { value: 'UNKNOWN', label: 'Chưa xác định' },
+                    ]}
+                  />
+                </div>
+                <RgCheckbox
+                  checked={unreadOnly}
+                  onCheckedChange={() => setUnreadOnly(!unreadOnly)}
+                  label="Chỉ chưa đọc"
+                />
+                {projectQuery.isError && <span className="text-rose-600 dark:text-rose-400" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
+              </div>
+              <section aria-label="Thông báo đã nhận" className="min-w-0 space-y-3">
+                <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (head.error || history.error ? 'Không tải được thông báo. Vui lòng thử lại.' : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} codeLabels={codeLabels} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
+                {hasNextPage && !repeatedCursor && (
+                  <ArcButton type="button" variant="secondary" size="sm" disabled={history.isFetching || busy} onClick={() => void loadMore()}>
+                    Tải thêm thông báo
+                  </ArcButton>
+                )}
+              </section>
+            </>
+          ) : (
+            <section aria-label="Tiếp nhận và phân công" className="min-w-0">
+              <DutyPanel key={sessionScope} projects={projectCatalog} projectError={projectQuery.isError ? lookupNote(projectQuery.error, 'danh sách dự án') : ''} onRetryProjects={() => { void projectQuery.refetch() }} />
+            </section>
+          )}
         </>
       )}
     </div>

@@ -48,7 +48,7 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   const handleOpenDetail = () => {
-    if (item.source === 'DRONE_AI') {
+    if (!isSupervisor && item.source === 'DRONE_AI') {
       navigate(`${basePath}/defects/${item.id}/verify-a`, {
         state: { from: location.pathname }
       })
@@ -257,7 +257,7 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
             <button
               type="button"
               onClick={handleOpenDetail}
-              className="px-2.5 py-1 rounded-lg bg-[var(--surface-muted)] hover:bg-[var(--cta-bg)] hover:text-[var(--cta-fg)] text-[var(--foreground)] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1 rounded-lg bg-[var(--surface-muted)] hover:[background:var(--cta-bg)] hover:text-[var(--cta-fg)] text-[var(--foreground)] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
             >
               <span>{isSupervisor || item.conclusion || linkedReport || (item.report_ids?.length===1&&item.decision_recorded&&item.decision_kind==='LINK_EXISTING') ? 'Xem chi tiết' : 'Thẩm định'}</span>
               <Icon name="arrow_forward" size={13} />
@@ -269,7 +269,7 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
                   type="button"
                   onClick={() => onOpenMergeModal(item)}
                   className="p-1 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition-colors cursor-pointer"
-                  title={`Có ${item.cluster_duplicates.length} báo trùng lân cận. Bấm để gộp.`}
+                  title={`Có ${item.cluster_duplicates.length} báo trùng lân cận. Mở gợi ý đối chiếu.`}
                 >
                   <Icon name="call_merge" size={14} />
                 </button>

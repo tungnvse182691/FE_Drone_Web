@@ -114,6 +114,17 @@ test('reads only the creating detection and its dataset to get the actual Survey
   await assert.rejects(resolveSource(), /surveyId/i)
 })
 
+test('requires a current Crew KEEP_NEW source to create native FIELD from that source', async () => {
+  reset()
+  const crewSource = { sourceKind: 'FIELD_OBSERVATION', sourceId: 'observation' }
+  responses.set(path, page([crewSource]))
+  const observation = '/projects/project/field-observations/observation'
+  responses.set(observation, { id: 'observation', projectId: 'project', state: 'KEEP_NEW', defectId: 'defect' })
+  assert.deepEqual(await resolveSource(), { sourceKind: 'FIELD_OBSERVATION', fieldDiscoveryId: 'observation' })
+  responses.set(observation, { id: 'observation', projectId: 'project', state: 'LINK_EXISTING', defectId: 'defect' })
+  await assert.rejects(resolveSource(), /nguồn KEEP_NEW/)
+})
+
 test('rejects ambiguous KEEP_NEW and a source whose decision now targets another Defect', async () => {
   reset()
   const creator = report('creator', 'case')

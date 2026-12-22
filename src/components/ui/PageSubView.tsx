@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { useInRouterContext, useLocation } from 'react-router-dom'
 import { PageHeader, type BreadcrumbItem } from './PageHeader'
 import { AppDialog, AppDrawer, type OverlaySize } from './OverlayKit'
+import { scrollMainTo } from '../../utils/mainScroll'
+import { useBreadcrumbSubview } from '../layout/BreadcrumbContext'
 
 export interface PageSubViewProps {
   breadcrumbs: BreadcrumbItem[]
@@ -11,6 +13,7 @@ export interface PageSubViewProps {
   badge?: React.ReactNode
   onBack: () => void
   backLabel?: string
+  keepBackButton?: boolean
   actions?: React.ReactNode
   children: React.ReactNode
   className?: string
@@ -27,23 +30,37 @@ export const PageSubView: React.FC<PageSubViewProps> = ({
   badge,
   onBack,
   backLabel = 'Quay lại',
+  keepBackButton = false,
   actions,
   children,
   className = '',
 }) => {
+  const subviewCrumbLabel =
+    (typeof title === 'string' && title.trim()) ||
+    breadcrumbs?.[breadcrumbs.length - 1]?.label ||
+    'Chi tiết'
+  const hasGlobalBreadcrumb = useBreadcrumbSubview(subviewCrumbLabel, onBack)
+  const onBackRef = useRef(onBack)
+  onBackRef.current = onBack
+
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' })
+    scrollMainTo(0, 'auto')
+  }, [])
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        const activeTag = document.activeElement?.tagName
-        if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && activeTag !== 'SELECT') {
-          onBack()
-        }
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const activeTag = document.activeElement?.tagName
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return
+      // Do not close the subview if a modal dialog, alertdialog, or Radix popper owns Escape
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]')) {
+        return
       }
+      onBackRef.current()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onBack])
+  }, [])
 
   return (
     <div className={`rg-subview-page space-y-5 pb-12 rg-reveal ${className}`}>
@@ -54,6 +71,7 @@ export const PageSubView: React.FC<PageSubViewProps> = ({
         badge={badge}
         onBack={onBack}
         backLabel={backLabel}
+        backInBreadcrumb={hasGlobalBreadcrumb && !keepBackButton}
         actions={actions}
       />
       <div className="min-w-0">{children}</div>
@@ -69,6 +87,7 @@ export interface PageModalSlotProps {
   subtitle?: string
   badge?: React.ReactNode
   backLabel?: string
+  keepBackButton?: boolean
   actions?: React.ReactNode
   presentation?: 'subview' | 'dialog' | 'drawer'
   size?: OverlaySize
@@ -113,6 +132,7 @@ const PageModalSlotInner: React.FC<
   subtitle,
   badge,
   backLabel = 'Quay lại',
+  keepBackButton = false,
   actions,
   presentation = 'subview',
   size = 'md',
@@ -190,6 +210,7 @@ const PageModalSlotInner: React.FC<
       badge={badge}
       onBack={onClose}
       backLabel={backLabel}
+      keepBackButton={keepBackButton}
       actions={actions}
     >
       {children}

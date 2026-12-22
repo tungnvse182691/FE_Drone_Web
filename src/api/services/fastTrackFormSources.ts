@@ -11,7 +11,7 @@ import type { FastTrackTaskInput } from '../../pages/(pm)/fast-track/types'
 
 
 export interface FastTrackSource {
-  id: string; defectId: string; label: string; routeLabel: string
+  id: string; defectId: string; routeVersionId: string; label: string; routeLabel: string
   pins: Pick<FastTrackTaskInput,'sourceKind'|'surveyId'|'segmentSetId'|'layoutRevisionId'|'slabId'|'mapPublicationId'|'crsProfileRevisionId'>
 
   fieldInstructions?: string
@@ -149,7 +149,7 @@ export const fastTrackFormSources = {
     const kinds = (sd.sources || []).map(s => String(s.kind || '').toUpperCase())
     const hasReport = kinds.some(k => k.includes('REPORT'))
     const detections = (sd.sources || []).filter(s => /AI|DETECT|SURVEY/.test(String(s.kind || '').toUpperCase()))
-    if (hasReport) out.push({ id: 'derived:REPORTER', defectId: row.defectId, label: 'Phản ánh người dân đã được PM ghi nhận (KEEP_NEW)', routeLabel: 'Theo khiếm khuyết gốc', requiredMeasurementType: 0, derived: true, pins: { sourceKind: 'REPORTER', surveyId: null, ...pins } })
+    if (hasReport) out.push({ id: 'derived:REPORTER', defectId: row.defectId, routeVersionId: defect.roadSectionVersionId, label: 'Phản ánh người dân đã được PM ghi nhận (KEEP_NEW)', routeLabel: 'Theo khiếm khuyết gốc', requiredMeasurementType: 0, derived: true, pins: { sourceKind: 'REPORTER', surveyId: null, ...pins } })
     const detResults = await mapConcurrent(detections, 4, async det => {
       try {
         const surveyId = await this.surveyIdForDetection(row.originProjectId || p, det.id, defect.id)
@@ -161,7 +161,7 @@ export const fastTrackFormSources = {
     for (const r of detResults) {
       if (r.error) issues.push(r.error)
       else if (r.surveyId && !out.some(s => s.pins.surveyId === r.surveyId)) {
-        out.push({ id: `derived:SURVEY:${r.surveyId}`, defectId: row.defectId, label: `Đợt khảo sát Drone ${r.surveyId.slice(0, 8)} (phát hiện AI ${r.det.id.slice(0, 8)})`, routeLabel: 'Theo khiếm khuyết gốc', requiredMeasurementType: 0, derived: true, pins: { sourceKind: 'SURVEY', surveyId: r.surveyId, ...pins } })
+        out.push({ id: `derived:SURVEY:${r.surveyId}`, defectId: row.defectId, routeVersionId: defect.roadSectionVersionId, label: `Đợt khảo sát Drone ${r.surveyId.slice(0, 8)} (phát hiện AI ${r.det.id.slice(0, 8)})`, routeLabel: 'Theo khiếm khuyết gốc', requiredMeasurementType: 0, derived: true, pins: { sourceKind: 'SURVEY', surveyId: r.surveyId, ...pins } })
       }
     }
     if (!out.length && !issues.length) issues.push(`Khiếm khuyết chưa có nguồn Report hoặc phát hiện AI đọc được (source-defect.sources: ${kinds.join(', ') || 'rỗng'}).`)

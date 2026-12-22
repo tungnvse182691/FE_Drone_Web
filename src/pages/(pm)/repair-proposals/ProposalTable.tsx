@@ -36,14 +36,11 @@ export interface ProposalTableProps {
   onDeleteDraft: (id: string, code: string) => void
   onQuickApprove: (id: string, code: string) => void
   showToast: (msg: string) => void
-  advRoute: string
-  onRouteFilterChange: (route: string) => void
   advScale: string
   onScaleFilterChange: (scale: string) => void
   advContractor: string
   onContractorFilterChange: (contractor: string) => void
   onResetFilters: () => void
-  projects?: any[]
 }
 
 export const ProposalTable: React.FC<ProposalTableProps> = ({
@@ -70,14 +67,11 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
   onDeleteDraft,
   onQuickApprove,
   showToast,
-  advRoute,
-  onRouteFilterChange,
   advScale,
   onScaleFilterChange,
   advContractor,
   onContractorFilterChange,
   onResetFilters,
-  projects = [],
 }) => {
   return (
     <div className="rg-holo-card p-5 space-y-4">
@@ -88,14 +82,11 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
         onTabChange={onTabChange}
         stats={hasList ? stats : undefined}
         onSetPage={onSetPage}
-        advRoute={advRoute}
-        onRouteFilterChange={onRouteFilterChange}
         advScale={advScale}
         onScaleFilterChange={onScaleFilterChange}
         advContractor={advContractor}
         onContractorFilterChange={onContractorFilterChange}
         onResetFilters={onResetFilters}
-        projects={projects}
       />
 
       {readError && (
@@ -118,18 +109,16 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
                 description="Thử thay đổi bộ lọc trạng thái, dự án hoặc từ khóa tìm kiếm."
               />
             ) : (
-              <div className="overflow-x-auto w-full rounded-xl border border-[var(--rg-border)]">
-                <table className="rg-table min-w-[720px] text-left">
+              <div className="w-full rounded-xl border border-[var(--rg-border)] overflow-x-auto">
+                <table className="rg-table w-full text-left">
                   <thead>
                     <tr>
-                      <th className="w-14 text-center">STT</th>
+                      <th className="w-12 text-center whitespace-nowrap">STT</th>
                       <th>Gói sửa chữa</th>
-                      <th>Khiếm khuyết</th>
-                      <th>Lượt thi công</th>
-                      <th>Người lập / Ngày trình</th>
-                      <th>Trạng thái</th>
-                      <th title="Số hạng mục đã có quyết định phê duyệt; không phải tiến độ thi công">Phê duyệt</th>
-                      <th className="text-right">Thao tác</th>
+                      <th className="whitespace-nowrap">Người lập / Ngày trình</th>
+                      <th className="whitespace-nowrap">Trạng thái</th>
+                      <th className="whitespace-nowrap" title="Số hạng mục đã có quyết định phê duyệt; không phải tiến độ thi công">Phê duyệt</th>
+                      <th className="text-right whitespace-nowrap">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>

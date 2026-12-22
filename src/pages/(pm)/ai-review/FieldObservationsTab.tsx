@@ -9,47 +9,39 @@ import {
   FIELD_OBSERVATION_STATE_LABEL,
   fieldObservationErrorText,
   fieldObservationService,
+  formatObservationReasonCode,
   type FieldObservationListItemDto,
   type FieldObservationState,
 } from '../../../api/services/fieldObservationService'
 import { FieldObservationDetail } from './FieldObservationDetail'
+import { drawerDefectType } from './drawerPresentation'
 
 export interface FieldObservationsTabProps {
-  projects: Array<{ id: string; code: string; name: string }>
   initialProjectId?: string
   initialObservationId?: string
+  stockStage?: 'pending' | 'history'
   onSelectObservationUrl?: (projectId: string, observationId: string) => void
 }
 
 export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
-  projects,
   initialProjectId = '',
   initialObservationId = '',
   onSelectObservationUrl,
+  stockStage,
 }) => {
   const epoch = useAuthStore(s => s.authEpoch)
   const user = useAuthStore(s => s.user)
 
-  const [selectedProjectId, setSelectedProjectId] = useState(
-    initialProjectId || projects[0]?.id || '',
-  )
+  const selectedProjectId = initialProjectId
   const [stateFilter, setStateFilter] = useState<FieldObservationState | 'ALL'>('ALL')
+  const [searchQuery, setSearchQuery] = useState('')
   const [afterId, setAfterId] = useState<string | null>(null)
   const [accumulated, setAccumulated] = useState<FieldObservationListItemDto[]>([])
   const [selectedObservationId, setSelectedObservationId] = useState(initialObservationId)
 
-  useEffect(() => {
-    if (initialProjectId && initialProjectId !== selectedProjectId) {
-      setSelectedProjectId(initialProjectId)
-    } else if (!selectedProjectId && projects[0]?.id) {
-      setSelectedProjectId(projects[0].id)
-    }
-  }, [initialProjectId, projects, selectedProjectId])
 
   useEffect(() => {
-    if (initialObservationId) {
-      setSelectedObservationId(initialObservationId)
-    }
+    setSelectedObservationId(initialObservationId)
   }, [initialObservationId])
 
   const scopeKey = `${epoch}:${user?.id}:${user?.role}:${selectedProjectId}:${stateFilter}`
@@ -86,6 +78,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
   if (selectedObservationId && selectedProjectId) {
     return (
       <FieldObservationDetail
+        key={JSON.stringify([epoch, user?.id, user?.role, selectedProjectId, selectedObservationId])}
         projectId={selectedProjectId}
         observationId={selectedObservationId}
         onBack={() => {
@@ -100,39 +93,53 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
     )
   }
 
+  if (initialObservationId && !selectedProjectId) {
+    return <p className="text-sm text-[var(--text-secondary)]" role="status">Liên kết chưa xác định dự án của hồ sơ hiện trường.</p>
+  }
+
+  const pendingStates: FieldObservationState[] = ['DRAFT', 'PENDING_PM', 'SUPPLEMENT_REQUIRED', 'FAST_TRACK_READY']
+  const historyStates: FieldObservationState[] = ['KEEP_NEW', 'LINK_EXISTING', 'REJECT', 'REJECTED']
+  const stageStates = stockStage === 'pending' ? pendingStates : historyStates
+  const stageItems = stockStage ? accumulated.filter(item => stageStates.includes(item.state)) : accumulated
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const visibleItems = normalizedQuery
+    ? stageItems.filter(item => {
+        const shortCode = `obs-${item.id.slice(0, 8)}`.toLowerCase()
+        const typeLabel = item.defectTypeCode ? drawerDefectType(item.defectTypeCode, item.defectTypeCode).toLowerCase() : ''
+        return (
+          shortCode.includes(normalizedQuery) ||
+          item.id.toLowerCase().includes(normalizedQuery) ||
+          (item.taskId || '').toLowerCase().includes(normalizedQuery) ||
+          (item.defectTypeCode || '').toLowerCase().includes(normalizedQuery) ||
+          typeLabel.includes(normalizedQuery) ||
+          (item.description || '').toLowerCase().includes(normalizedQuery)
+        )
+      })
+    : stageItems
+
   return (
     <section data-testid="field-observations-tab" className="space-y-4">
-      <div className="rg-holo-surface rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-3 items-end">
-        <RgSelect
-          label="Dự án bảo hành"
-          aria-label="Dự án bảo hành lỗi phát sinh"
-          placeholder={projects.length ? 'Chọn dự án...' : 'Chưa có dự án'}
-          value={selectedProjectId}
-          disabled={projects.length === 0}
-          onValueChange={val => {
-            setSelectedProjectId(val)
-            setSelectedObservationId('')
-            onSelectObservationUrl?.(val, '')
-          }}
-          options={projects.map(p => ({
-            value: p.id,
-            label: p.name?.trim() || p.code || 'Dự án chưa có tên',
-          }))}
-        />
+      <div className="rg-holo-surface rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end">
         <RgSelect
           label="Trạng thái hồ sơ phát sinh"
           value={stateFilter}
           onValueChange={val => setStateFilter(val as FieldObservationState | 'ALL')}
           options={[
             { value: 'ALL', label: 'Tất cả trạng thái' },
-            { value: 'PENDING_PM', label: 'Chờ PM xem xét (PENDING_PM)' },
-            { value: 'SUPPLEMENT_REQUIRED', label: 'Cần Crew bổ sung' },
-            { value: 'FAST_TRACK_READY', label: 'Đạt chuẩn Fast Track' },
-            { value: 'KEEP_NEW', label: 'Đã tạo khiếm khuyết mới' },
-            { value: 'LINK_EXISTING', label: 'Đã liên kết khiếm khuyết' },
-            { value: 'REJECTED', label: 'Đã từ chối' },
+            ...stageStates.map(value => ({ value, label: FIELD_OBSERVATION_STATE_LABEL[value] })),
           ]}
         />
+        <label className="block space-y-1 text-xs">
+          <span className="font-semibold text-[var(--foreground)]">Tìm kiếm hồ sơ phát sinh</span>
+          <input
+            type="text"
+            data-testid="field-observation-search"
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="Mã ghi nhận, loại lỗi, mô tả…"
+            className="rg-field w-full h-9 text-xs"
+          />
+        </label>
         <ArcButton
           type="button"
           size="sm"
@@ -175,10 +182,18 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
         />
       )}
 
-      {accumulated.length > 0 && (
+      {accumulated.length > 0 && visibleItems.length === 0 && (
+        <EmptyState
+          title={normalizedQuery ? 'Không tìm thấy ghi nhận khớp từ khóa' : 'Chưa có ghi nhận ở trạng thái này'}
+          description="Thử tìm theo mã OBS, mã đầy đủ, loại khiếm khuyết hoặc từ khóa mô tả."
+          icon="search_off"
+        />
+      )}
+
+      {visibleItems.length > 0 && (
         <div className="space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {accumulated.map(item => (
+            {visibleItems.map(item => (
               <article
                 key={item.id}
                 data-testid="field-observation-card"
@@ -194,22 +209,25 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-[var(--text-secondary)]">
-                    {item.defectTypeCode || 'Chưa phân loại'}
+                    {item.defectTypeCode ? drawerDefectType(item.defectTypeCode, item.defectTypeCode) : 'Chưa phân loại'}
                     {item.severity ? ` · ${FIELD_OBSERVATION_SEVERITY_LABEL[item.severity] || `Mức ${item.severity}`}` : ''}
                   </p>
                   <p className="text-xs text-[var(--foreground)] line-clamp-2 break-words">
                     {item.description?.trim() || 'Chưa có mô tả chi tiết.'}
                   </p>
                   {item.reasonCodes && item.reasonCodes.length > 0 && (
-                    <p className="text-[10.5px] text-amber-700 dark:text-amber-300 truncate">
-                      Lý do: {item.reasonCodes.join(', ')}
+                    <p
+                      className="text-[10.5px] text-amber-700 dark:text-amber-300 line-clamp-2"
+                      title={item.reasonCodes.map(formatObservationReasonCode).join(' · ')}
+                    >
+                      Lý do chuyển xử lý: {item.reasonCodes.map(formatObservationReasonCode).join(' · ')}
                     </p>
                   )}
                 </div>
 
                 <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
-                  <span className="font-mono text-[10.5px] text-[var(--text-muted)] truncate">
-                    Crew: {item.crewId ? item.crewId.slice(0, 8) : '—'}
+                  <span className="font-mono text-[10.5px] text-[var(--text-muted)] truncate" title={item.crewId || undefined}>
+                    Tổ đội: {item.crewId ? `#${item.crewId.slice(0, 8).toUpperCase()}` : '—'}
                   </span>
                   <ArcButton
                     type="button"
@@ -228,19 +246,20 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
             ))}
           </div>
 
-          {listQuery.data?.nextAfterId && (
-            <div className="flex justify-center">
-              <ArcButton
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={listQuery.isFetching}
-                onClick={() => setAfterId(listQuery.data!.nextAfterId)}
-              >
-                {listQuery.isFetching ? 'Đang tải thêm...' : 'Tải trang tiếp theo'}
-              </ArcButton>
-            </div>
-          )}
+        </div>
+      )}
+
+      {listQuery.data?.nextAfterId && (
+        <div className="flex justify-center">
+          <ArcButton
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={listQuery.isFetching}
+            onClick={() => setAfterId(listQuery.data!.nextAfterId)}
+          >
+            {listQuery.isFetching ? 'Đang tải thêm...' : 'Tải trang tiếp theo'}
+          </ArcButton>
         </div>
       )}
     </section>

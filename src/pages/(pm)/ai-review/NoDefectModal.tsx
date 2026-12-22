@@ -5,9 +5,10 @@ import { caseNoDefectService } from '../../../api/services/caseNoDefectService'
 import { reportError } from './useCaseReportMedia'
 import { useAuthStore } from '../../../store/authStore'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
+import { caseStationingLabel, formatCaseDate } from './drawerPresentation'
 import type { TriageCase } from './types'
 
 export interface NoDefectModalProps {
@@ -48,7 +49,7 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
   else if (!evidence.some(e => e.item.evidenceId === evidenceId)) problems.evidence = 'Bằng chứng đã chọn không còn trong hồ sơ; chọn lại.'
   if (media?.reportsError) problems.source = 'Chưa đọc được bằng chứng của hồ sơ; tải lại trước khi gửi.'
   else if (media?.reportsLoading) problems.source = 'Đang đọc bằng chứng; chờ hoàn tất.'
-  const fieldError = (k: string) => showErrors && problems[k] ? <p role="alert" data-testid={`nodefect-err-${k}`} className="text-rose-700 font-semibold">{problems[k]}</p> : null
+  const fieldError = (k: string) => showErrors && problems[k] ? <p role="alert" data-testid={`nodefect-err-${k}`} className="text-[var(--danger)] font-semibold">{problems[k]}</p> : null
   const review = async () => {
     if (!onReviewNoDefect || running.current || !held?.rejected) return
     const selected = scope, oldEvidence = held.body.evidenceIds[0]
@@ -60,9 +61,18 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
     } catch (e) { if (active.current === selected) setError(reportError(e)) }
     finally { if (active.current === selected) { running.current = false; setBusy(false) } }
   }
+  const modalBodyRef = useRef<HTMLDivElement>(null)
   const confirm = async () => {
     if (running.current || held?.rejected) return
-    if (!held && Object.keys(problems).length) { setShowErrors(true); return }
+    if (!held && Object.keys(problems).length) {
+      setShowErrors(true)
+      requestAnimationFrame(() => {
+        const invalidEl = modalBodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], textarea, button[role="combobox"]')
+        invalidEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        invalidEl?.focus?.()
+      })
+      return
+    }
     const selected = scope; running.current = true; setBusy(true); setError('')
     try { await onConfirmNoDefect(held?.body.evidenceIds[0] || evidenceId) }
     catch (e) { if (active.current === selected) { setError(reportError(e)); try { setHeld(caseNoDefectService.pending(targetTriageCase!.id)) } catch (readError) { setError(reportError(readError)) } } }
@@ -71,33 +81,33 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
   if (!isOpen || !targetTriageCase) return null
 
   return (
-    <PageModalSlot
-      isOpen={isOpen && Boolean(targetTriageCase)}
-      onClose={busy ? () => {} : onClose}
-      breadcrumbs={[
-        { label: 'Hộp thư tiếp nhận', onClick: busy ? undefined : onClose },
-        { label: 'Kết luận không có khiếm khuyết' },
-      ]}
+    <AppDialog
+      open={isOpen && Boolean(targetTriageCase)}
+      onOpenChange={open => { if (!open) onClose() }}
       title="Kết luận: Không có khiếm khuyết"
-      subtitle="Yêu cầu bắt buộc giải trình kỹ thuật và chọn bằng chứng."
-      backLabel="Quay lại"
+      size="md"
+      description="Yêu cầu bắt buộc giải trình kỹ thuật và chọn bằng chứng."
+      preventClose={busy}
     >
-      <div className="max-w-xl rg-holo-card p-6 space-y-4">
+      <div ref={modalBodyRef} className="max-w-xl rg-holo-card p-6 space-y-4">
 
         <div className="space-y-3.5 text-xs">
           <div className="p-3 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)] space-y-1">
             <span className="font-bold text-[var(--foreground)] block">Hồ sơ đang xem xét:</span>
             <span className="font-mono font-bold text-[var(--foreground)]">
-              {targetTriageCase.code} ({targetTriageCase.stationing})
+              {targetTriageCase.code}{caseStationingLabel(targetTriageCase.stationing) ? ` (${caseStationingLabel(targetTriageCase.stationing)})` : ''}
             </span>
             <p className="text-[var(--text-secondary)]">{targetTriageCase.defect_title}</p>
-            <p className="text-[11px] text-[var(--text-muted)]">Đây là kết luận của CASE (NO_DEFECT). Từ chối một Report nguồn (REJECT) là thao tác khác trong khung “Quyết định nguồn Report”.</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Đây là kết luận Không có khiếm khuyết cho toàn bộ hồ sơ. Từ chối riêng một phản ánh nguồn là thao tác khác trong khung &ldquo;Quyết định nguồn phản ánh&rdquo;.</p>
           </div>
 
           <div className="space-y-1">
             <RgTextarea
               label="Lý do kết luận kỹ thuật"
               required
+              aria-invalid={showErrors && Boolean(problems.reason)}
+              maxLength={1000}
+              description="Tối đa 1.000 ký tự."
               rows={3}
               disabled={busy || !!held}
               value={held?.body.reason || noDefectReason}
@@ -119,7 +129,7 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
               options={[
                 ...evidence.map((e, i) => ({
                   value: e.item.evidenceId,
-                  label: `${e.item.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'} ${i + 1}${e.item.capturedAt ? ` · ${e.item.capturedAt}` : ''}`,
+                  label: `${e.item.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'} ${i + 1}${formatCaseDate(e.item.capturedAt) ? ` · ${formatCaseDate(e.item.capturedAt)}` : ''}`,
                 })),
                 ...(held && !evidence.some(e => e.item.evidenceId === held.body.evidenceIds[0])
                   ? [{ value: held.body.evidenceIds[0], label: 'Bằng chứng của yêu cầu đang chờ' }]
@@ -165,11 +175,11 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
                 ? 'Đọc lại kết quả kết luận'
                 : held
                 ? 'Thử lại đúng yêu cầu'
-                : 'Xác nhận kết luận NO_DEFECT'}
+                : 'Xác nhận không có khiếm khuyết'}
             </span>
           </ArcButton>
         </StickyFormFooter>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

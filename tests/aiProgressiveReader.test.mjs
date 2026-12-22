@@ -238,9 +238,9 @@ test('candidate hydration validates every identity and reads only the requested 
   }
 })
 
-test('REAL review uses explicit empty disposition and keeps the decision read for other facts', async () => {
+test('REAL review always reads current candidate decisions for PM regardless of candidate disposition shape', async () => {
   for (const [disposition, dispositionVersion, expectedDecisionReads] of [
-    [null, null, 0],
+    [null, null, 1],
     [null, undefined, 1],
     [undefined, null, 1],
     [null, 'head-version', 1],

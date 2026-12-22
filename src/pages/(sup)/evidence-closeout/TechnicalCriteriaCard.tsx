@@ -1,7 +1,40 @@
 import React from 'react'
 import { CaseItem } from './types'
-import { fieldMeasurementName } from '../../(pm)/field-tasks/FieldSubmissionBlock'
-import { NO_DATA, fmtTime } from './acceptanceLabels'
+import { Icon } from '../../../components/ui/Icon'
+import { fmtTime, missingReasonText, NO_DATA } from './acceptanceLabels'
+import { fieldMeasurementName, fieldGps } from '../../(pm)/field-tasks/FieldSubmissionBlock'
+
+const KNOWN_METHOD_OR_INSTRUMENT_LABELS: Record<string, string> = {
+  MANUAL: 'Đo thủ công',
+  VISUAL: 'Quan sát trực quan',
+  ESTIMATE: 'Ước lượng',
+  LASER: 'Máy đo laser',
+  LASER_SCAN: 'Quét laser',
+  RULER: 'Thước đo',
+  TAPE: 'Thước dây',
+  TAPE_MEASURE: 'Thước dây',
+  MEASURING_TAPE: 'Thước dây',
+  STRAIGHTEDGE: 'Thước thẳng 3m',
+  CALIPER: 'Thước kẹp',
+  DEPTH_GAUGE: 'Thước đo độ sâu',
+  LEVEL: 'Máy thủy bình',
+  TOTAL_STATION: 'Máy toàn đạc',
+}
+
+export function formatMeasurementDetailLabel(raw?: string | null): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const key = trimmed.toUpperCase().replace(/[\s-]+/g, '_')
+  return KNOWN_METHOD_OR_INSTRUMENT_LABELS[key] || trimmed
+}
+
+export function formatMeasurementMethodInstrument(method?: string | null, instrument?: string | null): string {
+  const parts = [formatMeasurementDetailLabel(method), formatMeasurementDetailLabel(instrument)].filter(
+    (v): v is string => Boolean(v),
+  )
+  return [...new Set(parts)].join(' · ') || 'Chưa có thông tin'
+}
 
 export interface TechnicalCriteriaCardProps {
   currentItem: CaseItem
@@ -9,85 +42,212 @@ export interface TechnicalCriteriaCardProps {
   onAcceptItem: () => void
 }
 
+/**
+ * Hiển thị đầy đủ thông tin thi công, số đo bản nộp, cảnh báo bằng chứng theo đúng contract
+ * (phân biệt snapshot tiếp nhận `readiness`/`missing_reasons` với trạng thái hiện hành `current_repair`).
+ */
 export const TechnicalCriteriaCard: React.FC<TechnicalCriteriaCardProps> = ({
-  currentItem
+  currentItem,
 }) => {
-  const measurements = currentItem.measurements || []
   const supplement = currentItem.pending_step === 'SUPPLEMENT'
+  const rework = currentItem.status === 'REWORK_REQUIRED'
+  const hasNotes = Boolean(currentItem.load_notes && currentItem.load_notes.length > 0)
+  const measurements = currentItem.measurements || []
+  const hasSampleGps = measurements.some(m => !!fieldGps(m))
+  const missingReasons = (currentItem.missing_reasons || []).filter(
+    (code) => code !== 'AFTER_ATTEMPT_BINDING_UNAVAILABLE',
+  )
+  const hasCurrentDecision = Boolean(currentItem.current_repair?.reviewId && currentItem.current_repair?.reviewDecision)
+
+  const execDisplay = currentItem.execution_time_display
+  const startDisplayAt = execDisplay ? execDisplay.start.displayAt : currentItem.construction_start
+  const finishDisplayAt = execDisplay ? execDisplay.finish.displayAt : currentItem.construction_end
+  const hasExecutionMeta = Boolean(
+    currentItem.crew_display ||
+      currentItem.task_code ||
+      currentItem.route_name ||
+      startDisplayAt ||
+      finishDisplayAt ||
+      execDisplay?.performed === false ||
+      currentItem.submitted_at,
+  )
+
+  if (!supplement && !rework && !hasNotes && !hasExecutionMeta && measurements.length === 0 && missingReasons.length === 0) {
+    return null
+  }
+
   return (
-    <section className="bg-[var(--surface-raised)] rounded-xl p-4 border border-[var(--border)] shadow-2xs space-y-3">
-      {/* Tiêu đề: chỉ nêu dữ liệu đối chiếu có nguồn, không nêu kết luận đạt/không đạt */}
-      <div className="pb-2 border-b border-[var(--border-subtle)]">
-        <h2 className="font-bold text-base text-[var(--foreground)] flex items-center gap-2 font-sansation">
-          <span className="material-symbols-outlined text-[20px] text-[var(--accent-ink)]">description</span>
-          <span>Đối chiếu bản nộp &amp; hồ sơ nghiệm thu</span>
-        </h2>
-      </div>
-
-      {/* Cần bổ sung hồ sơ (PM review SUPPLEMENT) — khác với yêu cầu sửa lại */}
+    <section className="space-y-3 text-xs" aria-label="Thông tin thi công, số đo và lưu ý nghiệm thu" data-testid="acceptance-technical-card">
       {supplement && (
-        <div className="p-3 bg-sky-50 border border-sky-200 rounded-lg text-xs space-y-1" role="status">
-          <div className="flex items-center gap-1.5 text-sky-900 font-semibold">
-            <span className="material-symbols-outlined text-[18px]">upload_file</span>
-            <span>PM đã yêu cầu bổ sung hồ sơ — đang chờ đội hiện trường nộp bản bổ sung</span>
+        <div className="p-3 bg-sky-500/10 border border-sky-500/25 rounded-xl space-y-1" role="status">
+          <div className="flex items-center gap-1.5 text-sky-800 dark:text-sky-300 font-semibold">
+            <Icon name="upload_file" size={15} className="shrink-0" />
+            <span>Đang chờ đội hiện trường bổ sung hồ sơ</span>
           </div>
-          <p className="text-slate-700 leading-relaxed">
-            Đang xem bản nộp #{currentItem.submission_revision ?? '—'} (lần thi công #{currentItem.attempts_count ?? '—'}). Nội dung yêu cầu bổ sung do PM nhập đã được gửi cho đội hiện trường; BE chưa có API cho PM/Giám sát đọc lại nội dung này.
+          <p className="text-[var(--text-secondary)] leading-relaxed">
+            Bản nộp #{currentItem.submission_revision ?? '—'} (lần thi công #{currentItem.attempts_count ?? '—'}) đã được PM yêu cầu bổ sung.
           </p>
         </div>
       )}
 
-      {/* Cần sửa lại (hiệu chỉnh/correction sau quyết định) */}
-      {currentItem.status === 'REWORK_REQUIRED' && (
-        <div className="p-3 bg-[#FDECEC] border border-rose-200 rounded-lg space-y-1.5 text-xs">
-          <div className="flex items-center gap-1.5 text-[#E5484D] font-semibold">
-            <span className="material-symbols-outlined text-[18px]">error</span>
-            <span>Hạng mục cần sửa lại (quyết định hiệu chỉnh của BE)</span>
+      {rework && (
+        <div className="p-3 bg-rose-500/10 border border-rose-500/25 rounded-xl space-y-1">
+          <div className="flex items-center gap-1.5 text-[var(--danger)] font-semibold">
+            <Icon name="error" size={15} className="shrink-0" />
+            <span>Hạng mục cần sửa lại</span>
           </div>
-          <p className="text-slate-800 leading-relaxed">
-            <strong className="text-slate-900">Lý do:</strong> {currentItem.rework_reason || `${NO_DATA} (BE chưa trả lý do ở màn này)`}
-          </p>
-        </div>
-      )}
-
-      {currentItem.load_notes && currentItem.load_notes.length > 0 && (
-        <div role="alert" className="p-2.5 text-[11px] text-rose-800 bg-rose-50 border border-rose-200 rounded-lg space-y-0.5">
-          {currentItem.load_notes.map((n, i) => (<div key={i}>{n}</div>))}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-        {/* Số đo trong bản nộp */}
-        <div className="bg-[#F8F9FA] p-3 rounded-lg border border-slate-200 space-y-1.5">
-          <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 block">Số đo trong bản nộp</span>
-          {!currentItem.submission_id ? (
-            <p className="text-slate-600">{NO_DATA}: chưa có bản nộp.</p>
-          ) : measurements.length === 0 ? (
-            <p className="text-slate-600">Bản nộp không có số đo.</p>
-          ) : (
-            <ul className="space-y-1 text-slate-800">
-              {measurements.map((m, i) => (
-                <li key={i} className="leading-snug">
-                  <span className="font-medium">{fieldMeasurementName(undefined, m.type)}</span>:{' '}
-                  {m.state === 'KNOWN' && m.value != null ? `${m.value} ${m.unit || ''}`.trim() : `Chưa xác định${m.unknownReason ? ` (${m.unknownReason})` : ''}`}
-                </li>
-              ))}
-            </ul>
+          {currentItem.rework_reason && (
+            <p className="text-[var(--text-secondary)] leading-relaxed">
+              <strong className="text-[var(--foreground)]">Lý do:</strong> {currentItem.rework_reason}
+            </p>
           )}
         </div>
+      )}
 
-        {/* Mốc thời gian */}
-        <div className="bg-[#F8F9FA] p-3 rounded-lg border border-slate-200 space-y-1.5">
-          <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 block">Mốc thời gian</span>
-          <div className="space-y-0.5 text-slate-800">
-            <div>Bắt đầu thi công: <strong className="font-medium">{fmtTime(currentItem.construction_start)}</strong></div>
-            <div>Kết thúc thi công: <strong className="font-medium">{fmtTime(currentItem.construction_end)}</strong></div>
-            <div>Thời điểm nộp: <strong className="font-medium">{fmtTime(currentItem.submitted_at)}</strong></div>
+      {hasExecutionMeta && (
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold text-sm text-[var(--foreground)]">Thông tin thi công &amp; bản nộp</h3>
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--foreground)]">
+              {currentItem.track_type === 'FAST_TRACK' ? 'Xử lý nhanh' : 'Sửa chữa thông thường'}
+            </span>
           </div>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
+            {currentItem.task_code && (
+              <div>
+                <dt className="text-[var(--text-muted)]">Mã nhiệm vụ</dt>
+                <dd className="font-mono font-semibold text-[var(--foreground)] break-all">{currentItem.task_code}</dd>
+              </div>
+            )}
+            {currentItem.crew_display && (
+              <div>
+                <dt className="text-[var(--text-muted)]">Đội thi công</dt>
+                <dd className="font-semibold text-[var(--foreground)]">{currentItem.crew_display}</dd>
+              </div>
+            )}
+            {currentItem.route_name && (
+              <div>
+                <dt className="text-[var(--text-muted)]">Tuyến đường</dt>
+                <dd className="font-semibold text-[var(--foreground)]">{currentItem.route_name}</dd>
+              </div>
+            )}
+            {currentItem.chainage && currentItem.chainage !== NO_DATA && (
+              <div>
+                <dt className="text-[var(--text-muted)]">Khoảng cách quan sát từ đầu tuyến</dt>
+                <dd className="font-semibold text-[var(--foreground)]">{currentItem.chainage}</dd>
+              </div>
+            )}
+            {currentItem.submitted_at && (
+              <div>
+                <dt className="text-[var(--text-muted)]">Thời điểm nộp hồ sơ</dt>
+                <dd className="font-semibold text-[var(--foreground)]">{fmtTime(currentItem.submitted_at)}</dd>
+              </div>
+            )}
+            {execDisplay?.performed === false ? (
+              <div className="sm:col-span-2">
+                <dt className="text-[var(--text-muted)]">Thời gian thi công</dt>
+                <dd className="font-semibold text-[var(--foreground)]">
+                  Chưa thực hiện thi công{execDisplay.unperformedReason ? ` (${execDisplay.unperformedReason})` : ''}
+                </dd>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <dt className="text-[var(--text-muted)]">
+                    {execDisplay?.start.status === 'CLAIMED_UNVERIFIED' ? 'Bắt đầu thi công (khai báo)' : 'Bắt đầu thi công'}
+                  </dt>
+                  <dd className="font-semibold text-[var(--foreground)]">{startDisplayAt ? fmtTime(startDisplayAt) : NO_DATA}</dd>
+                </div>
+                <div>
+                  <dt className="text-[var(--text-muted)]">
+                    {execDisplay?.finish.status === 'CLAIMED_UNVERIFIED' ? 'Kết thúc thi công (khai báo)' : 'Kết thúc thi công'}
+                  </dt>
+                  <dd className="font-semibold text-[var(--foreground)]">{finishDisplayAt ? fmtTime(finishDisplayAt) : NO_DATA}</dd>
+                </div>
+              </>
+            )}
+          </dl>
         </div>
+      )}
 
+      {measurements.length > 0 && (() => {
+        const hasAnyNotes = measurements.some((m) => Boolean(m.notes?.trim()))
+        return (
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2" data-testid="acceptance-measurements">
+            <h3 className="font-bold text-sm text-[var(--foreground)]">Số đo bản nộp ({measurements.length})</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
+                    <th className="py-1.5 pr-3 font-semibold">Loại đo</th>
+                    <th className="py-1.5 pr-3 font-semibold">Giá trị</th>
+                    <th className={`py-1.5 ${hasAnyNotes ? 'pr-3 ' : ''}font-semibold`}>Phương pháp / Dụng cụ</th>
+                    {hasSampleGps && <th className="py-1.5 pr-3 font-semibold">Vị trí đo</th>}
+                    {hasAnyNotes && <th className="py-1.5 font-semibold">Ghi chú</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {measurements.map((m, idx) => (
+                    <tr key={m.sampleId || idx}>
+                      <td className="py-1.5 pr-3 font-medium text-[var(--foreground)]">
+                        {fieldMeasurementName(undefined, m.type)}
+                      </td>
+                      <td className="py-1.5 pr-3 tabular-nums font-semibold text-[var(--foreground)]">
+                        {m.value != null ? `${m.value}${m.unit ? ` ${m.unit}` : ''}` : m.unknownReason || 'Chưa có thông tin'}
+                      </td>
+                      <td className={`py-1.5 ${hasAnyNotes ? 'pr-3 ' : ''}text-[var(--text-secondary)]`}>
+                        {formatMeasurementMethodInstrument(m.method, m.instrument)}
+                      </td>
+                      {hasSampleGps && <td className="py-1.5 pr-3 font-mono">{fieldGps(m) || '—'}</td>}
+                      {hasAnyNotes && (
+                        <td className="py-1.5 text-[var(--text-secondary)] whitespace-pre-wrap">
+                          {m.notes?.trim() || 'Chưa có thông tin'}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {measurements.filter(m => m.locationReason && !/chưa có tọa độ quan sát/i.test(m.locationReason)).map((m, i) => <p key={m.sampleId || i} className="text-[var(--text-muted)]">{fieldMeasurementName(undefined, m.type)}: {m.locationReason}</p>)}
+          </div>
+        )
+      })()}
 
-      </div>
+      {missingReasons.length > 0 && (
+        hasCurrentDecision ? (
+          <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">
+            <summary className="cursor-pointer font-semibold text-[var(--text-secondary)]">
+              Thông tin kiểm tra lúc tiếp nhận (lịch sử · {missingReasons.length} mục)
+            </summary>
+            <ul className="mt-2 list-disc pl-4 space-y-1 text-[var(--text-secondary)]">
+              {missingReasons.map((code) => (
+                <li key={code}>{missingReasonText(code)}</li>
+              ))}
+            </ul>
+          </details>
+        ) : (
+          <div
+            className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1.5 text-amber-900 dark:text-amber-200"
+            role="status"
+          >
+            <p className="font-semibold">
+              Cảnh báo bằng chứng tại thời điểm tiếp nhận
+            </p>
+            <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+              {missingReasons.map((code) => (
+                <li key={code}>{missingReasonText(code)}</li>
+              ))}
+            </ul>
+          </div>
+        )
+      )}
+
+      {hasNotes && (
+        <div role="alert" className="p-2.5 text-[11px] text-[var(--danger)] bg-rose-500/10 border border-rose-500/25 rounded-xl space-y-0.5">
+          {currentItem.load_notes!.map((n, i) => (<div key={i}>{n}</div>))}
+        </div>
+      )}
     </section>
   )
 }

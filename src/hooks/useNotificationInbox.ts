@@ -20,6 +20,7 @@ function useNotificationScope() {
 
 export function useNotificationHead(poll = false) {
   const { queryKey, enabled } = useNotificationScope()
+  const client = useQueryClient()
   const head = useQuery({
     queryKey,
     enabled,
@@ -43,8 +44,26 @@ export function useNotificationHead(poll = false) {
     const previous = arrivals.current?.scope === scope ? arrivals.current.state : undefined
     const state = nextNotificationArrivals(previous, head.data.items)
     arrivals.current = { scope, state }
+    if (previous) {
+      const [, epoch, actor, role] = queryKey
+      for (const item of head.data.items) {
+        const event = item.metadata
+        if (previous.seen.has(item.id) || !event?.projectId) continue
+        const resource = [epoch, actor, role, event.projectId] as const
+        if (event.eventCode?.startsWith('field.point.')) {
+          for (const key of ['unified-points', 'unified-point', 'unified-point-history']) {
+            void client.invalidateQueries({ queryKey: [key, ...resource] })
+          }
+        }
+        if (event.eventCode?.startsWith('field.observation.') && role === RoleCode.PROJECT_MANAGER) {
+          for (const key of ['field-observations-list', 'field-observation-detail', 'unified-field-candidates', 'unified-point', 'unified-points', 'unified-point-history']) {
+            void client.invalidateQueries({ queryKey: [key, ...resource] })
+          }
+        }
+      }
+    }
     if (state.count) useToastStore.getState().show('info', state.count === 1 ? 'Bạn có thông báo mới.' : `Bạn có ${state.count} thông báo mới.`, 'amber')
-  }, [poll, enabled, scope, head.data, head.isError])
+  }, [poll, enabled, scope, head.data, head.isError, client, queryKey])
   const status = isAxiosError(head.error) ? head.error.response?.status : undefined
   const page = enabled && status !== 401 && status !== 403 ? head.data : undefined
   return { queryKey, head, page }

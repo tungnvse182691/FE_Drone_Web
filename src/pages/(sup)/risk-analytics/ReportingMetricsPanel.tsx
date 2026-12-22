@@ -1,8 +1,5 @@
-import './officeReporting.css'
 import React, { useEffect, useState } from 'react'
-import { type QueryFunctionContext, useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { pm12InfiniteQueryOptions, selectPm12Session, type Pm12Input } from '../../../api/pm12'
-import { collectReportItems, collectTimeline, timelineEventKey } from '../audit-trail/reportingPages'
+import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
 import { readProjectSummary } from '../../../api/services/projectSummaryQuery'
 import {
@@ -75,82 +72,54 @@ export const reportGeometryQuery = (epoch: number, projectId: string, actor?: st
   retry: false,
 })
 
-type ReportMetric = Pm12Input<'ReadProjectsReportsItems'>['metric']
-const defaultMetric: ReportMetric = 'reportsReceived'
-
 export function useProjectReporting(project: string) {
   const epoch = useAuthStore(s => s.authEpoch), actor = useAuthStore(s => s.user?.id), role = useAuthStore(s => s.user?.role)
-  const session = selectPm12Session(useAuthStore.getState())
-  const base = JSON.stringify([epoch, actor, role, project])
-  const [settings, setSettings] = useState<{ base: string; filters: ReportingFilters; metric: ReportMetric; itemSearch: string; timelineSearch: string }>({
-    base, filters: {}, metric: defaultMetric, itemSearch: '', timelineSearch: '',
-  })
-  const active = settings.base === base ? settings : { base, filters: {}, metric: defaultMetric, itemSearch: '', timelineSearch: '' }
-  const { filters, metric, itemSearch, timelineSearch } = active
-  const [revision, setRevision] = useState(0)
-  const [itemRevision, setItemRevision] = useState(0)
-  const [timelineRevision, setTimelineRevision] = useState(0)
-  const scope = JSON.stringify([base, filters, revision])
+  const [filters, setFilters] = useState<ReportingFilters>({}), [metric, setMetric] = useState('reportsReceived'), [revision, setRevision] = useState(0)
+  const base = `${epoch}:${actor}:${role}:${project}`, scope = `${base}:${JSON.stringify(filters)}:${revision}`
   const geometry = useQuery({ ...reportGeometryQuery(epoch, project, actor, role), enabled: project !== 'ALL' })
-  const [summary, setSummary] = useState<Snapshot<Summary>>({ scope: '', loading: false })
-  const allowed = role === 'PROJECT_MANAGER' || role === 'SUPERVISOR'
-  const itemsOptions = pm12InfiniteQueryOptions(allowed ? session : null, 'ReadProjectsReportsItems', {
-    projectId: project, metric, ...filters, search: itemSearch, pageSize: 50,
-  })
-  const timelineOptions = pm12InfiniteQueryOptions(allowed ? session : null, 'ReadProjectsReportsTimeline', {
-    projectId: project, aggregateType: 'Project', aggregateId: project,
-    from: filters.from, to: filters.to, sort: 'newest', search: timelineSearch, pageSize: 50,
-  })
-  const items = useInfiniteQuery({
-    queryKey: [...itemsOptions.queryKey, revision, itemRevision] as const,
-    enabled: itemsOptions.enabled === true,
-    retry: itemsOptions.retry,
-    initialPageParam: itemsOptions.initialPageParam,
-    getNextPageParam: itemsOptions.getNextPageParam,
-    queryFn: (context: QueryFunctionContext<readonly unknown[], string | undefined>) =>
-      itemsOptions.queryFn!({ ...context, queryKey: itemsOptions.queryKey }),
-    gcTime: 0,
-    select: data => collectReportItems(data, metric),
-  })
-  const timeline = useInfiniteQuery({
-    queryKey: [...timelineOptions.queryKey, revision, timelineRevision] as const,
-    enabled: timelineOptions.enabled === true,
-    retry: timelineOptions.retry,
-    initialPageParam: timelineOptions.initialPageParam,
-    getNextPageParam: timelineOptions.getNextPageParam,
-    queryFn: (context: QueryFunctionContext<readonly unknown[], string | undefined>) =>
-      timelineOptions.queryFn!({ ...context, queryKey: timelineOptions.queryKey }),
-    gcTime: 0,
-    select: collectTimeline,
-  })
-  const geometryFiltered = !!(filters.routeVersionId || filters.segmentSetId || filters.segmentIds?.length)
+  const [summary, setSummary] = useState<Snapshot<Summary>>({ scope: '', loading: false }),
+    [items, setItems] = useState<Snapshot<Awaited<ReturnType<typeof projectReportingService.items>>>>({ scope: '', loading: false }),
+    [timeline, setTimeline] = useState<Snapshot<Awaited<ReturnType<typeof projectReportingService.timeline>>>>({ scope: '', loading: false })
+
+  useEffect(() => { setFilters({}); setMetric('reportsReceived') }, [base])
 
   useEffect(() => {
-    const controller = new AbortController()
+    const c = new AbortController()
+    setSummary({ scope, loading: project !== 'ALL' })
+    setTimeline({ scope, loading: project !== 'ALL' })
     if (project !== 'ALL') {
-      setSummary({ scope, loading: true })
-      readProjectSummary(project, filters, controller.signal, revision > 0).then(value => {
-        if (!controller.signal.aborted) setSummary({ scope, value, loading: false })
-      }).catch(error => {
-        if (!controller.signal.aborted) setSummary({ scope, error: exportError(error), loading: false })
+      readProjectSummary(project, filters, c.signal, revision > 0).then(value => {
+        if (!c.signal.aborted) setSummary({ scope, value, loading: false })
+      }).catch(e => {
+        if (!c.signal.aborted) setSummary({ scope, error: exportError(e), loading: false })
+      })
+      projectReportingService.timeline(project, filters, c.signal).then(value => {
+        if (!c.signal.aborted) setTimeline({ scope, value, loading: false })
+      }).catch(e => {
+        if (!c.signal.aborted) setTimeline({ scope, error: exportError(e), loading: false })
       })
     }
-    return () => controller.abort()
+    return () => c.abort()
   }, [scope])
+
+  useEffect(() => {
+    const c = new AbortController(), key = `${scope}:${metric}`
+    setItems({ scope: key, loading: project !== 'ALL' })
+    if (project !== 'ALL') {
+      projectReportingService.items(project, metric, filters, c.signal).then(value => {
+        if (!c.signal.aborted) setItems({ scope: key, value, loading: false })
+      }).catch(e => {
+        if (!c.signal.aborted) setItems({ scope: key, error: exportError(e), loading: false })
+      })
+    }
+    return () => c.abort()
+  }, [scope, metric])
 
   return {
     filters,
-    setFilters: (value: ReportingFilters) => {
-      setSettings({ ...active, filters: value })
-      setItemRevision(n => n + 1)
-      setTimelineRevision(n => n + 1)
-    },
+    setFilters,
     metric,
-    setMetric: (value: ReportMetric) => { setSettings({ ...active, metric: value }); setItemRevision(n => n + 1) },
-    itemSearch,
-    setItemSearch: (value: string) => { setSettings({ ...active, itemSearch: value }); setItemRevision(n => n + 1) },
-    timelineSearch,
-    setTimelineSearch: (value: string) => { setSettings({ ...active, timelineSearch: value }); setTimelineRevision(n => n + 1) },
+    setMetric,
     refresh: () => {
       setRevision(n => n + 1)
       if (project !== 'ALL') void geometry.refetch({ cancelRefetch: false })
@@ -161,16 +130,8 @@ export function useProjectReporting(project: string) {
       error: geometry.error ? exportError(geometry.error) : undefined,
       loading: geometry.isFetching,
     },
-    items: {
-      loading: items.isLoading, error: items.error ? exportError(items.error) : undefined,
-      value: items.isSuccess ? items.data : undefined, fetching: items.isFetching, hasMore: items.hasNextPage,
-      loadMore: () => items.fetchNextPage({ cancelRefetch: false }),
-    },
-    timeline: {
-      loading: timeline.isLoading, error: timeline.error ? exportError(timeline.error) : undefined,
-      value: timeline.isSuccess ? { ...timeline.data, geometryFiltered } : undefined, fetching: timeline.isFetching,
-      hasMore: timeline.hasNextPage, loadMore: () => timeline.fetchNextPage({ cancelRefetch: false }),
-    },
+    items: items.scope === `${scope}:${metric}` ? items : { scope, loading: project !== 'ALL' },
+    timeline: timeline.scope === scope ? timeline : { scope, loading: project !== 'ALL' }
   }
 }
 
@@ -211,13 +172,17 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
   return (
     <section className="space-y-5 text-xs">
       {/* Form bộ lọc phạm vi báo cáo */}
-      <form onSubmit={apply} className="office-reporting-panel p-4 space-y-4">
+      <form onSubmit={apply} className="relative rg-holo-card rounded-[20px] p-5 space-y-4">
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2">
-            <h2 className="office-reporting-subtitle">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
+            <h2 className="font-sansation font-bold text-sm text-[var(--foreground)] uppercase tracking-wide">
               Bộ lọc phạm vi dữ liệu báo cáo &amp; KPI
             </h2>
           </div>
+          <span className="text-[11px] text-[var(--text-muted)] font-medium">
+            API-168 · API-169 · API-170
+          </span>
         </div>
 
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -376,12 +341,14 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                   return (
                     <article
                       key={`${m.code}-${idx}-${m.dimensions.status || ''}-${m.dimensions.band || ''}`}
-                      className="office-reporting-panel office-reporting-metric"
+                      className="relative rg-holo-card rounded-[20px] p-5 hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden"
                     >
+                      <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />
                       <div className="space-y-2">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <p className="office-reporting-metric-label">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent)]/20" />
+                            <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                               {title}
                             </p>
                           </div>
@@ -403,7 +370,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                         )}
 
                         <div className="pt-1">
-                          <p className="office-reporting-metric-value">
+                          <p className="font-sansation text-3xl font-bold tracking-tight text-[var(--foreground)]">
                             {metricValue(m)}
                           </p>
                         </div>
@@ -446,7 +413,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
           })()}
 
           {/* Khối xem chi tiết chỉ số và timeline */}
-          <details className="office-reporting-panel p-4 space-y-4">
+          <details className="rg-holo-card rounded-[20px] p-5 space-y-4">
             <summary className="font-sansation font-bold text-sm text-[var(--foreground)] cursor-pointer hover:text-[var(--accent-ink)] transition select-none flex items-center justify-between">
               <span>Xem thêm chỉ số và nguồn dữ liệu</span>
               <span className="text-xs font-normal text-[var(--text-muted)]">Mở rộng bảng số đo &amp; lịch sử kiểm định</span>
@@ -528,7 +495,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                       <select
                         aria-label="Metric chi tiết"
                         value={data.metric}
-                        onChange={e => data.setMetric(e.target.value as ReportMetric)}
+                        onChange={e => data.setMetric(e.target.value)}
                         className="w-full bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] rounded-xl h-9 px-3 text-xs font-medium focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 disabled:opacity-50 cursor-pointer"
                       >
                         {Object.entries(metricLabels).map(([k, v]) => (
@@ -545,9 +512,6 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                   )}
                 </div>
 
-                <input type="search" aria-label="Tìm dòng chỉ số" placeholder="Tìm theo mã, loại hoặc trạng thái"
-                  className="rg-field w-full sm:w-auto" maxLength={255} value={data.itemSearch}
-                  onChange={e => data.setItemSearch(e.target.value)} />
                 {state(data.items, 'chi tiết')}
                 {data.items.value && (
                   <>
@@ -557,16 +521,14 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                       <table className="w-full text-left text-xs">
                         <thead className="bg-[var(--surface-subtle)] text-[var(--text-secondary)] font-bold uppercase tracking-wider text-[11px] border-b border-[var(--border)]">
                           <tr>
-                            <th className="p-2.5">STT</th>
                             <th className="p-2.5">Nguồn / mã tham chiếu</th>
                             <th className="p-2.5">Trạng thái</th>
                             <th className="p-2.5">Số đo từ nguồn</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[var(--border-subtle)]">
-                          {data.items.value.items.map((r, index) => (
+                          {data.items.value.items.map(r => (
                             <tr key={r.id} className="hover:bg-[var(--surface-hover)] transition">
-                              <td className="p-2.5 tabular-nums">{index + 1}</td>
                               <td className="break-all p-2.5 font-medium text-[var(--foreground)]">
                                 <span>{r.type}</span>
                                 <details className="mt-0.5">
@@ -602,19 +564,13 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                     )}
                   </>
                 )}
-                {data.items.value?.repeatedCursor && <p role="alert">Máy chủ trả lại trang chỉ số đã đọc. Hãy tải lại.</p>}
-                {data.items.value && data.items.hasMore && !data.items.value.repeatedCursor && <button type="button"
-                  className="rg-field" disabled={data.items.fetching} onClick={() => { void data.items.loadMore() }}>Tải thêm dòng chỉ số</button>}
               </div>
 
-              {/* Lịch sử nguồn */}
+              {/* Chi tiết chỉ số */}
               <details className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 space-y-3">
                 <summary className="font-bold text-xs text-[var(--foreground)] cursor-pointer hover:text-[var(--accent-ink)] transition select-none">
                   Lịch sử nguồn báo cáo
                 </summary>
-                <input type="search" aria-label="Tìm lịch sử nguồn báo cáo" placeholder="Tìm người thực hiện, hành động hoặc mã nguồn"
-                  className="rg-field w-full sm:w-auto" maxLength={255} value={data.timelineSearch}
-                  onChange={e => data.setTimelineSearch(e.target.value)} />
                 {state(data.timeline, 'lịch sử')}
                 {data.timeline.value && (
                   <div className="pt-2 space-y-2">
@@ -628,10 +584,9 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                     )}
                     {data.timeline.value.items.length ? (
                       <div className="divide-y divide-[var(--border-subtle)]">
-                        {data.timeline.value.items.map((r, index) => (
-                          <div key={timelineEventKey(r)} className="py-2.5 text-xs text-[var(--foreground)] flex flex-col gap-0.5">
+                        {data.timeline.value.items.map(r => (
+                          <div key={r.eventId} className="py-2.5 text-xs text-[var(--foreground)] flex flex-col gap-0.5">
                             <div className="flex items-center gap-2">
-                              <span className="w-7 shrink-0 tabular-nums text-[var(--text-muted)]" aria-label={`STT ${index + 1}`}>{index + 1}.</span>
                               <span className="font-mono text-[11px] text-[var(--text-muted)]">{r.occurredAt}</span>
                               <span className="font-semibold text-[var(--foreground)]">· {r.actorDisplay || 'Chưa có tên người thực hiện'}</span>
                               <span className="px-1.5 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-secondary)] border border-[var(--border)] text-[10px] font-bold">
@@ -649,9 +604,6 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                     )}
                   </div>
                 )}
-                {data.timeline.value?.repeatedCursor && <p role="alert">Máy chủ trả lại trang lịch sử đã đọc. Hãy tải lại.</p>}
-                {data.timeline.value && data.timeline.hasMore && !data.timeline.value.repeatedCursor && <button type="button"
-                  className="rg-field" disabled={data.timeline.fetching} onClick={() => { void data.timeline.loadMore() }}>Tải thêm sự kiện</button>}
               </details>
             </div>
           </details>

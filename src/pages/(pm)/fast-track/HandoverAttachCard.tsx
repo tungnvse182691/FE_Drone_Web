@@ -53,7 +53,7 @@ export function HandoverAttachCard({ projectId }: { projectId: string }) {
   }
   return (
     <div className="rg-subcard space-y-3" data-testid="handover-attach-card">
-      <SectionTitle icon="attach_file">Bổ sung biên bản bàn giao (bắt buộc cho điều phối nhanh)</SectionTitle>
+      <SectionTitle>Bổ sung biên bản bàn giao (bắt buộc cho điều phối nhanh)</SectionTitle>
       {state === 'error' && <p className="rg-hint">Không đọc được hồ sơ bàn giao/độ phủ nên khóa gắn biên bản. <PanelButton onClick={() => { void load() }}>Thử lại</PanelButton></p>}
       {state === 'missing' && mode === 'create' && <p className="rg-hint" data-testid="handover-mode-create">Chưa có nguồn HANDOVER đủ điều kiện và máy chủ cũng chưa có bản ghi hồ sơ bàn giao. Tạo hồ sơ mới cùng tệp biên bản (PDF, tối đa 20 MiB).</p>}
       {state === 'missing' && mode === 'attach' && <p className="rg-hint" data-testid="handover-mode-attach">Đã có bản ghi hồ sơ bàn giao nhưng thiếu tệp (chưa có nguồn HANDOVER đủ điều kiện). Chọn hồ sơ và gắn tệp biên bản; không tạo hồ sơ mới.</p>}

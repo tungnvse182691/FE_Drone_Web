@@ -1,4 +1,5 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
@@ -10,6 +11,10 @@ import {
   type SupDashboardData,
   type SupDashboardProject,
 } from '../../../api/services/supDashboardService'
+import {
+  roleDashboardActionService,
+  type SupWorkQueueData,
+} from '../../../api/services/roleDashboardActionService'
 
 /**
  * Dashboard Giám sát — TanStack Query-backed independent domain queries.
@@ -23,7 +28,23 @@ export function useSupDashboardState() {
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const queryClient = useQueryClient()
-  const [selectedProject, setSelectedProject] = useState('ALL')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawProjectId = searchParams.get('projectId')
+  const selectedProject = rawProjectId && rawProjectId !== 'ALL' ? rawProjectId : 'ALL'
+  const setSelectedProject = useCallback(
+    (projectId: string) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (!projectId || projectId === 'ALL') next.delete('projectId')
+          else next.set('projectId', projectId)
+          return next
+        },
+        { replace: false },
+      )
+    },
+    [setSearchParams],
+  )
 
   const enabled = !!user
   const scopeKey = ['sup-dashboard', authEpoch, user?.id, user?.role] as const
@@ -54,18 +75,33 @@ export function useSupDashboardState() {
     enabled: enabled && hasProjects,
   })
 
+  // Progressive Priority Staging (Level 1): let the single batch /projects/overviews request settle
+  // first (isSuccess || isError) so top KPI cards paint immediately without competing with per-project summary/timeline fan-out.
+  const overviewsSettled = overviewsQuery.isSuccess || overviewsQuery.isError
+
   const summariesQuery = useQuery({
     queryKey: [...scopeKey, 'summaries', sortedProjectIds],
-    enabled: enabled && hasProjects && projects.length > 0,
+    enabled: enabled && hasProjects && projects.length > 0 && overviewsSettled,
     staleTime: 60_000,
     queryFn: ({ signal }) => supDashboardService.loadSummaries(projects, signal),
   })
 
   const timelineQuery = useQuery({
     queryKey: [...scopeKey, 'timeline', sortedProjectIds],
-    enabled: enabled && hasProjects && projects.length > 0,
+    enabled: enabled && hasProjects && projects.length > 0 && overviewsSettled,
     staleTime: 60_000,
     queryFn: ({ signal }) => supDashboardService.loadTimeline(projects, signal),
+  })
+
+  const workQueueQuery = useQuery<SupWorkQueueData>({
+    queryKey: [...scopeKey, 'work-queue', sortedProjectIds],
+    enabled: enabled && hasProjects && projects.length > 0,
+    staleTime: 30_000,
+    queryFn: ({ signal }) =>
+      roleDashboardActionService.loadSupWorkQueue(
+        projects.map((p) => ({ id: p.projectId, code: p.projectCode, name: p.name })),
+        signal,
+      ),
   })
 
   const dashboardData: SupDashboardData | null = useMemo(() => {
@@ -115,7 +151,8 @@ export function useSupDashboardState() {
     (catalogQuery.isFetching ||
       overviewsQuery.isFetching ||
       summariesQuery.isFetching ||
-      timelineQuery.isFetching)
+      timelineQuery.isFetching ||
+      workQueueQuery.isFetching)
   const loadError =
     catalogQuery.isError && !dashboardData?.projects.length
       ? dashboardErrorText(catalogQuery.error)
@@ -137,10 +174,13 @@ export function useSupDashboardState() {
 
   const resetFilters = useCallback(() => {
     setSelectedProject('ALL')
-  }, [])
+  }, [setSelectedProject])
 
   return {
     dashboardData,
+    workQueue: workQueueQuery.data ?? null,
+    workQueueLoading: catalogQuery.isLoading || (hasProjects && projects.length > 0 && workQueueQuery.isLoading),
+    workQueueError: workQueueQuery.isError ? dashboardErrorText(workQueueQuery.error) : null,
     isLoading,
     loadError,
     selectedProject,

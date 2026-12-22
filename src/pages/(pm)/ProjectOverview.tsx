@@ -1,18 +1,16 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams, useNavigate } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
 import { useToastStore } from '../../store/toastStore'
 import { ErrorState, PartialFailureBanner, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { Segment, ProjectMember } from './project-overview/types'
-import { projectListKey } from '../../api/services/projectQueries'
+import { projectListKey, projectMembersQuery, refreshProjectFacts } from '../../api/services/projectQueries'
 import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
-import { ProjectMapPreviewCard } from './project-overview/ProjectMapPreviewCard'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
-import { ProjectTimelineStepper } from './project-overview/ProjectTimelineStepper'
 import { ProjectPersonnelCard } from './project-overview/ProjectPersonnelCard'
 import { CloseProjectModal } from './projects/CloseProjectModal'
 import { projectClosureQuery } from './projects/projectClosureQuery'
@@ -20,9 +18,6 @@ import { ProjectRenewScopeCard } from './project-overview/ProjectRenewScopeCard'
 import { ProjectConstructionCard } from './project-overview/ProjectConstructionCard'
 import { ProjectLocalityCard } from './project-overview/ProjectLocalityCard'
 import { ProjectWarrantyCard } from './project-overview/ProjectWarrantyCard'
-
-import { ProjectFacts } from './projects/ProjectFacts'
-import './projects/officeProjects.css'
 
 export type { Segment, ProjectMember }
 
@@ -40,12 +35,29 @@ export const ProjectOverview: React.FC = () => {
   const actor = [authEpoch, user?.id, user?.role] as const
   const [includeHistory, setIncludeHistory] = useState(false)
   const [closureModalScope, setClosureModalScope] = useState('')
+  const detailKey = ['project-detail', ...actor, projectId] as const
   const detail = useQuery({
-    queryKey: ['project-detail', ...actor, projectId],
+    queryKey: detailKey,
     queryFn: async ({ signal }) => (await projectService.fetchProjectById(projectId, signal)) ?? null,
     enabled: !!user && !!projectId,
   })
   const project = detail.data
+  const syncSupervisors = isSupervisor && project?.id === projectId && project?.status === 'ACTIVE'
+  React.useEffect(() => {
+    if (!syncSupervisors || !user?.id) return
+    let active = true
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ['project-members', authEpoch, user.id, user.role, projectId] })
+    void personnelService.syncProjectSupervisors(projectId).then(changed => {
+      if (active && changed) void refresh()
+    }).catch(error => {
+      if (!active || useAuthStore.getState().authEpoch !== authEpoch) return
+      void refresh()
+      useToastStore.getState().error(error.response?.status === 403
+        ? 'Tài khoản không có quyền quản trị giám sát dự án.'
+        : error.response ? 'Không đồng bộ được giám sát dự án. Vui lòng tải lại trang.' : error.message)
+    })
+    return () => { active = false }
+  }, [syncSupervisors, projectId, authEpoch, user?.id, user?.role, queryClient])
   const facts = project?.server_facts
   const submission = {
     data: facts?.submission ?? null,
@@ -56,13 +68,24 @@ export const ProjectOverview: React.FC = () => {
   const projectError = detail.isError ? 'Không tải được hồ sơ dự án. Vui lòng thử lại.'
     : project === null ? 'Không tìm thấy dự án trong phạm vi được phép.' : null
   const { refetch: loadProjectData } = detail
+
+  const dynamicProjectLabel =
+    project && project.id === projectId
+      ? project.code && project.name && !project.name.toLowerCase().includes(project.code.toLowerCase())
+        ? `${project.code} · ${project.name}`
+        : project.name || project.code
+      : !isLoading && project === null
+        ? 'Không tìm thấy dự án'
+        : undefined
+  useRouteBreadcrumb(dynamicProjectLabel ? { currentLabel: dynamicProjectLabel } : null)
+  const membersQuery = projectMembersQuery(actor, projectId, includeHistory)
   const memberRead = useQuery({
-    queryKey: ['project-members', ...actor, projectId, includeHistory],
-    queryFn: ({ signal }) => projectService.fetchProjectMembers(projectId, includeHistory, signal),
+    ...membersQuery,
     enabled: !!project,
   })
+  const primaryKey = ['project-primary-pm', ...actor, projectId] as const
   const primaryRead = useQuery({
-    queryKey: ['project-primary-pm', ...actor, projectId],
+    queryKey: primaryKey,
     queryFn: ({ signal }) => personnelService.getPrimaryProjectManager(projectId, signal),
     enabled: !!project && (!facts || !!facts.primaryError),
   })
@@ -74,7 +97,6 @@ export const ProjectOverview: React.FC = () => {
     avatar: '', authority: '', contact: '', unit: '',
     valid_from: m.validFrom, valid_to: m.validTo, membership_status: m.status
   }))
-  const membersLoading = memberRead.isLoading
   const memberError = memberRead.isError ? 'Chưa tải được thành viên dự án. Vui lòng thử lại.' : null
   const primaryError = facts?.primaryError && primaryRead.isError ? 'Chưa tải được phân công PM chính. Vui lòng thử lại.' : null
   const closure = useQuery({
@@ -96,11 +118,17 @@ export const ProjectOverview: React.FC = () => {
   }, [queryClient, authEpoch, user?.id, user?.role])
 
   const refreshMembers = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['project-members', ...actor, projectId], refetchType: 'none' })
-    const [result, detailResult] = await Promise.all([memberRead.refetch(), loadProjectData()])
-    if (detailResult.data?.server_facts?.primaryError) await primaryRead.refetch()
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['project-members', ...actor, projectId] }),
+      queryClient.invalidateQueries({ queryKey: detailKey, exact: true }),
+    ])
+    const refreshedProject = queryClient.getQueryData<typeof project>(detailKey)
+    if (refreshedProject?.server_facts?.primaryError) {
+      await queryClient.invalidateQueries({ queryKey: primaryKey, exact: true })
+    }
     refreshProjectList()
-    return result.isSuccess
+    const state = queryClient.getQueryState(membersQuery.queryKey)
+    return state?.status === 'success' && !state.isInvalidated
   }
 
   if (projectError && !project) {
@@ -119,9 +147,15 @@ export const ProjectOverview: React.FC = () => {
   }
 
   const projectWithClosure = { ...project, operationalClosure: closure.data?.data.operationalClosure }
+  const actorNames = new Map<string, string>()
+  for (const member of memberRead.data ?? []) {
+    if (member.userId && member.displayName?.trim()) actorNames.set(member.userId, member.displayName.trim())
+  }
+  if (primaryPm?.displayName?.trim()) actorNames.set(primaryPm.userId, primaryPm.displayName.trim())
+  if (user?.full_name?.trim()) actorNames.set(user.id, user.full_name.trim())
 
   return (
-    <div className="office-projects-ui font-body">
+    <div className="space-y-4 font-body">
       {projectError && (
         <ErrorState
           message={projectError}
@@ -149,91 +183,74 @@ export const ProjectOverview: React.FC = () => {
         />
       )}
 
-      <header className="page-head">
-        <h1>{project.name}</h1>
-        <Link className="rg-btn" to={basePath + '/projects'}>
-          <ChevronLeft size={16} aria-hidden="true" /> Về danh mục
-        </Link>
-      </header>
-      <div className="office-project-layout">
-        <div className="office-project-stack">
-          <section className="office-panel" aria-labelledby="project-facts-heading">
-            <div className="section-head"><h2 id="project-facts-heading">Thông tin dự án</h2></div>
-            <div className="office-project-entry office-filter">
-              <ProjectFacts project={projectWithClosure} showName={false} />
-              <p className="mb-3 text-sm text-[var(--text-secondary)]">
-                Địa bàn · {project.region || project.location_detail || 'Chưa thiết lập địa bàn'}
-              </p>
-              <nav className="office-line" aria-label="Truy cập nhanh">
-                <Link className="rg-btn" to={basePath + '/projects/' + encodeURIComponent(project.id) + '/alignment'}>Tim tuyến</Link>
-                {!isSupervisor && <Link className="rg-btn" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: project.id, view: 'policy' })}>Chính sách</Link>}
-                <a className="rg-btn" href="#project-team">Nhân sự</a>
-                <a className="rg-btn" href="#project-records">Hồ sơ</a>
-              </nav>
-            </div>
-          </section>
-          <ProjectOverviewHeader
-            submission={submission.data}
-            submissionLoading={submission.loading}
-            submissionError={submission.error}
-            submissionReady={!submission.loading && !submission.error}
-            onRetrySubmission={() => { void loadProjectData() }}
-            project={projectWithClosure}
-            basePath={basePath}
-            isSupervisor={isSupervisor}
-            onNavigate={navigate}
-            onCloseProject={() => setClosureModalScope(submissionScope)}
-            mainlineLengthKm={alignmentDetail.mainlineLengthKm}
-            branchesLengthKm={alignmentDetail.branchesLengthKm}
-            branchesCount={alignmentDetail.branchesCount}
-          />
-        </div>
-        {!detail.isError && <ProjectMapPreviewCard projectId={project.id} onOpenAlignment={() => navigate(`${basePath}/projects/${project.id}/alignment`)} />}
-      </div>
-
-      {/* Project metrics and operational records */}
-      <ProjectHighlightsGrid
-        project={project}
+      {/* 1. TOP BAR & BREADCRUMB CONTEXT */}
+      <ProjectOverviewHeader
+        submission={submission.data}
+        submissionLoading={submission.loading}
+        submissionError={submission.error}
+        submissionReady={!submission.loading && !submission.error}
+        onRetrySubmission={() => { void loadProjectData() }}
+        project={projectWithClosure}
+        basePath={basePath}
+        isSupervisor={isSupervisor}
+        onNavigate={navigate}
+        onCloseProject={() => setClosureModalScope(submissionScope)}
         mainlineLengthKm={alignmentDetail.mainlineLengthKm}
         branchesLengthKm={alignmentDetail.branchesLengthKm}
         branchesCount={alignmentDetail.branchesCount}
       />
 
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="min-w-0 space-y-4">
-          <div id="project-team" className="scroll-mt-24" tabIndex={-1}>
-            <ProjectPersonnelCard
-              key={submissionScope}
-              members={members}
-              loading={membersLoading}
-              project={projectWithClosure}
-              memberError={memberError}
-              primaryError={primaryError}
-              primaryPm={primaryPm}
-              includeHistory={includeHistory}
-              onChangeHistory={setIncludeHistory}
-              onReloadMembers={refreshMembers}
-              showToast={showToast}
-            />
-          </div>
-          <aside aria-label="Tài liệu, bàn giao và bảo hành" id="project-records" className="min-w-0 scroll-mt-24" tabIndex={-1}>
-            <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
-          </aside>
-          {isSupervisor && <ProjectRenewScopeCard key={submissionScope} projectId={project.id}
-            view={closure.data?.data} readError={closure.isError} onReload={closure.refetch} />}
-        </div>
-        <div className="min-w-0 space-y-4">
-          <ProjectTimelineStepper
-            geometryStatus={project.geometry_read_error ? null : project.server_facts?.geometryState === 'CONFIRMED' ? 'CONFIRMED' : submission.data?.status === 'CONFIRMED' ? null : submission.data?.status ?? null}
-            project={projectWithClosure}
-            basePath={basePath}
-            isSupervisor={isSupervisor}
-            onNavigate={navigate}
-          />
+      {/* 2. PROJECT HIGHLIGHTS GRID (3 CARDS) */}
+      <ProjectHighlightsGrid
+        project={project}
+        basePath={basePath}
+        isSupervisor={isSupervisor}
+        onNavigate={navigate}
+        submission={submission.data}
+        mainlineLengthKm={alignmentDetail.mainlineLengthKm}
+        branchesLengthKm={alignmentDetail.branchesLengthKm}
+        branchesCount={alignmentDetail.branchesCount}
+      />
+
+      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
+        <div className="min-w-0 space-y-3">
           {(user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
-            <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} />
+            <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} actorNames={actorNames} />
           )}
-          {isSupervisor && <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData(); refreshProjectList() }} />}
+          <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
+            <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?view=policy&projectId=${encodeURIComponent(projectId)}`)}/>
+          </aside>
+        </div>
+        <div className="min-w-0 space-y-3">
+          <ProjectPersonnelCard
+            key={`personnel:${submissionScope}`}
+            members={members}
+            loading={memberRead.isPending}
+            refreshing={memberRead.isRefetching}
+            membersLoaded={memberRead.isSuccess}
+            hasMemberData={memberRead.data !== undefined}
+            project={project}
+            memberError={memberError}
+            primaryError={primaryError}
+            primaryPm={primaryPm}
+            includeHistory={includeHistory}
+            onChangeHistory={setIncludeHistory}
+            onReloadMembers={refreshMembers}
+            showToast={showToast}
+          />
+          {isSupervisor && (
+            <ProjectLocalityCard
+              projectId={project.id}
+              fallbackDescription={project.region}
+              onSaved={() => {
+                refreshProjectFacts(queryClient, authEpoch, user?.id, user?.role, project.id)
+                void loadProjectData()
+                refreshProjectList()
+              }}
+            />
+          )}
+          {isSupervisor && <ProjectRenewScopeCard key={`renew:${submissionScope}`} projectId={project.id}
+            view={closure.data?.data} readError={closure.isError} onReload={closure.refetch} />}
         </div>
       </div>
 

@@ -1,8 +1,9 @@
+import type { RoadGeometryVersionView } from './alignmentService'
 import { apiClient } from '../client'
 export interface TriageRouteReference { roadSectionId: string; currentVersionId: string; code: string; name?: string | null }
 export interface TriagePublishedSet { id: string; routeVersionId: string; status: string }
 export interface TriageGeometryPins { routeVersionId: string; segmentSetId: string; geometryVersion: string }
-export interface TriageSegment { id: string; sequence: number; startStationMeters: number | null; endStationMeters: number | null }
+export interface TriageSegment { id: string; sequence: number; fromOffsetMeters?: number | null; toOffsetMeters?: number | null; startStationMeters: number | null; endStationMeters: number | null }
 export const triageGeometryService = {
   async routes(projectId: string, signal?: AbortSignal): Promise<TriageRouteReference[]> {
     const {data} = await apiClient.get(`/projects/${projectId}/work-package`, {signal})
@@ -39,6 +40,7 @@ export const triageGeometryService = {
       packageEtag, routeVersionId: road.currentVersionId, segmentSetId: setId,
       geometryVersion: packageEtag.slice(1, -1),
       segments: p.segmentSet.segments as TriageSegment[] | undefined,
+      geometry: p.route as RoadGeometryVersionView,
     }
   }
 }

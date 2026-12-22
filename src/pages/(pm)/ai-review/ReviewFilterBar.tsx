@@ -2,13 +2,12 @@ import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { RgSelect } from '../../../components/ui/FormControls'
 import { SEVERITY_OPTIONS } from '../../../utils/severity'
-import type { TriageCase, ActiveTabFilter } from './types'
+import type { ActiveTabFilter } from './types'
 
 export interface ReviewFilterBarProps {
-  cases: TriageCase[]
-  projectsList?: Array<{ id: string; code: string; name: string }>
   activeTab: ActiveTabFilter
   setActiveTab: (tab: ActiveTabFilter) => void
+  totalCount: number
   pendingCount: number
   mergedCount: number
   surveyCount: number
@@ -16,8 +15,6 @@ export interface ReviewFilterBarProps {
   setSourceFilter: (val: string) => void
   lineTypeFilter: string
   setLineTypeFilter: (val: string) => void
-  projectFilter: string
-  setProjectFilter: (val: string) => void
   priorityFilter: string
   setPriorityFilter: (val: string) => void
   setSearchQuery: (val: string) => void
@@ -25,10 +22,9 @@ export interface ReviewFilterBarProps {
 }
 
 export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
-  cases,
-  projectsList,
   activeTab,
   setActiveTab,
+  totalCount,
   pendingCount,
   mergedCount,
   surveyCount,
@@ -36,8 +32,6 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
   setSourceFilter,
   lineTypeFilter,
   setLineTypeFilter,
-  projectFilter,
-  setProjectFilter,
   priorityFilter,
   setPriorityFilter,
   setSearchQuery,
@@ -56,7 +50,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
               : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
-          Tất cả <span className="ml-1 opacity-75">({cases.length})</span>
+          Tất cả <span className="ml-1 opacity-75">({totalCount})</span>
         </button>
         <button
           onClick={() => setActiveTab('PENDING')}
@@ -83,7 +77,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
               : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
-          Đã gộp trùng <span className="ml-1 opacity-75">({mergedCount})</span>
+          Đã liên kết trùng <span className="ml-1 opacity-75">({mergedCount})</span>
         </button>
         <button
           onClick={() => setActiveTab('NEED_SURVEY')}
@@ -113,7 +107,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
       </div>
 
       {/* 2. Filter Selectors Grid */}
-      <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
+      <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <RgSelect
           label="Phạm vi tuyến"
           aria-label="Phạm vi tuyến"
@@ -137,27 +131,6 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           ]}
         />
 
-        <RgSelect
-          label="Dự án bảo hành"
-          aria-label="Dự án bảo hành"
-          value={projectFilter}
-          onValueChange={setProjectFilter}
-          options={[
-            { value: 'ALL', label: 'Tất cả dự án' },
-            ...(projectsList && projectsList.length > 0
-              ? projectsList.map((p) => ({
-                  value: p.id,
-                  label: (p.name || '').trim() || (p.code || '').trim() || 'Dự án chưa có tên',
-                }))
-              : Array.from(
-                  new Set(
-                    cases
-                      .map((c) => c.project_name)
-                      .filter((name) => name && name !== 'Chưa phân công dự án'),
-                  ),
-                ).map((name) => ({ value: name, label: name }))),
-          ]}
-        />
 
         {/* Cột 5: Đặt lại bộ lọc */}
         <div className="flex items-end">
@@ -165,7 +138,6 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
             onClick={() => {
               setSourceFilter('ALL')
               setLineTypeFilter('ALL')
-              setProjectFilter('ALL')
               setPriorityFilter('ALL')
               setSearchQuery('')
               setActiveTab('ALL')

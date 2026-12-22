@@ -60,7 +60,8 @@ export function aiReviewCandidateQuery(
     queryKey: ['ai-review-candidate', actor.authEpoch, actor.userId, actor.role, mission.project_id,
       scope.datasetId, mission.reviewDataset?.dataVersionId, scope.workId, scope.jobId,
       work.currentAttemptId, work.sourceVideoFileId, detectionId],
-    staleTime: 60_000,
+    // Re-entering review must read the current saved decision.
+    staleTime: 0,
     queryFn: ({ signal }) => readForReviewActor(actor, signal,
       () => surveyService.getReviewCandidate(mission, scope, work, detectionId, signal)),
   })

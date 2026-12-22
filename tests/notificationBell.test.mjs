@@ -15,6 +15,7 @@ async function compile(path, loader) {
   }
 }
 
+const displayCodes = (await compile('../src/utils/shortDisplayCodes.ts', 'ts'))({})
 const createBell = await compile('../src/components/layout/NotificationBell.tsx', 'tsx')
 const createInboxHooks = await compile('../src/hooks/useNotificationInbox.ts', 'ts')
 const queryKey = ['notification-inbox', 1, 'pm', 'PROJECT_MANAGER']
@@ -43,6 +44,7 @@ function action({ nextCursor, pending = false, operation = async () => 1, getHea
   const useAuthStore = { getState: () => actor }
   const { refreshNotificationInbox } = createInboxHooks({ useAuthStore })
   const { NotificationBell } = createBell({
+    shortDisplayCodes: displayCodes.shortDisplayCodes,
     React, PanelButton, Bell: () => null, Check: () => null, Link: () => null,
     useLocation: () => ({}), useQueryClient: () => client, useEffect: () => {},
     useRef: current => ({ current }),
@@ -53,7 +55,7 @@ function action({ nextCursor, pending = false, operation = async () => 1, getHea
     useNotificationHead: () => ({ page, head: head.getCurrentResult(), queryKey }),
     useAuthStore,
     useToastStore: { getState: () => ({ show: (...params) => calls.push(params) }) },
-    notificationTime: () => '', notificationTitle: () => '', notificationError: error => error.message,
+    notificationTime: () => '', notificationTitle: () => '', localizeNotificationMessage: (m) => ({ text: m || '', isLocalized: false }), notificationError: error => error.message,
     notificationService: {
       hasPendingBatch: () => pending, hasPendingRead: () => false,
       markAllRead: cutoff => { calls.push(['read batch', cutoff]); return operation() },

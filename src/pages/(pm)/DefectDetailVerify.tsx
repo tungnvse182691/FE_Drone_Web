@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { useRecordProject } from '../../components/layout/OfficeProject'
+import { extractServerFieldErrors } from '../../utils/serverValidation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { DefectRecurrenceHistory } from './defect-verify/DefectRecurrenceHistory'
 import { DefectSourcesPanel } from './defect-verify/DefectSourcesPanel'
 import { DefectRecurrenceForm } from './defect-verify/DefectRecurrenceForm'
 import type { RecurrenceInput } from '../../api/services/defectRecurrenceService'
-import './ai-review/caseWorkspace.css'
+import { Card } from '../../components/ui/Card'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useRouteBreadcrumb, type BreadcrumbTrailCrumb } from '../../components/layout/BreadcrumbContext'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import {
   surveyService,
@@ -131,10 +134,15 @@ function mapBackendDefectDtoToDomain(
     MEDIUM: Severity.MEDIUM,
     LOW: Severity.LOW
   }
+  const rawStatus = String(dto.status || '').trim().toUpperCase()
   const status =
-    dto.status === 'VERIFIED'
+    rawStatus === 'CLOSED'
+      ? DefectStatus.CLOSED
+      : rawStatus === 'RESOLVED'
+      ? DefectStatus.RESOLVED
+      : rawStatus === 'VERIFIED'
       ? DefectStatus.VERIFIED
-      : dto.status === 'REJECTED'
+      : rawStatus === 'REJECTED'
       ? DefectStatus.REJECTED
       : DefectStatus.OPEN
 
@@ -150,7 +158,7 @@ function mapBackendDefectDtoToDomain(
     gps_lng: gps?.lng ?? NaN,
     defect_type: resolveDomainDefectType(dto.defectTypeCode),
     severity: sevMap[dto.severity || 'HIGH'] || Severity.HIGH,
-    confidence_score: 1.0,
+    confidence_score: Number.NaN,
     status,
     image_url: '',
     bounding_box: { x: 0, y: 0, width: 0, height: 0 },
@@ -169,6 +177,8 @@ interface WorkspaceDecision {
   gps?: DroneGps
   retryGps: () => void
   update: (item: AIDetectionItem) => void
+  initialNotes: string
+  preserveNotes: (text: string) => void
   onDraftChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
 }
@@ -183,23 +193,39 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const queryClient = useQueryClient()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
-  const fallbackReturnUrl = isSupervisor ? '/sup/ai-inbox' : '/pm/ai-inbox'
+  const isStockDetail = !workspace && location.pathname.startsWith('/pm/defect-stock/')
+  const isRecordedDefectRoute = isStockDetail || location.pathname.includes('/ai-inbox/defects/')
   const detailParams = new URLSearchParams(location.search)
+  const defectFromPath = typeof (location.state as { from?: string } | null)?.from === 'string'
+    ? (location.state as { from: string }).from
+    : ''
+  const fromStockList = defectFromPath === '/pm/defect-stock' || defectFromPath.startsWith('/pm/defect-stock?')
+  const fromFieldObservation = !isSupervisor && detailParams.get('from') === 'field-observations' && detailParams.get('observationId')
+  const detailProjectParam = detailParams.get('project') || detailParams.get('projectId') || ''
+  const fallbackReturnUrl = fromFieldObservation
+    ? `/pm/defect-stock?${new URLSearchParams({
+        tab: 'pending',
+        ...(detailProjectParam ? { projectId: detailProjectParam } : {}),
+        observationId: fromFieldObservation,
+      }).toString()}`
+    : isStockDetail
+      ? '/pm/defect-stock' + (detailProjectParam ? '?' + new URLSearchParams({ projectId: detailProjectParam }) : '')
+      : isSupervisor ? '/sup/ai-inbox' : '/pm/ai-inbox'
   const detailDatasetId = detailParams.get('dataset') || ''
-  const detailProjectId = detailParams.get('project') || ''
-  const scopedDefectProjectId = detailParams.get('projectId') || ''
-  const detailScope = JSON.stringify([authEpoch, id, detailDatasetId, detailProjectId, scopedDefectProjectId])
+  const detailProjectId = isStockDetail ? detailProjectParam : detailParams.get('project') || ''
+  const detailScope = JSON.stringify([authEpoch, id, detailDatasetId, detailProjectId])
   const latestDetailScope = useRef(detailScope)
   latestDetailScope.current = detailScope
   const isDetailCurrent = useCallback(
     () => latestDetailScope.current === detailScope && useAuthStore.getState().authEpoch === authEpoch,
     [detailScope, authEpoch],
   )
-  const returnUrl = (location.state as any)?.from || fallbackReturnUrl
+  const returnUrl = isStockDetail && !fromStockList ? fallbackReturnUrl : defectFromPath || fallbackReturnUrl
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const decisionGuard = useSubmitGuard()
+  const [decisionErrors, setDecisionErrors] = useState<Partial<Record<'classification' | 'severity' | 'reason' | 'target' | 'linkReason', string>>>({})
   const [apiError, setApiError] = useState<string | null>(null)
 
   const [allDetections, setAllDetections] = useState<
@@ -212,7 +238,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const [customDefectType, setCustomDefectType] = useState<DefectType | string | null>(null)
   // Mức độ: không mặc định; chỉ lấy khi máy chủ có giá trị hợp lệ, còn lại PM phải tự chọn.
   const [severity, setSeverity] = useState<Severity | ''>('')
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useState(workspace?.initialNotes ?? '')
   const [isRecurrent, setIsRecurrent] = useState(false)
   const [linkedPriorCode, setLinkedPriorCode] = useState<string | null>(null)
 
@@ -227,6 +253,16 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     setApiError(null)
     setAllDetections([]); setAllDefects([])
     try {
+      if (isRecordedDefectRoute && detailProjectId && id) {
+        const [{ data: dto }, projects] = await Promise.all([
+          apiClient.get<BackendDefectDto>(`/projects/${detailProjectId}/defects/${id}`, { signal }),
+          queryClient.fetchQuery(projectCatalogQuery(authEpoch, user?.id, user?.role)).catch(() => []),
+        ])
+        signal.throwIfAborted()
+        const projName = projects.find((p) => p.id === detailProjectId)?.name || ''
+        if (current()) setAllDefects([{ dto, projectId: detailProjectId, projectName: projName }])
+        return
+      }
       if (detailDatasetId || detailProjectId) {
         let projectId = detailProjectId
         if (detailDatasetId) {
@@ -239,17 +275,6 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
         if (current()) setAllDetections([{ item, projectId, projectName: '' }])
         return
       }
-      if (scopedDefectProjectId && id) {
-        const { data } = await apiClient.get<BackendDefectDto>(
-          `/projects/${encodeURIComponent(scopedDefectProjectId)}/defects/${encodeURIComponent(id)}`, { signal },
-        )
-        if (data?.id !== id || data.projectId !== scopedDefectProjectId) {
-          throw new Error('Khiếm khuyết không khớp dự án đang chọn.')
-        }
-        if (current()) setAllDefects([{ dto: data, projectId: scopedDefectProjectId, projectName: '' }])
-        return
-      }
-
       const projects = await queryClient.fetchQuery(projectCatalogQuery(authEpoch, user?.id, user?.role))
       signal.throwIfAborted()
 
@@ -383,7 +408,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     } finally {
       if (current()) setIsLoading(false)
     }
-  }, [id, isSupervisor, user, detailDatasetId, detailProjectId, scopedDefectProjectId, isDetailCurrent])
+  }, [id, isSupervisor, user, detailDatasetId, detailProjectId, isDetailCurrent, isRecordedDefectRoute])
 
   useEffect(() => {
     if (workspace) return
@@ -462,13 +487,11 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const typeCatalogName = effectiveTypeCode ? formatDefectTypeLabel(effectiveTypeCode) : undefined
 
   const [retrying, setRetrying] = useState(false)
-  const [comparisonOpen, setComparisonOpen] = useState(false)
 
   // Phát hiện AI đang xem: nếu không đọc được trạng thái thẩm định (khác "chưa có quyết định") thì khóa mọi thao tác ghi.
   const detectionItem = workspace?.item ?? (activeRecord?.kind === 'AI_DETECTION' && defect
     ? allDetections.find((d) => d.item.id.toLowerCase() === defect.id.toLowerCase())?.item
     : undefined)
-  const comparisonFrame = useDetectionFrame(workspace?.item, comparisonOpen)
   const droneTelemetry = useQuery({
     queryKey: ['verify-drone-telemetry', authEpoch, detectionItem?.projectId, detectionItem?.workId, detectionItem?.attemptId],
     enabled: !workspace && user?.role === RoleCode.PROJECT_MANAGER && !!detectionItem?.projectId && !!detectionItem.workId &&
@@ -477,6 +500,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     refetchOnWindowFocus: false,
     queryFn: ({ signal }) => surveyService.getDroneTelemetry(detectionItem!.projectId!, detectionItem!.workId!, signal),
   })
+  useRecordProject(defect?.project_id)
   const droneGps = workspace?.gps ?? (detectionItem && droneTelemetry.data ? gpsAtDetection(droneTelemetry.data, detectionItem) : undefined)
   const hasPendingDecision = user?.role === RoleCode.PROJECT_MANAGER && !!detectionItem?.projectId &&
     surveyService.hasPendingCandidate(detectionItem.projectId, detectionItem.id)
@@ -506,10 +530,32 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     }
   }
 
-  const showDecisionError = (error: unknown) => {
+  const showDecisionError = (error: unknown, linking = false) => {
     if (!isDetailCurrent()) return
+    const response = (error as { response?: { status?: number; data?: { code?: string } } })?.response
+    if (response?.status === 400 && response.data?.code === 'validation_error') {
+      const fields = extractServerFieldErrors(error, {
+        classification: ['classification.defectTypeCode', 'defectTypeCode'],
+        severity: ['classification.severity'],
+        reason: [],
+        target: ['targetDefectId', 'targetVersion'],
+      })
+      const errors = linking ? {
+        target: fields.target && 'Đích đối chiếu không hợp lệ. Hãy kiểm tra hồ sơ được chọn.',
+        linkReason: fields.reason && 'Máy chủ không chấp nhận lý do liên kết. Hãy kiểm tra nội dung.',
+      } : {
+        classification: fields.classification && 'Máy chủ không chấp nhận loại khiếm khuyết đã chọn.',
+        severity: fields.severity && 'Máy chủ không chấp nhận mức độ đã chọn.',
+        reason: fields.reason && 'Máy chủ không chấp nhận lý do thẩm định. Hãy kiểm tra nội dung.',
+      }
+      if (Object.values(errors).some(Boolean)) {
+        setDecisionErrors(errors)
+        return
+      }
+    }
     console.warn('Không hoàn tất được quyết định thẩm định', error)
     if (detectionItem && error instanceof AiDecisionSourceChanged) {
+      workspace?.preserveNotes(notes)
       replaceDetection({ ...detectionItem, stateUnknown: true })
     }
     const pending = !!detectionItem?.projectId && surveyService.hasPendingCandidate(detectionItem.projectId, detectionItem.id)
@@ -558,17 +604,44 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   }, [defect, resolvedImageUrl, resolvedPrevImageUrl])
 
   const matchScope = JSON.stringify([authEpoch, id, detailProjectId, detailDatasetId, defect?.project_id, defect?.id])
+
+  const defectExtraAncestors = useMemo<BreadcrumbTrailCrumb[] | undefined>(() => {
+    if (workspace) return undefined
+    if (defectFromPath.startsWith('/pm/surveys/') || defectFromPath.startsWith('/pm/drone-mission/')) {
+      return [{ label: 'Kiểm duyệt khảo sát', href: defectFromPath }]
+    }
+    return undefined
+  }, [workspace, defectFromPath])
+  const fromStock = !isSupervisor && (isStockDetail || fromStockList || !!fromFieldObservation)
+  const hasSourceBreadcrumb = !workspace &&
+    (fromStock || defectFromPath.startsWith('/pm/ai-inbox') || Boolean(defectExtraAncestors?.length))
+  const defectBreadcrumbLabel = !workspace
+    ? defect?.code || (!isLoading && !defect ? 'Không tìm thấy khiếm khuyết' : undefined)
+    : undefined
+  useRouteBreadcrumb(
+    workspace
+      ? null
+      : {
+          currentLabel: defectBreadcrumbLabel,
+          parentOverride: fromStock
+            ? { label: 'Kho lỗi', href: returnUrl }
+            : defectFromPath.startsWith('/pm/ai-inbox')
+              ? { label: 'Hộp thư tiếp nhận lỗi', href: defectFromPath }
+              : undefined,
+          extraAncestors: defectExtraAncestors,
+        },
+  )
   const candidates = useQuery({
     queryKey: ['ai-defect-matches', matchScope, detectionItem?.sourceVersion],
     enabled: user?.role === RoleCode.PROJECT_MANAGER && defect?.source_kind === 'AI_DETECTION' &&
-      !defect.decision_kind && !writeLocked && !!defect.project_id && (!workspace || comparisonOpen),
+      !defect.decision_kind && !writeLocked && !!defect.project_id && !workspace,
     queryFn: ({ signal }) => surveyService.listCandidateMatches(defect!.project_id, 'AI_DETECTION', defect!.id, signal),
     retry: false,
     gcTime: workspace ? 60_000 : 0,
     refetchOnWindowFocus: false,
   })
 
-  useEffect(() => { setNotes('') }, [id, detailProjectId, detailDatasetId, authEpoch])
+  useEffect(() => { if (!workspace) setNotes('') }, [id, detailProjectId, detailDatasetId, authEpoch, Boolean(workspace)])
 
   useEffect(() => {
     if (defect) {
@@ -650,6 +723,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
 
     if (!decisionGuard.acquire()) return
     setIsSubmitting(true)
+    setDecisionErrors({})
     setApiError(null)
 
     try {
@@ -678,7 +752,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
           entry.projectId === verified.projectId && entry.dto.id === verified.id ? { ...entry, dto: verified } : entry))
 
         showToast(
-          `✅ Đã lưu quyết định (${newStatus === DefectStatus.VERIFIED ? 'Chấp nhận' : 'Báo sai'}) cho [${defect.code}] vào CSDL!`
+          `✅ Đã lưu quyết định (${newStatus === DefectStatus.VERIFIED ? 'Chấp nhận' : 'Báo sai'}) cho ${defect.code}.`
         )
       } else if (detectionItem) {
         const decisionRes = await surveyService.decideCandidate(defect.project_id, {
@@ -725,6 +799,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     if (writeLocked) { showToast('Chưa xác định được trạng thái thẩm định (không đọc được từ máy chủ). Bấm Thử lại trước khi ghi quyết định để tránh tạo trùng.'); return false }
     if (!decisionGuard.acquire()) return false
     setIsSubmitting(true)
+    setDecisionErrors({})
     setApiError(null)
 
     try {
@@ -743,7 +818,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       await applyVerifiedDecision(detectionItem, decision)
       return true
     } catch (err) {
-      showDecisionError(err)
+      showDecisionError(err, true)
       if (isDetailCurrent() && !surveyService.hasPendingCandidate(defect.project_id, defect.id) &&
         !(err instanceof AiDecisionSourceChanged)) void candidates.refetch()
       return false
@@ -765,14 +840,14 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     return (
       <div className="space-y-4">
         <ErrorState
-          title={apiError ? 'Không tải được hồ sơ thẩm định' : 'Không có dữ liệu khiếm khuyết trong CSDL'}
+          title={apiError ? 'Không tải được hồ sơ thẩm định' : 'Chưa có hồ sơ khiếm khuyết'}
           message={
             apiError ||
             `Không tìm thấy phát hiện AI hoặc Defect có ID "${id || ''}" trong dữ liệu đã đọc. Không hiển thị bản ghi khác thay thế.`
           }
           onRetry={() => navigate(returnUrl)}
         />
-        <div className="flex justify-center">
+        <div className={hasSourceBreadcrumb ? 'flex justify-center md:hidden' : 'flex justify-center'}>
           <ArcButton type="button" variant="secondary" onClick={() => navigate(returnUrl)}>
             Quay lại
           </ArcButton>
@@ -782,15 +857,123 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   }
 
 
+  const isRecordedDefect = !workspace && defect.source_kind === 'DEFECT'
+  const recordedStatusRaw = (defect.lifecycle_status || defect.verification_status || defect.status || '').toUpperCase()
+  const isClosedOrRejectedDefect = ['CLOSED', 'RESOLVED', 'REJECTED'].includes(recordedStatusRaw)
+  const recordedStatusLabel = (() => {
+    if (recordedStatusRaw === 'OPEN') return 'Đang mở'
+    if (recordedStatusRaw === 'VERIFIED') return 'Đã xác minh'
+    if (recordedStatusRaw === 'RESOLVED') return 'Đã xử lý'
+    if (recordedStatusRaw === 'CLOSED') return 'Đã đóng'
+    if (recordedStatusRaw === 'REJECTED') return 'Đã từ chối'
+    return recordedStatusRaw || 'Chưa xác định'
+  })()
+  const recordedSeverityLabel = (() => {
+    const raw = (severity || defect.severity || '').toUpperCase()
+    if (raw === 'CRITICAL') return 'Nghiêm trọng'
+    if (raw === 'HIGH') return 'Cao'
+    if (raw === 'MEDIUM') return 'Trung bình'
+    if (raw === 'LOW') return 'Thấp'
+    return 'Chưa phân loại'
+  })()
+
+  if (isRecordedDefect) {
+    return (
+      <div className={isStockDetail ? "mx-auto w-full max-w-6xl space-y-5" : "space-y-5"} data-testid="recorded-defect-dossier">
+        {apiError && (
+          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-800 dark:text-rose-200 flex items-start justify-between gap-3 text-xs">
+            <div className="flex items-start gap-2.5">
+              <Icon name="error" size={18} className="text-[var(--danger)] shrink-0 mt-0.5" />
+              <div className="mt-0.5">{apiError}</div>
+            </div>
+            <button type="button" onClick={() => setApiError(null)} className="text-rose-600 dark:text-rose-300 hover:opacity-80 cursor-pointer">
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+        )}
+
+        <div className="relative rg-holo-card rounded-[20px] p-5 overflow-hidden flex items-center justify-between gap-4 flex-wrap">
+          {!isStockDetail && <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />}
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate(returnUrl)}
+              className={`p-2 bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] rounded-xl text-[var(--text-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer border border-[var(--border)] shrink-0${hasSourceBreadcrumb ? ' md:hidden' : ''}`}
+              title={fromStock ? 'Quay lại Kho lỗi' : 'Quay lại hồ sơ nguồn'}
+              aria-label={fromStock ? 'Quay lại Kho lỗi' : 'Quay lại hồ sơ nguồn'}
+            >
+              <Icon name="arrow_back" size={18} />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-xl md:text-2xl font-bold text-[var(--foreground)] tracking-tight font-headline">
+                  Hồ sơ khiếm khuyết: {defect.code}
+                </h1>
+                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold border ${
+                  recordedStatusRaw === 'CLOSED' || recordedStatusRaw === 'RESOLVED'
+                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                    : 'bg-[var(--accent-subtle)] text-[var(--accent-ink)] border-[var(--accent-border)]'
+                }`}>
+                  {recordedStatusLabel}
+                </span>
+                <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border)]">
+                  Mức độ: {recordedSeverityLabel}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-muted)] mt-1">
+                Dự án: <span className="font-semibold text-[var(--text-secondary)]">{defect.project_name}</span>
+                {' '}• Loại hư hỏng: <span className="font-semibold text-[var(--text-secondary)]">{typeCatalogName || formatDefectTypeLabel(effectiveTypeCode || defect.defect_type)}</span>
+                {Number.isFinite(defect.gps_lat) && Number.isFinite(defect.gps_lng) && (
+                  <> • Tọa độ: <span className="font-mono">{defect.gps_lat.toFixed(6)}, {defect.gps_lng.toFixed(6)}</span></>
+                )}
+              </p>
+            </div>
+          </div>
+          {user?.role === RoleCode.PROJECT_MANAGER && defect.project_id && !isClosedOrRejectedDefect && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link to={`/pm/field-tasks?${new URLSearchParams({ projectId: defect.project_id, defectId: defect.id })}`}>
+                <ArcButton type="button" variant="secondary" size="sm">Lập phiếu hiện trường</ArcButton>
+              </Link>
+              <Link to={`/pm/fast-track?${new URLSearchParams({ projectId: defect.project_id })}`}>
+                <ArcButton type="button" variant="secondary" size="sm">Xem điểm sửa hiện trường</ArcButton>
+              </Link>
+            </div>
+          )}
+        </div>
+
+        <div className={isStockDetail ? "min-w-0" : "grid grid-cols-1 lg:grid-cols-3 gap-6 items-start"}>
+          <div className={isStockDetail ? "min-w-0" : "lg:col-span-2 space-y-4 min-w-0"}>
+            {defect.project_id && (
+              isStockDetail ? (
+                <div className="rg-holo-card rounded-2xl p-3.5 sm:p-4">
+                  <DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} inlinePhotos stockLayout showReportLink />
+                </div>
+              ) : (
+                <Card className="p-5">
+                  <DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} />
+                </Card>
+              )
+            )}
+          </div>
+          {!isStockDetail && defect.project_id && (
+            <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
+          )}
+        </div>
+      </div>
+    )
+  }
+
   const form = (
     <DefectVerifyForm
       key={matchScope}
       defect={defect}
       compact={!!workspace}
-      onComparisonOpen={workspace ? setComparisonOpen : undefined}
       currentType={effectiveTypeCode}
       onTypeChange={setCustomDefectType}
       aiTypeCode={detectionItem?.rawTypeCode}
+      savedAiTypeCode={detectionItem?.decisionKind === 'KEEP_NEW' && detectionItem.disposition
+        ? detectionItem.reviewedTypeCode ?? undefined : undefined}
+      decisionReadUnavailable={!detectionItem || Boolean(detectionItem.stateUnknown || detectionItem.decisionRestricted)}
       droneGps={droneGps?.text}
       droneGpsError={droneTelemetry.isError ? aiApiErrorText(droneTelemetry.error, 'Không tải được GPS Drone') : undefined}
       onRetryGps={workspace?.retryGps ?? (() => void droneTelemetry.refetch())}
@@ -802,37 +985,39 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       setNotes={setNotes}
       decisionReason={detectionItem?.decisionReason}
       canDecideCandidate={!writeLocked}
+      decisionErrors={decisionErrors}
+      clearDecisionError={field => setDecisionErrors(previous => previous[field] ? { ...previous, [field]: undefined } : previous)}
       onVerify={handleVerify}
-      onLinkRecurrence={handleLinkRecurrence}
-      sourcePhotoUrl={workspace ? comparisonFrame.data : resolvedImageUrl || undefined}
-      sourcePhotoError={workspace ? (comparisonFrame.error && !comparisonFrame.data ? 'Không tải được ảnh khung hình từ máy chủ.' : undefined) : imageError || undefined}
+      onLinkRecurrence={workspace ? undefined : handleLinkRecurrence}
+      sourcePhotoUrl={workspace ? undefined : resolvedImageUrl || undefined}
+      sourcePhotoError={workspace ? undefined : imageError || undefined}
       candidateMatches={candidates.isSuccess && !candidates.isFetching ? candidates.data.items : []}
       matchesLoading={candidates.isFetching}
       matchesError={candidates.isError ? aiApiErrorText(candidates.error, 'Không tải được đề xuất') : undefined}
       onRetryMatches={() => void candidates.refetch()}
       isSubmitting={isSubmitting || writeLocked}
       isSupervisor={isSupervisor}
-      recurrenceAction={user?.role === RoleCode.PROJECT_MANAGER && defect.source_kind === 'AI_DETECTION' && defect.project_id && !defect.decision_kind && !writeLocked && (
+      recurrenceAction={!workspace && user?.role === RoleCode.PROJECT_MANAGER && defect.source_kind === 'AI_DETECTION' && defect.project_id && !defect.decision_kind && !writeLocked && (
         <DefectRecurrenceForm key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} busy={isSubmitting || writeLocked} onSubmit={input => { void handleVerify(DefectStatus.VERIFIED, input) }} />
       )}
     />
   )
 
   return (
-    <div className={workspace ? 'min-w-0 space-y-2' : 'case-workspace space-y-[18px]'} onChangeCapture={workspace ? () => workspace.onDraftChange(true) : undefined}>
+    <div className={workspace ? 'min-w-0 space-y-2' : 'space-y-6'} onChangeCapture={workspace ? () => workspace.onDraftChange(true) : undefined}>
       {/* Error Banner minh bạch nếu API trả lỗi */}
       {apiError && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start justify-between gap-3 text-xs">
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-800 dark:text-rose-200 flex items-start justify-between gap-3 text-xs">
           <div className="flex items-start gap-2.5">
-            <Icon name="error" size={18} className="text-rose-600 shrink-0 mt-0.5" />
+            <Icon name="error" size={18} className="text-[var(--danger)] shrink-0 mt-0.5" />
             <div>
-              <div className="mt-0.5 text-rose-800">{apiError}</div>
+              <div className="mt-0.5">{apiError}</div>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setApiError(null)}
-            className="text-rose-500 hover:text-rose-800 cursor-pointer"
+            className="text-rose-600 dark:text-rose-300 hover:opacity-80 cursor-pointer"
           >
             <Icon name="close" size={16} />
           </button>
@@ -840,41 +1025,45 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       )}
 
       {detectionItem?.decisionRestricted && (
-        <div role="status" data-testid="ai-decision-restricted" className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs">
+        <div role="status" data-testid="ai-decision-restricted" className="p-4 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--foreground)] text-xs">
           <div className="font-bold">Quyết định của PM: không thuộc phạm vi Giám sát được đọc</div>
-          <div className="mt-0.5">Máy chủ cho biết ứng viên {detectionItem.code} đã có quyết định, nhưng Giám sát chỉ được xem dữ kiện ứng viên. Nội dung/lý do/kết quả quyết định của PM không hiển thị ở đây (đây không phải "chưa có dữ liệu" và Giám sát không có quyền quyết định thay).</div>
+          <div className="mt-0.5 text-[var(--text-secondary)]">Máy chủ cho biết ứng viên {detectionItem.code} đã có quyết định, nhưng Giám sát chỉ được xem dữ kiện ứng viên. Nội dung/lý do/kết quả quyết định của PM không hiển thị ở đây (đây không phải "chưa có dữ liệu" và Giám sát không có quyền quyết định thay).</div>
         </div>
       )}
       {detectionItem && (detectionItem.stateUnknown || hasPendingDecision) && (
-        <div role="alert" data-testid="ai-detection-state-unknown" className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start justify-between gap-3 text-xs">
+        <div role="alert" data-testid="ai-detection-state-unknown" className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 flex items-start justify-between gap-3 text-xs">
           <div>
             <div className="font-bold">{hasPendingDecision ? 'Có yêu cầu thẩm định đang chờ đối soát' : `Chưa xác định được trạng thái thẩm định của ${detectionItem.code}`}</div>
             <div className="mt-0.5 break-words">{detectionItem.stateError}</div>
             <div className="mt-0.5">Các thao tác ghi quyết định đang bị khóa để tránh tạo quyết định trùng. Phát hiện khác không bị ảnh hưởng.</div>
           </div>
-          <button type="button" disabled={retrying || isSubmitting} onClick={() => { void retryDetectionState() }} className="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-amber-300 font-bold cursor-pointer disabled:opacity-50">{retrying ? 'Đang đối soát…' : hasPendingDecision ? 'Đối soát' : 'Thử lại'}</button>
+          <ArcButton type="button" size="sm" variant="secondary" disabled={retrying || isSubmitting} onClick={() => { void retryDetectionState() }} className="shrink-0">
+            {retrying ? 'Đang đối soát…' : hasPendingDecision ? 'Đối soát' : 'Thử lại'}
+          </ArcButton>
         </div>
       )}
       {imageError && (
-        <div role="alert" data-testid="ai-frame-image-error" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs break-words">{imageError}</div>
+        <div role="alert" data-testid="ai-frame-image-error" className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-800 dark:text-rose-200 text-xs break-words">{imageError}</div>
       )}
 
       {workspace ? form : <>
-        <DefectVerifyHeader
-          defect={defect}
-          title={formatDefectTypeLabel(defect.defect_type)}
-          severity={severity}
-          viewMode={viewMode}
-          setViewMode={setViewMode}
-          onBack={() => navigate(returnUrl)}
-          availableItems={availableItems}
-          basePath={basePath}
-          isRecurrent={isRecurrent}
-          linkedPriorCode={linkedPriorCode}
-        />
+      {/* 1. Header & Switcher */}
+      <DefectVerifyHeader
+        defect={defect}
+        severity={severity}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        onBack={() => navigate(returnUrl)}
+        availableItems={availableItems}
+        basePath={basePath}
+        isRecurrent={isRecurrent}
+        linkedPriorCode={linkedPriorCode}
+      />
 
-        <div className="case-split">
-          <div className="case-panel">
+      {/* 2. Main Grid: Left is Photo Viewer / GIS Map, Right is Verification Form */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-4">
+          <Card>
             {viewMode === 'GIS_MAP' && (
               <React.Suspense fallback={<SkeletonLayout variant="detail" />}>
                 <DefectGisMapViewer
@@ -896,18 +1085,19 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
             )}
 
             {viewMode === 'TEMPORAL' && <DefectTemporalComparison defect={defectWithAuthImage || defect} />}
-          </div>
-
-          <div className="min-w-0 space-y-4">
-            {form}
-            {user?.role === RoleCode.PROJECT_MANAGER && activeRecord?.kind === 'DEFECT' && defect.id.toLowerCase() === targetId && defect.project_id && (
-              <>
-                <div className="case-panel"><DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} /></div>
-                <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
-              </>
-            )}
-          </div>
+          </Card>
         </div>
+
+        <div className="space-y-4">
+          {form}
+          {user?.role === RoleCode.PROJECT_MANAGER && activeRecord?.kind === 'DEFECT' && defect.id.toLowerCase() === targetId && defect.project_id && (
+            <>
+              <Card className="p-4"><DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} /></Card>
+              <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
+            </>
+          )}
+        </div>
+      </div>
       </>}
     </div>
   )

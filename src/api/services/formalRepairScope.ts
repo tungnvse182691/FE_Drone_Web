@@ -1,3 +1,4 @@
+import { repairScopeDecimalError } from '../../utils/repairScopeDecimal'
 import { isAxiosError } from 'axios'
 import { apiClient } from '../client'
 import { aiApiErrorText } from './aiRunDetailService'
@@ -26,6 +27,8 @@ interface ScopeAdmission {
 }
 
 export async function requireAvailableFormalScope(projectId: string, defectId: string, scope: FormalScope, signal?: AbortSignal) {
+  const decimalError = repairScopeDecimalError(scope)
+  if (decimalError) throw new Error(decimalError)
   signal?.throwIfAborted()
   const params: Record<string, string | number> = { defectId }
   for (const [field, value] of Object.entries(scope)) {

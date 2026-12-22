@@ -1,11 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
-import { useShallow } from 'zustand/react/shallow'
-import { pm12InfiniteQueryOptions, selectPm12Session } from '../../api/pm12'
-import { projectCatalogQuery } from '../../api/services/projectQueries'
-import { mapRoleCodeToBackendRole } from '../../api/services/personnelService'
-import { ProjectMemberDirectory } from '../(pm)/project-overview/ProjectMemberDirectory'
+import React, { useCallback } from 'react'
 import { ArrowLeftRight, Mail } from 'lucide-react'
 import { useToastStore } from '../../store/toastStore'
 import { useAuthStore } from '../../store/authStore'
@@ -16,48 +9,16 @@ import { UserDetailModal } from './system-control/UserDetailModal'
 import { EditUserModal } from './system-control/EditUserModal'
 import { AddPersonnelModal } from './system-control/AddPersonnelModal'
 import { ResetPasswordModal } from './system-control/ResetPasswordModal'
-import { accountRow, personnelMessage, type PersonnelNoticeKind } from '../../api/services/personnelScreen'
-import '../(pm)/projects/officeProjects.css'
-import { EmptyState, ErrorState, PartialFailureBanner } from '../../components/ui/StateBlocks'
+import { personnelBlocks, type PersonnelNoticeKind } from '../../api/services/personnelScreen'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { PartialFailureBanner } from '../../components/ui/StateBlocks'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { usePersonnelState } from './system-control/usePersonnelState'
 
 export const PersonnelManagement: React.FC = () => {
-  const session = useAuthStore(useShallow(selectPm12Session))
-  if (!session) return null
-  const key = JSON.stringify(session)
-  if (session[2] === RoleCode.PROJECT_MANAGER) return <PmPersonnel key={key} session={session} />
-  if (session[2] === RoleCode.SUPERVISOR) return <SupervisorPersonnel key={key} session={session} />
-  return null
-}
-
-type SessionProps = { session: NonNullable<ReturnType<typeof selectPm12Session>> }
-
-function PmPersonnel({ session }: SessionProps) {
-  const [params] = useSearchParams()
-  const catalog = useQuery(projectCatalogQuery(...session))
-  const project = catalog.isSuccess
-    ? catalog.data.find(row => row.id.toLowerCase() === params.get('projectId')?.toLowerCase())
-    : undefined
-  return (
-    <div className="office-projects-ui">
-      <header className="page-head"><h1>Nhân sự dự án</h1></header>
-      {catalog.isPending && <p role="status">Đang tải dự án…</p>}
-      {catalog.isError && <ErrorState title="Không tải được danh mục dự án"
-        message={personnelMessage(catalog.error)} onRetry={() => { void catalog.refetch() }} />}
-      {catalog.isSuccess && (!catalog.data.length ? <EmptyState title="Không có dự án trong phạm vi được cấp" /> : (
-        <>
-          {!project && <EmptyState title="Chọn dự án trên thanh đầu trang để xem nhân sự" />}
-          {project && <ProjectMemberDirectory projectId={project.id} projectName={project.name}
-            projectActive={project.status === 'ACTIVE'} showToast={message => useToastStore.getState().success(message)} />}
-        </>
-      ))}
-    </div>
-  )
-}
-
-function SupervisorPersonnel({ session }: SessionProps) {
   const user = useAuthStore((s) => s.user)
+  const isSupervisor = user?.role === RoleCode.SUPERVISOR
+
   const show = useToastStore(state => state.show)
   const triggerNotice = useCallback((message: string, kind: PersonnelNoticeKind = 'info') => {
     const technical = /HTTP|correlation|[0-9a-f]{8}-[0-9a-f-]{27,}|\b[A-Z][A-Z0-9]+_[A-Z0-9_]+\b|\b[a-z][a-z0-9]+_[a-z0-9_]+\b/.test(message)
@@ -65,78 +26,43 @@ function SupervisorPersonnel({ session }: SessionProps) {
   }, [show])
 
   const p = usePersonnelState(triggerNotice)
-  const [params] = useSearchParams()
-  const projectId = params.get('projectId') === 'ALL' ? '' : params.get('projectId') ?? ''
-  const [status, setStatus] = useState('')
-  const directory = useInfiniteQuery(pm12InfiniteQueryOptions(session, 'ReadUsers', {
-    projectId: projectId || undefined,
-    status: status || undefined,
-    search: p.userSearchTerm,
-    role: p.userRoleFilter === 'all' ? undefined : mapRoleCodeToBackendRole(p.userRoleFilter as RoleCode),
-    sort: projectId ? undefined : 'name',
-    limit: 20,
-  }))
-  const { refetch } = directory
-  const wasLoading = useRef(false)
-  useEffect(() => {
-    if (wasLoading.current && !p.isLoading) void refetch()
-    wasLoading.current = p.isLoading
-  }, [p.isLoading, refetch])
-
-  const rows = useMemo(() => {
-    const assignments = new Map(p.usersList.map(row => [row.id, row]))
-    const accounts = new Map<string, ReturnType<typeof accountRow>>()
-    try {
-      for (const page of directory.data?.pages ?? []) {
-        for (const dto of page.items ?? []) {
-          const account = accountRow({ ...dto, userId: dto.userId ?? '' })
-          const known = assignments.get(account.id)
-          if (known) {
-            account.project_memberships = known.project_memberships
-            account.assigned_project_ids = known.assigned_project_ids
-            account.project_scope = known.project_scope
-          }
-          accounts.set(account.id, account)
-        }
-      }
-      return { items: [...accounts.values()], error: '' }
-    } catch (error) {
-      return { items: [], error: personnelMessage(error) }
-    }
-  }, [directory.data, p.usersList])
 
   return (
-    <div className="office-projects-ui">
-      <header className="page-head">
-        <h1>Nhân sự &amp; Phân quyền</h1>
-        <div className="office-line">
-          <ArcButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              p.setAddPersonnelTab('ASSIGN')
-              p.setShowAddPersonnelModal(true)
-            }}
-            className="gap-1.5"
-          >
-            <ArrowLeftRight className="w-4 h-4 shrink-0" />
-            <span>Điều chuyển & Bàn giao dự án</span>
-          </ArcButton>
-          <ArcButton
-            type="button"
-            size="sm"
-            onClick={() => {
-              p.setAddPersonnelTab('NEW')
-              p.setShowAddPersonnelModal(true)
-            }}
-            className="gap-1.5"
-          >
-            <Mail className="w-4 h-4 shrink-0" />
-            <span>Gửi lời mời nhân sự mới</span>
-          </ArcButton>
-        </div>
-      </header>
+    <div className="flex flex-col gap-4 min-w-0 max-w-[1720px] mx-auto w-full pb-8">
+      <PageHeader
+        title="Nhân sự & Phân quyền"
+        actions={
+          isSupervisor ? (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <ArcButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  p.setAddPersonnelTab('ASSIGN')
+                  p.setShowAddPersonnelModal(true)
+                }}
+                className="gap-1.5"
+              >
+                <ArrowLeftRight className="w-4 h-4 shrink-0" />
+                <span>Điều chuyển & Bàn giao dự án</span>
+              </ArcButton>
+              <ArcButton
+                type="button"
+                size="sm"
+                onClick={() => {
+                  p.setAddPersonnelTab('NEW')
+                  p.setShowAddPersonnelModal(true)
+                }}
+                className="gap-1.5"
+              >
+                <Mail className="w-4 h-4 shrink-0" />
+                <span>Gửi lời mời nhân sự mới</span>
+              </ArcButton>
+            </div>
+          ) : undefined
+        }
+      />
 
       {p.projectsError && (
         <PartialFailureBanner
@@ -146,37 +72,17 @@ function SupervisorPersonnel({ session }: SessionProps) {
           retryLabel="Tải lại dự án và phân công"
         />
       )}
-      <div className="office-panel section-head office-account-filters">
-        <select aria-label="Trạng thái tài khoản" className="rg-field max-w-full" value={status}
-          onChange={event => setStatus(event.target.value)}>
-          <option value="">Mọi trạng thái tài khoản</option>
-          <option value="ACTIVE">Đang hoạt động</option>
-          <option value="PENDING">Chờ kích hoạt</option>
-          <option value="SUSPENDED">Đã đình chỉ</option>
-        </select>
-        <ArcButton type="button" size="sm" variant="secondary"
-          disabled={!status && !p.userSearchTerm && p.userRoleFilter === 'all'}
-          onClick={() => { setStatus(''); p.setUserSearchTerm(''); p.setUserRoleFilter('all') }}>
-          Đặt lại
-        </ArcButton>
-      </div>
-      {p.userRoleFilter === 'all' && (
-        <p className="text-xs text-[var(--text-secondary)]">Chọn vai trò Người phản ánh để tra tài khoản phản ánh.</p>
-      )}
       {/* Nội dung danh sách nhân sự */}
-      <div className="min-w-0 office-account-directory">
+      <div className="w-full">
         <AccountsTab
-          isSupervisor
+          isSupervisor={isSupervisor}
           currentUser={user}
-          filteredUsers={directory.isError && !directory.isFetchNextPageError ? [] : rows.items}
-          isLoading={directory.isPending}
-          error={directory.isError ? personnelMessage(directory.error) : rows.error || p.error}
-          onRetry={() => {
-            if (directory.isFetchNextPageError) void directory.fetchNextPage()
-            else { void refetch(); void p.loadUsers() }
-          }}
+          filteredUsers={p.filteredUsers}
+          isLoading={p.isLoading}
+          error={p.error}
+          onRetry={p.loadUsers}
           userSearchTerm={p.userSearchTerm}
-          setUserSearchTerm={value => p.setUserSearchTerm(value.slice(0, 255))}
+          setUserSearchTerm={p.setUserSearchTerm}
           userRoleFilter={p.userRoleFilter}
           setUserRoleFilter={p.setUserRoleFilter}
           setAddPersonnelTab={p.setAddPersonnelTab}
@@ -189,11 +95,6 @@ function SupervisorPersonnel({ session }: SessionProps) {
           setUserToResetPassword={p.setUserToResetPassword}
           setShowResetPasswordModal={p.setShowResetPasswordModal}
         />
-        {!directory.isError && !rows.error && directory.hasNextPage && (
-          <ArcButton type="button" size="sm" variant="secondary" className="mt-3"
-            disabled={directory.isFetching} loading={directory.isFetchingNextPage}
-            onClick={() => { void directory.fetchNextPage() }}>Tải thêm</ArcButton>
-        )}
       </div>
 
       {/* Các Modals quản lý tài khoản & nhân sự */}
@@ -219,7 +120,7 @@ function SupervisorPersonnel({ session }: SessionProps) {
       <UserDetailModal
         selectedUserDetail={p.selectedUserDetail}
         setSelectedUserDetail={p.openDetail}
-        isSupervisor
+        isSupervisor={isSupervisor}
         handleOpenEdit={p.handleOpenEdit}
         history={p.history}
         historyError={p.historyError}

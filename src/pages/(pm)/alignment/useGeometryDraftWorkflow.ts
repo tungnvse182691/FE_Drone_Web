@@ -70,10 +70,17 @@ export function coordinateDraftInput(form: GeometryDraftForm, text: string, mode
     throw new GeometryCommandUiError('Cần lý trình gốc, bề rộng khảo sát và lý do thay đổi có nguồn.')
   }
   let end = 0
-  const widthProfile = (fileDraft ? fileDraft.widthProfile.map(w => [w.fromOffsetMeters, w.toOffsetMeters, w.widthMeters]) : rows(form.widths, 3)).map(([fromOffsetMeters, toOffsetMeters, widthMeters]) => {
-    if (fromOffsetMeters !== end || !(toOffsetMeters > fromOffsetMeters) || !(widthMeters > 0) || widthMeters > Number(form.surveyWidth)) throw new GeometryCommandUiError('Các khoảng bề rộng phải liên tiếp và nằm trong bề rộng khảo sát.')
-    end = toOffsetMeters
-    return { fromOffsetMeters, toOffsetMeters, widthMeters }
+  const widthRows = form.widths.trim()
+    ? rows(form.widths, 3)
+    : fileDraft
+      ? fileDraft.widthProfile.map(w => [w.fromOffsetMeters, w.toOffsetMeters, w.widthMeters])
+      : rows(form.widths, 3)
+  const widthProfile = widthRows.map(([fromOffsetMeters, toOffsetMeters, widthMeters], idx) => {
+    const snappedFrom = Math.abs(fromOffsetMeters - end) <= 1e-6 ? end : fromOffsetMeters
+    const snappedTo = idx === widthRows.length - 1 && Math.abs(toOffsetMeters - length) <= 1e-2 ? length : toOffsetMeters
+    if (snappedFrom !== end || !(snappedTo > snappedFrom) || !(widthMeters > 0) || widthMeters > Number(form.surveyWidth)) throw new GeometryCommandUiError('Các khoảng bề rộng phải liên tiếp và nằm trong bề rộng khảo sát.')
+    end = snappedTo
+    return { fromOffsetMeters: snappedFrom, toOffsetMeters: snappedTo, widthMeters }
   })
   if (Math.abs(end - length) > 1e-7) throw new GeometryCommandUiError('Khoảng bề rộng phải phủ đúng chiều dài tim tuyến đã nhập.')
   const input: GeometryDraftInput = { sourceKind: 'COORDINATES', sourceCrs: fileDraft ? fileDraft.sourceCrs : definition!.sourceSrid, stationOriginMeters: Number(form.origin), coordinates, widthProfile, surveyWidthMeters: Number(form.surveyWidth), changeReason: fileDraft ? form.reason : form.reason.trim(), roadCode: road ? road.code : fileDraft?.roadCode, roadName: fileDraft ? fileDraft.roadName : road?.name }
@@ -184,7 +191,7 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
     if (awaitingDraftId) throw new GeometryCommandUiError('Đang nạp đúng bản nháp vừa lưu. Chưa gửi lệnh mới.')
     if (user?.role !== RoleCode.PROJECT_MANAGER) throw new GeometryCommandUiError('Chỉ PM được lưu hoặc sửa bản nháp.')
     if (model.draftId && (!draft || draft.id !== model.draftId || draft.projectId !== projectId)) throw new GeometryCommandUiError('Cần đọc đúng bản nháp trước khi sửa.')
-    if (model.submissionLoading || model.submissionError || !model.submissionReady || model.submission && (model.submission.status !== 'REJECTED' || model.submission.draftId !== model.draftId)) throw new GeometryCommandUiError(model.submissionError || 'Đang đọc hoặc hồ sơ dự án đã trình; không được sửa/tạo thay thế.')
+    if (model.submissionLoading || model.submissionError || !model.submissionReady || model.submission && model.submission.status !== 'CONFIRMED' && (model.submission.status !== 'REJECTED' || model.submission.draftId !== model.draftId)) throw new GeometryCommandUiError(model.submissionError || 'Đang đọc hoặc hồ sơ dự án đã trình; không được sửa/tạo thay thế.')
     if (draft && !['DRAFT','REJECTED'].includes(draft.status || '')) throw new GeometryCommandUiError('Bản nháp đã xác nhận, không được sửa.')
     if (draft && draft.sourceKind !== 'COORDINATES') throw new GeometryCommandUiError('Bản nháp dùng hình học native; hồ sơ đọc chưa đủ thông tin tuyến và hiệu chỉnh để sửa an toàn.')
     if (draft && !model.draft?.etag) throw new GeometryCommandUiError('Chưa đọc được phiên bản bản nháp.')
@@ -202,7 +209,7 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
   const readiness = model.readiness
   const confirmGate = hydrateReadError ? 'Hồ sơ đã lưu nhưng chưa tải lại được. Hãy thử đọc lại.' : user?.role !== RoleCode.SUPERVISOR ? 'Chỉ Giám sát được xác nhận.'
     : draft?.status === 'CONFIRMED' ? 'Hồ sơ đã được xác nhận từ máy chủ.'
-    : !draft || draft.id !== model.draftId || draft.projectId !== projectId || draft.status !== 'SUBMITTED' || !model.draft?.etag ? 'Cần hồ sơ SUBMITTED và phiên bản từ máy chủ.'
+    : !draft || draft.id !== model.draftId || draft.projectId !== projectId || draft.status !== 'SUBMITTED' || !model.draft?.etag ? 'Hồ sơ trình duyệt chưa được cập nhật từ máy chủ.'
     : model.submissionError || model.submissionLoading || model.submission?.draftId !== draft.id || model.submission?.status !== 'SUBMITTED' ? 'Cần lookup đúng hồ sơ SUBMITTED của dự án.'
     : contextReason ? contextReason
     : readinessBlocker(readiness) ? readinessBlocker(readiness)
@@ -223,6 +230,8 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
     setPending(held)
     const status = error?.response?.status
     const text = geometryCommandErrorMessage(error, useAuthStore.getState().isAuthenticated, held)
+    if (confirmModalOpen) setConfirmInputError(text)
+    if (reasonModalOpen) setReasonError(text)
     if ([409, 412, 428].includes(status)) {
       setConflict(true); setFreshVersion(false); setPreview(null); setPreviewVersion('')
       try {
@@ -256,7 +265,7 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
     }
     const current = begin(); if (!current) return
     try {
-      if(model.newSectionDraft){const [context,lookup]=await Promise.all([alignmentService.readProjectContext(projectId),geometrySubmissionService.read(projectId, { fresh: true })]);if(!current())return;if(context.projectId!==projectId||context.accessRole!=='PM'||context.status==='CLOSED'||lookup||!context.roadSections.some(r=>r.roadSectionId===model.newSectionDraft&&r.currentVersionId===model.newDraftVersion)||form.sectionId!==model.newSectionDraft)throw new GeometryCommandUiError('Điều kiện lập nháp đã thay đổi; bản nhập được giữ, cần đọc lại trước khi lưu.')}
+      if(model.newSectionDraft){const [context,lookup]=await Promise.all([alignmentService.readProjectContext(projectId),geometrySubmissionService.read(projectId, { fresh: true })]);if(!current())return;if(context.projectId!==projectId||context.accessRole!=='PM'||context.status==='CLOSED'||lookup && lookup.status!=='CONFIRMED'||!context.roadSections.some(r=>r.roadSectionId===model.newSectionDraft&&r.currentVersionId===model.newDraftVersion)||form.sectionId!==model.newSectionDraft)throw new GeometryCommandUiError('Điều kiện lập nháp đã thay đổi; bản nhập được giữ, cần đọc lại trước khi lưu.')}
       await complete(await runDraftCommand(projectId, draft ? { kind: 'update', sectionId: draft.roadSectionId ?? null, draftId: draft.id, etag: draftVersion!, input } : { kind: 'create', sectionId: form.sectionId, input }), current) }
     catch (error) { await failure(error, current) }
     finally { if (current() && !awaitingAcknowledgement.current) { running.current = false; setBusy(false) } }
@@ -279,7 +288,7 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
       const context = await alignmentService.readProjectContext(projectId)
       const routeVersion = confirmationVersion(projectId, draft, context)
       if (current()) { setPreviewRouteVersion(routeVersion); setPreviewSectionId(draft.roadSectionId) }
-      if (current() && selection.current.version === model.draft.etag) { setPreview(value); setPreviewVersion(model.draft.etag); model.setReadiness(ready); notify(`Đã đọc preview/readiness từ máy chủ. Preview chưa phải xác nhận tuyến. ${readinessBlocker(ready)}`) }
+      if (current() && selection.current.version === model.draft.etag) { setPreview(value); setPreviewVersion(model.draft.etag); model.setReadiness(ready); notify('Đã kiểm tra điều kiện hồ sơ.') }
     } catch (error: any) {
       if (current() && selection.current.version === draftVersion) {
         const text = geometryCommandErrorMessage(error, useAuthStore.getState().isAuthenticated, null)
@@ -341,5 +350,5 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
   const openConfirm = () => { if (confirmGate || pending || conflict || running.current) { notify(confirmGate || 'Cần đối chiếu yêu cầu/phiên bản cũ.'); return }; setConfirmInputError(''); setConfirmModalOpen(true) }
   const cancelConfirm = () => { if (!running.current) { setConfirmModalOpen(false); setConfirmInputError('') } }
   const cancelReason = () => { if (!running.current) { setReasonModalOpen(false); setReasonError('') } }
-  return { form, setForm, reasonModalOpen, reasonError, cancelReason, saveDisabledReason, busy, message, hydrateReadError, retryHydrate, pending, conflict, freshVersion, saveReason, confirmReason: confirmGate, confirmModalOpen, confirmInputError, openConfirm, cancelConfirm, setConfirmInputError, save, confirm, loadPreview, previewError, reviewNeedsRetry: !!previewError || !!contextReason || !!model.draftError || !!preview && !!readinessBlocker(readiness), retryPreview: () => { if (contextReason || model.draftError) { autoPreview.current = ''; model.retry() } else { autoPreview.current = previewKey; void loadPreview() } }, retryCommand, reviseRejected, reviewConflict, acceptVersion, preview, effectiveFrom, setEffectiveFrom, reason: confirmReason, setReason: setConfirmReason }
+  return { form, setForm, awaitingDraftId, reasonModalOpen, reasonError, cancelReason, saveDisabledReason, busy, message, hydrateReadError, retryHydrate, pending, conflict, freshVersion, saveReason, confirmReason: confirmGate, confirmModalOpen, confirmInputError, openConfirm, cancelConfirm, setConfirmInputError, save, confirm, loadPreview, previewError, reviewNeedsRetry: !!previewError || !!contextReason || !!model.draftError || !!preview && !!readinessBlocker(readiness), retryPreview: () => { if (contextReason || model.draftError) { autoPreview.current = ''; model.retry() } else { autoPreview.current = previewKey; void loadPreview() } }, retryCommand, reviseRejected, reviewConflict, acceptVersion, preview, effectiveFrom, setEffectiveFrom, reason: confirmReason, setReason: setConfirmReason }
 }

@@ -1,3 +1,4 @@
+import { commonPublicationDefect, readPublicationLinks } from './publicationLinks'
 import { readEligibleTriageProjects } from './triageProjectEligibility'
 import { CanceledError, isCancel } from 'axios'
 import { apiClient } from '../client'
@@ -63,11 +64,14 @@ export interface CaseConclusionInput {
 
 export interface ReportLinkSelection { caseId: string; reportId: string }
 
+export type RepairProgressStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'ACCEPTED'
+
 export interface CasePublicationInput {
   summary?: string | null
   reportIds?: string[] | null
   defectIds?: string[] | null
   evidenceIds?: string[] | null
+  repairProgressStatus?: RepairProgressStatus | null
   version?: string
 }
 
@@ -125,20 +129,14 @@ function mapBackendCaseToDomain(
     conclusion = null
   } else if (item.conclusion?.outcome) {
     const outcome = item.conclusion.outcome
-    const reasonLower = (item.conclusion.reason || '').toLowerCase()
     if (outcome === 'CONFIRMED') {
       status = 'VERIFIED'
       status_label = 'Đã xác minh (Hợp lệ)'
       conclusion = 'DEFECT_FOUND'
     } else if (outcome === 'NO_DEFECT') {
       status = 'REJECTED'
-      if (reasonLower.includes('ngoài phạm vi') || reasonLower.includes('out_of_scope')) {
-        status_label = 'Ngoài phạm vi'
-        conclusion = 'OUT_OF_SCOPE'
-      } else {
-        status_label = 'Báo sai (Không có lỗi)'
-        conclusion = 'NO_DEFECT'
-      }
+      status_label = 'Báo sai (Không có lỗi)'
+      conclusion = 'NO_DEFECT'
     } else if (outcome === 'NEEDS_EVIDENCE' && item.status === 'AWAITING_EVIDENCE') {
       status = 'AWAITING_EVIDENCE'
       status_label = 'Chờ bổ sung bằng chứng'
@@ -392,7 +390,7 @@ export const triageService = {
         ...(actor.role === RoleCode.SUPERVISOR ? [{projectId: undefined as string | undefined, status: statusFilter}] : []),
         ...projects.map(project => ({ projectId: project.id as string | undefined, status: statusFilter }))
       ]
-      const reads = await mapConcurrent(scopes, 3, async ({ projectId, status }) => {
+      const reads = await mapConcurrent(scopes, 4, async ({ projectId, status }) => {
         const items: InternalCaseDto[] = []
         try {
           let cursor: string | undefined
@@ -679,19 +677,63 @@ export const triageService = {
 
   async publishCase(caseId: string, payload: CasePublicationInput): Promise<TriageCase> {
     const session = getCaseSessionKey()
-    const receipt = await caseD2Command(caseId, 'publications', { summary: payload.summary?.trim(), reportIds: [...(payload.reportIds || [])].sort(), evidenceIds: [...(payload.evidenceIds || [])].sort(), defectIds: [...(payload.defectIds || [])].sort() }, async () => {
-      const detail = await apiClient.get<InternalCaseDto>(`/cases/${caseId}`)
-      const reportIds = [...new Set(payload.reportIds || [])]
-      if (!reportIds.length || reportIds.some(id => !detail.data.reportIds?.includes(id))) throw new Error('Thiếu hoặc sai recipient report thuộc Case; chưa gửi publication.')
-      if (!payload.summary?.trim() || payload.summary.trim().length > 1000) throw new Error('Nội dung công bố cần từ 1 đến 1.000 ký tự.')
-      // Nhánh công bố theo contract BE: không Defect chỉ khi Case đã kết luận NO_DEFECT; còn lại phải chọn Defect thuộc Case.
-      const noDefect = detail.data.conclusion?.outcome === 'NO_DEFECT' && detail.data.status !== 'OPEN'
-      const chosenDefects = [...new Set(payload.defectIds || [])]
-      if (noDefect && chosenDefects.length) throw new Error('Case đã kết luận NO_DEFECT: công bố không kèm Defect.')
-      if (!noDefect && !chosenDefects.length) throw new Error('Chọn ít nhất một Defect của Case để công bố; BE chỉ cho công bố không Defect khi Case đã kết luận NO_DEFECT.')
-      if (chosenDefects.some(id => !detail.data.defectIds?.includes(id))) throw new Error('Defect được chọn không thuộc Case theo máy chủ; chưa gửi publication.')
-      return { body: { summary: payload.summary.trim(), reportIds, evidenceIds: [...new Set(payload.evidenceIds || [])], defectIds: [...new Set(payload.defectIds || [])] }, version: caseCommandVersion(detail.headers?.etag, detail.data.version, payload.version) }
-    })
+    const progressStatus = payload.repairProgressStatus || undefined
+    if (progressStatus && !['NOT_STARTED', 'IN_PROGRESS', 'ACCEPTED'].includes(progressStatus)) {
+      throw new Error('Mốc tiến độ sửa chữa không hợp lệ.')
+    }
+    const intent = {
+      summary: payload.summary?.trim(),
+      reportIds: [...(payload.reportIds || [])].sort(),
+      evidenceIds: [...(payload.evidenceIds || [])].sort(),
+      defectIds: [...(payload.defectIds || [])].sort(),
+      ...(progressStatus ? { repairProgressStatus: progressStatus } : {}),
+    }
+    let receipt
+    try {
+      receipt = await caseD2Command(caseId, 'publications', intent, async () => {
+        const detail = await apiClient.get<InternalCaseDto>(`/cases/${caseId}`)
+        const reportIds = [...new Set(payload.reportIds || [])]
+        if (!reportIds.length || reportIds.some(id => !detail.data.reportIds?.includes(id))) throw new Error('Thiếu hoặc sai recipient report thuộc Case; chưa gửi publication.')
+        if (!payload.summary?.trim() || payload.summary.trim().length > 1000) throw new Error('Nội dung công bố cần từ 1 đến 1.000 ký tự.')
+        // Nhánh công bố theo contract BE: không Defect chỉ khi Case đã kết luận NO_DEFECT; còn lại phải chọn Defect thuộc Case.
+        const noDefect = detail.data.conclusion?.outcome === 'NO_DEFECT' && detail.data.status !== 'OPEN'
+        const chosenDefects = [...new Set(payload.defectIds || [])]
+        if (noDefect && chosenDefects.length) throw new Error('Case đã kết luận NO_DEFECT: công bố không kèm Defect.')
+        if (noDefect && progressStatus) throw new Error('Case đã kết luận NO_DEFECT: không gắn mốc tiến độ sửa chữa.')
+        if (!noDefect && !chosenDefects.length) throw new Error('Chọn ít nhất một Defect của Case để công bố; BE chỉ cho công bố không Defect khi Case đã kết luận NO_DEFECT.')
+        if (!noDefect) {
+          if (!detail.data.projectId || detail.data.id !== caseId) throw new Error('Không xác định được dự án của hồ sơ.')
+          const links = await readPublicationLinks(detail.data.projectId, reportIds)
+          assertCaseReadActive(session)
+          const linked = commonPublicationDefect(links, reportIds)
+          if (!linked || chosenDefects.length !== 1 || chosenDefects[0] !== linked)
+            throw new Error('Liên kết khiếm khuyết đã thay đổi hoặc không khớp người nhận. Mở lại hồ sơ để kiểm tra.')
+        }
+        const body: Record<string, unknown> = {
+          summary: payload.summary.trim(),
+          reportIds,
+          evidenceIds: [...new Set(payload.evidenceIds || [])],
+          defectIds: chosenDefects,
+        }
+        if (progressStatus) body.repairProgressStatus = progressStatus
+        return { body, version: caseCommandVersion(detail.headers?.etag, detail.data.version, payload.version) }
+      })
+    } catch (error: any) {
+      const code = String(error?.response?.data?.code || error?.code || '').toLowerCase()
+      if (code === 'repair_progress_scope_unverified') {
+        throw Object.assign(new Error(progressStatus === 'ACCEPTED' ? 'Máy chủ chưa xác minh được liên kết phản ánh hoặc nghĩa vụ sửa chữa để công bố mốc Đã nghiệm thu. Chưa gửi thông báo cho người dân.' : 'Phạm vi liên kết phản ánh – khiếm khuyết chưa được xác minh trên máy chủ. Hãy kiểm tra lại danh sách khiếm khuyết của phản ánh.'), { cause: error, code, response: error?.response })
+      }
+      if (code === 'repair_progress_not_ready') {
+        throw Object.assign(new Error('Mốc tiến độ đã chọn chưa khớp trạng thái sửa chữa hiện hành trên máy chủ (mốc Đã nghiệm thu chỉ hợp lệ sau khi toàn bộ nghĩa vụ có xác nhận cuối).'), { cause: error, code, response: error?.response })
+      }
+      if (code === 'source_not_ready') {
+        throw Object.assign(new Error('Nguồn hồ sơ hoặc bằng chứng liên quan chưa sẵn sàng để công bố.'), { cause: error, code, response: error?.response })
+      }
+      if (code === 'concurrency_conflict') {
+        throw Object.assign(new Error('Hồ sơ đã được cập nhật bởi phiên khác. Vui lòng tải lại trước khi công bố.'), { cause: error, code, response: error?.response })
+      }
+      throw error
+    }
     const data = receipt.data
     if (!data?.id || data.caseId !== caseId || data.status !== 'PUBLISHED' || !caseVersionEtag(receipt.etag, data.version)) throw new Error('Receipt công bố sai Case/status/version; giữ identity, chưa xác nhận thành công.')
     const current = await this.getCaseById(caseId)
@@ -714,7 +756,8 @@ export const triageService = {
   async linkDuplicateReports(
     masterId: string,
     selectedReports: readonly ReportLinkSelection[],
-    auditNotes: string
+    auditNotes: string,
+    review?: { verify: (cases: InternalCaseDto[]) => Promise<void>; signal: AbortSignal }
   ): Promise<{ success: boolean; master: TriageCase; sourceCaseIds: string[] }> {
     const session = getCaseSessionKey()
     const reason = auditNotes.trim()
@@ -728,8 +771,18 @@ export const triageService = {
       if (!reportIds.length || new Set(reportIds).size !== reportIds.length || secondaryIds.includes(masterId) || !reason || reason.length > 1000) {
         throw new Error('Chọn phản ánh từ hồ sơ khác và nhập lý do liên kết hợp lệ.')
       }
-      const master = await apiClient.get<InternalCaseDto>(`/cases/${masterId}`)
-      const sources = await Promise.all(secondaryIds.map(id => apiClient.get<InternalCaseDto>(`/cases/${id}`)))
+      const master = await apiClient.get<InternalCaseDto>(`/cases/${masterId}`, review ? {
+        headers: { 'X-Case-Review': '1' }, signal: review.signal,
+      } : undefined)
+      const masterTag = (review && master.headers?.['x-case-origin-etag']) || master.headers?.etag
+      const sources = await mapConcurrent(secondaryIds, 4, id => apiClient.get<InternalCaseDto>(`/cases/${id}`, { signal: review?.signal }), review?.signal)
+      if (review) {
+        await review.verify([master.data, ...sources.map(source => source.data)])
+        review.signal.throwIfAborted()
+        if (!masterTag || masterTag !== caseVersionEtag(masterTag, master.data.version)) {
+          throw new Error('Không xác minh được phiên bản hồ sơ chính. Chưa gửi liên kết.')
+        }
+      }
       const byCase = new Map(sources.map(response => [response.data.id, response.data]))
       if (master.data.id !== masterId || !master.data.projectId || selection.some(({ caseId, reportId }) => {
         const source = byCase.get(caseId)
@@ -737,7 +790,7 @@ export const triageService = {
       })) throw new Error('Phản ánh không còn thuộc hồ sơ đã chọn, thiếu phiên bản hoặc khác dự án.')
       return {
         body: { reportIds, sourceCaseVersions: Object.fromEntries(sources.map(({ data }) => [data.id, data.version])), reason },
-        version: caseCommandVersion(master.headers?.etag, master.data.version)
+        version: caseCommandVersion(masterTag, master.data.version)
       }
     })
     if (receipt.data?.id !== masterId || !caseVersionEtag(receipt.etag, receipt.data.version)) throw new Error('Receipt liên kết sai Case; giữ identity để đối chiếu.')

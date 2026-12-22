@@ -1,24 +1,31 @@
-import { FolderPlus, Map } from 'lucide-react'
-import { Button } from '@/components/arc/button/button'
+import React from 'react'
+import { FolderPlus } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageHeader } from '../../../components/ui/PageHeader'
 
 interface ProjectListHeaderProps {
   isSupervisor: boolean
-  showMap: boolean
+  onNavigateHome: () => void
   onOpenCreateModal: () => void
 }
 
-export function ProjectListHeader({ isSupervisor, showMap, onOpenCreateModal }: ProjectListHeaderProps) {
+export const ProjectListHeader: React.FC<ProjectListHeaderProps> = ({
+  isSupervisor,
+  onNavigateHome: _onNavigateHome,
+  onOpenCreateModal,
+}) => {
   return (
-    <header className="page-head">
-      <h1>Danh mục dự án</h1>
-      <div className="office-line">
-        {showMap && <a className="rg-btn" href="#catalog-project-map">
-          <Map size={16} aria-hidden="true" /> Xem trên bản đồ
-        </a>}
-        {isSupervisor && <Button type="button" variant="primary" size="sm" onClick={onOpenCreateModal}>
-          <FolderPlus size={16} aria-hidden="true" /> Thêm mới dự án
-        </Button>}
-      </div>
-    </header>
+    <PageHeader
+      title="Quản lý dự án bảo hành"
+      subtitle="Theo dõi tuyến đường, thời hạn bảo hành và nhân sự phụ trách."
+      actions={
+        isSupervisor ? (
+          <ArcButton variant="primary" size="sm" onClick={onOpenCreateModal}>
+            <FolderPlus className="w-4 h-4" />
+            <span>Thêm mới dự án</span>
+          </ArcButton>
+        ) : undefined
+      }
+    />
   )
 }

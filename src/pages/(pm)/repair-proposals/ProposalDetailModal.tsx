@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, ClipboardCheck, Hammer, Truck } from 'lucide-react'
 import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
@@ -18,8 +19,9 @@ import type { ProposalWorkPackage } from './types'
 import { repairWorkflowService, type RepairItem } from '../../../api/services/repairWorkflowService'
 import { useAuthStore } from '../../../store/authStore'
 import { exportError } from '../../../api/services/projectExportService'
-import { RepairItemActions } from './RepairItemActions'
+import { RepairItemActionTrigger } from './RepairItemActions'
 import { NotificationSupervisorPanel } from './NotificationSupervisorPanel'
+import { SourceDefectPanel } from './SourceDefectPanel'
 import { RepairSubmissionDetails } from './RepairSubmissionDetails'
 import { useToastStore } from '../../../store/toastStore'
 
@@ -59,7 +61,11 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   const [read, setRead] = useState<{ scope: string; items: RepairItem[] } | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [approvalScope, setApprovalScope] = useState('')
+  const approvalOpen = isSupervisor && approvalScope === scope
   const [itemId, setItemId] = useState('')
+  const [selectedDetailItemId, setSelectedDetailItemId] = useState('')
+  const [itemsPage, setItemsPage] = useState(1)
   const [submissionItemId, setSubmissionItemId] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -90,6 +96,23 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   }, [scope, reload])
 
   const items = read?.scope === scope ? read.items : initialItems
+  const ITEMS_PAGE_SIZE = 4
+  const itemsPageCount = Math.max(1, Math.ceil(items.length / ITEMS_PAGE_SIZE))
+  const visibleItems = items.slice((itemsPage - 1) * ITEMS_PAGE_SIZE, itemsPage * ITEMS_PAGE_SIZE)
+
+  useEffect(() => {
+    setItemsPage((p) => Math.min(p, itemsPageCount))
+  }, [itemsPageCount])
+
+  useEffect(() => {
+    if (!items.length) {
+      setSelectedDetailItemId('')
+      return
+    }
+    if (!items.some((i) => i.id === selectedDetailItemId)) {
+      setSelectedDetailItemId(items[0].id)
+    }
+  }, [items, selectedDetailItemId])
 
   useEffect(() => {
     const c = new AbortController()
@@ -146,7 +169,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
       !pendingApprovals.has(item.id) &&
       !approvalErrors.has(item.id),
   )
-  const selectedApproval = newApprovalItems.find((item) => item.id === itemId)
+  const dialogPending = pendingApprovals.get(itemId)
+  const dialogItem = (dialogPending ? normalItems : newApprovalItems).find(item => item.id === itemId)
 
   const approve = async (approvalItem: RepairItem) => {
     if (!isSupervisor || busy || approvalErrors.has(approvalItem.id)) return
@@ -168,6 +192,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
         scope,
         items: items.map((item) => (item.id === confirmed.id ? confirmed : item)),
       })
+      setApprovalScope('')
       setItemId('')
       setReason('')
       const ok = 'Đã phê duyệt hạng mục sửa chữa.'
@@ -207,14 +232,14 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   }
 
   return (
-    <article aria-labelledby="repair-package-detail-title" className="space-y-5 text-xs">
+    <article aria-labelledby="repair-package-detail-title" className="w-full space-y-5 text-sm">
       <div className="space-y-5">
         <header className="rg-holo-card p-5 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <h1 id="repair-package-detail-title" className="font-display text-lg sm:text-xl font-bold text-[var(--rg-text)]">
               {selectedPackageForDetail.title}
             </h1>
-            <p className="text-xs text-[var(--rg-text-secondary)]">
+            <p className="text-sm text-[var(--rg-text-secondary)]">
               Dự án: <strong className="text-[var(--rg-text)]">{selectedPackageForDetail.route_name}</strong> ·{' '}
               <span className="font-mono">{selectedPackageForDetail.chainage_display}</span>
             </p>
@@ -239,7 +264,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
           </div>
         </header>
 
-        {error && <ErrorState title="Lỗi xử lý gói đề xuất" message={error} />}
+        {!approvalOpen && error && <ErrorState title="Lỗi xử lý gói đề xuất" message={error} />}
         {reloadFailed && (
           <ErrorState
             title="Không thể cập nhật danh sách hạng mục sửa chữa"
@@ -258,69 +283,103 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
         )}
 
         <div
-          className={`grid grid-cols-1 gap-4 ${
-            selectedPackageForDetail.date_range ? 'md:grid-cols-3' : 'md:grid-cols-2'
+          className={`grid grid-cols-1 gap-3 sm:grid-cols-3 ${
+            selectedPackageForDetail.date_range ? 'lg:grid-cols-4' : ''
           }`}
         >
-          <div className="rg-holo-card p-4">
+          <div className="rg-holo-card p-3.5">
             <span className="text-[11px] text-[var(--rg-text-muted)] font-semibold block">
               Số lượng khiếm khuyết
             </span>
-            <span className="font-display text-xl font-bold text-[var(--rg-text)] mt-1 block">
+            <span className="font-display text-lg font-bold tabular-nums text-[var(--rg-text)] mt-1 block">
               {selectedPackageForDetail.defect_count} khiếm khuyết
             </span>
           </div>
-          <div className="rg-holo-card p-4">
+          <div className="rg-holo-card p-3.5">
             <span className="text-[11px] text-[var(--rg-text-muted)] font-semibold block">
               Số lượng hạng mục
             </span>
-            <span className="font-display text-xl font-bold text-[var(--rg-text)] mt-1 block">
+            <span className="font-display text-lg font-bold tabular-nums text-[var(--rg-text)] mt-1 block">
               {items.length} hạng mục
             </span>
           </div>
+          <div className="rg-holo-card p-3.5">
+            <span className="text-[11px] text-[var(--rg-text-muted)] font-semibold block">
+              Đã phê duyệt
+            </span>
+            <span className="font-mono text-lg font-bold tabular-nums text-[var(--accent-ink)] mt-1 block">
+              {decided}/{items.length}
+            </span>
+          </div>
           {selectedPackageForDetail.date_range && (
-            <div className="rg-holo-card p-4 border-[#f97316]/40">
-              <span className="text-[11px] text-[#f97316] font-semibold block">Hạn kế hoạch</span>
-              <span className="text-lg font-mono font-bold text-[var(--rg-text)] mt-1 block">
+            <div className="rg-holo-card p-3.5 border-[var(--accent-border)]">
+              <span className="text-[11px] text-[var(--accent-ink)] font-semibold block">Hạn kế hoạch</span>
+              <span className="text-lg font-mono font-bold tabular-nums text-[var(--rg-text)] mt-1 block">
                 {selectedPackageForDetail.date_range}
               </span>
             </div>
           )}
         </div>
 
-
-
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
-          <section aria-label="Hồ sơ và hạng mục sửa chữa" className="xl:col-span-2 space-y-3">
+        <div className="space-y-4" data-testid="repair-package-vertical-layout">
+          <section aria-label="Hồ sơ và hạng mục sửa chữa" data-testid="repair-items-section" className="min-w-0 space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <h4 className="font-display font-bold text-sm text-[var(--rg-text)]">
+              <h4 className="font-display font-bold text-base text-[var(--rg-text)]">
                 Danh sách hạng mục sửa chữa ({items.length})
               </h4>
-              <span className="text-xs font-mono text-[#f97316] font-semibold">
-                Đã phê duyệt: {decided}/{items.length}
-              </span>
+              {newApprovalItems.length > 0 && (
+                <ArcButton type="button" variant="secondary" size="sm" disabled={busy}
+                  onClick={() => { setError(''); setApprovalScope(scope) }}>
+                  Phê duyệt hạng mục thông thường
+                </ArcButton>
+              )}
             </div>
 
             {items.length === 0 ? (
               <EmptyState embedded title="Chưa có hạng mục sửa chữa chi tiết" />
             ) : (
               <div className="rg-holo-card divide-y divide-[var(--rg-border)] overflow-hidden">
-                {items.map((item, i) => {
+                {visibleItems.map((item) => {
+                  const i = items.findIndex((row) => row.id === item.id)
                   const d = detailOf(item.id)
                   const pending = pendingApprovals.get(item.id)
                   const approvalError = approvalErrors.get(item.id)
+                  const isSelectedItem = selectedDetailItemId === item.id
                   return (
-                    <div key={item.id} className="p-4 space-y-2.5">
+                    <div
+                      key={item.id}
+                      data-testid="repair-item-row"
+                      data-selected={isSelectedItem ? 'true' : 'false'}
+                      onClick={() => {
+                        if (items.length > 1) setSelectedDetailItemId(item.id)
+                      }}
+                      className={`p-4 space-y-2.5 transition-colors ${
+                        items.length > 1 ? 'cursor-pointer' : ''
+                      } ${
+                        items.length > 1 && isSelectedItem
+                          ? 'bg-[var(--selected-bg)] border-l-2 border-l-[var(--accent)]'
+                          : items.length > 1
+                            ? 'hover:bg-[var(--hover-bg)]'
+                            : ''
+                      }`}
+                    >
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="font-mono font-bold text-sm text-[var(--rg-text)]">
-                          Hạng mục {i + 1}
-                        </span>
                         <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-bold text-sm text-[var(--rg-text)]">
+                            Hạng mục {i + 1}
+                          </span>
                           <span
-                            className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold ${STATE_BADGE(item.state)}`}
+                            className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold whitespace-nowrap shrink-0 ${STATE_BADGE(item.state)}`}
                           >
                             {proposalModeLabel(item.mode)}: {proposalStateLabel(item.state)}
                           </span>
+                          {items.length > 1 && isSelectedItem && (
+                            <span className="text-[11px] font-semibold text-[var(--accent-ink)]">
+                              Đang xem chi tiết
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
                           <ArcButton
                             type="button"
                             variant="secondary"
@@ -342,22 +401,28 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                               <span>Giao việc</span>
                             </ArcButton>
                           )}
+                          <RepairItemActionTrigger
+                            projectId={selectedPackageForDetail.route_id}
+                            packageId={selectedPackageForDetail.id}
+                            item={isSupervisor && !isPM ? (d?.item ?? item) : item}
+                            itemIndex={i}
+                            isPM={isPM}
+                            isSupervisor={isSupervisor}
+                            onDone={() => {
+                              refreshWorkflowQueries()
+                              setReload((n) => n + 1)
+                            }}
+                          />
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[var(--rg-text-secondary)] md:grid-cols-2">
-                        <div>
-                          <span className="text-[var(--rg-text-muted)]">Phạm vi: </span>
-                          <span className="font-mono text-[#f97316]">
-                            {selectedPackageForDetail.chainage_display}
-                          </span>
-                        </div>
+                      <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm text-[var(--rg-text-secondary)] md:grid-cols-3">
                         <div>
                           <span className="text-[var(--rg-text-muted)]">Danh sách kiểm tra: </span>
                           {!d ? (
                             <span>Đang đọc chi tiết…</span>
                           ) : d.error ? (
-                            <span className="text-rose-500">Không đọc được chi tiết hạng mục</span>
+                            <span className="text-[var(--danger)]">Không đọc được chi tiết hạng mục</span>
                           ) : (
                             <strong className="text-[var(--rg-text)]">
                               {d.item?.checklistVersion || 'Chưa có'}
@@ -369,7 +434,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                           {!d ? (
                             <span>Đang đọc chi tiết…</span>
                           ) : d.error ? (
-                            <span role="alert" className="text-rose-500">
+                            <span role="alert" className="text-[var(--danger)]">
                               {d.error}
                             </span>
                           ) : (
@@ -382,7 +447,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                         {isSupervisor &&
                           item.mode === 'Normal' &&
                           item.state !== 'AwaitingApproval' && (
-                            <div data-testid="approval-readonly">
+                            <div data-testid="approval-readonly" className="md:col-span-3">
                               <span className="text-[var(--rg-text-muted)]">Kết quả: </span>
                               <strong className="text-[var(--rg-text)]">
                                 {proposalResultLabel(d?.item?.result || item.result)}
@@ -394,7 +459,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
 
                       {approvalError && <ErrorState message={approvalError} />}
                       {pending && (
-                        <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-xl bg-amber-500/12 border border-amber-500/35">
+                        <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-xl bg-[var(--warning-subtle)] border border-[var(--warning-border)]" onClick={(e) => e.stopPropagation()}>
                           <p className="whitespace-pre-wrap text-[var(--rg-text)]">
                             Căn cứ phê duyệt: {pending.body.reason}
                           </p>
@@ -407,32 +472,73 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                         </div>
                       )}
                       {submissionItemId === item.id && (
-                        <RepairSubmissionDetails
-                          projectId={selectedPackageForDetail.route_id}
-                          packageId={selectedPackageForDetail.id}
-                          item={item}
-                        />
+                        <div onClick={(e) => e.stopPropagation()}>
+                          <RepairSubmissionDetails
+                            projectId={selectedPackageForDetail.route_id}
+                            packageId={selectedPackageForDetail.id}
+                            item={item}
+                          />
+                        </div>
                       )}
                     </div>
                   )
                 })}
+                {itemsPageCount > 1 && (
+                  <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[var(--surface-subtle)] text-xs" data-testid="repair-items-pagination">
+                    <span className="text-[var(--text-secondary)] tabular-nums">
+                      Hiển thị {(itemsPage - 1) * ITEMS_PAGE_SIZE + 1}–{Math.min(itemsPage * ITEMS_PAGE_SIZE, items.length)} / {items.length} hạng mục
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={itemsPage === 1}
+                        onClick={() => setItemsPage((p) => Math.max(1, p - 1))}
+                        className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 py-1 font-medium text-[var(--foreground)] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        Trang trước
+                      </button>
+                      <span className="tabular-nums text-[var(--text-secondary)]">Trang {itemsPage}/{itemsPageCount}</span>
+                      <button
+                        type="button"
+                        disabled={itemsPage === itemsPageCount}
+                        onClick={() => setItemsPage((p) => Math.min(itemsPageCount, p + 1))}
+                        className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 py-1 font-medium text-[var(--foreground)] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        Trang sau
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </section>
 
-          <aside aria-label="Xử lý hồ sơ" className="space-y-4">
-            {newApprovalItems.length > 0 && (
-              <div className="rg-holo-card p-4 space-y-3">
-                <h4 className="font-display font-bold text-sm text-[var(--rg-text)] flex items-center gap-1.5">
-                  <ClipboardCheck className="w-4 h-4 text-emerald-500" />
-                  <span>Phê duyệt hạng mục thông thường</span>
-                </h4>
+          <section aria-label="Chi tiết hạng mục đang chọn" className="min-w-0 space-y-4">
+            <SourceDefectPanel
+              key={scope}
+              projectId={projectId}
+              packageId={packageId}
+              items={items}
+              selectedItemId={selectedDetailItemId}
+              autoLoad
+            />
+            <AppDialog open={approvalOpen} onOpenChange={open => { if (!open) setApprovalScope('') }}
+              title="Phê duyệt hạng mục thông thường" size="sm" preventClose={busy}
+              footer={<>
+                <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={() => setApprovalScope('')}>Hủy</ArcButton>
+                <ArcButton type="button" size="sm" loading={busy}
+                  disabled={busy || !dialogItem || (!dialogPending && !reason.trim())}
+                  onClick={() => { if (dialogItem) void approve(dialogItem) }}>
+                  {dialogPending ? 'Đối chiếu quyết định đã gửi' : 'Xác nhận phê duyệt'}
+                </ArcButton>
+              </>}>
+              <div className="space-y-3">
                 <label className="block space-y-1 text-[var(--rg-text-secondary)]">
                   <span>Hạng mục thông thường cần duyệt</span>
                   <select
                     aria-label="Hạng mục thông thường cần phê duyệt"
-                    value={selectedApproval?.id ?? ''}
-                    disabled={busy}
+                    value={dialogItem?.id ?? ''}
+                    disabled={busy || !!dialogPending}
                     onChange={(event) => {
                       setItemId(event.target.value)
                       setReason('')
@@ -440,7 +546,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                     className="rg-field w-full"
                   >
                     <option value="">Chọn hạng mục từ hồ sơ</option>
-                    {newApprovalItems.map((item) => (
+                    {(dialogItem && dialogPending ? [dialogItem] : newApprovalItems).map((item) => (
                       <option key={item.id} value={item.id}>
                         Hạng mục {items.indexOf(item) + 1} · {proposalStateLabel(item.state)}
                       </option>
@@ -450,25 +556,18 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                 <textarea
                   aria-label="Lý do phê duyệt hạng mục thông thường"
                   placeholder="Nhập căn cứ phê duyệt"
-                  value={reason}
-                  disabled={busy}
+                  value={dialogPending?.body.reason ?? reason}
+                  disabled={busy || !!dialogPending}
                   onChange={(event) => setReason(event.target.value)}
                   maxLength={2000}
                   className="rg-field w-full"
                 />
-                <ActionButton
-                  label="Phê duyệt hạng mục thông thường"
-                  pendingLabel="Đang gửi…"
-                  successLabel="Đã phê duyệt"
-                  onAction={async () => {
-                    if (selectedApproval) await approve(selectedApproval)
-                  }}
-                />
                 <p data-testid="sup-reject-limit" className="text-[11px] text-[var(--rg-text-muted)]">
                   Hiện hồ sơ đang chờ Giám sát phê duyệt. Chức năng yêu cầu sửa hoặc từ chối chưa khả dụng cho trạng thái này.
                 </p>
+                {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}
               </div>
-            )}
+            </AppDialog>
 
             {isPM && (
               <NotificationSupervisorPanel
@@ -500,30 +599,16 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                         )
                       }
                     >
-                      <Hammer className="w-3.5 h-3.5 text-[#f97316]" />
+                      <Hammer className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                       <span>
-                        {isPM
-                          ? 'Điều phối xử lý nhanh có điều kiện'
-                          : 'Đọc độ phủ & điều phối xử lý nhanh'}{' '}
+                        Mở hồ sơ Fast Track cũ{' '}
                         · Hạng mục {items.findIndex((row) => row.id === item.id) + 1}
                       </span>
                     </ArcButton>
                   ))}
               </div>
             )}
-
-            <RepairItemActions
-              projectId={selectedPackageForDetail.route_id}
-              packageId={selectedPackageForDetail.id}
-              items={isSupervisor && !isPM ? items.map((item) => detailOf(item.id)?.item ?? item) : items}
-              isPM={isPM}
-              isSupervisor={isSupervisor}
-              onDone={() => {
-                refreshWorkflowQueries()
-                setReload((n) => n + 1)
-              }}
-            />
-          </aside>
+          </section>
         </div>
         <footer className="border-t border-[var(--rg-border)] pt-3 text-xs text-[var(--rg-text-muted)]">
           Người lập: <strong className="text-[var(--rg-text)]">{selectedPackageForDetail.created_by_name}</strong> ·{' '}

@@ -5,7 +5,7 @@ export const AlignmentMapLegend: React.FC = () => {
   const [isMinimized, setIsMinimized] = useState<boolean>(true)
 
   return (
-    <div className="pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-lg flex flex-col gap-1.5 min-w-[11.5rem] max-w-[14.5rem] border border-[var(--border)] text-xs transition-all">
+    <div className="pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_62%,transparent)] backdrop-blur-md px-3 py-2 rounded-xl text-[var(--foreground)] shadow-md flex flex-col gap-1.5 min-w-[11.5rem] max-w-[14.5rem] border border-[color-mix(in_oklab,var(--border)_72%,transparent)] text-xs transition-all">
       <div className={`flex items-center justify-between gap-2 ${!isMinimized ? 'border-b border-[var(--border-subtle)] pb-1.5' : ''}`}>
         <div className="flex items-center gap-1.5">
           <MapPin className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
@@ -35,16 +35,12 @@ export const AlignmentMapLegend: React.FC = () => {
             <span className="text-[var(--text-secondary)] text-[11px]">Tim tuyến chính</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-4 h-1 rounded bg-cyan-500 inline-block"></span>
-            <span className="text-cyan-700 text-[11px] font-medium">Mép trái (W/2)</span>
+            <span className="w-4 h-3 rounded-sm bg-[#64748B]/60 border-y-2 border-[#5EEAD4] inline-block"></span>
+            <span className="text-[var(--text-secondary)] text-[11px]">Mặt đường &amp; hai mép</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-4 h-1 rounded bg-rose-500 inline-block"></span>
-            <span className="text-rose-700 text-[11px] font-medium">Mép phải (W/2)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-3 rounded border border-[var(--border-strong)] bg-[var(--surface-muted)] inline-block"></span>
-            <span className="text-[var(--text-secondary)] text-[11px]">Tấm BTXM</span>
+            <span className="h-2.5 w-2.5 rounded-full border-2 border-white bg-slate-600"></span>
+            <span className="text-[var(--text-secondary)] text-[11px]">Mốc phân đoạn</span>
           </div>
         </div>
       )}

@@ -37,7 +37,7 @@ export const DrawerDecisionBanners: React.FC<DrawerDecisionBannersProps> = ({
     outcome === 'CONFIRMED' ? 'Có khiếm khuyết (hợp lệ)'
       : outcome === 'NO_DEFECT' ? 'Không có khiếm khuyết (báo sai)'
         : outcome === 'NEEDS_EVIDENCE' ? 'Cần bổ sung bằng chứng'
-          : outcome || 'Chưa rõ'
+          : 'Chưa xác định'
 
   return (
     <>
@@ -48,7 +48,7 @@ export const DrawerDecisionBanners: React.FC<DrawerDecisionBannersProps> = ({
             <div>
               <span className="font-bold text-xs block">ĐÃ MỞ LẠI DO CÓ BỔ SUNG</span>
               <span className="text-[11px] text-[var(--text-secondary)]">
-                Máy chủ đã mở lại hồ sơ (trạng thái OPEN) khi người dân bổ sung. Hãy thẩm định tiếp ở khung bên dưới; kết luận trước đó chỉ còn là lịch sử.
+                Máy chủ đã mở lại hồ sơ khi người dân bổ sung. Hãy thẩm định tiếp ở khung bên dưới; kết luận trước đó chỉ còn là lịch sử.
               </span>
             </div>
           </div>
@@ -67,7 +67,7 @@ export const DrawerDecisionBanners: React.FC<DrawerDecisionBannersProps> = ({
 
       {selectedCase.decision_recorded && (
         <div className="p-3 bg-teal-500/12 border border-teal-500/30 rounded-xl text-[var(--foreground)] animate-in fade-in">
-          <span className="font-bold text-xs block">ĐÃ GHI NHẬN QUYẾT ĐỊNH (KEEP_NEW)</span>
+          <span className="font-bold text-xs block">Đã ghi nhận quyết định</span>
           <span className="text-[11px] text-[var(--text-secondary)]">
             {selectedCase.linked_defect_id ? 'Đã liên kết khiếm khuyết' : 'Khiếm khuyết đã tạo'}
             {selectedCase.defect_status ? <> • Trạng thái khiếm khuyết: <strong className="text-[var(--foreground)]">{drawerStatus(selectedCase.defect_status)}</strong></> : null}

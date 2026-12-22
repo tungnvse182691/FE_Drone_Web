@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { Icon } from '../../../components/ui/Icon'
+import { Camera, Eye, EyeOff, LocateFixed, Map, Maximize, Minimize } from 'lucide-react'
 import { AIDetectionItem } from './types'
 import { MissionViewport } from './MissionViewport'
 import { MissionScrubber } from './MissionScrubber'
@@ -76,16 +76,19 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   usePrefetchNeighborFrames(
     prefetchItems ?? [selectedItem ?? undefined, nextItem, previousItem],
     selectedItem?.frameFileId,
-    viewerMode === 'ORTHO',
+    viewerMode === 'ORTHO' && !isPlaying,
   )
   const seekFromScrubber: React.Dispatch<React.SetStateAction<number>> = value => {
     setScrubSeek({ ms: typeof value === 'function' ? value(currentFrame) : value })
   }
 
+  const OverlayIcon = isAiOverlayVisible ? Eye : EyeOff
+  const FullscreenIcon = isCanvasFullscreen ? Minimize : Maximize
+
   return (
     <section
       className={`ai-review-media min-w-0 rg-holo-card border border-[var(--border)] bg-[var(--surface-raised)] rounded-xl overflow-hidden flex flex-col ${
-        isCanvasFullscreen ? 'fixed inset-4 z-50 max-w-none h-auto' : ''
+        isCanvasFullscreen ? 'fixed inset-4 z-50 max-w-none h-auto overflow-y-auto' : ''
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
@@ -118,18 +121,20 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
             type="button"
             size="sm"
             variant={viewerMode === 'ORTHO' ? 'primary' : 'secondary'}
+            aria-pressed={viewerMode === 'ORTHO'}
             onClick={() => setViewerMode('ORTHO')}
           >
-            Không ảnh
+            Ảnh và video
           </ArcButton>
           <ArcButton
             type="button"
             size="sm"
             variant={viewerMode === 'GIS_MAP' ? 'primary' : 'secondary'}
+            aria-pressed={viewerMode === 'GIS_MAP'}
             onClick={() => setViewerMode('GIS_MAP')}
             className="gap-1"
           >
-            <Icon name="map" size={14} />
+            <Map aria-hidden="true" size={14}/>
             <span>Bản đồ GIS</span>
           </ArcButton>
         </div>
@@ -139,7 +144,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
             {gps?.point ? (
               <>
                 <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-                  GPS: {gps.point.lat.toFixed(6)}, {gps.point.lng.toFixed(6)}
+                  Vị trí drone lúc ghi hình · {gps.point.lat.toFixed(6)}, {gps.point.lng.toFixed(6)}
                 </span>
                 <ArcButton
                   type="button"
@@ -149,13 +154,13 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
                   className="gap-1"
                   data-testid="gis-locate-detection-btn"
                 >
-                  <Icon name="my_location" size={14} />
+                  <LocateFixed aria-hidden="true" size={14}/>
                   <span>Định vị lỗi trên tuyến</span>
                 </ArcButton>
               </>
             ) : (
               <span className="text-[11px] text-[var(--text-muted)]" data-testid="gis-gps-missing-note">
-                {gps?.text || 'Phát hiện đang chọn chưa có dữ liệu GPS.'}
+                {gps?.text || 'Chưa có GPS'}
               </span>
             )}
           </div>
@@ -182,7 +187,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
               }}
               className="gap-1"
             >
-              <Icon name={isAiOverlayVisible ? 'visibility' : 'visibility_off'} size={14} />
+              <OverlayIcon aria-hidden="true" size={14}/>
               <span>Lớp AI ({isAiOverlayVisible ? 'Bật' : 'Tắt'})</span>
             </ArcButton>
 
@@ -197,7 +202,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
               aria-label="Chụp ảnh khung hình"
               type="button"
             >
-              <Icon name="photo_camera" size={15} />
+              <Camera aria-hidden="true" size={15}/>
             </ArcButton>
 
             <ArcButton
@@ -209,7 +214,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
               aria-label="Toàn màn hình Canvas"
               type="button"
             >
-              <Icon name={isCanvasFullscreen ? 'fullscreen_exit' : 'fullscreen'} size={15} />
+              <FullscreenIcon aria-hidden="true" size={15}/>
             </ArcButton>
           </div>
         )}
@@ -260,7 +265,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-1 break-words">
               {selectedItem.description && <p>{selectedItem.description}</p>}
-              {gps && <p><strong>GPS drone</strong> · {gps.text}{gps.source && ' · ' + gps.source}</p>}
+              {gps && <p>{gps.point && <strong>Vị trí drone lúc ghi hình · </strong>}{gps.text}{gps.source && ' · ' + gps.source}</p>}
               {gps?.retry && (
                 <button type="button" className="underline text-[var(--accent-ink)]" onClick={onRetryGps}>
                   Tải lại GPS

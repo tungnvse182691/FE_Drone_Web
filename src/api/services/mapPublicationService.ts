@@ -34,24 +34,12 @@ export const mapPublicationService = {
     }
     return data
   },
-  async revise(project: string) {
-    const current = scope(project, true), held = this.pending(project)
-    if (!held?.rejected || held.receipt) throw new Error('Chỉ sửa ý định bị từ chối xác định; giữ lệnh chưa rõ kết quả.')
-    await pavementService.read(project, held.pins.layoutRevisionId); current()
-    if (this.pending(project)?.key !== held.key) throw new Error('Lệnh đã thay đổi.')
-    sessionStorage.removeItem(storageKey(project))
-  },
-  async publish(source: PavementLayoutView, section: string, reason: string, onReceipt: (id: string) => void) {
+  async replay(source: PavementLayoutView, section: string) {
     const current = scope(source.projectId, true), key = storageKey(source.projectId)
     if (running.has(key)) throw new Error('Đang công bố hoặc đọc lại; không gửi trùng.')
-    let held = this.pending(source.projectId)
-    if (held && (held.actor !== useAuthStore.getState().user!.id || held.pins.layoutRevisionId !== source.id || held.pins.routeVersionId !== source.routeVersionId || held.pins.segmentSetId !== source.segmentSetId || held.hash !== source.contentHash)) throw new Error('Có lệnh công bố khác đang giữ; mở đúng nguồn để đối chiếu.')
-    if (held?.rejected) throw new Error('Lệnh bị từ chối; đọc nguồn đối chiếu rồi sửa ý định trước khi gửi mới.')
-    if (!held) {
-      if (!reason.trim() || !hashValid(source.contentHash)) throw new Error('Cần lý do và hash layout đã lưu.')
-      held = { actor: useAuthStore.getState().user!.id, pins: {projectId:source.projectId,routeVersionId:source.routeVersionId,segmentSetId:source.segmentSetId,layoutRevisionId:source.id}, hash:source.contentHash, key:crypto.randomUUID(), body:{layoutRevisionId:source.id,publicationMode:'SAMPLE',reason:reason.trim()} }
-      sessionStorage.setItem(key, JSON.stringify(held))
-    }
+    const held = this.pending(source.projectId)
+    if (!held || (held.actor !== useAuthStore.getState().user!.id || held.pins.layoutRevisionId !== source.id || held.pins.routeVersionId !== source.routeVersionId || held.pins.segmentSetId !== source.segmentSetId || held.hash !== source.contentHash)) throw new Error('Có lệnh công bố khác đang giữ; mở đúng nguồn để đối chiếu.')
+    if (held?.rejected) throw new Error('Lệnh lịch sử đã bị từ chối; cần đối chiếu hồ sơ.')
     running.add(key)
     try {
       if (!held.receipt) {
@@ -65,7 +53,6 @@ export const mapPublicationService = {
         if (![200,201].includes(response.status)) throw new Error(`HTTP ${response.status}: giữ receipt để đối chiếu.`)
       }
       const receipt = verify(held.receipt!, held.pins)
-      onReceipt(receipt.publicationId)
       const result = await this.read(held.pins, receipt.publicationId); current()
       if (result.contentHash !== receipt.contentHash || result.sampleOnly !== true) throw new Error('Readback không khớp hash/SAMPLE receipt.')
       return result

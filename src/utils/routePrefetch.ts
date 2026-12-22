@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../store/authStore'
 import { RoleCode } from '../types/enums'
 import { projectCatalogQuery, projectOverviewsQuery } from '../api/services/projectQueries'
+import { staffDirectoryQuery } from '../api/services/personnelQueries'
 
 type NetworkConnectionLike = {
   saveData?: boolean
@@ -31,7 +32,8 @@ const CHUNK_PRELOADERS: Record<string, () => Promise<unknown>> = {
   '/pm/fast-track': () => import('../pages/(pm)/FastTrackDispatch'),
   '/pm/proposals': () => import('../pages/(pm)/RepairProposals'),
   '/pm/acceptance': () => import('../pages/(sup)/AcceptanceList'),
-  '/pm/audit-trail': () => import('../pages/(sup)/AuditTrail'),
+  '/pm/project-timeline': () => import('../pages/(pm)/project-timeline/ProjectTimelinePage'),
+  '/pm/audit-trail': () => import('../pages/(pm)/project-timeline/ProjectTimelinePage'),
   '/pm/reports': () => import('../pages/(sup)/risk-analytics/ReportingMenu'),
   '/pm/risk-analytics': () => import('../pages/(sup)/RiskAnalytics'),
   '/pm/system-control': () => import('../pages/(sup)/SystemControl'),
@@ -50,7 +52,8 @@ const CHUNK_PRELOADERS: Record<string, () => Promise<unknown>> = {
   '/sup/offline': () => import('../pages/(pm)/OfflineCoordination'),
   '/sup/proposals': () => import('../pages/(pm)/RepairProposals'),
   '/sup/acceptance': () => import('../pages/(sup)/AcceptanceList'),
-  '/sup/audit-trail': () => import('../pages/(sup)/AuditTrail'),
+  '/sup/project-timeline': () => import('../pages/(pm)/project-timeline/ProjectTimelinePage'),
+  '/sup/audit-trail': () => import('../pages/(pm)/project-timeline/ProjectTimelinePage'),
   '/sup/reports': () => import('../pages/(sup)/RiskAnalytics'),
   '/sup/risk-analytics': () => import('../pages/(sup)/risk-analytics/ReportingMenu'),
   '/sup/system-control': () => import('../pages/(sup)/SystemControl'),
@@ -68,6 +71,7 @@ const CATALOG_WARM_ROUTES = new Set<string>([
   '/pm/surveys',
   '/pm/surveys/create',
   '/pm/acceptance',
+  '/pm/project-timeline',
   '/pm/audit-trail',
   '/pm/reports',
   '/pm/risk-analytics',
@@ -81,6 +85,7 @@ const CATALOG_WARM_ROUTES = new Set<string>([
   '/sup/ai-inbox',
   '/sup/surveys',
   '/sup/acceptance',
+  '/sup/project-timeline',
   '/sup/audit-trail',
   '/sup/reports',
   '/sup/risk-analytics',
@@ -148,8 +153,26 @@ export function prefetchRouteIntent(path: string, queryClient: QueryClient): voi
   if (now - prev < PREFETCH_COOLDOWN_MS) return
   lastPrefetchAt.set(normalizedPath, now)
 
-  // 1. Preload lightweight lazy JS chunk
+  // 1. Preload lightweight lazy JS chunk (+ role layout shell in parallel to eliminate layout->page waterfall on login)
+  if (normalizedPath === '/pm/dashboard') {
+    void import('../pages/(pm)/PMLayout').catch(() => {})
+  } else if (normalizedPath === '/sup/dashboard') {
+    void import('../pages/(sup)/SupLayout').catch(() => {})
+  }
   void chunkLoader().catch(() => {})
+
+  // 2b. Warm staff directory on personnel routes within global concurrency budget
+  if (normalizedPath === '/pm/personnel' || normalizedPath === '/sup/personnel') {
+    const staffOpts = staffDirectoryQuery(authEpoch, user.id, user.role)
+    if (!isQueryFreshOrFetching(queryClient, staffOpts.queryKey)) {
+      runWithBudget(() =>
+        queryClient.prefetchQuery({
+          ...staffOpts,
+          staleTime: DEFAULT_FRESH_MS,
+        }),
+      )
+    }
+  }
 
   // 2. Warm canonical shared queries within global concurrency budget
   if (!CATALOG_WARM_ROUTES.has(normalizedPath)) return

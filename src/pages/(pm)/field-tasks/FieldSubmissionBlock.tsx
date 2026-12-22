@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fieldEvidenceReference, fieldTaskReadService, type FieldSubmission } from '../../../api/services/fieldTaskReadService'
+import { fieldEvidenceFileId, fieldEvidenceReference, fieldTaskReadService, type FieldSubmission } from '../../../api/services/fieldTaskReadService'
 import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
 import { useAuthStore } from '../../../store/authStore'
 import { missingReasonText, REPAIR_ITEM_STATE_LABEL } from '../../(sup)/evidence-closeout/acceptanceLabels'
@@ -119,6 +119,18 @@ export function fieldMeasurementName(code?: number, name?: string | null) {
   return FIELD_MEASUREMENT_TYPES.find(t => code != null ? t.code === code : t.enumName.toLowerCase() === name?.toLowerCase())?.label || 'Chưa xác định'
 }
 
+const kmDisplayOptions = {
+  useGrouping: false,
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  roundingMode: 'trunc',
+} as const
+const kmDisplay = new Intl.NumberFormat('en', kmDisplayOptions)
+
+export function fieldChainageKm(value?: number | null) {
+  return typeof value === 'number' && Number.isFinite(value) ? 'Km ' + kmDisplay.format(value) : 'Chưa có lý trình'
+}
+
 export function fieldChainage(submission: FieldSubmission | null) {
   const meters = submission?.locationProof?.observedChainageMeters
   return typeof meters === 'number' && Number.isFinite(meters) && meters >= 0 ? `${meters} m` : null
@@ -140,8 +152,8 @@ function EvidenceGroup({ projectId, taskId, role, label, files, submission, repa
   const [brokenUrl, setBrokenUrl] = useState('')
   const epoch = useAuthStore(state => state.authEpoch)
   const evidence = files[choice]
-  const fileId = evidence?.fileId
   const reference = evidence && fieldEvidenceReference(submission, evidence)
+  const fileId = evidence ? fieldEvidenceFileId(submission, evidence) : null
   const checksum = reference?.checksumSha256 ?? evidence?.checksumSha256
   const photo = useQuery({
     queryKey: ['field-evidence-photo', epoch, projectId, taskId, repair?.packageId, repair?.itemId,
@@ -168,32 +180,22 @@ function EvidenceGroup({ projectId, taskId, role, label, files, submission, repa
   const decodeError = !!url && brokenUrl === url
   const error = decodeError ? 'Trình duyệt không thể hiển thị ảnh.' : 'Không tải được ảnh bằng chứng.'
   return <section aria-label={label} data-evidence-purpose={role} className="min-w-0 space-y-1.5">
-    <h4 className="text-xs font-semibold text-slate-700">{label}</h4>
-    {(!url && photo.isError) || decodeError ? <div role="alert" className="text-xs text-rose-700">{error}{' '}
+    <h4 className="text-xs font-semibold text-[var(--foreground)]">{label}</h4>
+    {(!url && photo.isError) || decodeError ? <div role="alert" className="text-xs text-[var(--danger)]">{error}{' '}
       <button type="button" disabled={photo.isFetching} className="underline" onClick={() => {
         setBrokenUrl('')
         void photo.refetch()
       }}>Thử lại</button>
-    </div> : url ? <>
+    </div> : url ?
       <button type="button" aria-label={`${expanded ? 'Thu nhỏ' : 'Phóng to'} ${label.toLowerCase()}`}
         aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
-        className={`relative block w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-900 ${expanded ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}>
+        className={`relative block w-full rounded-xl overflow-hidden border border-[var(--border)] bg-slate-950 ${expanded ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}>
         <img src={url} alt={label} onError={() => setBrokenUrl(url)} className={`w-full object-contain ${expanded ? 'h-[min(65vh,32rem)]' : 'h-48'}`} />
-        {fieldGps(evidence?.coordinates) && <span className="absolute bottom-2 left-2 right-2 rounded bg-slate-900/85 px-2 py-1 text-left text-[11px] text-white">
-          GPS ảnh · {fieldPhotoGps(evidence?.coordinates)}
-        </span>}
       </button>
-      <button type="button" onClick={() => setExpanded(!expanded)} className="text-xs font-semibold underline">
-        {expanded ? 'Thu nhỏ' : 'Phóng to'}
-      </button>
-    </> : fileId ? <p role="status" className="text-xs text-slate-500">Đang đọc ảnh…</p>
-      : <p className="text-xs text-slate-500">{files.length ? 'Bản nộp chưa có tệp cho ảnh này.' : `Thiếu ${label.toLowerCase()} trong bản nộp.`}</p>}
-    {reference && <details className="text-[11px] break-all">
-      <summary>Tham chiếu ảnh</summary>
-      <p>Tệp {reference.fileId} · Phiên bản {reference.fileVersion}</p>
-      <p>SHA-256 {reference.checksumSha256}</p>
-    </details>}
-    {evidence?.capturedAt && <p className="text-[11px] text-slate-500">Chụp lúc {fieldTime(evidence.capturedAt)}</p>}
+    : fileId ? <p role="status" className="text-xs text-[var(--text-muted)]">Đang đọc ảnh…</p>
+      : <p className="text-xs text-[var(--text-muted)]">{files.length ? 'Bản nộp chưa có tệp cho ảnh này.' : `Thiếu ${label.toLowerCase()} trong bản nộp.`}</p>}
+    {fieldGps(evidence?.coordinates) && <p className="break-words text-xs text-[var(--text-secondary)]">GPS ảnh · {fieldPhotoGps(evidence?.coordinates)}</p>}
+    {evidence?.capturedAt && <p className="text-[11px] text-[var(--text-muted)]">Chụp lúc {fieldTime(evidence.capturedAt)}</p>}
     {files.length > 1 && <select aria-label={`Chọn ${label.toLowerCase()}`} value={choice} onChange={e => { setExpanded(false); setChoice(Number(e.target.value)) }} className="rg-field w-full text-xs">
       {files.map((file, index) => <option key={`${file.captureOriginId}:${index}`} value={index}>
         {label} {index + 1}{file.capturedAt ? ` · ${fieldTime(file.capturedAt)}` : ''}
@@ -205,19 +207,19 @@ function EvidenceGroup({ projectId, taskId, role, label, files, submission, repa
 export function FieldEvidenceList({ projectId, taskId, submission, repair }: { projectId: string; taskId: string; submission: FieldSubmission; repair?: { packageId: string; itemId: string } }) {
   const [activeRole, setActiveRole] = useState<PhotoRole | null>(null)
   const groups = fieldEvidenceGroups(submission)
-  if (!groups.length) return <span className="text-slate-500">Bản nộp chưa có ảnh</span>
+  if (!groups.length) return <span className="text-[var(--text-muted)]">Bản nộp chưa có ảnh</span>
 
   const active = groups.find(group => group.role === activeRole)
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-1.5">
       {groups.map(group => {
-        const fileCount = group.files.filter(file => !!file.fileId).length
-        if (!fileCount) return <span key={group.role} className="rounded border border-dashed border-slate-300 px-2 py-1 text-slate-600">
+        const fileCount = group.files.filter(file => !!fieldEvidenceFileId(submission, file)).length
+        if (!fileCount) return <span key={group.role} className="rounded border border-dashed border-[var(--border)] px-2 py-1 text-[var(--text-muted)]">
           {group.files.length ? group.label + ' · Chưa có tệp' : 'Thiếu ' + group.label.toLowerCase()}
         </span>
         return <button type="button" key={group.role} aria-expanded={activeRole === group.role}
           onClick={() => setActiveRole(activeRole === group.role ? null : group.role)}
-          className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-slate-800 hover:bg-amber-50">
+          className="rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1 text-[var(--foreground)] hover:bg-[var(--hover-bg)] cursor-pointer transition-colors">
           {group.label} · {fileCount} ảnh
         </button>
       })}
@@ -228,14 +230,14 @@ export function FieldEvidenceList({ projectId, taskId, submission, repair }: { p
 
 export function FieldSubmissionPhotos({ read }: { read: FieldRead }) {
   const groups = fieldEvidenceGroups(read.submission)
-  if (!read.submission) return <p className="text-xs text-slate-500">Chưa có bản nộp từ Crew.</p>
+  if (!read.submission) return <p className="text-xs text-[var(--text-muted)]">Chưa có bản nộp từ Crew.</p>
   const firstRow = ['BEFORE', 'AFTER']
   const renderGroup = (group: typeof groups[number]) => (
     <EvidenceGroup key={`${read.submission!.id}:${group.role}`} projectId={read.task.projectId}
       taskId={read.task.id} role={group.role} label={group.label} files={group.files} submission={read.submission!} />
   )
   return <div className="space-y-3" data-testid="field-submission-photos">
-    {!groups.length && <p className="text-xs text-slate-500">Bản nộp chưa có ảnh bằng chứng.</p>}
+    {!groups.length && <p className="text-xs text-[var(--text-muted)]">Bản nộp chưa có ảnh bằng chứng.</p>}
     <div className={groups.filter(g => firstRow.includes(g.role)).length > 1 ? 'grid grid-cols-1 md:grid-cols-2 gap-3' : 'space-y-3'}>
       {groups.filter(g => firstRow.includes(g.role)).map(renderGroup)}
     </div>
@@ -243,40 +245,37 @@ export function FieldSubmissionPhotos({ read }: { read: FieldRead }) {
   </div>
 }
 
-const readinessLabels: Record<string, string> = { READY: 'Đầy đủ', INCOMPLETE: 'Chưa đầy đủ' }
 const measurementStates: Record<string, string> = { KNOWN: 'Có giá trị', UNKNOWN: 'Chưa có giá trị' }
 export function FieldSubmissionSummary({ submission, phase }: { submission: FieldSubmission | null; phase: string }) {
-  if (!submission) return <p className="text-xs text-slate-500">Chưa có bản nộp từ Crew.</p>
+  if (!submission) return <p className="text-xs text-[var(--text-muted)]">Chưa có bản nộp từ Crew.</p>
   const measurements = submission.measurements || []
   const notes = measurements.filter(m => m.notes?.trim())
   const chainage = fieldChainage(submission)
-  return <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-2" data-testid="field-submission-summary">
+  const hasSampleGps = measurements.some(m => !!fieldGps(m))
+  const visibleMissingReasons = (submission.missingReasons || []).filter(reason => reason !== 'AFTER_ATTEMPT_BINDING_UNAVAILABLE')
+  return <div className="p-3.5 bg-[var(--surface-raised)] rounded-xl border border-[var(--border)] space-y-2.5 text-[var(--foreground)]" data-testid="field-submission-summary">
     <h4 className="font-semibold">Bản nộp {submission.revision} · {fieldTime(submission.serverReceivedAt)}{phase && ' · ' + phase}</h4>
-    {submission.currentRepair && <FieldRepairProjection submission={submission} />}
-    {chainage && <p>Lý trình quan sát · {chainage}</p>}
-    <p>Tình trạng dữ liệu lúc tiếp nhận: {readinessLabels[submission.readiness || ''] || 'Chưa xác định'}</p>
-    {!!submission.missingReasons?.length && <ul className="list-disc pl-4 text-amber-900">
-      {submission.missingReasons.map(reason => <li key={reason}>{(reason === 'AFTER_ATTEMPT_BINDING_UNAVAILABLE' ? 'Ảnh sau chưa được đối chiếu với lượt sửa chữa khi tiếp nhận bản nộp.' : fieldMissingReasonText(reason))}</li>)}
+    {submission.currentRepair && <FieldRepairProjection submission={submission} showMissingDecisions={false} />}
+    {chainage && <p className="text-[var(--text-secondary)]">Khoảng cách quan sát từ đầu tuyến: <strong className="text-[var(--foreground)]">{chainage}</strong></p>}
+    {!!visibleMissingReasons.length && <ul className="list-disc pl-4 text-amber-800 dark:text-amber-300">
+      {visibleMissingReasons.map(reason => <li key={reason}>{fieldMissingReasonText(reason)}</li>)}
     </ul>}
     {(notes.length > 0 || submission.unrepairedReason?.trim()) && <div className="space-y-1">
       <p className="font-semibold">Nội dung của Crew</p>
-      {notes.map((m, i) => <div key={m.sampleId || i}><span className="text-slate-500">{fieldMeasurementName(undefined, m.type)}</span><p className="whitespace-pre-wrap break-words">{m.notes}</p></div>)}
-      {submission.unrepairedReason && <div><span className="text-slate-500">Lý do chưa sửa</span><p className="whitespace-pre-wrap break-words">{submission.unrepairedReason}</p></div>}
+      {notes.map((m, i) => <div key={m.sampleId || i}><span className="text-[var(--text-muted)]">{fieldMeasurementName(undefined, m.type)}</span><p className="whitespace-pre-wrap break-words">{m.notes}</p></div>)}
+      {submission.unrepairedReason && <div><span className="text-[var(--text-muted)]">Lý do chưa sửa</span><p className="whitespace-pre-wrap break-words">{submission.unrepairedReason}</p></div>}
     </div>}
-    {!measurements.length ? <p className="text-slate-500">Bản nộp không có số đo.</p> : <div className="overflow-x-auto">
-      <table className="w-full text-left text-[11px]">
-        <thead><tr className="text-slate-500"><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Vị trí lý trình</th><th>Trạng thái</th></tr></thead>
-        <tbody>{measurements.map((m, i) => <tr key={m.sampleId || i} className="border-t border-slate-100 align-top">
-          <td className="py-1 pr-2">{fieldMeasurementName(undefined, m.type)}</td>
-          <td className="py-1 pr-2">{m.value ?? '—'}</td><td className="py-1 pr-2">{m.unit || '—'}</td>
-          <td className="py-1 pr-2">
-            {chainage && <p>{chainage} (lý trình bản nộp)</p>}
-            {fieldGps(m) && <p className="text-slate-500" data-testid="measurement-gps">GPS số đo · {fieldGps(m)}</p>}
-            {m.locationReason && <p className="text-slate-500">{m.locationReason}</p>}
-          </td>
-          <td className="py-1">{measurementStates[m.state?.toUpperCase() || ''] || 'Chưa xác định'}{m.unknownReason && <p>{missingReasonText(m.unknownReason)}</p>}</td>
+    {!measurements.length ? <p className="text-[var(--text-muted)]">Bản nộp không có số đo.</p> : <div className="overflow-x-auto">
+      <table className="w-full text-left text-xs">
+        <thead><tr className="text-[var(--text-muted)]"><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th>{hasSampleGps && <th>Vị trí đo</th>}<th>Trạng thái</th></tr></thead>
+        <tbody>{measurements.map((m, i) => <tr key={m.sampleId || i} className="border-t border-[var(--border-subtle)] align-top">
+          <td className="py-1.5 pr-2 font-medium">{fieldMeasurementName(undefined, m.type)}</td>
+          <td className="py-1.5 pr-2 font-mono">{Number.isFinite(m.value) ? m.value : '—'}</td><td className="py-1.5 pr-2">{m.unit || '—'}</td>
+          {hasSampleGps && <td className="py-1.5 pr-2" data-testid="measurement-location">{fieldGps(m) ? <p className="text-[var(--text-muted)] font-mono" data-testid="measurement-gps">{fieldGps(m)}</p> : '—'}</td>}
+          <td className="py-1.5">{measurementStates[m.state?.toUpperCase() || ''] || 'Chưa xác định'}{m.unknownReason && <p className="text-[var(--text-muted)]">{missingReasonText(m.unknownReason)}</p>}</td>
         </tr>)}</tbody>
       </table>
     </div>}
+    {measurements.filter(m => m.locationReason && !/chưa có tọa độ quan sát/i.test(m.locationReason)).map((m,i) => <p key={m.sampleId || i} className="text-[var(--text-muted)]">{fieldMeasurementName(undefined,m.type)}: {m.locationReason}</p>)}
   </div>
 }

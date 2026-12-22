@@ -1,7 +1,12 @@
+import { surveyScopeLength, surveyScopeLengthError, surveyScopeProblem, type SurveyScopeIssue } from '../../utils/surveyScope'
+import { SurveyScopeLinks } from './surveys/SurveyScopeLinks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { projectWarrantyService } from '../../api/services/projectWarrantyService'
 import { surveyScheduleIssue, surveyTimeAtVietnam, surveyTimeInput, warrantyScheduleContains } from '../../api/services/surveyWarrantySchedule'
 import { surveyCreateCommands, type SurveyCreateInput } from '../../api/services/surveyCreateCommands'
+import { formatAccessPointDisplay, routeStartAccessPoint } from '../../utils/accessPoint'
+import { extractServerFieldErrors, type FieldErrorMap } from '../../utils/serverValidation'
+import { toSurveyUtcIso, validateSurveyDueAt, validateSurveyPlannedAt } from '../../utils/surveyDateTimeValidation'
 import { utm48NToWgs84 } from '../../api/services/alignmentService'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -11,6 +16,7 @@ import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
 import { CreateSurveyHeader } from './create-survey/CreateSurveyHeader'
 import { CreateSurveyForm } from './create-survey/CreateSurveyForm'
+import { CaseNavigationGuard, useCaseNavigationState } from './ai-review/CaseNavigationGuard'
 import { ProjectRouteConfig, AvailablePilot } from './create-survey/types'
 
 const FlightCorridorMap = React.lazy(() =>
@@ -20,14 +26,10 @@ import { Icon } from '../../components/ui/Icon'
 import { useToastStore } from '../../store/toastStore'
 import { FormField, RgSelect } from '../../components/ui/FormControls'
 import { surveyMissionQuery, surveyWarrantyKey } from './surveys/surveyMissionQuery'
-import { flightSession } from '../../api/services/pm12FlightService'
-import { CreateFlightMission } from './create-survey/CreateFlightMission'
-import './surveys/flightWorkspace.css'
 
 const bandLabels: Record<SurveyScope['targetBand'], string> = {
   SURFACE: 'Mặt đường', LEFT_EDGE: 'Mép trái', RIGHT_EDGE: 'Mép phải',
 }
-const activePlanMessage = 'Đã có kế hoạch khảo sát đang hoạt động cùng tuyến và loại.'
 const createErrorLabels = new Map([
   ['survey_source_scope_invalid', 'Phạm vi khảo sát không còn hợp lệ. Hãy kiểm tra lại tuyến, bộ phân đoạn và dải khảo sát.'],
   ['survey_plan_state_conflict', 'Trạng thái hiện tại của kế hoạch chưa cho phép tạo nhiệm vụ.'],
@@ -45,19 +47,11 @@ function reportSurveyCreateError(step: string, error: unknown) {
   })
 }
 
-export const CreateSurvey: React.FC = () => {
-  const [params] = useSearchParams()
-  const session = flightSession(useAuthStore())
-  if (params.get('mode') === 'b6') {
-    if (!session) return <p role="alert">Chỉ Quản lý dự án được giao chuyến bay.</p>
-    return <CreateFlightMission key={JSON.stringify([session, params.toString()])} session={session}
-      requestedProject={params.get('projectId') ?? params.get('project') ?? ''}
-      requestedRoute={params.get('routeId') ?? ''} verificationParams={params} />
-  }
-  return <LegacyCreateSurvey />
-}
+export const CreateSurvey: React.FC = () => (
+  <CaseNavigationGuard><CreateSurveyContent /></CaseNavigationGuard>
+)
 
-const LegacyCreateSurvey: React.FC = () => {
+const CreateSurveyContent: React.FC = () => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
@@ -78,7 +72,7 @@ const LegacyCreateSurvey: React.FC = () => {
   const [date, setDate] = useState<string>('')
   const [dueAt,setDueAt]=useState('')
   const [commandBusy,setCommandBusy]=useState(false),[commandReload,setCommandReload]=useState(0)
-  const [conflict,setConflict]=useState<{plans:{id:string;status:string;plannedAt?:string}[];correlationId?:string}|null>(null)
+  const [conflict,setConflict]=useState<SurveyScopeIssue | null>(null)
   const [verified,setVerified]=useState<{scope:string;result:Awaited<ReturnType<typeof surveyCreateCommands.run>>}|null>(null)
   const [showResult,setShowResult]=useState(false)
   const notified=useRef(new Set<string>())
@@ -103,9 +97,19 @@ const LegacyCreateSurvey: React.FC = () => {
 
   // Ghi chú kỹ thuật
   const [notes, setNotes] = useState('')
+  const [accessPointError, setAccessPointError] = useState('')
+  const [submitAttempted, setSubmitAttempted] = useState(false)
+  const [touchedFields, setTouchedFields] = useState<Partial<Record<'surveyType' | 'plannedAt' | 'dueAt' | 'operatorId', boolean>>>({})
+  const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrorMap<'scope' | 'surveyType' | 'plannedAt' | 'dueAt' | 'operatorId' | 'warrantyId' | 'recurrence'>>({})
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const user = useAuthStore((s) => s.user)
   const [targetBand, setTargetBand] = useState('')
+  useCaseNavigationState(!pendingCommand && Boolean(
+    date || dueAt || surveyType || pilotId || notes || targetBand ||
+    warrantyChoice.id || frequency !== 'NONE' || presetAltitude || customAltitude ||
+    overlap || customOverlapForward || customOverlapSide ||
+    (startKm && startKm !== queryStartKm) || (endKm && endKm !== queryEndKm),
+  ), commandBusy)
   const catalogQuery = useQuery({
     ...projectCatalogQuery(authEpoch, user?.id, user?.role),
     retry: false,
@@ -165,6 +169,10 @@ const LegacyCreateSurvey: React.FC = () => {
     setConflict(null)
     setVerified(null)
     setShowResult(false)
+    setAccessPointError('')
+    setSubmitAttempted(false)
+    setTouchedFields({})
+    setServerFieldErrors({})
   }, [authEpoch, queryProject, queryStartKm, queryEndKm])
 
   useEffect(() => {
@@ -206,23 +214,37 @@ const LegacyCreateSurvey: React.FC = () => {
   useEffect(() => {
     if (operatorsQuery.error) reportSurveyCreateError('Đọc danh sách phi công', operatorsQuery.error)
   }, [operatorsQuery.error])
-  const handleProjectChange=(id:string)=>{setProjectId(id);setStartKm('');setEndKm('');setTargetBand('');setPilotId('')}
-  let scopeError='', scopeSummary=''
+  const handleProjectChange=(id:string)=>{setProjectId(id);setStartKm('');setEndKm('');setTargetBand('');setPilotId('');setAccessPointError('')}
+  const handleTargetBandChange = (value: string) => {
+    setTargetBand(value)
+  }
+  const handleStartKmChange = (value: string) => {
+    setStartKm(value)
+  }
+  const handleEndKmChange = (value: string) => {
+    setEndKm(value)
+  }
+  let scopeError='', scopeSummary='', selectedLength: number | undefined
   try {
     if (currentProject) {
       const scope = scopeForStations(currentProject, startKm, endKm, targetBand)
-      scopeSummary = 'Phạm vi đã chọn: ' + bandLabels[scope.targetBand] + ' · ' + scope.segmentIds.length + ' phân đoạn'
+      selectedLength = surveyScopeLength([scope], currentProject.serverSet ? [currentProject.serverSet] : [])
+      scopeError = surveyScopeLengthError(selectedLength)
+      scopeSummary = 'Phạm vi khảo sát: ' + selectedLength.toLocaleString('vi-VN', { maximumFractionDigits: 3 }) + ' / 3.000 m · ' + bandLabels[scope.targetBand] + ' · ' + scope.segmentIds.length + ' phân đoạn'
     }
-  } catch {
-    scopeError = 'Chọn dải khảo sát và mốc lý trình đầu, cuối theo các phân đoạn đã công bố.'
+  } catch (error) {
+    scopeError = error instanceof Error ? error.message : 'Chọn các phân đoạn đã công bố.'
   }
   const gsdCmPx = 'Chưa được contract hỗ trợ'
 
   const sKm = startKm.trim() ? Number(startKm) : Number.NaN
   const eKm = endKm.trim() ? Number(endKm) : Number.NaN
-  const flightDistanceKm = Number.isFinite(sKm) && Number.isFinite(eKm) && eKm > sKm ? eKm - sKm : 0
+  const flightDistanceKm = selectedLength === undefined ? undefined : selectedLength / 1000
 
   const fullRouteCoords = currentProject?.defaultCoords || []
+  const routeStart = useMemo(() => routeStartAccessPoint(currentProject?.defaultCoords), [currentProject])
+  // Retrying an existing request must preserve its original payload, including an omitted point.
+  const accessPoint = pendingCommand ? pendingCommand.input.accessPoint : routeStart
   const surveySegmentCoords = useMemo(() => {
     if (!currentProject?.serverSet) return []
     try {
@@ -248,17 +270,49 @@ const LegacyCreateSurvey: React.FC = () => {
     (w.scope === 'PROJECT' || w.scope === 'ROAD_SECTION' && w.roadSectionId === currentProject?.roadSectionId))
   const selectedWarranty = surveyType === 'PERIODIC' ? eligibleWarranties.find(w => warrantyChoice.route === currentProject?.id && w.warrantyId === warrantyChoice.id) : undefined
   const recurring = surveyType === 'PERIODIC' && frequency !== 'NONE'
+  const effectiveWarrantyStart = selectedWarranty?.warrantyStartDate
+    ?? (currentProject?.warrantyWindow.status === 'ready' ? currentProject.warrantyWindow.startDate : undefined)
+  const effectiveWarrantyEnd = selectedWarranty?.warrantyEndDate
+    ?? (currentProject?.warrantyWindow.status === 'ready' ? currentProject.warrantyWindow.endDate : undefined)
   const windowStart = selectedWarranty?.warrantyStartDate, windowEnd = selectedWarranty?.warrantyEndDate
-  const scheduleBlock = recurring && !selectedWarranty ? 'Chọn hồ sơ bảo hành cho chu kỳ đã chọn.'
-      : windowStart && windowEnd && date && !warrantyScheduleContains(windowStart, windowEnd, surveyTimeAtVietnam(date), 3600000)
-        ? 'Toàn bộ lượt bay một giờ phải nằm trong thời hạn bảo hành đã chọn.'
-        : windowStart && windowEnd && dueAt && !warrantyScheduleContains(windowStart, windowEnd, surveyTimeAtVietnam(dueAt), 0)
-          ? 'Hạn hoàn thành phải nằm trong thời hạn bảo hành đã chọn.' : ''
+  const isReplay = !!pendingCommand
+  const plannedCheck = validateSurveyPlannedAt(date, {
+    required: true,
+    warrantyStart: windowStart,
+    warrantyEnd: windowEnd,
+    durationMs: 3_600_000,
+    isReplay,
+  })
+  const dueCheck = validateSurveyDueAt(dueAt, {
+    required: false,
+    plannedAt: date,
+    warrantyStart: effectiveWarrantyStart,
+    warrantyEnd: effectiveWarrantyEnd,
+    isReplay,
+  })
+  const showField = (key: 'surveyType' | 'plannedAt' | 'dueAt' | 'operatorId') => submitAttempted || !!touchedFields[key]
+  const inlineFieldErrors = {
+    scope: serverFieldErrors.scope || (submitAttempted ? scopeError : '') || undefined,
+    surveyType: serverFieldErrors.surveyType || (showField('surveyType') && !surveyType ? 'Vui lòng chọn loại hình khảo sát.' : '') || undefined,
+    plannedAt: serverFieldErrors.plannedAt || (showField('plannedAt') || !!date ? plannedCheck.error : '') || undefined,
+    dueAt: serverFieldErrors.dueAt || (showField('dueAt') || !!dueAt ? dueCheck.error : '') || undefined,
+    operatorId: serverFieldErrors.operatorId || (showField('operatorId') && !pilotId ? (operatorError || 'Vui lòng chọn phi công điều khiển Drone.') : '') || undefined,
+    warrantyId: serverFieldErrors.warrantyId || (submitAttempted && recurring && !selectedWarranty ? 'Chọn hồ sơ bảo hành cho chu kỳ đã chọn.' : '') || undefined,
+    recurrence: serverFieldErrors.recurrence || undefined,
+  }
   const hasBaseline = false, hasActivePeriodic = false, hasActiveAdHoc = false
-  const conflictReason = operatorError || (!surveyType?'Chọn loại khảo sát.':'') || (!date?'Nhập lịch bay.':'') || (!pilotId?'Chọn Operator hiệu lực.':'') || scheduleBlock || pendingError
+  const conflictReason = pendingError || (submitAttempted && operatorError ? operatorError : '')
   const submitSelection=useRef('');submitSelection.current=`${authEpoch}:${queryProject}:${projectId}`
   const resultScope=`${authEpoch}:${queryProject}`
   const verifiedResult=verified?.scope===resultScope && verified.result.plan.projectId===currentProject?.parentProjectId ? verified.result : null
+  const openCreatedSurvey = (kind: 'PLAN' | 'TASK') => {
+    if (!verifiedResult) return
+    navigate('/pm/surveys?' + new URLSearchParams({
+      projectId: verifiedResult.plan.projectId,
+      surveyRecordId: kind === 'PLAN' ? verifiedResult.plan.id : verifiedResult.task.id,
+      surveyRecordKind: kind,
+    }))
+  }
   useEffect(()=>{
     let active=true
     if(!currentProject||!pendingCommand||pendingCommand.phase!=='DONE'||verifiedResult)return
@@ -267,21 +321,80 @@ const LegacyCreateSurvey: React.FC = () => {
   },[resultScope,currentProject?.id,pendingCommand?.phase,commandReload,!!verifiedResult])
   const handleSubmit = async (e:React.FormEvent)=>{
     e.preventDefault();if(commandBusy||!currentProject)return
-    const selected=submitSelection.current;setCommandBusy(true);setSubmitError(null);setConflict(null);setScheduleField('')
+    const selected=submitSelection.current
+    const old=surveyCreateCommands.pending(currentProject.parentProjectId)
+    if (!old) {
+      // Fresh submit-time validation (uses current clock so elapsed time is caught before POST)
+      setSubmitAttempted(true)
+      setServerFieldErrors({})
+      const nowMs = Date.now()
+      const freshPlanned = validateSurveyPlannedAt(date, {
+        required: true,
+        warrantyStart: windowStart,
+        warrantyEnd: windowEnd,
+        durationMs: 3_600_000,
+        nowMs,
+      })
+      const freshDue = validateSurveyDueAt(dueAt, {
+        required: false,
+        plannedAt: date,
+        warrantyStart: effectiveWarrantyStart,
+        warrantyEnd: effectiveWarrantyEnd,
+        nowMs,
+      })
+      const apErr = routeStart ? null : 'Không xác định được tọa độ đầu tuyến. Vui lòng kiểm tra lại tim tuyến.'
+      if (apErr) setAccessPointError(apErr)
+      const hasClientError = Boolean(
+        pendingError ||
+        scopeError ||
+        !surveyType ||
+        freshPlanned.error ||
+        freshDue.error ||
+        !pilotId ||
+        operatorError ||
+        (recurring && !selectedWarranty) ||
+        apErr,
+      )
+      if (hasClientError) {
+        setSubmitError('Vui lòng kiểm tra và hoàn thiện các trường được đánh dấu lỗi bên trên.')
+        requestAnimationFrame(() => {
+          const invalidEl = document.querySelector<HTMLElement>('[aria-invalid="true"], [data-testid="access-point-error"]')
+          invalidEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          invalidEl?.focus?.()
+        })
+        return
+      }
+    }
+    setCommandBusy(true);setSubmitError(null);setConflict(null);setScheduleField('');setAccessPointError('');setServerFieldErrors({})
     let sentScope:SurveyScope[]|undefined
     try{
-      const old=surveyCreateCommands.pending(currentProject.parentProjectId)
       if (old?.taskRejected) {
-        if (dueAt && old.input.warrantyId && (!windowStart || !windowEnd ||
-          !warrantyScheduleContains(windowStart, windowEnd, surveyTimeAtVietnam(dueAt), 0))) {
-          setScheduleField('dueAt')
-          throw new Error('Kiểm tra hạn hoàn thành theo hồ sơ bảo hành đã chọn.')
+        if (!pilotId) {
+          setScheduleField('operatorId')
+          throw new Error('Vui lòng chọn phi công điều khiển Drone.')
         }
-        surveyCreateCommands.reviseRejectedAssignment(currentProject.parentProjectId, pilotId, dueAt ? surveyTimeAtVietnam(dueAt) : undefined)
+        if (dueAt) {
+          const revisedDue = validateSurveyDueAt(dueAt, {
+            required: false,
+            plannedAt: old.input.plannedAt,
+            warrantyStart: windowStart,
+            warrantyEnd: windowEnd,
+            nowMs: Date.now(),
+          })
+          if (revisedDue.error) {
+            setScheduleField('dueAt')
+            throw new Error(revisedDue.error)
+          }
+          if (old.input.warrantyId && (!windowStart || !windowEnd ||
+            !warrantyScheduleContains(windowStart, windowEnd, surveyTimeAtVietnam(dueAt), 0))) {
+            setScheduleField('dueAt')
+            throw new Error('Kiểm tra hạn hoàn thành theo hồ sơ bảo hành đã chọn.')
+          }
+        }
+        surveyCreateCommands.reviseRejectedAssignment(currentProject.parentProjectId, pilotId, dueAt ? toSurveyUtcIso(dueAt) : undefined)
       }
       const alreadyVerified=old?.phase==='DONE'
-      if(!old&&(conflictReason||scopeError))throw new Error(conflictReason||scopeError)
-      const input:SurveyCreateInput|undefined=old?undefined:{scope:[scopeForStations(currentProject,startKm,endKm,targetBand)],plannedAt:new Date(surveyTimeAtVietnam(date)).toISOString(),surveyType:surveyType as SurveyCreateInput['surveyType'],operatorId:pilotId,...(dueAt?{dueAt:new Date(surveyTimeAtVietnam(dueAt)).toISOString()}:{}),...(selectedWarranty?{warrantyId:selectedWarranty.warrantyId}:{}),...(recurring?{recurrence:{frequency:frequency as 'WEEKLY'|'MONTHLY',untilWarrantyEnd:true}}:{})}
+      const input:SurveyCreateInput|undefined=old?undefined:{scope:[scopeForStations(currentProject,startKm,endKm,targetBand)],plannedAt:toSurveyUtcIso(date),surveyType:surveyType as SurveyCreateInput['surveyType'],operatorId:pilotId,...(dueAt?{dueAt:toSurveyUtcIso(dueAt)}:{}),...(selectedWarranty?{warrantyId:selectedWarranty.warrantyId}:{}),...(recurring?{recurrence:{frequency:frequency as 'WEEKLY'|'MONTHLY',untilWarrantyEnd:true}}:{}),accessPoint:routeStart}
       sentScope=input?.scope??old?.input.scope
       const result=await surveyCreateCommands.run(currentProject.parentProjectId,input)
       if(selected!==submitSelection.current)return
@@ -291,10 +404,8 @@ const LegacyCreateSurvey: React.FC = () => {
     } catch (error: any) {
       if (selected !== submitSelection.current) return
       reportSurveyCreateError('Gửi yêu cầu', error)
-      const status = error?.response?.status
       const data = error?.response?.data
       const code = data?.code
-      const correlationId = data?.correlationId as string | undefined
       const scheduleIssue = surveyScheduleIssue(error)
       const phase = error?.surveyPhase || pendingCommand?.phase
       const fallback = phase === 'PLAN' ? 'Chưa xác nhận được kết quả tạo kế hoạch khảo sát.'
@@ -303,28 +414,40 @@ const LegacyCreateSurvey: React.FC = () => {
             : 'Không hoàn tất được bước kiểm tra yêu cầu khảo sát.'
 
       const scheduleField = scheduleIssue?.field ?? ''
-      const activePlanConflict = status === 409 && error?.surveyPhase === 'PLAN' && code === 'survey_active_plan_conflict'
-      setScheduleField(activePlanConflict || surveyType !== 'PERIODIC' && ['warrantyId', 'recurrence'].includes(scheduleField) ? '' : scheduleField)
-      let message = scheduleIssue?.hint || createErrorLabels.get(code) ||
+      const scopeIssue = surveyScopeProblem(error)
+      setConflict(scopeIssue)
+      setScheduleField(surveyType !== 'PERIODIC' && ['warrantyId', 'recurrence'].includes(scheduleField) ? '' : scheduleField)
+      const message = scopeIssue?.message || scheduleIssue?.hint || createErrorLabels.get(code) ||
         (!sentScope && (conflictReason || scopeError) ? conflictReason || scopeError : fallback)
 
-      if (activePlanConflict) message = activePlanMessage
-      if (activePlanConflict && data?.existingPlanId) {
-        setConflict({ plans: [{ id: String(data.existingPlanId), status: String(data.existingPlanStatus || '') }], correlationId })
-      } else if (status === 409 && error?.surveyPhase === 'PLAN' && sentScope && !scheduleIssue && !createErrorLabels.has(code)) {
-        let plans: Awaited<ReturnType<typeof surveyCreateCommands.activePlansForScope>> = []
-        try {
-          plans = await surveyCreateCommands.activePlansForScope(currentProject.parentProjectId, sentScope)
-          if (!activePlanConflict && plans.length) message = 'Có kế hoạch đang hoạt động trong phạm vi đã chọn. Hãy mở để đối chiếu.'
-        } catch (readError) {
-          reportSurveyCreateError('Đối chiếu kế hoạch hiện có', readError)
-          if (!activePlanConflict) message = 'Không đối chiếu được kế hoạch đang hoạt động trong phạm vi đã chọn.'
-        }
-        if (selected !== submitSelection.current) return
-        setConflict({ plans, correlationId })
+      const extractedServerFields = extractServerFieldErrors(error, {
+        scope: ['scope'],
+        surveyType: ['surveyType'],
+        plannedAt: ['plannedAt', 'plannedStartAt', 'plannedEndAt', 'newPlannedStartAt'],
+        dueAt: ['dueAt'],
+        operatorId: ['operatorId'],
+        warrantyId: ['warrantyId'],
+        recurrence: ['recurrence', 'recurrence.frequency', 'recurrence.untilWarrantyEnd'],
+        accessPoint: [
+          'accessPoint',
+          'accessPoint.point',
+          'accessPoint.point.longitude',
+          'accessPoint.point.latitude',
+          'accessPoint.source',
+          'accessPoint.accuracyMeters',
+          'accessPoint.capturedAt',
+        ],
+      })
+      if (extractedServerFields.accessPoint) {
+        setAccessPointError(extractedServerFields.accessPoint)
       }
-      setSubmitError(message)
-      toast.show('error', message, 'amber')
+      const { accessPoint: _apErr, ...formServerErrors } = extractedServerFields
+      if (Object.keys(formServerErrors).length > 0) {
+        setServerFieldErrors(formServerErrors)
+      }
+      const firstServerFieldMsg = extractedServerFields.accessPoint || Object.values(formServerErrors).find(Boolean)
+      setSubmitError(firstServerFieldMsg || message)
+      toast.show('error', firstServerFieldMsg || message, 'amber')
     }
     finally {
       if (sentScope && useAuthStore.getState().authEpoch === authEpoch) {
@@ -362,54 +485,56 @@ const LegacyCreateSurvey: React.FC = () => {
     return (
       <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px]">
         <Icon name="sync" size={32} className="text-[var(--accent-ink)] animate-spin" />
-        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải danh mục dự án từ CSDL máy chủ...</p>
+        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải danh mục dự án…</p>
       </div>
     )
   }
 
-  const selectedCatalogueProjectId = projectCatalogue.find(p => p.projectId === queryProject || p.projectCode === queryProject)?.projectId || ''
-  const projectSelect = (
-    <div className="max-w-md">
-      <RgSelect
-        label="Dự án"
-        aria-label="Dự án khảo sát server"
-        placeholder="Chọn dự án được phép đọc"
-        value={selectedCatalogueProjectId}
-        onValueChange={(val) => navigate(`/pm/surveys/create${val ? `?projectId=${encodeURIComponent(val)}` : ''}`)}
-        options={projectCatalogue.map(p => ({ value: p.projectId, label: `${p.projectCode} · ${p.name}` }))}
-      />
-    </div>
-  )
-  if (readError) return <div className="space-y-4">{projectSelect}<div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={() => { void catalogQuery.refetch(); void routesQuery.refetch() }} className="ml-3 underline cursor-pointer">Thử lại</button></div></div>
+  if (readError) return <div className="space-y-4"><div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={() => { void catalogQuery.refetch(); void routesQuery.refetch() }} className="ml-3 underline cursor-pointer">Thử lại</button></div></div>
 
   if (!currentProject) {
+    const noConfirmedRouteInProject = Boolean(queryProject && !routesQuery.isFetching && routes.length === 0)
     return (
-      <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px] text-center">
-        <Icon name="wrong_location" size={48} className="text-[var(--accent-ink)]" />
-        <p className="text-base font-bold text-[var(--foreground)]">Chọn tuyến đã xác nhận từ máy chủ</p>
-        <p className="text-xs text-[var(--text-muted)] max-w-md">
-          Theo quy chuẩn kỹ thuật bay trắc địa mặt đường UAV, dự án cần được Chỉ huy trưởng (PM) lập tim tuyến và được Giám sát (Supervisor) phê duyệt trước khi ban hành lệnh bay.
+      <div className="w-full max-w-6xl mx-auto p-10 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px] text-center">
+        <Icon name="flight_takeoff" size={44} className="text-[var(--accent-ink)]" />
+        <p className="text-base font-bold text-[var(--foreground)]">Tạo đợt bay khảo sát Drone</p>
+        <p className="text-xs text-[var(--text-secondary)] max-w-md leading-relaxed">
+          {noConfirmedRouteInProject
+            ? 'Dự án đã chọn chưa có tuyến đường nào được xác nhận tim tuyến. Hãy hoàn tất tim tuyến trước khi tạo kế hoạch bay.'
+            : 'Chọn tuyến đường đã xác nhận tim tuyến để thiết lập lịch bay và giao nhiệm vụ khảo sát.'}
         </p>
-        <div className="w-full max-w-md text-left space-y-3">
-          {projectSelect}
+        <div className="w-full max-w-md text-left space-y-3 pt-1">
           <RgSelect
-            label="Tuyến đường server"
+            label="Tuyến đường"
             aria-label="Chọn tuyến server"
-            placeholder={routes.length ? 'Chọn tuyến' : queryProject ? 'Chưa có route đã xác nhận trong dự án' : 'Chọn dự án trước'}
+            disabled={routesQuery.isFetching}
+            placeholder={
+              routesQuery.isFetching
+                ? 'Đang tải danh sách tuyến…'
+                : routes.length
+                  ? 'Chọn tuyến đường'
+                  : queryProject
+                    ? 'Chưa có tuyến đã xác nhận trong dự án'
+                    : 'Chọn dự án trước'
+            }
             value={projectId}
             onValueChange={handleProjectChange}
             options={routes.map(r => ({ value: r.id, label: `${r.parentProjectCode} · ${r.code} · ${r.name}` }))}
           />
         </div>
-        <div className="flex items-center gap-3 mt-4">
+        <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
+          {noConfirmedRouteInProject && (
+            <button
+              type="button"
+              onClick={() => navigate('/pm/projects')}
+              className="px-4 py-2 bg-[var(--accent)] text-white text-xs font-semibold rounded-lg hover:bg-[var(--accent-strong)] transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+            >
+              <Icon name="route" size={15} />
+              <span>Đến thiết lập tim tuyến dự án</span>
+            </button>
+          )}
           <button
-            onClick={() => navigate('/pm/projects')}
-            className="px-4 py-2 bg-[var(--cta-bg)] text-[var(--cta-fg)] text-xs font-semibold rounded-lg hover:bg-[var(--cta-hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <Icon name="route" size={15} />
-            <span>Đến thiết lập tim tuyến dự án</span>
-          </button>
-          <button
+            type="button"
             onClick={() => navigate('/pm/surveys')}
             className="px-4 py-2 bg-[var(--surface-subtle)] text-[var(--foreground)] border border-[var(--border)] text-xs font-semibold rounded-lg hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
           >
@@ -421,12 +546,11 @@ const LegacyCreateSurvey: React.FC = () => {
   }
 
   return (
-    <div className="pm-flight w-full">
+    <div className="w-full max-w-6xl mx-auto overflow-x-hidden space-y-6">
       {/* 1. Header */}
       <CreateSurveyHeader onBack={() => navigate('/pm/surveys')} />
-      {projectSelect}
       {skippedRoutes.length>0&&<p role="status" className="text-xs text-[var(--warning)] bg-amber-500/12 border border-amber-500/30 rounded-lg px-3 py-2">Một số tuyến chưa có đủ dữ liệu hình học để lập kế hoạch.</p>}
-      {pendingCommand?.phase==='DONE'&&<button type="button" onClick={()=>{surveyCreateCommands.newRequest(pendingCommand!.projectId);setCommandReload(n=>n+1);setVerified(null);setShowResult(false);setDate('');setDueAt('');setSurveyType('');setPilotId('');setTargetBand('');setStartKm('');setEndKm('')}} className="text-xs underline">Tạo yêu cầu mới</button>}
+      {pendingCommand?.phase==='DONE'&&<button type="button" onClick={()=>{surveyCreateCommands.newRequest(pendingCommand!.projectId);setCommandReload(n=>n+1);setVerified(null);setShowResult(false);setDate('');setDueAt('');setSurveyType('');setPilotId('');setTargetBand('');setStartKm('');setEndKm('');setAccessPointError('')}} className="text-xs underline">Tạo yêu cầu mới</button>}
 
       <div className="min-w-0">
           <CreateSurveyForm
@@ -442,11 +566,14 @@ const LegacyCreateSurvey: React.FC = () => {
               sKm={sKm}
               eKm={eKm}
               flightDistanceKm={flightDistanceKm}
+              accessPoint={accessPoint}
+              replay={!!pendingCommand}
+              accessPointError={accessPointError}
             /></React.Suspense>}
             startKm={startKm}
-            setStartKm={setStartKm}
+            setStartKm={handleStartKmChange}
             endKm={endKm}
-            setEndKm={setEndKm}
+            setEndKm={handleEndKmChange}
             altitudeMode={altitudeMode}
             setAltitudeMode={setAltitudeMode}
             presetAltitude={presetAltitude}
@@ -465,12 +592,12 @@ const LegacyCreateSurvey: React.FC = () => {
             showOverlapHelp={showOverlapHelp}
             setShowOverlapHelp={setShowOverlapHelp}
             date={date}
-            setDate={setDate}
+            setDate={(v) => { setDate(v); if (serverFieldErrors.plannedAt) setServerFieldErrors((p) => ({ ...p, plannedAt: undefined })); if (serverFieldErrors.dueAt) setServerFieldErrors((p) => ({ ...p, dueAt: undefined })) }}
             surveyType={surveyType}
-            setSurveyType={setSurveyType}
+            setSurveyType={(v) => { setSurveyType(v); if (serverFieldErrors.surveyType) setServerFieldErrors((p) => ({ ...p, surveyType: undefined })) }}
             pilots={pilots}
             pilotId={pilotId}
-            setPilotId={setPilotId}
+            setPilotId={(v) => { setPilotId(v); if (serverFieldErrors.operatorId) setServerFieldErrors((p) => ({ ...p, operatorId: undefined })) }}
             notes={notes}
             setNotes={setNotes}
             hasBaseline={hasBaseline}
@@ -478,7 +605,7 @@ const LegacyCreateSurvey: React.FC = () => {
             hasActiveAdHoc={hasActiveAdHoc}
             scopeSummary={scopeSummary}
             targetBand={targetBand}
-            onTargetBandChange={setTargetBand}
+            onTargetBandChange={handleTargetBandChange}
             commandBlockedReason={pendingError}
             commandBusy={commandBusy}
             recoveryLabel={pendingCommand ? verifiedResult?'Xem kế hoạch và nhiệm vụ':pendingCommand.phase==='READBACK'||pendingCommand.phase==='DONE'?'Đọc lại kế hoạch và nhiệm vụ':pendingCommand.planId?'Tiếp tục giao nhiệm vụ':'Đối chiếu và thử lại đúng yêu cầu':undefined}
@@ -486,14 +613,17 @@ const LegacyCreateSurvey: React.FC = () => {
             onViewResult={()=>setShowResult(true)}
             scheduleField={scheduleField}
             scheduleFieldError={submitError}
+            fieldErrors={inlineFieldErrors}
+            plannedAtWarning={plannedCheck.warning}
+            onBlurField={(field) => setTouchedFields((p) => ({ ...p, [field]: true }))}
             usesSelectedWarranty={!!selectedWarranty}
             scheduleControls={surveyType === 'PERIODIC' && <>
               <div className="space-y-1">
                 <RgSelect
                   label="Chu kỳ"
                   value={frequency}
-                  aria-invalid={scheduleField === 'recurrence'}
-                  aria-describedby={scheduleField === 'recurrence' ? 'survey-create-recurrence-error' : undefined}
+                  aria-invalid={scheduleField === 'recurrence' || Boolean(inlineFieldErrors.recurrence)}
+                  aria-describedby={scheduleField === 'recurrence' || inlineFieldErrors.recurrence ? 'survey-create-recurrence-error' : undefined}
                   onValueChange={(v) => setFrequency(v as typeof frequency)}
                   options={[
                     { value: 'NONE', label: 'Một lượt' },
@@ -501,26 +631,26 @@ const LegacyCreateSurvey: React.FC = () => {
                     { value: 'MONTHLY', label: 'Hằng tháng đến hết bảo hành' },
                   ]}
                 />
-                {scheduleField === 'recurrence' && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-recurrence-error">{submitError}</small>}
+                {(scheduleField === 'recurrence' || inlineFieldErrors.recurrence) && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-recurrence-error">{inlineFieldErrors.recurrence || submitError}</small>}
               </div>
               <div className="space-y-1">
                 <RgSelect
                   label="Hồ sơ bảo hành"
                   placeholder="Chọn hồ sơ bảo hành áp dụng"
                   value={selectedWarranty?.warrantyId ?? ''}
-                  aria-invalid={scheduleField === 'warrantyId'}
-                  aria-describedby={scheduleField === 'warrantyId' ? 'survey-create-warrantyId-error' : undefined}
-                  onValueChange={(v) => setWarrantyChoice({ route: currentProject.id, id: v })}
+                  aria-invalid={scheduleField === 'warrantyId' || Boolean(inlineFieldErrors.warrantyId)}
+                  aria-describedby={scheduleField === 'warrantyId' || inlineFieldErrors.warrantyId ? 'survey-create-warrantyId-error' : undefined}
+                  onValueChange={(v) => { setWarrantyChoice({ route: currentProject.id, id: v }); if (serverFieldErrors.warrantyId) setServerFieldErrors((p) => ({ ...p, warrantyId: undefined })) }}
                   options={eligibleWarranties.map(w => ({ value: w.warrantyId, label: `${w.warrantyStartDate} – ${w.warrantyEndDate} · ${w.scope === 'PROJECT' ? 'Dự án' : 'Tuyến'}` }))}
                 />
-                {scheduleField === 'warrantyId' && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-warrantyId-error">{submitError}</small>}
+                {(scheduleField === 'warrantyId' || inlineFieldErrors.warrantyId) && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-warrantyId-error">{inlineFieldErrors.warrantyId || submitError}</small>}
                 {warrantyQuery.isFetching && <small className="block text-[var(--text-muted)] text-xs">Đang đọc hồ sơ bảo hành…</small>}
                 {warrantyQuery.error && <small role="alert" className="block text-[var(--danger)] text-xs">Không đọc được hồ sơ bảo hành.</small>}
                 {warrantyQuery.isSuccess && !eligibleWarranties.length && <small className="block text-[var(--text-muted)] text-xs">Máy chủ chưa trả hồ sơ bảo hành áp dụng cho tuyến này.</small>}
               </div>
             </>}
             dueAt={dueAt}
-            setDueAt={setDueAt}
+            setDueAt={(v) => { setDueAt(v); if (serverFieldErrors.dueAt) setServerFieldErrors((p) => ({ ...p, dueAt: undefined })) }}
             scopeError={scopeError}
             operatorError={operatorError}
             operatorLoading={operatorLoading}
@@ -528,7 +658,7 @@ const LegacyCreateSurvey: React.FC = () => {
             conflictReason={conflictReason}
             errorMessage={['plannedAt','dueAt','operatorId','recurrence','warrantyId'].includes(scheduleField) ? null : submitError}
             onClearError={() => { setSubmitError(null); setScheduleField(''); setConflict(null) }}
-            errorActions={conflict&&conflict.plans.length?<div className="flex flex-wrap gap-2">{conflict.plans.map(p=><button key={p.id} type="button" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(p.id)}&surveyRecordKind=PLAN`)} className="text-xs underline text-[var(--accent-ink)] cursor-pointer">Xem kế hoạch hiện có</button>)}</div>:undefined}
+            errorActions={conflict ? <SurveyScopeLinks issue={conflict} /> : undefined}
             onSubmit={handleSubmit}
             onCancel={() => { void handleCancel() }}
           />
@@ -555,7 +685,7 @@ const LegacyCreateSurvey: React.FC = () => {
               />
             </FormField>
           </section>}
-          {showResult&&verifiedResult&&<section aria-label="Kết quả kế hoạch và nhiệm vụ" className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2 text-xs text-[var(--foreground)] break-words"><h2 className="font-bold">Kế hoạch và nhiệm vụ đã tạo</h2><p>Kế hoạch: {surveyStatusLabel(verifiedResult.plan.status)}</p><p>Nhiệm vụ: {surveyStatusLabel(verifiedResult.task.status)}</p><p>Người điều khiển: {pilots.find(p=>p.id===verifiedResult.task.operatorId)?.name || 'Chưa có thông tin tên'}</p><div className="flex flex-wrap gap-3"><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.plan.id)}&surveyRecordKind=PLAN`)}>Chi tiết kế hoạch</button><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.task.id)}&surveyRecordKind=TASK`)}>Chi tiết nhiệm vụ</button></div></section>}
+          {showResult&&verifiedResult&&<section aria-label="Kết quả kế hoạch và nhiệm vụ" className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2 text-xs text-[var(--foreground)] break-words"><h2 className="font-bold">Kế hoạch và nhiệm vụ đã tạo</h2><p>Kế hoạch: {surveyStatusLabel(verifiedResult.plan.status)}</p><p>Nhiệm vụ: {surveyStatusLabel(verifiedResult.task.status)}</p><p>Người điều khiển: {pilots.find(p=>p.id===verifiedResult.task.operatorId)?.name || 'Chưa có thông tin tên'}</p><p>Điểm tiếp cận đã gửi: <span className="font-mono">{formatAccessPointDisplay(pendingCommand?.input.accessPoint ?? accessPoint).text}</span></p><div className="flex flex-wrap gap-3"><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>openCreatedSurvey('PLAN')}>Chi tiết kế hoạch</button><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>openCreatedSurvey('TASK')}>Chi tiết nhiệm vụ</button></div></section>}
       </div>
     </div>
   )

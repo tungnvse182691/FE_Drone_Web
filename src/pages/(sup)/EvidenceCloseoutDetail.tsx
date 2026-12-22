@@ -1,6 +1,7 @@
 import { useToastStore } from '../../store/toastStore'
 import { projectExportService } from '../../api/services/projectExportService'
 import React, { useState, useMemo, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
+import { useRecordProject } from '../../components/layout/OfficeProject'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
@@ -14,12 +15,12 @@ import { DefectClosurePanel } from './evidence-closeout/DefectClosurePanel'
 import { SubmissionHistoryPanel } from './evidence-closeout/SubmissionHistoryPanel'
 import { acceptanceService, AcceptancePackage, AcceptanceStaleError, AcceptanceStepError, type CloseoutItemsRead } from '../../api/services/acceptanceService'
 import { invalidateRepairWorkflow } from '../../api/services/repairQueryInvalidation'
+import type { OfflineReviewInput } from '../../api/services/acceptanceService'
 import { ReviewModalVariant } from './evidence-closeout/DeclareConstructionModal'
 import { beErrorText } from './evidence-closeout/acceptanceLabels'
 import { ConflictRecoveryBanner, EmptyState, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
-
-import { SupervisorPackageDetail } from './proposal-approval/SupervisorPackageDetail'
 
 export type { RepairTrackType, ItemReviewStatus, CaseItem }
 
@@ -28,20 +29,18 @@ export const EvidenceCloseoutDetail: React.FC = () => {
   const [params] = useSearchParams()
   const requestedItem = params.get('itemId')
   const requestedProject = params.get('projectId')
+  const requestedTask = params.get('taskId')
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const packageId = batchId || id || ''
-  const scope = JSON.stringify([authEpoch, user?.id, user?.role, packageId, requestedProject, requestedItem])
-  if (params.get('source') === 'r4') {
-    return <SupervisorPackageDetail project={requestedProject} id={packageId} screen="closeout" />
-  }
-  return <CloseoutDetail key={scope} packageId={packageId} requestedProject={requestedProject} requestedItem={requestedItem} />
+  const scope = JSON.stringify([authEpoch, user?.id, user?.role, packageId, requestedProject, requestedItem, requestedTask])
+  return <CloseoutDetail key={scope} packageId={packageId} requestedProject={requestedProject} requestedItem={requestedItem} requestedTask={requestedTask} />
 }
 
 class CloseoutReadSuperseded extends Error {}
 
-const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | null; requestedItem: string | null }> = ({
-  packageId, requestedProject, requestedItem,
+const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | null; requestedItem: string | null; requestedTask: string | null }> = ({
+  packageId, requestedProject, requestedItem, requestedTask,
 }) => {
   const navigate = useNavigate()
   const { state: locationState } = useLocation()
@@ -67,6 +66,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
 
   // Package & Items State được đồng bộ từ Async Mock API Service (Zero localStorage)
   const [currentPackage, setCurrentPackage] = useState<AcceptancePackage | null>(null)
+  useRecordProject(currentPackage?.project_id)
   const [{ items: caseItems, lineageSources }, setCloseoutRead] = useState<CloseoutItemsRead>({ items: [], lineageSources: new Map() })
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -96,12 +96,19 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
         .catch(preserveReadError)
       assertCurrent()
       const pkg = detail?.pkg ?? null
-      if (requestedProject && pkg?.project_id !== requestedProject) throw new Error('Dự án không khớp thông báo.')
+      if (!pkg) throw new Error('Không tìm thấy hồ sơ nghiệm thu trong phạm vi dự án được chọn.')
+      if (requestedProject && pkg.project_id !== requestedProject) throw new Error('Hồ sơ nghiệm thu không thuộc dự án được chọn.')
+      if (requestedItem) {
+        const requested = detail?.items.find(item => item.id === requestedItem)
+        if (!requested) throw new Error('Không tìm thấy hạng mục trong gói sửa chữa.')
+        if (!['Submitted','Reviewed','CorrectionRequired','Confirmed'].includes(requested.state || '')) throw new Error('Hạng mục chưa đủ điều kiện nghiệm thu. Chờ Crew nộp kết quả sửa chữa.')
+      }
       const read = detail ? await acceptanceService.getCloseoutItems(detail, assertCurrent, signal).catch(preserveReadError)
         : { items: [], lineageSources: new Map() }
       const { items } = read
       assertCurrent()
-      if (requestedItem && !items.some(item => item.id === requestedItem)) throw new Error('Không tìm thấy hạng mục từ thông báo.')
+      if (requestedItem && !items.some(item => item.id === requestedItem)) throw new Error('Không tìm thấy hạng mục nghiệm thu trong gói sửa chữa.')
+      if (requestedTask && !items.some(item => item.task_id === requestedTask && (!requestedItem || item.id === requestedItem))) throw new Error('Nhiệm vụ không khớp liên kết hạng mục nghiệm thu hiện hành.')
       const statusInfo = await acceptanceService.getCaseCloseoutStatus(packageId)
       assertCurrent()
       setCurrentPackage(pkg)
@@ -112,12 +119,16 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
       }
       setCloseoutRead(read)
       setIsCaseClosed(statusInfo.isCaseClosed)
-      setSelectedItemId((prev) => (keepSelection && items.some((it) => it.id === prev) ? prev : requestedItem || items[0]?.id || ''))
+      const matchedRequested = (requestedItem && items.find((it) => it.id === requestedItem)?.id)
+        || (requestedTask && items.find((it) => it.task_id === requestedTask)?.id)
+        || items[0]?.id
+        || ''
+      setSelectedItemId((prev) => (keepSelection && items.some((it) => it.id === prev) ? prev : matchedRequested))
       return items
     } finally {
       externalSignal?.removeEventListener('abort', onExternalAbort)
     }
-  }, [packageId, requestedItem, requestedProject, isCurrentSession, queryClient, authEpoch, user?.id, user?.role])
+  }, [packageId, requestedItem, requestedProject, requestedTask, isCurrentSession, queryClient, authEpoch, user?.id, user?.role])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -143,6 +154,22 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
     if (!caseItems.length) return null
     return caseItems.find((it) => it.id === selectedItemId) || caseItems[0]
   }, [caseItems, selectedItemId])
+
+  const acceptanceListSearch =
+    typeof locationState?.acceptanceListSearch === 'string' ? locationState.acceptanceListSearch : ''
+  const closeoutBreadcrumbLabel = currentPackage
+    ? currentPackage.code && currentPackage.title && !currentPackage.title.toLowerCase().includes(currentPackage.code.toLowerCase())
+      ? `${currentPackage.code} · ${currentPackage.title}`
+      : currentPackage.code || currentPackage.title || undefined
+    : !isLoading && loadError
+      ? 'Không tìm thấy hồ sơ'
+      : undefined
+  useRouteBreadcrumb({
+    currentLabel: closeoutBreadcrumbLabel,
+    parentOverride: acceptanceListSearch
+      ? { href: `${basePath}/acceptance${acceptanceListSearch}` }
+      : undefined,
+  })
 
   // View mode comparison: Side-by-side vs Slider
   const [viewMode, setViewMode] = useState<'side' | 'slider'>('side')
@@ -254,7 +281,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
 
   const handlePMCloseFastTrack = () => {
     if (!currentItem) return
-    setModalError(''); setReviewVariant('fast-track'); setIsDeclareModalOpen(true)
+    setModalError(''); setReviewVariant(currentItem.be_state === 'Reviewed' ? 'fast-track' : 'fast-track-review'); setIsDeclareModalOpen(true)
   }
 
   const handlePMSubmitToSupervisor = () => {
@@ -262,7 +289,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
   }
 
   // Xác nhận trong hộp thoại: gọi đúng thao tác theo vai trò/nhánh, đọc lại BE rồi mới báo kết quả
-  const handleConfirmDeclaration = async (notes: string) => {
+  const handleConfirmDeclaration = async (notes: string, offline?: OfflineReviewInput) => {
     if (!currentItem) return
     if (!writeGuard.acquire()) return
     setBusy(true); setModalError('')
@@ -279,10 +306,10 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
         setIsDeclareModalOpen(false); setReconcileNote('')
         showToast(fresh?.be_state === 'Confirmed' ? 'Đã nghiệm thu hạng mục xử lý nhanh.' : 'Đã gửi yêu cầu nghiệm thu. Tải lại để đối chiếu kết quả.')
       } else {
-        await acceptanceService.pmAcceptReview(currentItem.id, notes, expect)
+        await acceptanceService.pmAcceptReview(currentItem.id, notes, expect, offline)
         const fresh = await refreshAfterWrite(currentItem)
         setIsDeclareModalOpen(false); setReconcileNote('')
-        showToast(fresh?.be_state === 'Reviewed' ? 'PM đã chấp nhận hồ sơ. Đang chờ Giám sát xác nhận.' : 'Đã gửi đánh giá. Tải lại để đối chiếu kết quả.')
+        showToast(fresh?.be_state === 'Reviewed' ? (reviewVariant === 'fast-track-review' ? 'PM đã chấp nhận hồ sơ. Có thể xác nhận hoàn thành Fast Track.' : 'PM đã chấp nhận hồ sơ. Đang chờ Giám sát xác nhận.') : 'Đã gửi đánh giá. Tải lại để đối chiếu kết quả.')
       }
     } catch (err) {
       await onWriteError(err, reviewVariant === 'supervisor-final' ? 'Không xác nhận được nghiệm thu' : reviewVariant === 'fast-track' ? 'Không đóng được Fast Track' : 'Không chấp nhận được hồ sơ')
@@ -319,7 +346,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
         <ErrorState
           title="Không tải được hồ sơ nghiệm thu"
           message={loadError}
-          onRetry={() => { void reload(false) }}
+          onRetry={() => setReloadTick(tick => tick + 1)}
         />
       </div>
     )
@@ -329,7 +356,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
       <div className="flex items-center justify-center min-h-[360px]">
         <EmptyState
           title="Không có hạng mục nghiệm thu"
-          description="Không có hạng mục nghiệm thu trong CSDL cho gói này. Chọn một hạng mục từ danh sách hoặc kiểm tra quyền truy cập dự án."
+          description="Gói này chưa có hạng mục nghiệm thu. Chọn một hạng mục từ danh sách hoặc kiểm tra quyền truy cập dự án."
         />
       </div>
     )
@@ -406,9 +433,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
         onNavigateHome={() => navigate(`${basePath}/dashboard`)}
         onNavigateProposals={() => navigate({
           pathname: `${basePath}/acceptance`,
-          search: typeof locationState?.acceptanceListSearch === 'string'
-            ? locationState.acceptanceListSearch
-            : isSupervisorView ? 'source=legacy' : '',
+          search: typeof locationState?.acceptanceListSearch === 'string' ? locationState.acceptanceListSearch : '',
         })}
       />
 
@@ -428,7 +453,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
             <SubmissionHistoryPanel key={currentItem.id} projectId={currentPackage.project_id} packageId={currentPackage.id} itemId={currentItem.id} source={lineageSources.get(currentItem.id)} reloadKey={[currentItem.status, currentItem.submission_id || '', currentItem.item_version || ''].join(':')} />
           )}
         </div>
-        <aside aria-label="Tiêu chí và kết quả nghiệm thu" className="min-w-0 space-y-4">
+        <aside aria-label="Tiêu chí và kết quả nghiệm thu" className="min-w-0 space-y-4 empty:hidden">
           <TechnicalCriteriaCard
             currentItem={currentItem}
             isSupervisorView={isSupervisorView}

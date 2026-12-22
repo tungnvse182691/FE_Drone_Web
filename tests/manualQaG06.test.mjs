@@ -23,14 +23,18 @@ test('MANUAL-QA-16: ReportRoutingPanel groups coverage sources by route with dis
   assert.ok(src.includes('Độ phủ #'), 'Distinct coverage pins must be numbered and display ID/version without deduplicating by project name')
 })
 
-test('MANUAL-QA-18: TriageProjectModal surfaces candidate count and missingReasons when routing evaluation is partial', async () => {
+test('MANUAL-QA-18: TriageProjectModal attaches routing evidence without displaying candidate counts', async () => {
   const src = await readFile(
     new URL('../src/pages/(pm)/ai-review/TriageProjectModal.tsx', import.meta.url),
     'utf8',
   )
-  assert.ok(src.includes('missingReasons'), 'TriageProjectModal must capture and display missingReasons from routing evaluation')
-  assert.ok(src.includes('data-testid="triage-eval-status"'), 'Evaluation status block must present actionable completeness details')
-  assert.ok(src.includes('if (!checked) setUseEval(false)'), 'Unchecking useGrounds must reset useEval cleanly')
+  assert.doesNotMatch(src, /triage-eval-status|tuyến ứng viên/)
+  assert.match(src, /routingMapService\.readCandidates/)
+  assert.doesNotMatch(src, /RgCheckbox|setUseEval|setUseGrounds/)
+  assert.match(src, /groundsMedia && gps\.located && geometryPins && !held/)
+  assert.match(src, /evalState\.key === evalKey && !!evalState\.version/)
+  assert.match(src, /evalKey && evalReady \? \{routingEvaluationVersion: evalState\.version\}/)
+  assert.match(src, /groundsMedia \? \{reportId: groundsMedia\.reportId, evidenceId: groundsMedia\.evidence\.evidenceId/)
 })
 
 test('MANUAL-QA-19: TriageGeometryScope and ReportDefectIntake prefill valid saved Supervisor routingSource without auto-submitting', async () => {

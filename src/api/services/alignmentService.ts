@@ -166,10 +166,10 @@ export interface SegmentSetView {
 }
 
 export interface GeometryPackageView {
-  schemaVersion?: string | null
+  schemaVersion: string
   projectId: string
-  route?: RoadGeometryVersionView
-  segmentSet?: SegmentSetView
+  route: RoadGeometryVersionView
+  segmentSet: import('./segmentSetService').ServerSegmentSet
 }
 
 
@@ -369,9 +369,9 @@ export const alignmentService = {
    * Trả về null nếu dự án chưa có geometry duyệt (backend trả 400 validation_error / 404).
    * Nghiêm cấm không trả về dữ liệu mock!
    */
-  async fetchGeometryPackage(projectId: string): Promise<GeometryPackageView | null> {
+  async fetchGeometryPackage(projectId: string, pins?: { routeVersionId: string; segmentSetId?: string | null }, signal?: AbortSignal): Promise<GeometryPackageView | null> {
     try {
-      const response = await apiClient.get<GeometryPackageView>(`/projects/${projectId}/geometry-package`)
+      const response = await apiClient.get<GeometryPackageView>(`/projects/${projectId}/geometry-package`, { params: pins, signal })
       return response.data
     } catch (err: any) {
       // Backend Candidate3 trả 400 validation_error hoặc 404 khi dự án mới khởi tạo chưa có tim tuyến

@@ -22,6 +22,7 @@ import { ImageComparisonSlider } from './ImageComparisonSlider'
 
 export interface PhotoLightboxModalProps {
   isOpen: boolean
+  imageOnly?: boolean
   onClose: () => void
   title: string
   subtitle?: string
@@ -47,6 +48,7 @@ export interface PhotoLightboxModalProps {
 
 export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
   isOpen,
+  imageOnly = false,
   onClose,
   title,
   subtitle,
@@ -110,6 +112,7 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
       subtitle={subtitle}
       badge={statusBadge}
       backLabel="Đóng ảnh"
+      keepBackButton
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {secondaryPhotoUrl && (
@@ -174,7 +177,7 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
             />
           )}
 
-          <ArcButton
+          {!imageOnly && <ArcButton
             variant={showMetadataPanel ? 'primary' : 'secondary'}
             size="sm"
             onClick={() => setShowMetadataPanel((prev) => !prev)}
@@ -182,11 +185,11 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
           >
             <Info className="w-3.5 h-3.5" />
             <span>EXIF ({Math.round(zoomLevel * 100)}%)</span>
-          </ArcButton>
+          </ArcButton>}
         </div>
       }
     >
-      <div className="rg-holo-card overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className={`rg-holo-card overflow-hidden grid grid-cols-1 ${!imageOnly && showMetadataPanel ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
         <div className="relative flex items-center justify-center p-4 min-h-[460px] bg-black/85 overflow-hidden">
           {viewMode === 'SPLIT' && secondaryPhotoUrl ? (
             splitDisplayType === 'SLIDER' ? (
@@ -256,7 +259,7 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
           </div>
         </div>
 
-        {showMetadataPanel && (
+        {!imageOnly && showMetadataPanel && (
           <aside
             aria-label="Thông số kỹ thuật"
             className="border-t lg:border-t-0 lg:border-l border-[var(--rg-border)] p-5 flex flex-col justify-between gap-4 text-xs"

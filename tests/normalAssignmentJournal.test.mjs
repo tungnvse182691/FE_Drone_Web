@@ -8,6 +8,11 @@ const { code } = await transform(source.replace(/^import\s+[\s\S]*?from ['"][^'"
 const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
 const etagModule = { exports: {} }
 new Function('module', (await transform(etagSource, { loader: 'ts', format: 'cjs' })).code)(etagModule)
+const timeSource = await readFile(new URL('../src/utils/fieldDueAt.ts', import.meta.url), 'utf8')
+const timeModule = { exports: {} }
+new Function('module', (await transform(timeSource, { loader: 'ts', format: 'cjs' })).code)(timeModule)
+const codec = {exports:{}}
+new Function('module', (await transform(await readFile(new URL('../src/utils/taskLocationInstructions.ts', import.meta.url),'utf8'),{loader:'ts',format:'cjs'})).code)(codec)
 const scope = { projectId: 'project', packageId: 'package', itemId: 'item' }
 const input = { ...scope, defectId: 'defect', crewId: 'crew', crewName: 'Đội thi công', dueAt: '2027-01-01T12:00:00Z',
   instructions: 'Bảo đảm an toàn', sourceKind: 'REPORTER', pins: { segmentSetId: 'set' } }
@@ -15,7 +20,8 @@ const itemPath = '/projects/project/repair-packages/package/items/item'
 const taskPath = '/projects/project/field-inspection-tasks/task'
 const receipt = { itemId: 'item', obligationId: 'obligation', taskId: 'task', assignmentId: 'assignment' }
 
-function fixture() {
+const outOfScopeIssue = 'Fixture không có phạm vi chính thức'
+function fixture(location = null) {
   const journal = new Map()
   const sessionStorage = {
     get length() { return journal.size }, key: index => [...journal.keys()][index] ?? null,
@@ -47,8 +53,8 @@ function fixture() {
   }
   const reload = () => {
     const mod = { exports: {} }
-    new Function('module', 'apiClient', 'parseFieldDueAt', 'sessionStorage', 'crypto', 'useAuthStore', 'verifiedVersionEtag', code)(
-      mod, apiClient, Date.parse, sessionStorage, { randomUUID: () => `command-${++keys}` }, { getState: () => state }, etagModule.exports.verifiedVersionEtag)
+    new Function('module', 'apiClient', 'parseFieldDueAt', 'formatFieldDueAt', 'sessionStorage', 'crypto', 'useAuthStore', 'verifiedVersionEtag', 'readRepairLocation', 'serializeTaskLocation', 'parseTaskLocation', code)(
+      mod, apiClient, timeModule.exports.parseFieldDueAt, timeModule.exports.formatFieldDueAt, sessionStorage, { randomUUID: () => `command-${++keys}` }, { getState: () => state }, etagModule.exports.verifiedVersionEtag, async () => ({location,issue: outOfScopeIssue}), codec.exports.serializeTaskLocation, codec.exports.parseTaskLocation)
     return mod.exports.repairService
   }
   return { reload, posts, gets, journal, item, task, commit,
@@ -64,6 +70,7 @@ test('persists the command before sending and clears it after verifying item, ta
   assert.equal(f.posts.length, 1)
   const [post] = f.posts
   assert.equal(post.path, `${itemPath}/assign`)
+  assert.equal(post.body.task.dueAt, '2027-01-01T19:00:00.000+07:00')
   assert.equal(post.headers['If-Match'], '"before"')
   assert.equal(post.journal[0].version, post.headers['If-Match'])
   assert.equal(post.journal[0].key, post.headers['Idempotency-Key'])
@@ -152,4 +159,24 @@ test('double-clicking submit or reconcile only sends one POST per operation', as
   const outcomes = await Promise.allSettled([service.reconcileNormalAssignment(scope), service.reconcileNormalAssignment(scope)])
   assert.deepEqual(outcomes.map(outcome => outcome.status).sort(), ['fulfilled', 'rejected'])
   assert.equal(f.posts.length, 2)
+})
+
+
+test('new Normal location instructions survive lost response and mismatched readback without changing journal', async () => {
+  const location = {kind:'repair',itemId:'11111111-1111-4111-8111-111111111111',routeVersionId:'22222222-2222-4222-8222-222222222222',segmentSetId:null,frame:'UNKNOWN',fromMeters:201,toMeters:221,fromOffset:null,toOffset:null,offsetFromMeters:2,offsetToMeters:3}
+  const f = fixture(location)
+  f.setSend(async () => {f.commit();throw Error('response lost')})
+  await assert.rejects(f.reload().assignNormalItem(input),/response lost/)
+  const original = f.posts[0]
+  assert.equal(codec.exports.parseTaskLocation(original.body.task.instructions,'NORMAL').location.fromMeters,201)
+  assert.equal(original.body.reason,input.instructions)
+  assert.deepEqual(JSON.parse(original.body.task.measurementScope),{})
+  f.setSend(async () => ({data:receipt}))
+  await assert.rejects(f.reload().reconcileNormalAssignment(scope),/Chỉ dẫn vị trí/)
+  assert.equal(f.journal.size,1)
+  assert.deepEqual(f.posts[1],original)
+  Object.assign(f.task,{instructions:original.body.task.instructions,routeVersionId:original.body.task.routeVersionId,segmentSetId:original.body.task.segmentSetId})
+  await f.reload().reconcileNormalAssignment(scope)
+  assert.equal(f.posts.length,2)
+  assert.equal(f.journal.size,0)
 })

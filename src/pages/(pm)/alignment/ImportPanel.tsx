@@ -10,7 +10,7 @@ export interface ImportPanelProps {
   importTab: 'FILE' | 'MANUAL'
   onSetImportTab: (tab: 'FILE' | 'MANUAL') => void
   onLoadPreset: (name: string, dist: number) => void
-  onProcessGeoJsonFile: (file: File) => void
+  onProcessGeoJsonFile: (file: File | null) => void
   manualCoordsText: string
   onSetManualCoordsText: (text: string) => void
   onProcessManualCoordinates: (text: string) => void
@@ -27,21 +27,25 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
   onProcessManualCoordinates,
   activeProject,
 }) => {
+  const [file, setFile] = React.useState<File | null>(null)
   return (
     <div className="flex flex-col gap-4">
       <div className="border-b border-[var(--border-subtle)] pb-3">
-        <Tabs value={importTab} onValueChange={(v) => onSetImportTab(v as 'FILE' | 'MANUAL')}>
+        <Tabs value={importTab} onValueChange={value => {
+          setFile(null)
+          onSetImportTab(value as 'FILE' | 'MANUAL')
+        }}>
           <TabsList>
             <TabsTrigger value="FILE">
               <span className="inline-flex items-center gap-1.5">
                 <FileUp className="w-4 h-4" />
-                <span>Tệp GeoJSON / RoadGuard Draft</span>
+                <span>Tệp tim tuyến</span>
               </span>
             </TabsTrigger>
             <TabsTrigger value="MANUAL">
               <span className="inline-flex items-center gap-1.5">
                 <FileText className="w-4 h-4" />
-                <span>Dán GeoJSON / tọa độ</span>
+                <span>Nhập tọa độ</span>
               </span>
             </TabsTrigger>
           </TabsList>
@@ -51,19 +55,13 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
       {/* TAB 1: FILE UPLOAD & PRESET */}
       {importTab === 'FILE' && (
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-1">
-            Chọn tệp tim tuyến GeoJSON hoặc RoadGuard Draft.
-          </p>
-
+          <p className="text-sm text-[var(--text-secondary)]">Chọn hoặc kéo thả tệp GeoJSON hay bản nháp RoadGuard (.geojson, .json).</p>
           <RgFileDropzone
-            label="Tải tệp trắc địa tim tuyến"
-            description="Kéo thả hoặc chọn tệp GeoJSON, JSON"
+            label="Chọn tệp tim tuyến"
             inputAriaLabel="Tệp trắc địa tim tuyến"
             accept=".geojson,.json"
-            note="Kiểm tra một tim tuyến GeoJSON LineString; chưa lưu bản nháp."
-            onFileSelect={(file) => {
-              if (file) onProcessGeoJsonFile(file)
-            }}
+            file={file}
+            onFileSelect={next => { setFile(next); onProcessGeoJsonFile(next) }}
           />
         </div>
       )}
@@ -73,7 +71,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[var(--text-secondary)]">
-              GeoJSON hoặc tọa độ nguồn [X, Y]
+              Nhập tọa độ nguồn [X, Y]:
             </span>
             <button
               type="button"
@@ -91,7 +89,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
             value={manualCoordsText}
             onValueChange={onSetManualCoordsText}
             className="font-mono text-xs"
-            placeholder="Dán một GeoJSON LineString hoặc nhập X, Y theo từng dòng"
+            placeholder="Mỗi dòng: X, Y theo hệ tọa độ nguồn"
           />
 
           <div className="flex justify-end">
@@ -102,7 +100,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
               className="gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Kiểm tra nội dung nhập</span>
+              <span>Áp dụng</span>
             </ArcButton>
           </div>
         </div>

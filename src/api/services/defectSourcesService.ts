@@ -61,6 +61,13 @@ export function sourceGpsText(gps?: SourceGps | null) {
   return `${latitude}, ${longitude}`
 }
 
+/** Same Drone evidence GPS used by the source-photo panel; never infer a location. */
+export function droneSourceGps(sources: DefectSourceItem[]) {
+  return sources.flatMap(source => source.sourceKind === 'AI_DETECTION' ? source.evidence ?? [] : [])
+    .filter(evidence => evidence.kind === 'AI_FRAME' && evidence.gps?.source.startsWith('DRONE_REFERENCE_'))
+    .map(evidence => sourceGpsText(evidence.gps)).find(Boolean)
+}
+
 export function defectSourceGps(location: DefectLocation) {
   const direct = location.gps?.source === 'DEFECT_GEOMETRY' ? sourceGpsText(location.gps) : undefined
   if (direct) return direct

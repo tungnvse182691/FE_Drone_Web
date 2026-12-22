@@ -1,5 +1,5 @@
 import React from 'react'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgDatePicker, RgSelect, StickyFormFooter } from '../../../components/ui/FormControls'
 
@@ -15,16 +15,12 @@ export const TimeRangeModal: React.FC<TimeRangeModalProps> = ({
   onApply
 }) => {
   return (
-    <PageModalSlot
-      isOpen={isOpen}
-      onClose={onClose}
-      breadcrumbs={[
-        { label: 'Báo cáo KPI' },
-        { label: 'Khung thời gian báo cáo' }
-      ]}
+    <AppDialog
+      open={isOpen}
+      onOpenChange={open => { if (!open) onClose() }}
       title="Tùy chỉnh khung thời gian báo cáo"
-      subtitle="Bộ lọc kỳ trên màn hình lọc theo thời gian tạo hồ sơ kết xuất"
-      backLabel="Quay lại báo cáo KPI"
+      size="sm"
+      description="Bộ lọc kỳ trên màn hình lọc theo thời gian tạo hồ sơ kết xuất"
     >
       <div className="rg-holo-card p-6 space-y-4">
         <div className="space-y-3 text-xs">
@@ -52,6 +48,6 @@ export const TimeRangeModal: React.FC<TimeRangeModalProps> = ({
           </ArcButton>
         </StickyFormFooter>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

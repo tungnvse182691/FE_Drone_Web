@@ -11,13 +11,19 @@ test('MANUAL-QA-10: ReviewCasesTable removes Gộp báo cáo trùng theo cây ch
   assert.ok(src.includes('<BatchActionBar'), 'BatchActionBar for real multi-select merge must remain')
 })
 
-test('MANUAL-QA-11: ReviewFilterBar project dropdown displays only project name and uses project.id as value', async () => {
+test('MANUAL-QA-11: ReviewFilterBar delegates project scoping to unified OfficeProject selector using project.id', async () => {
   const src = await readFile(
     new URL('../src/pages/(pm)/ai-review/ReviewFilterBar.tsx', import.meta.url),
     'utf8',
   )
-  assert.equal(src.includes('${p.name} (${p.code})'), false, 'Project dropdown must not append (CODE) to project name')
-  assert.ok(src.includes('value: p.id'), 'Project dropdown must use internal project ID as option value')
+  const officeProjectSrc = await readFile(
+    new URL('../src/components/layout/OfficeProject.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.equal(src.includes('${p.name} (${p.code})'), false, 'ReviewFilterBar must not append (CODE) to project name')
+  assert.ok(src.includes('<RgSelect'), 'ReviewFilterBar must keep UIArc RgSelect for route scope and severity filters')
+  assert.ok(officeProjectSrc.includes('value: project.id'), 'Unified OfficeProject selector must use internal project ID as option value')
+  assert.ok(officeProjectSrc.includes('chooseInboxScope'), 'Unified OfficeProject selector must preserve inbox ALL/UNASSIGNED scope controls')
 })
 
 test('MANUAL-QA-12: ReviewHeader removes pending badge, Trực tuyến badge, and Điều phối xử lý nhanh button for PM', async () => {

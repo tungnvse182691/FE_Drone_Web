@@ -1,13 +1,9 @@
 import { fitServerCoordinates } from './alignmentSelection'
 import React, { useState, useRef } from 'react'
-import { SegmentItem, SlabItem } from './types'
+import { SegmentItem } from './types'
 import { SEGMENT_COLORS } from './data'
 import {
-  generateMockSlabs
-} from './alignmentGeometryHelpers'
-import {
   computeAutoSplitSegments,
-  computeSplitSegmentPair,
   checkMainlineSegmentsContinuity
 } from './alignmentSplitHelpers'
 
@@ -39,7 +35,6 @@ export function useAlignmentSegmentsState({
   handleFitBounds
 }: UseAlignmentSegmentsStateParams) {
   const [segments, setSegments] = useState<SegmentItem[]>(initialSegments)
-  const [slabs, setSlabs] = useState<SlabItem[]>([])
   const [selectedSegmentId, setSelectedSegmentId] = useState<string | null>(null)
 
   const [splitDistance, setSplitDistanceValue] = useState<number>(Number.NaN)
@@ -62,8 +57,6 @@ export function useAlignmentSegmentsState({
     surfaceMaterial: '',
     color: SEGMENT_COLORS[0]
   })
-  const [splitModalSegment, setSplitModalSegment] = useState<SegmentItem | null>(null)
-  const [customSplitKm, setCustomSplitKm] = useState<number>(Number.NaN)
   const splitInput = useRef({ segments, importedLengthKm, currentKmPoints, stationOriginKm, roadWidthM, syncMap, handleFitBounds, showToast })
   splitInput.current = { segments, importedLengthKm, currentKmPoints, stationOriginKm, roadWidthM, syncMap, handleFitBounds, showToast }
 
@@ -84,7 +77,6 @@ export function useAlignmentSegmentsState({
     const validated = computeAutoSplitSegments(totalKm, startBaseKm, dist, roadWidthM, 'asc', segments)
     if (!validated.length) { showToast('Phạm vi bản chỉnh chưa liên tục hoặc cự ly chia không hợp lệ; chưa thay đổi bản nháp.'); return }
     setSegments(validated)
-    setSlabs([])
     setSelectedSegmentId(validated[0]?.id || null)
 
     syncMap(validated, validated[0]?.id || null)
@@ -96,7 +88,6 @@ export function useAlignmentSegmentsState({
 
   const handleClearAllSegments = () => {
     setSegments([])
-    setSlabs([])
     setSelectedSegmentId(null)
     syncMap([], null)
     showToast('Đã xóa toàn bộ phân đoạn! Bạn có thể chọn cự ly và bấm "Áp dụng chia đoạn tự động" để chia lại.')
@@ -171,37 +162,6 @@ export function useAlignmentSegmentsState({
     showToast(`Đã thêm mới ${newSeg.code} (${newSeg.lengthKm} km) vào bản chỉnh cục bộ, chưa lưu máy chủ!`)
   }
 
-  const handleSplitSegmentSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!splitModalSegment) return
-
-    const splitKm = Number(customSplitKm)
-    if (!Number.isFinite(splitKm) || splitKm <= splitModalSegment.startKm || splitKm >= splitModalSegment.endKm) {
-      showToast(`Điểm tách phải nằm giữa Km ${splitModalSegment.startKm.toFixed(3)} và Km ${splitModalSegment.endKm.toFixed(3)}!`)
-      return
-    }
-
-    const segIndex = segments.findIndex((s) => s.id === splitModalSegment.id)
-    if (segIndex === -1) return
-
-    const { segA, segB } = computeSplitSegmentPair(splitModalSegment, splitKm, segIndex, true)
-
-    const updatedList = [
-      ...segments.slice(0, segIndex),
-      segA,
-      segB,
-      ...segments.slice(segIndex + 1)
-    ]
-
-    const validated = checkMainlineSegmentsContinuity(updatedList)
-    setSegments(validated)
-    setSelectedSegmentId(segA.id)
-    syncMap(validated, segA.id)
-
-    setSplitModalSegment(null)
-    showToast(`Đã tách ${splitModalSegment.code} thành 2 đoạn tại Km ${splitKm.toFixed(3)}!`)
-  }
-
   const handleDeleteSegment = (segId: string) => {
     const updatedList = segments.filter((s) => s.id !== segId)
     const validated = checkMainlineSegmentsContinuity(updatedList)
@@ -266,8 +226,6 @@ export function useAlignmentSegmentsState({
   return {
     segments,
     setSegments,
-    slabs,
-    setSlabs,
     selectedSegmentId,
     setSelectedSegmentId,
     splitDistance,
@@ -280,15 +238,10 @@ export function useAlignmentSegmentsState({
     setIsAddSegmentModalOpen,
     newSegForm,
     setNewSegForm,
-    splitModalSegment,
-    setSplitModalSegment,
-    customSplitKm,
-    setCustomSplitKm,
     handleApplyAutoSplit,
     handleClearAllSegments,
     handleSaveEditedSegment,
     handleCreateNewSegment,
-    handleSplitSegmentSubmit,
     handleDeleteSegment,
     handleUpdateSegmentWidth,
     handleSnapSegment,
