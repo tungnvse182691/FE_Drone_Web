@@ -3,6 +3,10 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/api/v1/versioned-read",
+      "destination": "/api/versioned-read"
+    },
+    {
       "source": "/api/v1/cases/:caseId",
       "has": [{ "type": "header", "key": "x-case-review", "value": "1" }],
       "destination": "/api/case-review?caseId=:caseId"

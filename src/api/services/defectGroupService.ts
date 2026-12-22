@@ -211,7 +211,7 @@ export const defectGroupService = {
     const response = await apiClient.get<DefectGroup>(group(project, id), { signal })
     if (!validGroup(response.data, project, id)) throw new Error('Thông tin nhóm trả về không khớp hồ sơ.')
     const tag = '"' + response.data.version + '"'
-    const ifMatch = strongTag.test(tag) && (response.headers.etag == null || response.headers.etag === tag) ? tag : null
+    const ifMatch = strongTag.test(tag) && response.headers.etag === tag ? tag : null
     return { data: response.data, ifMatch }
   },
   async activeMemberships(project: string, signal?: AbortSignal) {
