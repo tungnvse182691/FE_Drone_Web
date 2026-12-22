@@ -11,12 +11,13 @@ import { useAuthStore } from '../../../store/authStore'
 import { metricMapCoordinates, chainageReference, confirmedProposalRange, snapChainage, validateChainagePick, stationKmLabel, type ChainageSelection } from '../../../utils/proposalMapChainage'
 import { chainageAtOffset } from '../../../utils/proposalMapChainage'
 import { readProposalMapContext } from './proposalChainageContext'
+import { defectGpsPoint } from '../drone-review/detectionLocation'
 import type { ProposalChainagePickerProps } from './ProposalChainagePicker'
 
-type GpsMarker = { point: [number, number]; label: string; defect?: boolean; crew?: boolean }
+type GpsMarker = { point: [number, number]; label: string; defect?: boolean; crew?: boolean; referenceOnly?: boolean }
 const meters = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 3 })
 
-export default function ProposalChainageMap({ projectId, defectId, segmentSetId, bounds, onConfirm, onPointConfirm }: ProposalChainagePickerProps) {
+export default function ProposalChainageMap({ projectId, defectId, segmentSetId, bounds, onConfirm, onPointConfirm, selectedDefectOnly }: ProposalChainagePickerProps) {
   const epoch = useAuthStore(s => s.authEpoch)
   const context = useQuery({
     queryKey: ['proposal-chainage-map', epoch, projectId, defectId, segmentSetId],
@@ -47,7 +48,7 @@ export default function ProposalChainageMap({ projectId, defectId, segmentSetId,
   }, [context.data])
   const crew = useQuery({
     queryKey: ['proposal-chainage-crew', epoch, projectId, defectId, context.data?.road.currentVersionId],
-    enabled: !!reference?.value,
+    enabled: !selectedDefectOnly && !!reference?.value,
     queryFn: async ({ signal }) => {
       const tasks = await workflowCollection<{ id: string; projectId: string; defectId?: string; defectIds?: string[] }>(`/projects/${projectId}/field-inspection-tasks`, projectId, signal)
       const result: GpsMarker[] = []
@@ -75,10 +76,23 @@ export default function ProposalChainageMap({ projectId, defectId, segmentSetId,
   // A refreshed geometry must never inherit points picked on an earlier reference.
   useEffect(() => { setStart(null); setEnd(null); setTarget('start'); setError('') }, [reference])
   const markers = useMemo(() => {
-    const result: GpsMarker[] = [...(crew.data ?? [])]
+    const result: GpsMarker[] = selectedDefectOnly ? [] : [...(crew.data ?? [])]
+    const record = selectedDefectOnly && defectGpsPoint(context.data?.defectGeometry)
+    if (record) return [{ point: [record.lng, record.lat], label: 'Vị trí khiếm khuyết theo hồ sơ', defect: true } as GpsMarker]
     const pages = sources.data?.pages ?? []
     const gps = pages[0] && defectSourceGps(pages[0].location)
     if (gps) { const [lat, lng] = gps.split(',').map(Number); result.push({ point: [lng, lat], label: 'Vị trí khiếm khuyết theo hồ sơ', defect: true }) }
+    if (selectedDefectOnly) {
+      if (gps) return result
+      // Use one unambiguous source position, never a GPS from a measurement photo.
+      const positions = new Set(pages.flatMap(page => page.items.flatMap(source =>
+        (source.evidence ?? []).map(item => sourceGpsText(item.gps)))).filter(Boolean))
+      if (positions.size === 1 && !sources.hasNextPage) {
+        const [lat, lng] = [...positions][0]!.split(',').map(Number)
+        result.push({ point: [lng, lat], label: 'GPS nguồn — chỉ tham khảo', referenceOnly: true })
+      }
+      return result
+    }
     const evidence = [...pages.flatMap(p => p.items.flatMap(s => (s.evidence ?? []).map(item => ({ ...item, sourceKind: s.sourceKind })))), ...(pages[0]?.measurementEvidence ?? []).map(item => ({ ...item, sourceKind: 'MEASUREMENT' }))]
     for (const item of evidence) {
       if (!sourceGpsText(item.gps)) continue
@@ -87,7 +101,7 @@ export default function ProposalChainageMap({ projectId, defectId, segmentSetId,
       if (!result.some(m => m.label === label && m.point[0] === point[0] && m.point[1] === point[1])) result.push({ point, label })
     }
     return result
-  }, [sources.data, crew.data])
+  }, [sources.data, sources.hasNextPage, crew.data, selectedDefectOnly, context.data?.defectGeometry])
   let range: ReturnType<typeof confirmedProposalRange> | undefined
   try { range = confirmedProposalRange(start, end, bounds) } catch { /* Draft remains local until explicit confirmation. */ }
   const data = context.data
@@ -110,7 +124,7 @@ export default function ProposalChainageMap({ projectId, defectId, segmentSetId,
         <p role="status">Đang chọn: {onPointConfirm ? 'vị trí cần đo' : target === 'start' ? 'điểm đầu' : 'điểm cuối'}</p>
         {error && <p role="alert" className="text-[var(--danger)]">{error}</p>}
       </>}
-      {display?.coords && <RouteMap singlePoint={!!onPointConfirm} coords={display.coords} segments={data.segments} markers={markers} sourcesReady={!sources.isPending && (!reference?.value || !crew.isPending)} reference={reference?.value ?? null} start={start} end={end} onPick={point => {
+      {display?.coords && <RouteMap singlePoint={!!onPointConfirm} coords={display.coords} segments={data.segments} markers={markers} sourcesReady={!sources.isPending && (selectedDefectOnly || !reference?.value || !crew.isPending)} reference={reference?.value ?? null} start={start} end={end} onPick={point => {
         if (!reference?.value) return
         try { const selected = snapChainage(reference.value, point, bounds); if (onPointConfirm) { setStart(selected); setError(''); return }; validateChainagePick(target, selected, start, end); if (target === 'start') { setStart(selected); setTarget('end') } else setEnd(selected); setError('') }
         catch (e) { setError(exportError(e)) }
@@ -123,7 +137,9 @@ export default function ProposalChainageMap({ projectId, defectId, segmentSetId,
     {sources.isError && <p role="alert">Không đọc được GPS nguồn: {exportError(sources.error)} <button type="button" className="underline" onClick={() => void sources.refetch()}>Thử lại</button></p>}
     {!!markers.length && <ul className="space-y-1 text-xs">{markers.map((m, i) => <li key={i}>{m.label}: {m.point[1]}, {m.point[0]}</li>)}</ul>}
     {sources.hasNextPage && <Button type="button" size="sm" variant="secondary" disabled={sources.isFetchingNextPage} onClick={() => void sources.fetchNextPage()}>Đọc thêm GPS nguồn</Button>}
-    {crew.isError && <p role="alert">Không đọc được số đo Crew: {exportError(crew.error)}</p>}
+    {selectedDefectOnly && sources.isSuccess && !markers.length && !sources.hasNextPage &&
+      <p role="status">Chưa xác định được một vị trí GPS duy nhất cho lỗi đang chọn.</p>}
+    {!selectedDefectOnly && crew.isError && <p role="alert">Không đọc được số đo Crew: {exportError(crew.error)}</p>}
     <p className="text-[var(--text-secondary)]">{onPointConfirm ? 'Chọn điểm trên tuyến; Crew đối chiếu thực tế trước khi đo.' : 'Chọn hai điểm trên tuyến; nhập độ lệch ngang thủ công.'}</p>
     {!range && start && end && <p role="alert">Điểm cuối phải sau điểm đầu và cả hai phải thuộc phạm vi lý trình hợp lệ của form.</p>}
     <div className="sticky bottom-0 z-10 border-t border-[var(--border)] bg-[var(--surface-raised)] py-3">

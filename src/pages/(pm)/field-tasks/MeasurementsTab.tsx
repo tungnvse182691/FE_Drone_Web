@@ -1,3 +1,4 @@
+import { ExecutionMode, type Mode } from './PolicySets'
 import { ProposalChainagePicker } from '../repair-proposals/ProposalChainagePicker'
 import {serializeTaskLocation,type ProposedLocation} from '../../../utils/taskLocationInstructions'
 import { shortDisplayCodes } from '../../../utils/shortDisplayCodes'
@@ -67,6 +68,7 @@ function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
   }, [option.id])
   const defect = detail.data
   const gps = defectGpsPoint(defect?.geometry)
+  const droneGps = sourceGps?.id === option.id ? sourceGps.gps : undefined
   return (
     <div className="rg-holo-card p-5 space-y-4 text-sm border border-orange-500/30">
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
@@ -84,7 +86,7 @@ function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
             { k: 'Loại lỗi', v: fastTrackTypeName(defect.defectTypeCode, names) },
             { k: 'Mức độ nghiêm trọng', v: severityLabel(defect.severity) },
             { k: 'Trạng thái', v: drawerStatus(defect.status) },
-            { k: 'GPS khiếm khuyết', v: (sourceGps?.id === option.id && sourceGps.gps) || (gps ? `${gps.lat}, ${gps.lng}` : 'Chưa xác định') },
+            { k: !gps && droneGps ? 'GPS Drone (tham khảo)' : 'GPS khiếm khuyết', v: gps ? [gps.lat, gps.lng].join(', ') : droneGps || 'Chưa xác định' },
           ]} />
         </div>
       )}
@@ -98,7 +100,7 @@ function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
 
 export interface MeasurementsTabProps {
   linkedDefectId?:string
-  onOpenFastTrack?:(defectId?:string)=>void
+  onOpenFastTrack?: () => void
   fieldTasks: FieldTask[]
   taskPageReady?: boolean
   statusFilter: FieldTaskStatus | 'ALL'
@@ -106,7 +108,7 @@ export interface MeasurementsTabProps {
   onStatusFilter: (value: FieldTaskStatus | 'ALL') => void
   onSearchTerm: (value: string) => void
   onRefreshTasks: (projId?: string) => Promise<void>
-  onTaskChanged: () => void
+  onTaskChanged: (projectId: string) => void
   detailOpen: boolean
   taskReference: { id: string; projectId: string } | null
   openedTask?: FieldTask
@@ -173,6 +175,8 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const catalogError = defectCatalog.isError ? 'Không tải được danh sách khiếm khuyết.' : ''
   const crewError = crewCatalog.isError ? 'Không tải được danh sách đội hiện trường.' : ''
   const [isDefectDetailOpen, setIsDefectDetailOpen] = useState(false)
+  const [modeReady, setModeReady] = useState(false)
+  const [execution, setExecution] = useState<Mode>({})
   const [createDueError, setCreateDueError] = useState('')
   const [createModalError, setCreateModalError] = useState<{ kind: 'input' | 'server' | 'check'; message: string } | null>(null)
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false)
@@ -203,6 +207,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const selectedDefectStatusReason=selectedDefect&&!isSelectedDefectEligible?'Chỉ khiếm khuyết đang mở mới được tạo nhiệm vụ đo đạc.':null
   const handleSelectDefect=(id:string)=>{setCreateScope({project:selectedProjectId});setNewMeasurementType(0);setSelectedDefectId(id)}
   const handleOpenCreateModal=()=>{
+    setModeReady(false); setExecution({})
     if(isSupervisor||selectedProjectId==='ALL'){notify('Chọn một dự án thật trước khi tạo FIELD.','error');return}
     setCreateModalError(null);setCreateDueError('');setCreateScope({project:selectedProjectId});setIsDefectDetailOpen(false)
     const intended=heldCreate?.input.defectId || linkedDefectId
@@ -281,8 +286,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
     try{
       if(selectedProjectId==='ALL')throw new Error('Chọn dự án cụ thể; không tự lấy dự án đầu tiên.')
       const target=availableDefects.find(d=>d.id===selectedDefectId)
+      if(!heldCreate && !modeReady) throw new FieldInputError('Kiểm tra chế độ thực hiện và bộ chính sách trước khi giao.')
       if(!heldCreate){const missing:string[]=[];if(!target)missing.push('Khiếm khuyết');else if(!isSelectedDefectEligible)missing.push('Khiếm khuyết phải ở trạng thái OPEN');if(createScope.project!==selectedProjectId||!createScope.pins||createScope.pins.routeVersionId!==target?.route_version_id)missing.push('Phạm vi hình học đã công bố (PUBLISHED)');if(missing.length)throw new FieldInputError('Chưa nhập hoặc nhập sai: '+missing.join('; ')+'.');const due=validateFutureDueAt(newDueAt);if(due){setCreateDueError(due);return}}
-      const choice=heldCreate?.input||{defectId:target!.id,defectVersion:target!.version,routeVersionId:target!.route_version_id,assignedToUserId:selectedCrewId,requiredMeasurementType:newMeasurementType,instructions:newNotes,...(proposedLocation?{proposedLocation}:{}),dueAt:newDueAt,...(createScope.pins?{pins:createScope.pins}:{})}
+      const choice=heldCreate?.input||{...execution,defectId:target!.id,defectVersion:target!.version,routeVersionId:target!.route_version_id,assignedToUserId:selectedCrewId,requiredMeasurementType:newMeasurementType,instructions:newNotes,...(proposedLocation?{proposedLocation}:{}),dueAt:newDueAt,...(createScope.pins?{pins:createScope.pins}:{})}
       await fieldCreateCommands.request(selectedProjectId, choice)
       if(!current())return
       setIsCreateModalOpen(false)
@@ -384,7 +390,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
         })
       }
       if(latestReuse.current!==scope||!context.active)return
-      setReuseResult(result);if(detailOpen)onTaskChanged();else await onRefreshTasks();if(latestReuse.current===scope&&context.active)notify('Đã xác nhận tái sử dụng ảnh','success')
+      setReuseResult(result);if(detailOpen)onTaskChanged(taskForReuse.project_id);else await onRefreshTasks();if(latestReuse.current===scope&&context.active)notify('Đã xác nhận tái sử dụng ảnh','success')
     } catch(e:any){if(latestReuse.current===scope&&context.active)setReuseError(e?.response?`HTTP ${e.response.status} ${e.response.data?.code||e.message}`:e.message)}
     finally{if(latestReuse.current===scope&&context.active)setIsSubmittingReuse(false)}
   }
@@ -392,7 +398,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   return (
     <>
       {!detailOpen && <div className="rg-holo-card rounded-xl overflow-hidden">
-      {selectedProjectId!=='ALL' && onOpenFastTrack && <div className="flex flex-wrap items-center gap-3 p-3 border-b border-[var(--border)] text-xs"><button type="button" className="rg-btn" onClick={()=>onOpenFastTrack(selectedDefect?.id || availableDefects.find(d=>d.id===linkedDefectId)?.id)}>Mở phương án &amp; Điều phối nhanh</button></div>}
+      {selectedProjectId!=='ALL' && onOpenFastTrack && <div className="flex flex-wrap items-center gap-3 p-3 border-b border-[var(--border)] text-xs"><button type="button" className="rg-btn" onClick={onOpenFastTrack}>Xem điểm sửa hiện trường</button></div>}
       {/* Banner thông báo khi được chuyển tiếp từ Triage */}
       {highlightCode && (
         <div className="p-3 bg-[var(--accent-subtle)] border-b border-[var(--accent-border)] flex items-center justify-between gap-3 text-[var(--foreground)] text-xs">
@@ -923,6 +929,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 <ProposalChainagePicker projectId={selectedProjectId} defectId={selectedDefectId} segmentSetId={createScope.pins?.segmentSetId ?? ''} disabled={!!heldCreate || isSubmittingCreate} onConfirm={() => {}} onPointConfirm={point => setProposedLocation({...point,segmentSequence:createScope.pins?.segmentSetId ? point.segmentSequence : null})} />
                 {proposedLocation && !heldCreate && <ArcButton type="button" variant="secondary" size="sm" onClick={() => setProposedLocation(null)}>Bỏ vị trí đề xuất</ArcButton>}
               </section>
+              {!heldCreate && selectedProjectId && selectedProjectId !== 'ALL' && <ExecutionMode key={selectedProjectId} project={selectedProjectId} value={execution} change={setExecution} ready={setModeReady} disabled={isSubmittingCreate} />}
               <TriageGeometryScope forField initialSource={{ routeVersionId: selectedDefect?.route_version_id }} projectId={selectedProjectId==='ALL'?'':selectedProjectId} caseId={selectedDefectId} disabled={!!heldCreate||isSubmittingCreate} onChange={(enabled,pins)=>setCreateScope(old=>old.project===selectedProjectId&&old.enabled===enabled&&old.pins?.geometryVersion===(enabled?pins?.geometryVersion:undefined)&&old.pins?.routeVersionId===(enabled?pins?.routeVersionId:undefined)&&old.pins?.segmentSetId===(enabled?pins?.segmentSetId:undefined)?old:{project:selectedProjectId,enabled,pins:enabled?pins:undefined})} />
               </fieldset>
               {/* Thông báo lỗi trực tiếp bên trong Modal nếu Backend trả về lỗi */}
@@ -952,7 +959,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   type="submit"
                   size="sm"
                   loading={isSubmittingCreate}
-                  disabled={isSubmittingCreate||!!createJournalError||!heldCreate&&(catalogPending||defectsLoading||crewLoading||!selectedDefectId||!isSelectedDefectEligible||!newMeasurementType||!newDueAt||!selectedCrewId||!!fieldDueError(newDueAt)||!createScope.pins||createScope.pins.routeVersionId!==selectedDefect?.route_version_id)}
+                  disabled={isSubmittingCreate||!!createJournalError||!heldCreate&&(!modeReady||catalogPending||defectsLoading||crewLoading||!selectedDefectId||!isSelectedDefectEligible||!newMeasurementType||!newDueAt||!selectedCrewId||!!fieldDueError(newDueAt)||!createScope.pins||createScope.pins.routeVersionId!==selectedDefect?.route_version_id)}
                   className="gap-1.5"
                 >
                   <Icon name="check" size={15} />
@@ -1047,7 +1054,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               projectId={taskReference.projectId}
               taskId={taskReference.id}
               taskCodeLabels={taskCodeLabels}
-              onReviewed={onTaskChanged}
+              onReviewed={task => onTaskChanged(task.projectId)}
               renderTaskAction={(task) => {
                 const status = mapBackendTaskStatus(task.status)
                 const reused = listedTask?.reused_evidence

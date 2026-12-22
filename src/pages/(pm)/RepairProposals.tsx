@@ -1,21 +1,17 @@
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { scrollMainTo } from '../../utils/mainScroll'
-import { PanelButton, PanelShell } from '../../components/ui/PanelKit'
 import { ArrowLeft } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { useAuthStore } from '../../store/authStore'
-import { NormalDispatchGroups } from './repair-proposals/NormalDispatchGroups'
+import { NormalDispatchGroups, NormalDispatchDetail } from './repair-proposals/NormalDispatchGroups'
 import { ProposalHeader } from './repair-proposals/ProposalHeader'
 import { ProposalTable } from './repair-proposals/ProposalTable'
 import { ProposalModals } from './repair-proposals/ProposalModals'
 import { ProposalDetailModal } from './repair-proposals/ProposalDetailModal'
 import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
-import { ObligationTransferPanel } from './repair-proposals/ObligationTransferPanel'
-import { ResponsibilityItemPanel } from './repair-proposals/ResponsibilityItemPanel'
-import type { ProjectChoice } from './repair-proposals/ProjectSelect'
 import { useRepairProposalsState } from './repair-proposals/useRepairProposalsState'
 import type {
   ProposalWorkPackage,
@@ -31,55 +27,19 @@ export type {
   RouteOption,
 }
 
-const transferTabs = [
-  { id: 'transfer', label: 'Chuyển giao nghĩa vụ', Panel: ObligationTransferPanel },
-  { id: 'received', label: 'Hồ sơ nhận chuyển', Panel: ResponsibilityItemPanel },
-] as const
-
-function RepairTransferSection({ projects, initialProjectId }: { projects: ProjectChoice[]; initialProjectId?: string }) {
-  const sectionId = useId()
-  const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState<(typeof transferTabs)[number]['id']>('transfer')
-  const [tabProjects, setTabProjects] = useState<Partial<Record<typeof tab, ProjectChoice[]>>>({})
-
-  // Keep visited panels mounted so switching tabs preserves form input and pending transfers.
-  useEffect(() => {
-    if (open) setTabProjects(previous => previous[tab] === projects ? previous : { ...previous, [tab]: projects })
-  }, [open, projects, tab])
-
-  return <PanelShell title="Chuyển giao nghĩa vụ sửa chữa"
-    className={open ? '' : '[&>.rg-panel-head]:border-b-0 [&>.rg-panel-head]:pb-0'}
-    actions={<PanelButton aria-expanded={open} aria-controls={sectionId} onClick={() => setOpen(current => !current)}>
-      {open ? 'Thu gọn' : 'Mở rộng'}
-    </PanelButton>}>
-    <div id={sectionId} hidden={!open}>
-      <div role="tablist" aria-label="Chuyển giao nghĩa vụ sửa chữa" className="mb-3 flex flex-wrap gap-x-5 border-b border-[var(--border)]"
-        onKeyDown={event => {
-          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-          event.preventDefault()
-          const next = event.key === 'Home' ? 'transfer' : event.key === 'End' ? 'received' : tab === 'transfer' ? 'received' : 'transfer'
-          setTab(next)
-          event.currentTarget.querySelector<HTMLButtonElement>(`[data-transfer-tab="${next}"]`)?.focus()
-        }}>
-        {transferTabs.map(({ id, label }) => <button key={id} type="button" role="tab" id={`${sectionId}-${id}-tab`}
-          data-transfer-tab={id} aria-controls={`${sectionId}-${id}`} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1}
-          onClick={() => setTab(id)} className={`border-b-2 px-1 py-2 text-sm font-semibold transition-colors cursor-pointer ${tab === id ? 'border-[#f97316] text-[var(--foreground)]' : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--foreground)]'}`}>
-          {label}
-        </button>)}
-      </div>
-      {transferTabs.map(({ id, Panel }) => <div key={id} id={`${sectionId}-${id}`} role="tabpanel"
-        aria-labelledby={`${sectionId}-${id}-tab`} hidden={tab !== id}>
-        {tabProjects[id] && <Panel projects={tabProjects[id]} initialProjectId={initialProjectId} />}
-      </div>)}
-    </div>
-  </PanelShell>
-}
-
 export const RepairProposals: React.FC = () => (
   <CaseNavigationGuard recordParameter="repairPackageId"><RepairProposalsContent /></CaseNavigationGuard>
 )
 
 function RepairProposalsContent() {
+  const [params] = useSearchParams()
+  const groupId = params.get('normalGroupId')
+  const projectId = params.get('projectId') ?? ''
+  if (groupId) return <NormalDispatchDetail key={projectId + ':' + groupId} projectId={projectId} groupId={groupId} />
+  return <RepairProposalsList />
+}
+
+function RepairProposalsList() {
   const authEpoch = useAuthStore(state => state.authEpoch)
   const navigate = useNavigate()
   const location = useLocation()
@@ -196,6 +156,7 @@ function RepairProposalsContent() {
         basePath={basePath}
         totalPackagesCount={loading || apiError ? undefined : packages.length}
         isPM={isPM}
+        onOpenBatchApproval={isSupervisor ? () => navigate('/sup/field-tasks?' + new URLSearchParams({ projectId: advRoute, tab: 'GROUPS' })) : undefined}
         onOpenCreateModal={() => setIsCreateModalOpen(true)}
         projectName={currentProject?.name}
         projectCode={currentProject?.code}
@@ -244,8 +205,6 @@ function RepairProposalsContent() {
 
       {(isPM || isSupervisor) && <NormalDispatchGroups key={`normal:${authEpoch}:${advRoute}`} projects={projects} initialProjectId={advRoute === 'ALL' ? undefined : advRoute} />}
 
-      {(isPM || isSupervisor) && <RepairTransferSection key={`${authEpoch}:${advRoute}`}
-        projects={projects} initialProjectId={advRoute === 'ALL' ? undefined : advRoute} />}
 
       {/* 4. MODALS HUB */}
       <ProposalModals

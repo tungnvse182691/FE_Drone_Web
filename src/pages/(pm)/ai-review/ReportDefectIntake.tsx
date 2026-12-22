@@ -530,7 +530,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision,
           {!isClosedOrResolved && eligibility.eligible && (
             <div className="flex flex-wrap items-center gap-2 pt-0.5" data-testid="intake-create-actions">
               <Link className="inline-flex items-center rounded-lg bg-[var(--accent)] px-3 py-1.5 font-semibold text-white hover:bg-[var(--accent-strong)] transition-colors" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:def.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường</Link>
-              <Link className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] px-3 py-1.5 font-medium text-[var(--foreground)] transition-colors" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:def.id,open:'prepare'})}`}>Lập phương án Fast Track</Link>
+              <Link className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] px-3 py-1.5 font-medium text-[var(--foreground)] transition-colors" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!})}`}>Xem điểm sửa hiện trường</Link>
             </div>
           )}
         </div>

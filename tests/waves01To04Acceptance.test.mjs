@@ -22,7 +22,7 @@ test('Absolute exception: DroneMissionAIReview and drone-review remain isolated 
   assert.doesNotMatch(droneReview, /rg-table|TableCellTitle|TruncatedText|stockLayout/)
   const defectVerify = read('src/pages/(pm)/DefectDetailVerify.tsx')
   assert.match(defectVerify, /isStockDetail \? \(/)
-  assert.match(defectVerify, /<DefectSourcesPanel projectId=\{defect\.project_id\} defectId=\{defect\.id\} inlinePhotos stockLayout \/>/)
+  assert.match(defectVerify, /<DefectSourcesPanel projectId=\{defect\.project_id\} defectId=\{defect\.id\} inlinePhotos stockLayout showReportLink \/>/)
 })
 
 test('Global list rules: semantic orange divider tokens, 75% name truncation, and portal tooltip', () => {
@@ -65,7 +65,7 @@ test('Wave 01: Timeline completed orange state, wide TriageProjectModal, and cle
   assert.match(triageModal, /max-w-5xl/)
   assert.match(triageModal, /lg:grid-cols-2/)
   assert.doesNotMatch(triageModal, /Thiếu nguồn đối chiếu:/)
-  assert.match(triageModal, /Dữ liệu chưa đầy đủ/)
+  assert.doesNotMatch(triageModal, /Dữ liệu chưa đầy đủ/)
   assert.match(triageModal, /FIELD/)
   assert.match(triageModal, /DRONE/)
   assert.match(triageModal, /EXISTING_EVIDENCE/)
@@ -185,6 +185,7 @@ test('Wave 04 Part 3: Batch prepareBatch serializes proposedLocation per defectI
     '@/utils/mapConcurrent': { mapConcurrent: (items, _limit, fn) => Promise.all(items.map(fn)) },
     '@/utils/taskLocationInstructions': taskLoc,
     '@/utils/proposalMapChainage': mapChainage,
+    './fieldTaskReadService': { fieldTaskReadService: { detail: () => assert.fail('Preparation must not read dispatched tasks') } },
     './fieldCreateCommands': {
       fieldCreateCommands: {
         crews: async () => [{ id: crewId, name: 'Tổ đo 1' }],

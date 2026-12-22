@@ -3,7 +3,7 @@ import React, { useRef, useEffect, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../../utils/maplibre'
-import { buildManualAccessPoint, formatCoord6, formatKm2, validateAccessPoint, type SurveyAccessPoint } from '../../../utils/accessPoint'
+import { formatCoord6, formatKm2, validateAccessPoint, type SurveyAccessPoint } from '../../../utils/accessPoint'
 import { Card } from '../../../components/ui/Card'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectRouteConfig } from './types'
@@ -17,13 +17,8 @@ interface FlightCorridorMapProps {
   eKm: number
   flightDistanceKm?: number
   accessPoint?: SurveyAccessPoint | null
-  pickingAccessPoint?: boolean
-  onTogglePickAccessPoint?: () => void
-  onSelectAccessPoint?: (ap: SurveyAccessPoint) => void
-  onClearAccessPoint?: () => void
-  accessPointDisabled?: boolean
+  replay: boolean
   accessPointError?: string
-  accessPointNotice?: string
 }
 
 export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
@@ -35,13 +30,8 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
   eKm,
   flightDistanceKm,
   accessPoint = null,
-  pickingAccessPoint = false,
-  onTogglePickAccessPoint,
-  onSelectAccessPoint,
-  onClearAccessPoint,
-  accessPointDisabled = false,
+  replay,
   accessPointError = '',
-  accessPointNotice = '',
 }) => {
   const band = surveyBandDisplay(currentProject?.serverGeometry,currentProject?.serverSet,sKm,eKm,targetBand)
   const mapContainerRef = useRef<HTMLDivElement>(null)
@@ -167,32 +157,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
     }
   }, [hasGeometry])
 
-  // Explicit click-to-pick mode for optional AccessPoint (drag/zoom never triggers click)
-  useEffect(() => {
-    const map = mapInstanceRef.current
-    if (!map || !hasGeometry) return
-    const canvas = map.getCanvas()
-    const canPick = pickingAccessPoint && !accessPointDisabled
-    canvas.style.cursor = canPick ? 'crosshair' : ''
-    if (!canPick) return
-
-    const handleMapClick = (event: maplibregl.MapMouseEvent) => {
-      const { lng, lat } = event.lngLat
-      try {
-        const selected = buildManualAccessPoint(lng, lat)
-        onSelectAccessPoint?.(selected)
-      } catch {
-        // Invalid coordinates are ignored and never written
-      }
-    }
-    map.on('click', handleMapClick)
-    return () => {
-      map.off('click', handleMapClick)
-      canvas.style.cursor = ''
-    }
-  }, [hasGeometry, pickingAccessPoint, accessPointDisabled, onSelectAccessPoint])
-
-  // Distinct marker for selected AccessPoint (independent of route/segment bounds)
+  // Keep the access label below the route so it does not cover the start of the flight.
   useEffect(() => {
     const map = mapInstanceRef.current
     accessPointMarkerRef.current?.remove()
@@ -202,14 +167,14 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
     const apEl = document.createElement('div')
     apEl.setAttribute('data-testid', 'access-point-marker')
     apEl.innerHTML = `
-      <div style="display:flex; flex-direction:column; align-items:center; cursor:pointer;">
-        <div style="background:#7C3AED; color:#FFFFFF; font-size:10px; font-weight:700; padding:2px 8px; border-radius:6px; border:1.5px solid #FFFFFF; box-shadow:0 3px 10px rgba(0,0,0,0.45); margin-bottom:3px; white-space:nowrap; font-family:'Be Vietnam Pro',sans-serif;">
+      <div style="display:flex; flex-direction:column-reverse; align-items:center; pointer-events:none;">
+        <div style="background:#7C3AED; color:#FFFFFF; font-size:10px; font-weight:700; padding:2px 8px; border-radius:6px; border:1.5px solid #FFFFFF; box-shadow:0 3px 10px rgba(0,0,0,0.45); margin-top:3px; white-space:nowrap; font-family:'Be Vietnam Pro',sans-serif;">
           Điểm tiếp cận
         </div>
         <div style="width:16px; height:16px; background:#7C3AED; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 12px rgba(124,58,237,0.85);"></div>
       </div>
     `
-    accessPointMarkerRef.current = new maplibregl.Marker({ element: apEl })
+    accessPointMarkerRef.current = new maplibregl.Marker({ element: apEl, anchor: 'top', offset: [0, -8] })
       .setLngLat([accessPoint.point.longitude, accessPoint.point.latitude])
       .addTo(map)
 
@@ -280,6 +245,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
       if (lastFocus.current === focus) return
       const bounds = new maplibregl.LngLatBounds()
       focus.forEach(point => bounds.extend(point))
+      if (accessPoint) bounds.extend([accessPoint.point.longitude, accessPoint.point.latitude])
       const camera = map.cameraForBounds(bounds, {
         padding: { top: 85, bottom: 75, left: 65, right: 65 },
         maxZoom: 19,
@@ -293,7 +259,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
     if (map.getSource('full-route-source')) update()
     else map.once('load', update)
     return () => { map.off('load', update) }
-  }, [hasGeometry, sKm, eKm, fullRouteCoords, surveySegmentCoords, currentProject, targetBand])
+  }, [hasGeometry, sKm, eKm, fullRouteCoords, surveySegmentCoords, currentProject, targetBand, accessPoint])
 
   return (
     <Card>
@@ -340,16 +306,6 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
               </div>
             </div>
 
-            {pickingAccessPoint && !accessPointDisabled && (
-              <div
-                role="status"
-                data-testid="access-point-pick-banner"
-                className="absolute bottom-10 left-1/2 -translate-x-1/2 bg-[#7C3AED] text-white px-3 py-1.5 rounded-full text-[11px] font-semibold shadow-lg pointer-events-none z-10 whitespace-nowrap"
-              >
-                Nhấp trên bản đồ để đặt điểm tiếp cận (Esc để hủy)
-              </div>
-            )}
-
             {/* Map Legend */}
             <div className="absolute bottom-8 left-2.5 bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-sm text-[var(--foreground)] px-2 py-1.5 rounded-md text-[9px] pointer-events-none z-10 border border-[var(--border)] flex flex-wrap items-center gap-x-3 gap-y-1 max-w-[calc(100%-1.25rem)]">
               <div className="flex items-center gap-1">
@@ -395,56 +351,15 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
 
         </div>
 
-        {/* Điểm tiếp cận (tùy chọn) — chỉ gửi trong POST /survey-tasks */}
-        {onTogglePickAccessPoint && (
+        {currentProject && (
           <div
             data-testid="access-point-section"
             className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-2 text-xs"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 font-semibold text-[var(--foreground)]">
-                <Icon name="pin_drop" size={15} className="text-[#7C3AED] shrink-0" />
-                <span>Điểm tiếp cận (tùy chọn)</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  data-testid="access-point-pick-toggle"
-                  disabled={!hasGeometry || accessPointDisabled}
-                  onClick={onTogglePickAccessPoint}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 ${
-                    pickingAccessPoint
-                      ? 'bg-[#7C3AED] text-white border-[#7C3AED]'
-                      : 'bg-[var(--surface-raised)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--accent)]'
-                  }`}
-                >
-                  <Icon name={pickingAccessPoint ? 'close' : 'add_location_alt'} size={14} />
-                  <span>
-                    {pickingAccessPoint
-                      ? 'Hủy chọn điểm'
-                      : accessPoint
-                        ? 'Đổi điểm trên bản đồ'
-                        : 'Chọn trên bản đồ'}
-                  </span>
-                </button>
-                {accessPoint && onClearAccessPoint && (
-                  <button
-                    type="button"
-                    data-testid="access-point-clear"
-                    disabled={accessPointDisabled}
-                    onClick={onClearAccessPoint}
-                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--danger)] hover:border-[var(--danger)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Xóa điểm
-                  </button>
-                )}
-              </div>
+            <div className="flex items-center gap-1.5 font-semibold text-[var(--foreground)]">
+              <Icon name="pin_drop" size={15} className="text-[#7C3AED] shrink-0" />
+              <span>Điểm tiếp cận của phi công{!replay && accessPoint ? ' · Đầu tuyến' : ''}</span>
             </div>
-
-            <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-              Vị trí thực tế để phi công tiếp cận khu vực khảo sát (không bắt buộc; không tự suy diễn từ tim tuyến hay điểm cất cánh).
-            </p>
-
             {accessPoint ? (
               <div
                 data-testid="access-point-coords"
@@ -465,13 +380,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
               </div>
             ) : (
               <p data-testid="access-point-empty" className="text-[11px] text-[var(--text-secondary)]">
-                Chưa chọn điểm tiếp cận.
-              </p>
-            )}
-
-            {accessPointNotice && (
-              <p role="status" data-testid="access-point-notice" className="text-[11px] text-[var(--warning)]">
-                {accessPointNotice}
+                {replay ? 'Yêu cầu đã lưu không có điểm tiếp cận.' : 'Chưa xác định được tọa độ đầu tuyến.'}
               </p>
             )}
 
@@ -483,7 +392,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
 
             {mapLoadError && (
               <p role="status" data-testid="map-load-error" className="text-[11px] text-[var(--warning)]">
-                Một phần nền bản đồ vệ tinh chưa tải được. Vẫn có thể thử lại hoặc bỏ trống điểm tiếp cận.
+                Một phần nền bản đồ vệ tinh chưa tải được.
               </p>
             )}
           </div>

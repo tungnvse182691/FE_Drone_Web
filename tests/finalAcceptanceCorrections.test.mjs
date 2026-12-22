@@ -40,7 +40,7 @@ test('Part B: Repair package detail uses vertical full-width layout with item pa
   assert.match(sourceSrc, /Thông tin kỹ thuật/)
 })
 
-test('Part C & D: KPI map and technical segments match height with 4/page pagination and remove decorative heading icons', async () => {
+test('Part C & D: KPI map and technical segments match height with space-based pagination and remove decorative heading icons', async () => {
   const [menuSrc, sectionSrc] = await Promise.all([
     readFile(new URL('../src/pages/(sup)/risk-analytics/ReportingMenu.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/(sup)/risk-analytics/RiskDeteriorationSection.tsx', import.meta.url), 'utf8'),
@@ -50,7 +50,7 @@ test('Part C & D: KPI map and technical segments match height with 4/page pagina
   assert.doesNotMatch(menuSrc, /icon:\s*'assignment'/)
   assert.doesNotMatch(menuSrc, /icon:\s*'map'/)
 
-  assert.match(sectionSrc, /const KPI_SEGMENTS_PAGE_SIZE = 4/)
+  assert.match(sectionSrc, /const pageSize = useFittingPageSize\(segmentListRef, 3\.5\)/)
   assert.match(sectionSrc, /data-testid="kpi-geometry-map"/)
   assert.match(sectionSrc, /data-testid="kpi-technical-segments-panel"/)
   assert.match(sectionSrc, /data-testid="kpi-segments-pagination"/)

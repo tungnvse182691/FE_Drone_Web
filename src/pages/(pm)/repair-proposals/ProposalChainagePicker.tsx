@@ -8,6 +8,7 @@ import type { ProposedLocation } from '../../../utils/taskLocationInstructions'
 const MapPicker = lazy(() => import('./ProposalChainageMap'))
 export interface ProposalChainagePickerProps {
   projectId: string; defectId: string; segmentSetId: string
+  selectedDefectOnly?: boolean
   onPointConfirm?: (point: ProposedLocation) => void
   bounds?: { min: number; max: number }; disabled?: boolean
   onConfirm: (range: { fromMeters: string; toMeters: string }) => void

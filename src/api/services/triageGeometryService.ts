@@ -1,3 +1,4 @@
+import type { RoadGeometryVersionView } from './alignmentService'
 import { apiClient } from '../client'
 export interface TriageRouteReference { roadSectionId: string; currentVersionId: string; code: string; name?: string | null }
 export interface TriagePublishedSet { id: string; routeVersionId: string; status: string }
@@ -39,6 +40,7 @@ export const triageGeometryService = {
       packageEtag, routeVersionId: road.currentVersionId, segmentSetId: setId,
       geometryVersion: packageEtag.slice(1, -1),
       segments: p.segmentSet.segments as TriageSegment[] | undefined,
+      geometry: p.route as RoadGeometryVersionView,
     }
   }
 }

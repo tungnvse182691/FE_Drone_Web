@@ -1,5 +1,5 @@
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 
@@ -11,6 +11,7 @@ import { FastTrackHeader } from './fast-track/FastTrackHeader'
 import { RoadCoverageConfirmModal } from './fast-track/RoadCoverageConfirmModal'
 import { useFastTrackState } from './fast-track/useFastTrackState'
 
+import { PolicySets } from './field-tasks/PolicySets'
 export const FastTrackDispatch: React.FC = () => {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
@@ -19,11 +20,12 @@ export const FastTrackDispatch: React.FC = () => {
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   const {
+    view, params, projectLoading,
     projectError, policyError, policyReadStatus, dispatchError, dispatchLoading,
     selectedProjectId,
     showToast,
     // Policy states
-    policyEditor, handleReadHistory,
+    policyEditor, handleReadHistory, loadPolicyData,
     ruleSelection, setRuleSelection,
     currentPolicy,
     policyHistory,
@@ -71,15 +73,37 @@ export const FastTrackDispatch: React.FC = () => {
     isSubmittingCoverage
   } = useFastTrackState(isSupervisor)
 
+  const views = [
+    ['points', 'Điểm sửa hiện trường'],
+    ['policy', 'Chính sách & độ phủ'],
+    ['legacy', 'Hồ sơ Fast Track cũ'],
+  ] as const
+  const viewLink = (nextView: typeof view) => {
+    const next = new URLSearchParams(params)
+    for (const key of ['pointId', 'defectId', 'itemId', 'open', 'view']) next.delete(key)
+    if (nextView !== 'points') next.set('view', nextView)
+    return { search: next.toString() }
+  }
+  const errors = [projectError, view !== 'points' && policyError, view === 'policy' && coverageError, view === 'legacy' && dispatchError].filter(Boolean)
+
   return (
     <div className="space-y-6">
       {/* 1. BREADCRUMB & HEADER SECTION */}
       <FastTrackHeader />
-      {selectedProjectId && <FieldRepairPoints key={authEpoch + ':' + selectedProjectId} projectId={selectedProjectId} />}
-
-      {(projectError || policyError || coverageError || dispatchError) && <p role="alert" className="text-sm text-[var(--danger)] bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-3">{[projectError,policyError,coverageError,dispatchError].filter(Boolean).join(' · ')}</p>}
+      <nav aria-label="Mục điều phối nhanh" className="rg-holo-card flex flex-wrap gap-2 p-3">
+        {views.map(([id, label]) => <Link key={id} to={viewLink(id)} aria-current={view === id ? 'page' : undefined}
+          className={`rg-btn ${view === id ? 'rg-btn-primary' : ''}`}>
+          {label}
+        </Link>)}
+      </nav>
+      {!!errors.length && <p role="alert" className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-sm text-[var(--danger)]">{errors.join(' · ')}</p>}
+      {view === 'points' && (selectedProjectId
+        ? <FieldRepairPoints key={authEpoch + ':' + selectedProjectId} projectId={selectedProjectId} />
+        : projectLoading ? <p role="status">Đang tải dự án…</p>
+        : !projectError && <p>Chọn dự án để xem điểm sửa hiện trường.</p>)}
       {/* 2. SECTION A: QUY CHUẨN CHÍNH SÁCH XỬ LÝ NHANH ÁP DỤNG & ĐỘ PHỦ TUYẾN (API-175, API-176) */}
-      <PolicySection
+      {view === 'policy' && selectedProjectId && <PolicySets onPublished={() => void loadPolicyData()} project={selectedProjectId} key={authEpoch + ':' + selectedProjectId} />}
+      {view === 'policy' && <PolicySection
         key={`policy:${authEpoch}:${selectedProjectId}`}
         projectId={selectedProjectId}
         onSelectCoverageScope={selectCoverageScope}
@@ -93,10 +117,10 @@ export const FastTrackDispatch: React.FC = () => {
         onOpenRoadCoverageModal={() => setIsRoadCoverageModalOpen(true)}
         onActivateDraft={handleActivateDraft}
         onOpenPolicyModal={() => setIsPolicyModalOpen(true)}
-      />
+      />}
 
       {/* 3. SECTION B: ĐIỀU PHỐI & THEO DÕI KHIẾM KHUYẾT THỰC TẾ TRONG CSDL */}
-      <DispatchSection
+      {view === 'legacy' && <DispatchSection
         loading={dispatchLoading}
         readError={projectError || dispatchError}
         crews={crewTeams}
@@ -114,10 +138,10 @@ export const FastTrackDispatch: React.FC = () => {
           void openTask(row, (projectId, taskId) => navigate(`${basePath}/field-tasks?${new URLSearchParams({projectId, highlightCode: taskId})}`))
         }}
         isSupervisor={isSupervisor}
-      />
+      />}
 
       {/* MODALS */}
-      <FastTrackModals
+      {view !== 'points' && <FastTrackModals
         policyEditor={policyEditor}
         roadCoverage={roadCoverage}
         ruleSelection={ruleSelection}
@@ -140,9 +164,9 @@ export const FastTrackDispatch: React.FC = () => {
         isAuditModalOpen={isAuditModalOpen}
         setIsAuditModalOpen={setIsAuditModalOpen}
         auditLogs={auditLogs}
-        detailDefect={detailDefect}
+        detailDefect={view === 'legacy' ? detailDefect : null}
         setDetailDefect={setDetailDefect}
-        isDispatchModalOpen={isDispatchModalOpen}
+        isDispatchModalOpen={view === 'legacy' && isDispatchModalOpen}
         setIsDispatchModalOpen={setIsDispatchModalOpen}
         selectedDefectIds={selectedDefectIds}
         selectedItems={selectedItems}
@@ -153,10 +177,10 @@ export const FastTrackDispatch: React.FC = () => {
         setDispatchNotes={setDispatchNotes}
         handleExecuteDispatch={handleExecuteDispatch}
         showToast={showToast}
-      />
+      />}
 
       {/* Modal Phê duyệt độ phủ tuyến đường bảo hành (API-176 - SUP-08) */}
-      {roadCoverage && (
+      {view === 'policy' && roadCoverage && (
         <RoadCoverageConfirmModal
           key={`coverage:${authEpoch}:${selectedProjectId}`}
           isOpen={isRoadCoverageModalOpen}

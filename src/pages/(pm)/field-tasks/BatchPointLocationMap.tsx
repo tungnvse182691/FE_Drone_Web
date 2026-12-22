@@ -1,19 +1,20 @@
-import React, { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import React, { useEffect, useMemo, useState } from 'react'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/arc/button/button'
 import { RouteMap, type RouteGpsMarker } from '@/components/maps/TaskRouteMap'
-import { utm48NToWgs84, wgs84ToUtm48N } from '@/api/services/alignmentService'
+import { utm48NToWgs84 } from '@/api/services/alignmentService'
+import { defectSourcesService } from '@/api/services/defectSourcesService'
 import { exportError } from '@/api/services/projectExportService'
 import type { BackendDefectDto } from '@/api/services/surveyService'
 import { useAuthStore } from '@/store/authStore'
 import {
+  chainageAtStation,
   chainageReference,
   metricMapCoordinates,
-  snapChainage,
   stationKmLabel,
 } from '@/utils/proposalMapChainage'
 import type { ProposedLocation } from '@/utils/taskLocationInstructions'
-import { defectGpsPoint } from '../drone-review/detectionLocation'
+import { batchLocationAt, batchRecordGps, batchSourceGps, evaluateBatchPointLocation } from './batchPointLocation'
 import { readProposalMapContext } from '../repair-proposals/proposalChainageContext'
 
 const meters = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 3 })
@@ -26,14 +27,14 @@ export interface BatchPointLocationMapProps {
   segmentSetId: string
   selected: ProposedLocation | null
   disabled?: boolean
-  onSelect: (location: ProposedLocation | null) => void
+  onSelect: (location: ProposedLocation | null, isDroneReference?: boolean) => void
 }
 
 /**
  * Bản đồ chọn vị trí đề xuất cho 1 điểm đo trong luồng Giao lô đo đạc:
  * - Tái sử dụng RouteMap + readProposalMapContext + chainageReference + snapChainage của luồng đo lẻ.
- * - Chỉ hiển thị tuyến của lỗi hiện tại và đúng 1 ghim GPS hồ sơ của lỗi đó (không fallback ảnh/drone/crew).
- * - Chỉ chọn bằng click hoặc kích hoạt bàn phím ngay trên ghim; không click vùng trống tạo vị trí tùy ý.
+ * - Hiển thị một ghim của lỗi đang chỉnh: vị trí hồ sơ hoặc GPS Drone tham khảo từ nguồn AI của chính lỗi đó.
+ * - Chọn từ ghim GPS hoặc chỉnh lý trình theo phạm vi tuyến hiện hành.
  */
 export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
   projectId,
@@ -45,6 +46,8 @@ export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
   disabled = false,
   onSelect,
 }) => {
+  const [manualStation, setManualStation] = useState('')
+  const [stationError, setStationError] = useState('')
   const epoch = useAuthStore((s) => s.authEpoch)
   const context = useQuery({
     queryKey: ['batch-point-location-map', epoch, projectId, defectId, routeVersionId, segmentSetId],
@@ -55,6 +58,27 @@ export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
   })
 
   const data = context.data
+  const matchesRoute = defect.roadSectionVersionId === routeVersionId
+  const recordGps = useMemo(() => batchRecordGps(defect.geometry), [defect.geometry])
+  const sources = useInfiniteQuery({
+    queryKey: ['defect-sources', epoch, projectId, defectId],
+    queryFn: ({ signal, pageParam }) => defectSourcesService.page(projectId, defectId, pageParam, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last, _pages, _param, prior) => last.nextCursor && !prior.includes(last.nextCursor) ? last.nextCursor : undefined,
+    enabled: matchesRoute && !recordGps,
+    staleTime: 30_000,
+    retry: false,
+  })
+  const pages = sources.data?.pages
+  const gps = useMemo(() => recordGps || batchSourceGps(pages?.[0], pages?.flatMap(page => page.items)), [recordGps, pages])
+
+  const { fetchNextPage, hasNextPage, isError, isFetching, isPending } = sources
+  const needsMoreSources = matchesRoute && !gps && hasNextPage
+  useEffect(() => {
+    if (needsMoreSources && !isFetching && !isError) void fetchNextPage()
+  }, [needsMoreSources, isFetching, isError, fetchNextPage])
+  const locating = matchesRoute && !gps && !isError && (isPending || needsMoreSources)
+  const locationError = matchesRoute && !recordGps && isError
 
   const display = useMemo(() => {
     if (!data) return null
@@ -84,7 +108,7 @@ export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
 
   const evaluation = useMemo(() => {
     if (!data) return null
-    if (defect.roadSectionVersionId !== routeVersionId) {
+    if (!matchesRoute || data.road.currentVersionId !== routeVersionId) {
       return {
         gps: null,
         candidate: null as ProposedLocation | null,
@@ -92,7 +116,7 @@ export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
         reference: null,
       }
     }
-    const gps = defectGpsPoint(defect.geometry)
+    if (!gps && (locating || locationError)) return null
     if (!gps) {
       return {
         gps: null,
@@ -101,66 +125,44 @@ export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
         reference: null,
       }
     }
-    if (gps.lng < 102 || gps.lng > 108 || gps.lat < 0 || gps.lat > 84) {
-      return {
-        gps,
-        candidate: null as ProposedLocation | null,
-        reason: 'Tọa độ GPS hồ sơ nằm ngoài vùng chiếu hệ tọa độ tuyến (UTM 48N).',
-        reference: null,
-      }
-    }
-    let ref: ReturnType<typeof chainageReference>
-    try {
-      ref = chainageReference(data.geometry)
-    } catch (e) {
-      return {
-        gps,
-        candidate: null as ProposedLocation | null,
-        reason: exportError(e),
-        reference: null,
-      }
-    }
-    try {
-      const utm = wgs84ToUtm48N(gps.lng, gps.lat)
-      const snapped = snapChainage(ref, [utm.x, utm.y])
-      const matchedSegments = data.segments.filter(
-        (s) => snapped.stationMeters >= s.startStationMeters && snapped.stationMeters <= s.endStationMeters,
-      )
-      const candidate: ProposedLocation = {
-        kind: 'measure',
-        stationMeters: snapped.stationMeters,
-        geometricOffsetMeters: snapped.geometricOffsetMeters,
-        segmentSequence: matchedSegments.length === 1 ? matchedSegments[0].sequence : null,
-      }
-      return { gps, candidate, reason: '', reference: ref }
-    } catch (e) {
-      return {
-        gps,
-        candidate: null as ProposedLocation | null,
-        reason: exportError(e),
-        reference: ref,
-      }
-    }
-  }, [data, defect.geometry, defect.roadSectionVersionId, routeVersionId])
+    return evaluateBatchPointLocation(gps, data.geometry, data.segments)
+  }, [data, matchesRoute, routeVersionId, gps, locating, locationError])
 
   const markers: RouteGpsMarker[] = useMemo(() => {
     if (!evaluation?.gps) return []
     const canSelect = Boolean(evaluation.candidate) && !disabled
-    const isSelected = Boolean(selected)
+    const isSelected = Boolean(selected && selected.stationMeters === evaluation.candidate?.stationMeters)
     return [
       {
         point: [evaluation.gps.lng, evaluation.gps.lat],
-        label: isSelected ? 'Đã chọn vị trí' : canSelect ? 'Chọn vị trí' : 'Vị trí GPS hồ sơ',
-        defect: true,
+        label: evaluation.gps.isDroneReference
+          ? 'GPS Drone (tham khảo)'
+          : isSelected ? 'Đã chọn vị trí' : canSelect ? 'Chọn vị trí' : 'Vị trí GPS hồ sơ',
+        defect: !evaluation.gps.isDroneReference,
         active: isSelected,
         onClick: canSelect
           ? () => {
-              if (evaluation.candidate) onSelect(evaluation.candidate)
+              if (evaluation.candidate) {
+                setStationError('')
+                onSelect(evaluation.candidate, evaluation.gps?.isDroneReference)
+              }
             }
           : undefined,
       },
     ]
   }, [evaluation, disabled, selected, onSelect])
+
+  function applyStation() {
+    if (!data || context.isError || !matchesRoute || data.road.currentVersionId !== routeVersionId) return
+    try {
+      const at = chainageAtStation(chainageReference(data.geometry), Number(manualStation))
+      onSelect(batchLocationAt(at, data.segments))
+      setStationError('')
+      setManualStation('')
+    } catch (failure) {
+      setStationError(exportError(failure))
+    }
+  }
 
   return (
     <div className="space-y-2.5 text-xs" data-testid="batch-point-location-map">
@@ -172,7 +174,7 @@ export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
             variant="secondary"
             size="sm"
             disabled={disabled}
-            onClick={() => onSelect(null)}
+            onClick={() => { setStationError(''); onSelect(null) }}
           >
             Bỏ chọn
           </Button>
@@ -200,10 +202,18 @@ export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
             Tuyến: <strong className="text-[var(--foreground)]">{data.road.name || data.road.code}</strong>
             {evaluation?.gps && (
               <>
-                {' '}· GPS hồ sơ: <span className="font-mono">{evaluation.gps.lat.toFixed(6)}, {evaluation.gps.lng.toFixed(6)}</span>
+                {' '}· {evaluation.gps.isDroneReference ? 'GPS Drone (tham khảo)' : 'GPS hồ sơ'}: <span className="font-mono">{evaluation.gps.lat.toFixed(6)}, {evaluation.gps.lng.toFixed(6)}</span>
               </>
             )}
           </p>
+
+          {locating && <p role="status" className="text-[var(--text-secondary)]">Đang đọc tọa độ của lỗi…</p>}
+          {locationError && (
+            <p role="alert" className="text-[var(--danger)]">
+              Không tải được tọa độ của lỗi: {exportError(sources.error)}{' '}
+              <button type="button" className="underline" onClick={() => void (sources.isFetchNextPageError ? fetchNextPage() : sources.refetch())}>Thử lại</button>
+            </p>
+          )}
 
           {display?.error && <p role="alert" className="text-[var(--danger)]">{display.error}</p>}
 
@@ -215,7 +225,7 @@ export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
               coords={display.coords}
               segments={data.segments}
               markers={markers}
-              sourcesReady={!context.isPending}
+              sourcesReady={!locating && !locationError}
               reference={evaluation?.reference ?? null}
               start={null}
               end={null}
@@ -229,7 +239,7 @@ export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
             </p>
           )}
 
-          {!evaluation?.reason && selected && (
+          {matchesRoute && data.road.currentVersionId === routeVersionId && selected && (
             <div
               role="status"
               data-testid="batch-location-selected"
@@ -243,9 +253,29 @@ export const BatchPointLocationMap: React.FC<BatchPointLocationMapProps> = ({
             </div>
           )}
 
+          {!context.isError && matchesRoute && data.road.currentVersionId === routeVersionId && (
+            <details className="space-y-2">
+              <summary className="rg-link cursor-pointer">Chỉnh lý trình đề xuất</summary>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="grid gap-1">
+                  Lý trình (m)
+                  <input className="rg-field" type="number" step="any" placeholder={selected?.stationMeters.toString()}
+                    value={manualStation} disabled={disabled} onChange={event => { setManualStation(event.target.value); setStationError('') }} />
+                </label>
+                <Button type="button" size="sm" variant="secondary" disabled={disabled || !manualStation.trim()} onClick={applyStation}>
+                  Áp dụng
+                </Button>
+              </div>
+              {stationError && <p role="alert" className="text-[var(--danger)]">{stationError}</p>}
+            </details>
+          )}
+
           {!evaluation?.reason && !selected && evaluation?.candidate && (
             <p className="text-[var(--text-muted)]">
-              Nhấn trực tiếp vào ghim GPS hồ sơ trên bản đồ (hoặc chọn bằng bàn phím) để chọn vị trí đề xuất ({stationKmLabel(evaluation.candidate.stationMeters)}).
+              {evaluation.gps?.isDroneReference
+                ? 'Bấm ghim để dùng lý trình tham khảo. Đội đo đạc cần đối chiếu vị trí ngoài hiện trường.'
+                : 'Bấm ghim để chọn vị trí đo đề xuất.'}{' '}
+              ({stationKmLabel(evaluation.candidate.stationMeters)})
             </p>
           )}
         </>

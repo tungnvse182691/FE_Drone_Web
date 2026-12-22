@@ -8,7 +8,7 @@ const scopedLists = new Set([
 const recordParams = [
   'caseId', 'reportId', 'observationId', 'defectId', 'taskId', 'taskProjectId',
   'submissionId', 'revisionId', 'surveyRecordId', 'highlightCode', 'repairPackageId',
-  'packageId', 'itemId', 'pointId', 'run', 'work', 'job', 'dataset', 'det', 'groupId', 'batchId', 'addTo',
+  'packageId', 'itemId', 'pointId', 'run', 'work', 'job', 'dataset', 'det', 'groupId', 'batchId', 'addTo', 'normalGroupId', 'focusDefectId',
 ]
 
 export function officeProjectRoute(pathname: string, search: string) {

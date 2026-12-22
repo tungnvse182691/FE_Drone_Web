@@ -16,6 +16,12 @@
     align-self: stretch;
   }
 
+  .ai-review-triage > .ai-review-rail {
+    contain: size;
+    flex: 1;
+    min-height: 3rem;
+  }
+
   .ai-review-media {
     grid-area: 1 / 2;
   }

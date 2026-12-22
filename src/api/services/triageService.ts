@@ -748,7 +748,8 @@ export const triageService = {
   async linkDuplicateReports(
     masterId: string,
     selectedReports: readonly ReportLinkSelection[],
-    auditNotes: string
+    auditNotes: string,
+    review?: { verify: (cases: InternalCaseDto[]) => Promise<void>; signal: AbortSignal }
   ): Promise<{ success: boolean; master: TriageCase; sourceCaseIds: string[] }> {
     const session = getCaseSessionKey()
     const reason = auditNotes.trim()
@@ -763,7 +764,14 @@ export const triageService = {
         throw new Error('Chọn phản ánh từ hồ sơ khác và nhập lý do liên kết hợp lệ.')
       }
       const master = await apiClient.get<InternalCaseDto>(`/cases/${masterId}`)
-      const sources = await Promise.all(secondaryIds.map(id => apiClient.get<InternalCaseDto>(`/cases/${id}`)))
+      const sources = await mapConcurrent(secondaryIds, 4, id => apiClient.get<InternalCaseDto>(`/cases/${id}`, { signal: review?.signal }), review?.signal)
+      if (review) {
+        await review.verify([master.data, ...sources.map(source => source.data)])
+        review.signal.throwIfAborted()
+        if (master.headers?.etag !== caseVersionEtag(master.headers?.etag, master.data.version)) {
+          throw new Error('Không xác minh được phiên bản hồ sơ chính. Chưa gửi liên kết.')
+        }
+      }
       const byCase = new Map(sources.map(response => [response.data.id, response.data]))
       if (master.data.id !== masterId || !master.data.projectId || selection.some(({ caseId, reportId }) => {
         const source = byCase.get(caseId)

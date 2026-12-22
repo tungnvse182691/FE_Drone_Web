@@ -59,6 +59,13 @@ export function validateAccessPoint(value: unknown): string | null {
   return null
 }
 
+export function routeStartAccessPoint(coords?: readonly [number, number][]): SurveyAccessPoint | undefined {
+  if (!coords || coords.length < 2) return undefined
+  const [longitude, latitude] = coords[0]
+  const candidate: SurveyAccessPoint = { point: { longitude, latitude }, source: 'DERIVED' }
+  return validateAccessPoint(candidate) ? undefined : candidate
+}
+
 /**
  * Creates a clean MANUAL PositionDto payload for PM map selection.
  * Omits accuracyMeters and capturedAt when not provided.

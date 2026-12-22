@@ -1,10 +1,8 @@
-import { shortDisplayCode } from '../../../utils/shortDisplayCodes'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { AppDialog } from '../../../components/ui/OverlayKit'
-import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { useAuthStore } from '../../../store/authStore'
@@ -12,7 +10,9 @@ import { useToastStore } from '../../../store/toastStore'
 import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { RoleCode } from '../../../types/enums'
 import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
-import { surveyService } from '../../../api/services/surveyService'
+import { formatDefectTypeLabel, surveyService } from '../../../api/services/surveyService'
+import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
+import { missingReasonText } from '../../(sup)/evidence-closeout/acceptanceLabels'
 import { unifiedField } from '../../../api/services/unifiedFieldService'
 import { PointRecurrencePicker } from './PointRecurrencePicker'
 import { CrewMatchingCandidates } from './CrewMatchingCandidates'
@@ -29,7 +29,7 @@ import {
 import {
   drawerDefectType,
   formatObservationHistoryEvent,
-  formatStopConditionLabel,
+  knownStopConditionLabel,
 } from './drawerPresentation'
 
 const vnDateTime = new Intl.DateTimeFormat('vi-VN', {
@@ -44,71 +44,50 @@ const vnDateTime = new Intl.DateTimeFormat('vi-VN', {
 
 function formatTime(value?: string | null): string {
   if (!value || !Number.isFinite(Date.parse(value))) return 'Chưa có thời gian'
-  return `${vnDateTime.format(new Date(value))} (UTC+07:00)`
+  return vnDateTime.format(new Date(value))
 }
 
-function ObservationBeforePhoto({ evidence }: { evidence: FieldObservationEvidenceDto }) {
+function observationTypeLabel(code?: string | null) {
+  if (!code) return 'Chưa xác định loại lỗi'
+  const label = formatDefectTypeLabel(code)
+  return label !== code ? label : drawerDefectType(undefined, code, 'Chưa xác định loại lỗi')
+}
+
+function ObservationBeforePhoto({ evidence, index }: { evidence: FieldObservationEvidenceDto; index: number }) {
   const epoch = useAuthStore(s => s.authEpoch)
-  const [open, setOpen] = useState(false)
   const query = useQuery({
     queryKey: ['field-observation-photo', epoch, evidence.fileId],
     queryFn: ({ signal }) => fieldObservationService.readEvidenceContent(evidence.fileId, signal),
-    enabled: open && !!evidence.fileId,
+    enabled: !!evidence.fileId,
     staleTime: 30_000,
     meta: { image: true },
     retry: false,
   })
-  const blobUrl = useBlobUrl(open ? query.data : undefined)
-  const hasGps =
-    typeof evidence.latitude === 'number' &&
-    typeof evidence.longitude === 'number' &&
-    Number.isFinite(evidence.latitude) &&
-    Number.isFinite(evidence.longitude)
+  const blobUrl = useBlobUrl(query.data)
+  const { latitude, longitude } = evidence
+  const gps = typeof latitude === 'number' && typeof longitude === 'number' &&
+    Number.isFinite(latitude) && Number.isFinite(longitude)
+    ? [latitude.toFixed(6), longitude.toFixed(6)].join(', ')
+    : undefined
 
   return (
-    <div
-      data-testid="observation-before-photo"
-      className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5 space-y-2 text-xs"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 space-y-0.5">
-          <p className="font-semibold text-[var(--foreground)]">
-            Ảnh hiện trạng trước sửa chữa · <span className="font-mono text-[11px] text-[var(--text-muted)]">#{evidence.fileId.slice(0, 8).toUpperCase()}</span>
-          </p>
-          <p className="text-[11px] text-[var(--text-secondary)]">
-            {hasGps
-              ? `GPS chụp thực tế: ${evidence.latitude!.toFixed(6)}, ${evidence.longitude!.toFixed(6)} (không tự gắn vào tim tuyến)`
-              : 'Ảnh chưa có tọa độ GPS.'}
-            {evidence.capturedAt ? ` · Chụp lúc: ${formatTime(evidence.capturedAt)}` : ''}
-          </p>
-          <details className="text-[10.5px] text-[var(--text-muted)]">
-            <summary className="cursor-pointer hover:text-[var(--foreground)]">Thông tin đối soát tệp</summary>
-            <p className="font-mono break-all mt-0.5">Mã tệp: {evidence.fileId}</p>
-            <p className="font-mono break-all">SHA-256: {evidence.checksumSha256}</p>
-          </details>
-        </div>
-        <ArcButton type="button" size="sm" variant="secondary" onClick={() => setOpen(v => !v)}>
-          {open ? 'Ẩn ảnh hiện trạng' : 'Xem ảnh hiện trạng'}
-        </ArcButton>
+    <figure data-testid="observation-before-photo" className="overflow-hidden rounded-lg border border-[var(--border)]">
+      <div className="flex aspect-video items-center justify-center bg-[var(--surface-subtle)]">
+        {query.isPending && <p role="status" className="text-sm text-[var(--text-muted)]">Đang tải ảnh…</p>}
+        {query.isError && (
+          <div className="space-y-2 p-4 text-sm">
+            <p role="alert" className="text-[var(--danger)]">{fieldObservationErrorText(query.error)}</p>
+            <ArcButton type="button" size="sm" variant="secondary" onClick={() => void query.refetch()}>Thử lại</ArcButton>
+          </div>
+        )}
+        {blobUrl && <img src={blobUrl} alt={'Ảnh hiện trạng ' + (index + 1)} className="h-full w-full object-contain" />}
       </div>
-      {open && (
-        <div className="border-t border-[var(--border-subtle)] pt-2">
-          {query.isFetching && <p role="status" className="text-[11px] text-[var(--text-muted)]">Đang tải ảnh hiện trạng…</p>}
-          {query.isError && (
-            <p role="alert" className="text-[11px] text-[var(--danger)]">
-              Không tải được ảnh hiện trạng: {fieldObservationErrorText(query.error)}
-            </p>
-          )}
-          {blobUrl && (
-            <img
-              src={blobUrl}
-              alt={`Ảnh hiện trạng trước sửa chữa #${evidence.fileId.slice(0, 8).toUpperCase()}`}
-              className="max-h-[45dvh] max-w-full rounded-lg border border-[var(--border)] object-contain bg-slate-950"
-            />
-          )}
-        </div>
-      )}
-    </div>
+      <figcaption className="space-y-1 p-3 text-sm text-[var(--text-secondary)]">
+        <p className="font-medium text-[var(--foreground)]">Ảnh hiện trạng {index + 1}</p>
+        {evidence.capturedAt && <p>Chụp lúc {formatTime(evidence.capturedAt)}</p>}
+        {gps && <p>GPS ảnh: {gps}</p>}
+      </figcaption>
+    </figure>
   )
 }
 
@@ -271,8 +250,8 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
       }
       invalidateRepairWorkflow(queryClient, epoch, user?.id, user?.role, projectId)
       const msg = result.replayed
-        ? 'Đã đối chiếu kết quả thao tác trước (replay) và cập nhật trạng thái hiện hành.'
-        : 'Đã ghi quyết định xử lý lỗi phát sinh hiện trường.'
+        ? 'Đã cập nhật kết quả của lần lưu trước.'
+        : 'Đã lưu quyết định.'
       setDecisionOpen(false)
       setSubmitNotice(msg)
       useToastStore.getState().show('success', msg, 'amber')
@@ -299,20 +278,19 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
   }
 
   return (
-    <div data-testid="field-observation-detail" className="rg-holo-card p-5 space-y-4 text-xs">
+    <div data-testid="field-observation-detail" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ArcButton type="button" size="sm" variant="secondary" onClick={onBack}>
-          ← Danh sách lỗi phát sinh hiện trường
+          ← Về danh sách lỗi hiện trường
         </ArcButton>
-        <ArcButton type="button" size="sm" variant="secondary" disabled={detailQuery.isFetching} onClick={() => void detailQuery.refetch()}>
-          Đọc lại hồ sơ
-        </ArcButton>
+        {detail && <ArcButton type="button" size="sm" variant="secondary" disabled={detailQuery.isFetching}
+          onClick={() => void detailQuery.refetch()}>Tải lại</ArcButton>}
       </div>
 
       {detailQuery.isPending && <SkeletonLayout variant="detail" />}
       {detailQuery.isError && (
         <ErrorState
-          title="Không đọc được chi tiết lỗi phát sinh hiện trường"
+          title="Không tải được ghi nhận hiện trường"
           message={fieldObservationErrorText(detailQuery.error)}
           onRetry={() => void detailQuery.refetch()}
         />
@@ -320,188 +298,143 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
 
       {detail && (
         <>
-          {isPM && detail.state === 'PENDING_PM' && <CrewMatchingCandidates key={observationId + detail.version} projectId={projectId} sourceId={observationId} matching={matching} selected={linkDefectId} select={(id, version) => {
-            setLinkDefectId(id)
-            setTargetVersion(version)
-            setDecision(id ? 'LINK_EXISTING' : '')
-            if (id) setDecisionOpen(true)
-          }} />}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[var(--foreground)] font-mono">
-                OBS-{detail.id.slice(0, 8).toUpperCase()}
-              </h3>
-              <span
-                data-testid="observation-state-badge"
-                className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-subtle)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent-ink)]"
-              >
-                {FIELD_OBSERVATION_STATE_LABEL[detail.state] || detail.state}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-              <p>Loại khiếm khuyết: <strong className="text-[var(--foreground)]">{detail.defectTypeCode ? drawerDefectType(detail.defectTypeCode, detail.defectTypeCode) : 'Chưa xác định'}</strong></p>
-              <p>Mức độ nghiêm trọng: <strong className="text-[var(--foreground)]">{detail.severity ? FIELD_OBSERVATION_SEVERITY_LABEL[detail.severity] || `Mức ${detail.severity}` : 'Chưa xác định'}</strong></p>
-              <p>Thời điểm ghi nhận: <span className="font-mono text-[var(--foreground)]">{formatTime(detail.observedAt)}</span></p>
-              <p>Nhiệm vụ nguồn: <span className="font-mono text-[var(--foreground)]" title={detail.taskId || undefined}>{shortDisplayCode(detail.taskId, 'TASK') || '—'}</span></p>
-            </div>
-            {detail.description && (
-              <p className="whitespace-pre-wrap break-words rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-2.5 text-[var(--foreground)]">
-                {detail.description}
-              </p>
-            )}
-            <details data-testid="observation-technical-details" className="text-[11px] text-[var(--text-muted)] pt-1 border-t border-[var(--border-subtle)]">
-              <summary className="cursor-pointer hover:text-[var(--foreground)] select-none font-medium">
-                Thông tin đối soát kỹ thuật
-              </summary>
-              <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 font-mono text-[10.5px] break-all">
-                <div>
-                  <p>Mã hồ sơ: {detail.id}</p>
-                  <CopyButton value={detail.id} label="Sao chép mã ghi nhận đầy đủ" variant="plain" />
-                </div>
-                <p>Mã nhiệm vụ nguồn: {detail.taskId || '—'}</p>
-                <p>Mã tổ đội: <span title={detail.crewId || undefined}>{shortDisplayCode(detail.crewId, 'CREW') || '—'}</span></p>
-                {detail.grantId && <p>Mã cấp quyền: <span title={detail.grantId}>{shortDisplayCode(detail.grantId, 'GRANT')}</span></p>}
-                {detail.checklistVersion && <p>Phiên bản checklist: {detail.checklistVersion}</p>}
+          <header className="rg-holo-card space-y-4 p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm text-[var(--text-secondary)]">Ghi nhận của đội hiện trường</p>
+                <h2 className="break-words text-xl font-bold text-[var(--foreground)]">{observationTypeLabel(detail.defectTypeCode)}</h2>
               </div>
-            </details>
-          </div>
+              {canDecide && <ArcButton type="button" onClick={() => setDecisionOpen(true)}>Xử lý ghi nhận</ArcButton>}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--text-secondary)]">
+              <span data-testid="observation-state-badge"
+                className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-subtle)] px-2.5 py-0.5 text-sm font-semibold text-[var(--accent-ink)]">
+                {detail.state === 'FAST_TRACK_READY' ? 'Đủ điều kiện sửa nhanh' : FIELD_OBSERVATION_STATE_LABEL[detail.state] || 'Chưa xác định trạng thái'}
+              </span>
+              {detail.severity != null && <span>{FIELD_OBSERVATION_SEVERITY_LABEL[detail.severity] || 'Chưa xác định mức độ'}</span>}
+              {detail.observedAt && <span>Ghi nhận lúc {formatTime(detail.observedAt)}</span>}
+            </div>
+            {detail.taskId && (
+              <Link className="rg-link inline-block text-sm"
+                to={'/pm/field-tasks?' + new URLSearchParams({ projectId, highlightCode: detail.taskId })}>
+                Xem nhiệm vụ ghi nhận
+              </Link>
+            )}
+            {detail.description && <p className="whitespace-pre-wrap break-words border-t border-[var(--border-subtle)] pt-3 text-sm text-[var(--foreground)]">{detail.description}</p>}
+          </header>
 
-          {/* Liên kết Defect sau KEEP_NEW / LINK_EXISTING */}
           {detail.defectId && (
             <div
               data-testid="observation-linked-defect"
               className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 flex flex-wrap items-center justify-between gap-2"
             >
-              <div>
-                <p className="font-bold text-emerald-700 dark:text-emerald-300">Khiếm khuyết đã liên kết</p>
-                <p className="font-mono text-[11px] text-[var(--foreground)]" title={detail.defectId}>DEF-{detail.defectId.slice(0, 8).toUpperCase()}</p>
-              </div>
+              <p className="font-semibold">Lỗi đã có trong Kho lỗi</p>
               <Link
                 to={`/pm/defect-stock/${encodeURIComponent(detail.defectId)}?projectId=${encodeURIComponent(projectId)}&from=field-observations&observationId=${encodeURIComponent(observationId)}`}
                 className="font-semibold underline text-[var(--accent-ink)]"
               >
-                Mở chi tiết khiếm khuyết →
+                Xem chi tiết lỗi
               </Link>
+              {isPM && detail.state === 'KEEP_NEW' && <Link className="rg-btn rg-btn-primary"
+                to={'/pm/defect-stock?' + new URLSearchParams({ projectId, tab: 'measurement', focusDefectId: detail.defectId })}>
+                Thêm lỗi vào nhóm
+              </Link>}
             </div>
           )}
 
-          {/* G14: Khối FAST_TRACK_READY & Nhiệm vụ sửa chữa con */}
+
           {detail.state === 'FAST_TRACK_READY' && (
-            <div
-              data-testid="observation-fast-track-ready"
-              className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2"
-            >
-              <p className="font-bold text-amber-900 dark:text-amber-200">
-                Đạt chuẩn xử lý nhanh — Chưa tự động cấp quyền thi công
-              </p>
-              <p className="text-[11px] text-amber-900 dark:text-amber-200">
-                Lưu ý nghiệp vụ: Tổ đội bắt buộc nhận việc, bắt đầu nhiệm vụ, đo đạc/đánh giá và gọi <strong>execution-start trực tuyến</strong> được máy chủ chấp nhận trước khi thực hiện. Không dùng hồ sơ khai báo muộn để bỏ qua bước xác nhận trực tuyến.
-              </p>
+            <section data-testid="observation-fast-track-ready" className="rg-holo-card space-y-2 p-4 text-sm">
+              <h3 className="font-semibold">Sửa nhanh tại hiện trường</h3>
               {detail.repair ? (
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5 space-y-1 text-[11px]">
-                  <p className="font-mono" title={detail.repair.packageId}>Gói sửa chữa: {shortDisplayCode(detail.repair.packageId, 'PKG')}</p>
-                  <p className="font-mono" title={detail.repair.taskId}>Nhiệm vụ con: {shortDisplayCode(detail.repair.taskId, 'TASK')}</p>
-                  <div className="pt-1.5">
-                    <Link
-                      to={`/pm/field-tasks?projectId=${encodeURIComponent(projectId)}&highlightCode=${encodeURIComponent(detail.repair.taskId)}`}
-                      data-testid="observation-open-child-task"
-                      className="inline-flex items-center font-semibold underline text-[var(--accent-ink)]"
-                    >
-                      Mở nhiệm vụ sửa chữa con →
-                    </Link>
-                  </div>
-                </div>
+                <Link
+                  to={`/pm/field-tasks?projectId=${encodeURIComponent(projectId)}&highlightCode=${encodeURIComponent(detail.repair.taskId)}`}
+                  data-testid="observation-open-child-task"
+                  className="inline-flex items-center font-semibold underline text-[var(--accent-ink)]"
+                >
+                  Xem nhiệm vụ sửa chữa
+                </Link>
               ) : (
-                <p className="text-[11px] text-[var(--text-secondary)]" data-testid="observation-repair-null">
-                  Hạng mục sửa chữa đã hủy hoặc liên kết nhiệm vụ con không còn hiệu lực. Hồ sơ chỉ lưu lịch sử, không mở nhiệm vụ giả.
-                </p>
+                <p data-testid="observation-repair-null" className="text-[var(--text-secondary)]">Chưa có nhiệm vụ sửa chữa để mở.</p>
               )}
-            </div>
+            </section>
           )}
 
-          {/* Reason Codes */}
           {detail.reasonCodes.length > 0 && (
-            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 space-y-1.5" data-testid="observation-reason-codes">
-              <p className="font-bold text-amber-900 dark:text-amber-200">Lý do chuyển PM / điều kiện chưa đạt ({detail.reasonCodes.length})</p>
-              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-amber-900 dark:text-amber-200">
-                {detail.reasonCodes.map(code => (
-                  <li key={code}>{formatObservationReasonCode(code)}</li>
-                ))}
+            <section className="rg-holo-card space-y-2 p-4 text-sm" data-testid="observation-reason-codes">
+              <h3 className="font-semibold">Điều kiện cần xem lại</h3>
+              <ul className="list-disc space-y-1 pl-5 text-[var(--text-secondary)]">
+                {[...new Set(detail.reasonCodes.map(code => {
+                  const label = formatObservationReasonCode(code)
+                  return label.startsWith('Mã lý do từ máy chủ:')
+                    ? 'Máy chủ ghi nhận thêm điều kiện cần kiểm tra.'
+                    : label.split(' (')[0]
+                }))].map(label => <li key={label}>{label}</li>)}
               </ul>
-            </div>
+            </section>
           )}
 
-          {/* Phạm vi tuyến, số đo & stop conditions */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {detail.measurements && detail.measurements.length > 0 && (
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-2" data-testid="observation-measurements">
-                <h6 className="font-bold text-[var(--foreground)]">Số đo hiện trường ({detail.measurements.length})</h6>
-                <ul className="space-y-1.5 text-[11px]">
-                  {detail.measurements.map((m, i) => (
-                    <li key={m.sampleId || i} className="rounded-lg bg-[var(--surface-subtle)] p-2 border border-[var(--border-subtle)]">
-                      <span className="font-semibold text-[var(--foreground)]">{m.type}</span>
-                      {m.state === 'KNOWN' ? (
-                        <span className="ml-2 font-mono text-emerald-700 dark:text-emerald-300">
-                          Đã đo: {m.value} {m.unit || ''}
-                        </span>
+          <section className="rg-holo-card space-y-3 p-4 sm:p-5">
+            <h3 className="font-semibold">Ảnh trước sửa chữa</h3>
+            {detail.evidence?.length ? (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {detail.evidence.map((evidence, index) => <ObservationBeforePhoto key={evidence.fileId} evidence={evidence} index={index} />)}
+              </div>
+            ) : <p className="text-sm text-[var(--text-muted)]">Chưa có ảnh đính kèm.</p>}
+          </section>
+
+          <div className="grid gap-4 lg:grid-cols-2 [&:empty]:hidden">
+            {!!detail.measurements?.length && (
+              <section className="rg-holo-card space-y-2 p-4 text-sm" data-testid="observation-measurements">
+                <h3 className="font-semibold">Số đo hiện trường</h3>
+                <ul className="divide-y divide-[var(--border-subtle)]">
+                  {detail.measurements.map((measurement, index) => {
+                    const label = FIELD_MEASUREMENT_TYPES.find(type => type.enumName.toLowerCase() === measurement.type.toLowerCase())?.label || 'Số đo khác'
+                    const reason = measurement.unknownReason ? missingReasonText(measurement.unknownReason) : undefined
+                    return <li key={measurement.sampleId || index} className="flex flex-wrap justify-between gap-2 py-2">
+                      <span>{label}</span>
+                      {measurement.state === 'KNOWN' && measurement.value != null ? (
+                        <span className="font-medium">{measurement.value.toLocaleString('vi-VN')} {measurement.unit}</span>
                       ) : (
-                        <span className="ml-2 font-semibold text-amber-700 dark:text-amber-300">
-                          Chưa xác minh được số đo{m.unknownReason ? ` — ${m.unknownReason}` : ''}
+                        <span className="text-[var(--text-secondary)]">
+                          {reason && reason !== measurement.unknownReason ? reason : 'Chưa xác minh'}
                         </span>
                       )}
                     </li>
-                  ))}
+                  })}
                 </ul>
-              </div>
+              </section>
             )}
 
-            {detail.stopConditions && Object.keys(detail.stopConditions).length > 0 && (
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-2" data-testid="observation-stop-conditions">
-                <h6 className="font-bold text-[var(--foreground)]">Điều kiện dừng (Stop Conditions)</h6>
-                <ul className="space-y-1 text-[11px]">
-                  {Object.entries(detail.stopConditions).map(([k, val]) => (
-                    <li key={k} className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-subtle)] px-2.5 py-1.5 border border-[var(--border-subtle)]">
-                      <span className="font-medium text-[var(--foreground)]">{formatStopConditionLabel(k)}</span>
-                      <span
-                        className={
-                          val === true
-                            ? 'font-bold text-[var(--danger)]'
-                            : val === false
-                              ? 'font-semibold text-emerald-600 dark:text-emerald-300'
-                              : 'font-semibold text-amber-700 dark:text-amber-300'
-                        }
-                      >
-                        {val === true
-                          ? 'Có điều kiện dừng'
-                          : val === false
-                            ? 'Đã kiểm, không có điều kiện dừng'
-                            : 'Chưa xác minh — không coi là an toàn'}
+            {!!detail.stopConditions && Object.keys(detail.stopConditions).length > 0 && (
+              <section className="rg-holo-card space-y-2 p-4 text-sm" data-testid="observation-stop-conditions">
+                <h3 className="font-semibold">Kiểm tra an toàn</h3>
+                <ul className="divide-y divide-[var(--border-subtle)]">
+                  {Object.entries(detail.stopConditions).map(([key, value]) => (
+                    <li key={key} className="flex flex-wrap justify-between gap-2 py-2">
+                      <span>{knownStopConditionLabel(key) || 'Điều kiện khác'}</span>
+                      <span className={value === true ? 'font-semibold text-[var(--danger)]' : 'text-[var(--text-secondary)]'}>
+                        {value === true ? 'Cần dừng thi công' : value === false ? 'Không ghi nhận' : 'Chưa xác minh'}
                       </span>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </section>
             )}
           </div>
 
-          {/* Ảnh hiện trạng trước sửa chữa */}
-          <div className="space-y-2">
-            <h6 className="font-bold text-[var(--foreground)]">
-              Minh chứng ảnh hiện trạng trước sửa chữa ({detail.evidence?.length ?? 0})
-            </h6>
-            {!detail.evidence?.length ? (
-              <p className="text-[var(--text-muted)]">Hồ sơ chưa có ảnh hiện trạng trước sửa chữa đính kèm.</p>
-            ) : (
-              detail.evidence.map(ev => <ObservationBeforePhoto key={ev.fileId} evidence={ev} />)
-            )}
-          </div>
+          {canDecide && <CrewMatchingCandidates key={observationId + detail.version} projectId={projectId} sourceId={observationId} matching={matching} selected={linkDefectId} select={(id, version) => {
+            setLinkDefectId(id)
+            setTargetVersion(version)
+            setDecision(id ? 'LINK_EXISTING' : '')
+            if (id) setDecisionOpen(true)
+          }} />}
 
           {submitNotice && <p role="status" className="text-xs text-[var(--success)]">{submitNotice}</p>}
           {canDecide && (
             <>
-              <ArcButton type="button" size="sm" onClick={() => setDecisionOpen(true)}>Quyết định xử lý lỗi phát sinh</ArcButton>
               <AppDialog open={decisionOpen} onOpenChange={setDecisionOpen} preventClose={busy} size="sm"
-                title="Quyết định xử lý lỗi phát sinh"
+                title="Xử lý ghi nhận"
                 footer={<>
                   <ArcButton type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setDecisionOpen(false)}>Hủy</ArcButton>
                   <ArcButton
@@ -513,7 +446,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                     onClick={() => void handleSubmit(false)}
                     data-testid="observation-decision-submit"
                   >
-                    Xác nhận quyết định PM
+                    Lưu quyết định
                   </ArcButton>
                 </>}>
                 <section ref={formSectionRef} data-testid="observation-decision-form" className="space-y-3">
@@ -521,13 +454,13 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                     <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/12 p-2.5 space-y-2">
                       <p className="text-[11px] text-amber-900 dark:text-amber-200">
                         {pending.conflict
-                          ? 'Hồ sơ đã thay đổi trên máy chủ (409). Hãy đọc lại rồi xác nhận ý định mới.'
-                          : 'Lệnh quyết định trước chưa rõ kết quả. Có thể thử lại nguyên vẹn yêu cầu đã gửi.'}
+                          ? 'Hồ sơ đã thay đổi. Tải lại trước khi lưu quyết định mới.'
+                          : 'Chưa xác nhận được kết quả lần lưu trước. Bạn có thể gửi lại yêu cầu đó.'}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {!pending.conflict && (
                           <ArcButton type="button" size="sm" variant="primary" disabled={busy} onClick={() => void handleSubmit(true)}>
-                            Thử lại đúng lệnh
+                            Gửi lại quyết định
                           </ArcButton>
                         )}
                         <ArcButton
@@ -540,7 +473,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                             void detailQuery.refetch()
                           }}
                         >
-                          Bỏ lệnh chờ & đọc lại
+                          Bỏ yêu cầu đang chờ và tải lại
                         </ArcButton>
                       </div>
                     </div>
@@ -569,6 +502,8 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                     ]}
                   />
 
+                  {decision === 'LINK_EXISTING' && defectsQuery.isError && <ErrorState
+                    message={fieldObservationErrorText(defectsQuery.error)} onRetry={() => void defectsQuery.refetch()} />}
                   {decision === 'LINK_EXISTING' && (
                     <RgSelect
                       label="Khiếm khuyết hiện có trong dự án"
@@ -586,7 +521,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                       onValueChange={id => { setLinkDefectId(id); setTargetVersion(defectsQuery.data?.find(d => d.id === id)?.version) }}
                       options={[...(linkDefectId && !defectsQuery.data?.some(d => d.id === linkDefectId) ? [{ value: linkDefectId, label: 'Khiếm khuyết từ gợi ý đã chọn' }] : []), ...(defectsQuery.data ?? []).map(d => ({
                         value: d.id,
-                        label: `${d.defectCode || `DEF-${d.id.slice(0, 8).toUpperCase()}`} · ${d.defectTypeCode ? drawerDefectType(d.defectTypeCode, d.defectTypeCode) : 'Khiếm khuyết'}`,
+                        label: [d.defectCode || 'DEF-' + d.id.slice(0, 8).toUpperCase(), observationTypeLabel(d.defectTypeCode)].join(' · '),
                       }))]}
                     />
                   )}
@@ -607,7 +542,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                   />
 
                   {(beforePhotoError || missingBeforePhotoForKeepNew) && <p role="alert" data-testid="observation-before-photo-error" className="text-xs text-[var(--danger)] font-medium">
-                    Cần ảnh hiện trạng trước sửa chữa đã được xác minh để tạo khiếm khuyết mới. Hãy chọn &ldquo;Yêu cầu đội hiện trường bổ sung hồ sơ&rdquo; để nhận ảnh ở lần nộp mới.
+                    Cần ảnh trước sửa chữa để tạo lỗi mới. Bạn có thể yêu cầu đội hiện trường bổ sung.
                   </p>}
                   {submitError && <p role="alert" className="text-xs text-[var(--danger)]">{submitError}</p>}
                 </section>
@@ -617,26 +552,20 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
 
           {/* Lịch sử */}
           {detail.history.length > 0 && (
-            <details className="group/obs-history border-t border-[var(--border)] pt-3 space-y-2" open={detail.history.length <= 3}>
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold text-[var(--foreground)] [&::-webkit-details-marker]:hidden">
-                <span>Lịch sử xử lý ({detail.history.length})</span>
-                <span className="text-[11px] font-medium text-[var(--text-muted)]">
-                  <span className="group-open/obs-history:hidden">Mở rộng</span>
-                  <span className="hidden group-open/obs-history:inline">Thu gọn</span>
-                </span>
-              </summary>
-              <ol className="divide-y divide-[var(--border-subtle)] text-[11px]">
+            <section className="rg-holo-card space-y-3 p-4 text-sm">
+              <h3 className="font-semibold">Lịch sử xử lý</h3>
+              <ol className="divide-y divide-[var(--border-subtle)] text-sm">
                 {detail.history.map(h => (
                   <li key={h.id} className="py-2 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap justify-between gap-2">
                       <span className="font-semibold text-[var(--foreground)]">{formatObservationHistoryEvent(h.kind, h.decision)}</span>
-                      <span className="font-mono text-[var(--text-muted)]">{formatTime(h.recordedAt)}</span>
+                      <span className="text-[var(--text-muted)]">{formatTime(h.recordedAt)}</span>
                     </div>
                     {h.reason && <p className="mt-1 whitespace-pre-wrap text-[var(--text-secondary)]">{h.reason}</p>}
                   </li>
                 ))}
               </ol>
-            </details>
+            </section>
           )}
         </>
       )}

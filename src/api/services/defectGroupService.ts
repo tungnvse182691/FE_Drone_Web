@@ -9,6 +9,7 @@ import { serializeTaskLocation, type ProposedLocation } from '@/utils/taskLocati
 import { chainageAtStation, chainageReference } from '@/utils/proposalMapChainage'
 import type { RoadGeometryVersionView } from './alignmentService'
 import { fieldCreateCommands } from './fieldCreateCommands'
+import { fieldTaskReadService } from './fieldTaskReadService'
 import { triageGeometryService, type TriageGeometryPins } from './triageGeometryService'
 import { isFieldMeasurementCode } from './fieldMeasurementTypes'
 import { surveyService } from './surveyService'
@@ -35,6 +36,7 @@ export interface DefectGroup extends GroupSummary {
   batchIds: string[]
   workflowLinks?: {
     repairLinks?: { packageId: string; itemId: string; defectId: string }[]
+    dispatchLinks?: { groupId: string; packageId: string; itemId: string; defectId: string; activeReservation: boolean }[]
     caseLinks?: { caseId: string; reportId: string; defectId: string }[]
     publicationLinks?: { publicationId: string; caseId: string; defectId: string }[]
   }
@@ -60,7 +62,9 @@ interface BatchPoint extends DefectRef {
   surveyId?: string
   fieldDiscoveryId?: string
 }
-export interface BatchInput {
+import type { Mode } from './fieldPolicyR2'
+import type { TriageSegment } from './triageGeometryService'
+export interface BatchInput extends Mode {
   assignedToUserId: string
   dueAt: string
   instructions: string | null
@@ -89,7 +93,7 @@ export interface MeasurementBatch {
     reworkCount: number
     cancelledCount: number
   }
-  items: { id: string; defectId: string; fieldTaskId: string; status: string; assignedToUserId?: string | null }[]
+  items: { id: string; defectId: string; fieldTaskId: string; measurementExecutionMode?: string; policySetRevisionId?: string; status: string; assignedToUserId?: string | null }[]
 }
 export interface GroupHistoryEvent {
   id: string
@@ -131,7 +135,7 @@ function commandPath(project: string, command: GroupCommand) {
     case 'dispatch': return target + '/measurement-batches'
   }
 }
-interface Pending { actorId: string; project: string; key: string; route: string; command: GroupCommand }
+interface Pending { actorId: string; project: string; key: string; route: string; command: GroupCommand; receipt?: MeasurementBatch }
 
 function pending(project: string): Pending | null {
   const { id } = actor()
@@ -269,7 +273,8 @@ export const defectGroupService = {
     if ((input.instructions?.trim().length ?? 0) > 2000) throw new Error('Hướng dẫn chung tối đa 2000 ký tự.')
     const [crews, roads] = await Promise.all([fieldCreateCommands.crews(project, signal), triageGeometryService.routes(project, signal)])
     if (!crews.some(crew => crew.id === input.assignedToUserId)) throw new Error('Tổ đo đạc không còn thuộc dự án.')
-    const geometryBySet = new Map<string, Promise<{ crs: string | null; hash: string; routeGeometry: RoadGeometryVersionView }>>()
+    const resolveScope = input.measurementExecutionMode ? await (await import('./fieldPolicyR2')).assignmentScope(project, input, signal) : undefined
+    const geometryBySet = new Map<string, Promise<{ segments?: TriageSegment[]; crs: string | null; hash: string; routeGeometry: RoadGeometryVersionView }>>()
     const items = await mapConcurrent(choices, 3, async (choice): Promise<BatchPoint> => {
       try {
         const { pins, defectId, defectVersion, purpose, requiredMeasurementType } = choice
@@ -288,7 +293,7 @@ export const defectGroupService = {
             const crs = route.data.crsProfileRevisionId
             if (route.data.projectId !== project || route.data.routeVersionId !== pins.routeVersionId ||
               (crs !== null && (typeof crs !== 'string' || !uuid.test(crs)))) throw new Error('Không xác minh được hệ tọa độ của tuyến.')
-            return { crs, hash: pkg.geometryVersion, routeGeometry: route.data }
+            return { crs, segments: pkg.segments, hash: pkg.geometryVersion, routeGeometry: route.data }
           }))
         }
         const [{ defect }, geometry] = await Promise.all([
@@ -315,7 +320,7 @@ export const defectGroupService = {
         if (signal?.aborted || actor().epoch !== scope.epoch) throw new Error('Phiên đo đạc đã thay đổi.')
         const source = await fieldCreateCommands.source(project, defectId, signal)
         return { defectId, defectVersion, purpose, requiredMeasurementType, routeVersionId: pins.routeVersionId,
-          segmentSetId: pins.segmentSetId, crsProfileRevisionId: geometry.crs, measurementScope: '{}',
+          segmentSetId: pins.segmentSetId, crsProfileRevisionId: geometry.crs, measurementScope: resolveScope?.(road.roadSectionId, pins, geometry.segments, proposed?.stationMeters, defect.defectTypeCode) ?? '{}',
           instructions: serializedInstructions || null, ...source }
       } catch (error) {
         throw new Error('Điểm ' + choice.defectId.slice(0, 8) + '. ' + groupError(error))
@@ -336,15 +341,33 @@ export const defectGroupService = {
     if (command?.action === 'create' && (!command.body.displayName.trim() || command.body.displayName.length > 200)) throw new Error('Nhập tên nhóm từ 1 đến 200 ký tự.')
     if (command && 'reason' in command.body && !command.body.reason.trim()) throw new Error('Nhập lý do.')
     if (command?.action === 'dispatch' && !(parseFieldDueAt(command.body.dueAt) > Date.now())) throw new Error('Hạn đo đã qua. Hãy đặt hạn mới và xem trước lại.')
-    const intent = saved ?? { actorId: scope.id, project, key: crypto.randomUUID(), route: commandPath(project, command!), command: command! }
+    const intent: Pending = saved ?? { actorId: scope.id, project, key: crypto.randomUUID(), route: commandPath(project, command!), command: command! }
     busy.add(key)
     try {
       if (!saved) sessionStorage.setItem(key, JSON.stringify(intent))
       const request = intent.command
       const headers = { 'Idempotency-Key': intent.key, ...('ifMatch' in request && { 'If-Match': request.ifMatch }) }
-      const { data } = await apiClient.post(intent.route, request.body, { headers })
+      const data = intent.receipt ?? (await apiClient.post(intent.route, request.body, { headers })).data
       if (request.action === 'dispatch') {
         if (!validBatch(data, project) || data.groupId !== request.groupId) throw new Error('Chưa đối chiếu được lô đã giao.')
+        if (request.body.measurementExecutionMode) {
+          const batch: MeasurementBatch = data
+          const ids = new Set(request.body.items.map(item => item.defectId))
+          if (batch.items.length !== ids.size || batch.items.some(item => !ids.delete(item.defectId) || !uuid.test(item.fieldTaskId) ||
+            item.measurementExecutionMode !== request.body.measurementExecutionMode ||
+            (item.policySetRevisionId ?? null) !== (request.body.policySetRevisionId ?? null)))
+            throw new Error('Biên nhận lô không khớp điểm đo hoặc bộ chính sách. Giữ yêu cầu để đối soát.')
+          if (actor().epoch !== scope.epoch) throw new Error('Phiên đo đạc đã thay đổi.')
+          intent.receipt = batch
+          sessionStorage.setItem(key, JSON.stringify(intent))
+          await mapConcurrent(batch.items, 4, async item => {
+            if (actor().epoch !== scope.epoch) throw new Error('Phiên đo đạc đã thay đổi.')
+            const task = await fieldTaskReadService.detail(project, item.fieldTaskId)
+            if (task.defectId !== item.defectId || task.measurementExecutionMode !== item.measurementExecutionMode ||
+              (task.policySetRevisionId ?? null) !== (item.policySetRevisionId ?? null))
+              throw new Error('Nhiệm vụ đọc lại không khớp lỗi, chế độ đo hoặc bộ chính sách. Giữ biên nhận để đối soát.')
+          })
+        }
         sessionStorage.removeItem(key)
         return { action: request.action, groupId: request.groupId, batchId: data.id }
       }
@@ -353,7 +376,7 @@ export const defectGroupService = {
       return { action: request.action, groupId: data.id }
     } catch (error) {
       const { code, status } = parseProblemDetails(error)
-      if (status && status >= 400 && status < 500 && ![401, 408, 425, 429].includes(status) &&
+      if (!intent.receipt && status && status >= 400 && status < 500 && ![401, 408, 425, 429].includes(status) &&
         !(saved && status === 403) && code !== 'idempotency_key_reused') sessionStorage.removeItem(key)
       throw error
     } finally {

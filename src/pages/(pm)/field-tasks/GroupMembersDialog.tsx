@@ -15,7 +15,7 @@ export function GroupMembersDialog({ projectId, groupId, rows, checkMembership, 
   checkMembership: (rows: BackendDefectDto[]) => Promise<BackendDefectDto[]>
   onRemove: (id: string) => void
   onClose: () => void
-  onSaved: (groupId: string, batchId?: string) => void
+  onSaved: (groupId: string, batchId?: string, addedIds?: string[]) => void
 }) {
   const [name, setName] = useState('')
   const [checking, setChecking] = useState(false)
@@ -47,7 +47,7 @@ export function GroupMembersDialog({ projectId, groupId, rows, checkMembership, 
       const result = await command.run(groupId && ifMatch
         ? { action: 'add', groupId, ifMatch, body: { defects } }
         : { action: 'create', body: { displayName: name.trim(), defects } })
-      if (result) onSaved(result.groupId, result.batchId)
+      if (result) onSaved(result.groupId, result.batchId, groupId && result.groupId === groupId ? defects.map(defect => defect.defectId) : undefined)
     } catch (error) {
       setCheckError(groupError(error))
     } finally {

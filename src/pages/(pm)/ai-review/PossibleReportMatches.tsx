@@ -30,8 +30,8 @@ function readError(error: unknown) {
   return 'Không tải được phản ánh gần. Hãy tải lại từ đầu.'
 }
 
-function ReportComparisonCard({ title, report, evidenceId, submittedAt }: {
-  title: string; report: CaseReportDetail; evidenceId: string; submittedAt?: string | null
+export function ReportComparisonCard({ title, report, evidenceId, submittedAt, inDialog }: {
+  title: string; report: CaseReportDetail; evidenceId: string; submittedAt?: string | null; inDialog?: boolean
 }) {
   const evidence = [...report.originalEvidence, ...report.supplements.flatMap(row => row.evidence)]
     .find(row => row.evidenceId === evidenceId)
@@ -40,7 +40,7 @@ function ReportComparisonCard({ title, report, evidenceId, submittedAt }: {
   const sentAt = submittedAt ?? report.receivedAt
   return <section className="min-w-0 space-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 [overflow-wrap:anywhere]">
     <h4 className="font-semibold">{title} · RPT-{report.reportId.slice(0, 8).toUpperCase()}</h4>
-    <ComparisonPhoto key={evidenceId} title={`Ảnh ${title.toLowerCase()}`} {...photo} />
+    <ComparisonPhoto inDialog={inDialog} key={evidenceId} title={`Ảnh ${title.toLowerCase()}`} {...photo} />
     {report.reporterDisplayName && <p>Người gửi: {report.reporterDisplayName}</p>}
     {sentAt && Number.isFinite(Date.parse(sentAt)) && <p>Thời gian gửi: {new Date(sentAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}
     <p>GPS ảnh: {gps.located ? gps.text : 'Chưa xác định'}</p>

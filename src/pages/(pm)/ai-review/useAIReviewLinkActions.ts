@@ -78,6 +78,7 @@ export const useAIReviewLinkActions = ({
       const { master, sourceCaseIds } = await triageService.linkDuplicateReports(linkMasterCaseId, reports, linkAuditNotes)
       if (session !== getCaseSessionKey()) return
       refreshMembership([master.id, ...sourceCaseIds])
+      void queryClient.resetQueries({ queryKey: ['report-link-suggestions', useAuthStore.getState().authEpoch, useAuthStore.getState().user?.id, master.project_id] })
       if (latestReadback.current !== context) return
       setSelectedReportIds([])
       setIsLinkReportsModalOpen(false)

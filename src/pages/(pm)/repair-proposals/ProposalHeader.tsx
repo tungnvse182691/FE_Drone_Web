@@ -1,5 +1,5 @@
 import React from 'react'
-import { Plus } from 'lucide-react'
+import { CheckCheck, Plus } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageHeader } from '../../../components/ui/PageHeader'
 
@@ -7,6 +7,7 @@ export interface ProposalHeaderProps {
   basePath: string
   totalPackagesCount?: number
   isPM: boolean
+  onOpenBatchApproval?: () => void
   onOpenCreateModal: () => void
   projectName?: string
   projectCode?: string
@@ -15,6 +16,7 @@ export interface ProposalHeaderProps {
 export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
   totalPackagesCount,
   isPM,
+  onOpenBatchApproval,
   onOpenCreateModal,
   projectCode,
 }) => {
@@ -38,6 +40,11 @@ export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
           <ArcButton variant="primary" size="sm" onClick={onOpenCreateModal}>
             <Plus className="w-4 h-4" />
             <span>Tạo gói đề xuất mới</span>
+          </ArcButton>
+        ) : onOpenBatchApproval ? (
+          <ArcButton variant="primary" size="sm" onClick={onOpenBatchApproval}>
+            <CheckCheck className="w-4 h-4" />
+            Duyệt theo lô NORMAL
           </ArcButton>
         ) : undefined
       }

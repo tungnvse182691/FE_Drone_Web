@@ -1,7 +1,9 @@
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { useRouteBreadcrumb } from '@/components/layout/BreadcrumbContext'
+import type { FieldTaskStatus } from '@/types/domain'
 import { Button } from '@/components/arc/button/button'
 import { AppDialog } from '@/components/ui/OverlayKit'
 import { EmptyState, ErrorState, SkeletonLayout } from '@/components/ui/StateBlocks'
@@ -10,9 +12,12 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { defectGroupService as service, groupError, type DefectGroup, type GroupCommand, type GroupHistoryEvent, type PointChoice } from '@/api/services/defectGroupService'
 import { useAuthStore } from '@/store/authStore'
 import { RoleCode } from '@/types/enums'
-import { fieldTaskStatusLabel } from '@/api/services/fieldTaskService'
+import { fieldTaskStatusLabel, mapBackendTaskStatus } from '@/api/services/fieldTaskService'
 import { fieldTime } from './FieldSubmissionBlock'
 import { BatchDispatchDialog } from './BatchDispatchDialog'
+import { MeasurementBatchNormal } from './MeasurementBatchNormal'
+import { unifiedField, unifiedError, type PointRow } from '@/api/services/unifiedFieldService'
+import type { MeasurementBatch } from '@/api/services/defectGroupService'
 
 export function useGroupScope(projectId: string) {
   const epoch = useAuthStore(state => state.authEpoch)
@@ -67,10 +72,11 @@ function GroupStatus({ status }: { status: DefectGroup['status'] }) {
     label={status === 'ACTIVE' ? 'Đang theo dõi' : 'Đã đóng'} />
 }
 
-export function DefectGroupsWorkspace({ projectId, groupId, batchId, onSelection }: {
+export function DefectGroupsWorkspace({ projectId, groupId, batchId, focusDefectId, onSelection }: {
   projectId: string
   groupId?: string
   batchId?: string
+  focusDefectId?: string
   onSelection: (groupId?: string, batchId?: string) => void
 }) {
   const { key, canWrite } = useGroupScope(projectId)
@@ -86,8 +92,8 @@ export function DefectGroupsWorkspace({ projectId, groupId, batchId, onSelection
     queryFn: ({ signal }) => service.group(projectId, groupId!, signal),
     enabled: !!groupId, retry: false, staleTime: 0,
   })
-  const [selected, setSelected] = useState<string[]>([])
-  const [choosingPoints, setChoosingPoints] = useState(false)
+  const [selected, setSelected] = useState<string[]>(() => groupId && focusDefectId ? [focusDefectId] : [])
+  const [choosingPoints, setChoosingPoints] = useState(Boolean(groupId && focusDefectId))
   const [historyOpen, setHistoryOpen] = useState(false)
   const [reasonFor, setReasonFor] = useState<{ defectId?: string; ifMatch: string }>()
   const [reason, setReason] = useState('')
@@ -103,6 +109,21 @@ export function DefectGroupsWorkspace({ projectId, groupId, batchId, onSelection
   const batchCount = group?.batchIds.length ?? 0
   const canDispatchAll = batchCount === 0 && active.length > 0 && active.length <= 100
   const basePath = canWrite ? '/pm' : '/sup'
+
+  const groupName = group?.displayName
+  const batchTrail = useMemo(() => {
+    if (!groupId || !batchId) return null
+    const params = { projectId, tab: canWrite ? 'measurement' : 'GROUPS' }
+    const root = canWrite ? '/pm/defect-stock?' : '/sup/field-tasks?'
+    return {
+      trailExtension: [
+        { label: 'Nhóm lỗi và lô đo', href: root + new URLSearchParams(params) },
+        { label: groupName || 'Nhóm ' + marker(groupId), href: root + new URLSearchParams({ ...params, groupId }) },
+        { label: 'Lô đo ' + marker(batchId) },
+      ],
+    }
+  }, [projectId, groupId, batchId, groupName, canWrite])
+  useRouteBreadcrumb(batchTrail)
 
   async function submit(input?: GroupCommand) {
     setMessage('')
@@ -140,6 +161,9 @@ export function DefectGroupsWorkspace({ projectId, groupId, batchId, onSelection
           <span aria-hidden="true"><Icon name="add" size={18} /></span> Chọn lỗi để tạo nhóm
         </Link>}
       </div>
+      {canWrite && focusDefectId && <p role="status" className="text-sm text-[var(--text-secondary)]">
+        Chọn nhóm đang theo dõi để thêm lỗi {marker(focusDefectId)}.
+      </p>}
       {list.isPending && <SkeletonLayout />}
       {list.isError && <ErrorState message={groupError(list.error)} onRetry={() => void list.refetch()} />}
       {list.isSuccess && !groupRows.length && <EmptyState embedded title="Dự án chưa có nhóm lỗi" />}
@@ -152,7 +176,10 @@ export function DefectGroupsWorkspace({ projectId, groupId, batchId, onSelection
           </div>
           <div><GroupStatus status={item.status} /></div>
           <p className="text-sm text-[var(--text-secondary)]">Tạo {fieldTime(item.createdAt)}</p>
-          <div><Button variant="secondary" size="sm" onClick={() => onSelection(item.id)}
+          <div className="flex flex-wrap items-center gap-2">
+            {canWrite && focusDefectId && item.status === 'ACTIVE' && <Link className="rg-btn"
+              to={stockHref(projectId, { tab: 'stock', addTo: item.id, focusDefectId })}>Thêm lỗi này</Link>}
+            <Button variant="secondary" size="sm" onClick={() => onSelection(item.id)}
             aria-label={'Xem nhóm ' + item.displayName + ' ' + marker(item.id)}>
             Xem nhóm <span aria-hidden="true"><Icon name="arrow_forward" size={16} /></span>
           </Button></div>
@@ -161,18 +188,18 @@ export function DefectGroupsWorkspace({ projectId, groupId, batchId, onSelection
       {list.hasNextPage && <Button variant="secondary" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>Tải thêm nhóm</Button>}
     </>}
     {groupId && <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {!batchId && <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="secondary" onClick={() => onSelection()} disabled={command.busy}>
           <span aria-hidden="true"><Icon name="arrow_back" size={18} /></span> Danh sách nhóm
         </Button>
         <Button variant="secondary" onClick={() => void detail.refetch()} disabled={detail.isFetching}>
           <span aria-hidden="true"><Icon name="refresh" size={18} /></span> Tải lại nhóm
         </Button>
-      </div>
+      </div>}
       {detail.isPending && <SkeletonLayout />}
       {detail.isError && <ErrorState message={groupError(detail.error)} onRetry={() => void detail.refetch()} />}
     </>}
-    {group && <>
+    {group && !batchId && <>
       <header className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="min-w-0 break-words text-lg font-semibold">{group.displayName}</h2>
@@ -189,7 +216,7 @@ export function DefectGroupsWorkspace({ projectId, groupId, batchId, onSelection
       {canWrite && !tag && group.status === 'ACTIVE' && <p role="alert" className="text-sm text-[var(--danger)]">
         Không xác nhận được phiên bản nhóm để chỉnh sửa. Hãy tải lại.
       </p>}
-      {!batchId && <>
+      <>
         <section className="overflow-hidden rounded-xl border border-[var(--border)]" aria-label="Lỗi trong nhóm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3">
             <h3 className="font-semibold">Lỗi trong nhóm ({active.length})</h3>
@@ -215,6 +242,10 @@ export function DefectGroupsWorkspace({ projectId, groupId, batchId, onSelection
               </>}
             </div>}
           </div>
+          {canChange && choosingPoints && batchCount > 0 && selection.some(member => member.defectId === focusDefectId) &&
+            <p role="status" className="px-4 pt-3 text-sm text-[var(--text-secondary)]">
+              Điểm vừa thêm đã được chọn. Chọn Giao bổ sung ở lô gốc phù hợp.
+            </p>}
           {canChange && choosingPoints && <p role="status" className="px-4 pt-3 text-sm text-[var(--text-secondary)]">
             Đã chọn {selection.length} điểm. Mỗi lô giao tối đa 100 điểm.
           </p>}
@@ -258,11 +289,11 @@ export function DefectGroupsWorkspace({ projectId, groupId, batchId, onSelection
           </Button>}
         </div>
         {historyOpen && <History projectId={projectId} id={group.id} kind="group" />}
-      </>}
-      {batchId && <BatchDetail key={batchId} projectId={projectId} batchId={batchId} groupId={group.id} readonly={!canWrite}
-        onSelection={id => onSelection(group.id, id)}
-        onSupplement={canChange && selection.length ? () => openDispatch(batchId) : undefined} />}
+      </>
     </>}
+    {group && batchId && <BatchDetail key={batchId} projectId={projectId} batchId={batchId} groupId={group.id}
+      readonly={!canWrite} onSelection={id => onSelection(group.id, id)}
+      onSupplement={canChange && selection.length ? () => openDispatch(batchId) : undefined} />}
     {reasonFor && group && <AppDialog open title={reasonFor.defectId ? 'Gỡ lỗi khỏi nhóm' : 'Đóng nhóm lỗi'} preventClose={command.busy}
       onOpenChange={open => { if (!open) { setReasonFor(undefined); command.reset() } }}
       description={reasonFor.defectId ? 'Lô đo, nhiệm vụ và hồ sơ đã giao vẫn được giữ.' : 'Các nhiệm vụ trong nhóm cần hoàn thành hoặc được hủy trước khi đóng.'}
@@ -295,6 +326,41 @@ export function DefectGroupsWorkspace({ projectId, groupId, batchId, onSelection
   </section>
 }
 
+function useMeasuredPoints(projectId: string, batches: MeasurementBatch[]) {
+  const { key } = useGroupScope(projectId)
+  const pm = useAuthStore(s => s.user?.role === RoleCode.PROJECT_MANAGER)
+  const tasks = batches.flatMap(b => b.items ?? []).filter(i => i.measurementExecutionMode && mapBackendTaskStatus(i.status) === 'InProgress')
+  return useQuery({
+    queryKey: [...key, 'measured-points', tasks.map(i => [i.fieldTaskId, i.defectId])],
+    enabled: pm && tasks.length > 0, retry: false, staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const pending = new Map(tasks.map(i => [i.fieldTaskId, i.defectId]))
+      const found = new Map<string, PointRow>()
+      let cursor: string | undefined
+      do {
+        const page = await unifiedField.points(projectId, { flowVersion: 3, limit: 50, cursor }, signal)
+        for (const p of page.items) {
+          if (p.subjectKind !== 'ASSIGNED_DEFECT' || !p.subjectVersion?.id || pending.get(p.parentTaskId) !== p.subjectVersion.id ||
+            p.evaluation?.measurementReadiness !== 'READY' || !p.measurement?.assessmentId) continue
+          found.set(p.parentTaskId, p)
+          pending.delete(p.parentTaskId)
+        }
+        cursor = page.nextCursor
+      } while (cursor && pending.size)
+      return found
+    },
+  })
+}
+
+function measuredProgress(batch: MeasurementBatch, points?: Map<string, PointRow>) {
+  const extra = (batch.items ?? []).filter(i => points?.has(i.fieldTaskId))
+  const confirmed = extra.filter(i => points?.get(i.fieldTaskId)?.normalReferral?.measurementAccepted)
+  return {
+    measured: batch.progress.submittedCount + extra.length,
+    confirmed: batch.progress.pmConfirmedCount + confirmed.length,
+  }
+}
+
 function BatchList({ projectId, group, onOpen, onSupplement }: {
   projectId: string
   group: DefectGroup
@@ -308,16 +374,32 @@ function BatchList({ projectId, group, onOpen, onSupplement }: {
     getNextPageParam: endPage, staleTime: 0, retry: false,
   })
   const rows = list.data?.pages.flatMap(page => page.items) ?? []
+  const points = useMeasuredPoints(projectId, rows)
   return <section className="space-y-2 rounded-xl border border-[var(--border)] p-4" aria-label="Lô đo đã giao">
-    <h3 className="font-semibold">Lô đo đã giao</h3>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="font-semibold">Lô đo đã giao</h3>
+      <Button variant="secondary" size="sm" disabled={list.isFetching || points.isFetching} onClick={() => { void list.refetch(); if (points.isEnabled) void points.refetch() }}>
+        <span aria-hidden="true"><Icon name="refresh" size={16} /></span> Tải lại tiến độ
+      </Button>
+    </div>
     {list.isPending && <SkeletonLayout />}
+    {points.isError && <ErrorState message={unifiedError(points.error)} onRetry={() => void points.refetch()} />}
     {list.isError && <ErrorState message={groupError(list.error)} onRetry={() => void list.refetch()} />}
     {list.isSuccess && !rows.length && <EmptyState embedded title="Chưa có lô đo nào được giao" />}
-    <ul className="divide-y divide-[var(--border)]">{rows.map(row => <li key={row.id}
+    <ul className="divide-y divide-[var(--border)]">{rows.map(row => {
+      const { measured, confirmed } = measuredProgress(row, points.data)
+      return <li key={row.id}
       className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
       <div className="min-w-0 flex-1">
         <p className="font-semibold">Lô đo {marker(row.id)}{row.parentBatchId && ' · Bổ sung lô ' + marker(row.parentBatchId)}</p>
-        <p className="text-[var(--text-secondary)]">{row.progress.pmConfirmedCount}/{row.progress.assignedCount} điểm đã xác nhận đo</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <StatusBadge status={measured > 0 ? 'SUBMITTED' : 'DRAFT'}
+            label={'Đã đo ' + measured + '/' + row.progress.assignedCount + ' điểm'} />
+          <StatusBadge status={confirmed > 0 ? 'COMPLETED' : 'DRAFT'}
+            label={'PM đã xác nhận ' + confirmed + '/' + row.progress.assignedCount + ' điểm'} />
+          {row.progress.reworkCount > 0 && <StatusBadge status="REVISION_REQUIRED"
+            label={row.progress.reworkCount + ' điểm cần bổ sung'} />}
+        </div>
       </div>
       <div className="flex flex-wrap gap-2">
         {onSupplement && <Button variant="secondary" size="sm" onClick={() => onSupplement(row.id)}>
@@ -327,9 +409,15 @@ function BatchList({ projectId, group, onOpen, onSupplement }: {
           Xem lô đo <span aria-hidden="true"><Icon name="arrow_forward" size={16} /></span>
         </Button>
       </div>
-    </li>)}</ul>
+    </li>})}</ul>
     {list.hasNextPage && <Button variant="secondary" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>Tải thêm lô</Button>}
   </section>
+}
+
+const batchTaskTone: Partial<Record<FieldTaskStatus, string>> = {
+  NewAssigned: 'ASSIGNED', Accepted: 'OPEN', Rejected: 'REJECTED',
+  InProgress: 'IN_PROGRESS', SupplementRequired: 'REVISION_REQUIRED',
+  Submitted: 'SUBMITTED', Completed: 'COMPLETED',
 }
 
 function BatchDetail({ projectId, batchId, groupId, readonly, onSelection, onSupplement }: {
@@ -337,7 +425,7 @@ function BatchDetail({ projectId, batchId, groupId, readonly, onSelection, onSup
   batchId: string
   groupId: string
   readonly: boolean
-  onSelection: (id?: string) => void
+  onSelection: (id: string) => void
   onSupplement?: () => void
 }) {
   const { key } = useGroupScope(projectId)
@@ -350,57 +438,114 @@ function BatchDetail({ projectId, batchId, groupId, readonly, onSelection, onSup
     }, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: 'always', retry: false,
   })
   const batch = detail.data
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="secondary" onClick={() => onSelection()}>Về chi tiết nhóm</Button>
-      <Button variant="secondary" disabled={detail.isFetching} onClick={() => void detail.refetch()}>Tải lại tiến độ</Button>
-      {batch && onSupplement && <Button onClick={onSupplement}>Giao lô bổ sung</Button>}
-    </div>
-    {detail.isPending && <SkeletonLayout />}
-    {detail.isError && <ErrorState message={groupError(detail.error)} onRetry={() => void detail.refetch()} />}
-    {batch && <>
-      <h3 className="font-semibold">Lô đo {marker(batch.id)}</h3>
-      <div className="space-y-1 text-sm text-[var(--text-secondary)]">
-        <p>Hạn đo {fieldTime(batch.dueAt)}</p>
-        {batch.parentBatchId && <button type="button" className="rg-link" onClick={() => onSelection(batch.parentBatchId!)}>Mở lô gốc {marker(batch.parentBatchId)}</button>}
-        {batch.instructions && <p className="whitespace-pre-wrap break-words">{batch.instructions}</p>}
+  const points = useMeasuredPoints(projectId, batch ? [batch] : [])
+  const counts = batch && measuredProgress(batch, points.data)
+  const progress = batch?.progress
+  const metrics = progress && counts && [
+    ['Đã giao', progress.assignedCount],
+    ['Đã đo', counts.measured + '/' + progress.assignedCount],
+    ['PM đã xác nhận đo', counts.confirmed + '/' + progress.assignedCount],
+    ['PM đã xem', progress.pmReviewedCount],
+    ['Cần bổ sung', progress.reworkCount],
+    ['Đã hủy', progress.cancelledCount],
+  ] as const
+  return <div className="min-w-0 space-y-4">
+    <header className="rg-holo-card space-y-4 p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold" title={batchId}>Lô đo {marker(batchId)}</h1>
+        </div>
+        {batch && <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" loading={detail.isFetching || points.isFetching} disabled={detail.isFetching || points.isFetching}
+            onClick={() => { void detail.refetch(); if (points.isEnabled) void points.refetch() }}>
+            <span aria-hidden="true"><Icon name="refresh" size={18} /></span> Tải lại tiến độ
+          </Button>
+          <Button variant="secondary" aria-expanded={history} onClick={() => setHistory(show => !show)}>
+            <span aria-hidden="true"><Icon name="history" size={18} /></span>
+            {history ? 'Ẩn lịch sử lô' : 'Xem lịch sử lô'}
+          </Button>
+          {onSupplement && <Button onClick={onSupplement}>Giao lô bổ sung</Button>}
+        </div>}
       </div>
-      <dl className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--border)] p-3 text-sm sm:grid-cols-3">
-        {([
-          ['Đã giao', batch.progress.assignedCount], ['Đã nộp', batch.progress.submittedCount],
-          ['PM đã xem', batch.progress.pmReviewedCount], ['Đã xác nhận đo', batch.progress.pmConfirmedCount],
-          ['Cần bổ sung', batch.progress.reworkCount], ['Đã hủy', batch.progress.cancelledCount],
-        ] as const).map(([label, value]) => <div key={label}><dt className="text-[var(--text-secondary)]">{label}</dt>
-          <dd className="font-semibold">{value}</dd></div>)}
-      </dl>
-      <ul className="divide-y divide-[var(--border)]">{batch.items.map(item => <li key={item.id}
-        className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-        <span>Điểm {marker(item.defectId)} · {fieldTaskStatusLabel(item.status)}</span>
-        <Link className="rg-link" to={fieldHref(projectId, readonly, item.fieldTaskId)} state={{ returnToFieldList: true }}>Mở nhiệm vụ {marker(item.fieldTaskId)}</Link>
-      </li>)}</ul>
-      <Button variant="secondary" onClick={() => setHistory(show => !show)}>{history ? 'Ẩn lịch sử lô' : 'Xem lịch sử lô'}</Button>
-      {history && <History projectId={projectId} id={batch.id} kind="batch" />}
+      {batch && <dl className="grid gap-3 border-t border-[var(--border)] pt-4 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div>
+          <dt className="text-[var(--text-secondary)]">Hạn đo</dt>
+          <dd className="mt-1 font-semibold">{fieldTime(batch.dueAt)}</dd>
+          {batch.parentBatchId && <dd className="mt-2">
+            <button type="button" className="rg-link" onClick={() => onSelection(batch.parentBatchId!)}>Mở lô gốc {marker(batch.parentBatchId)}</button>
+          </dd>}
+        </div>
+        {batch.instructions && <div className="min-w-0">
+          <dt className="text-[var(--text-secondary)]">Hướng dẫn chung</dt>
+          <dd className="mt-1 whitespace-pre-wrap break-words">{batch.instructions}</dd>
+        </div>}
+      </dl>}
+    </header>
+    {detail.isPending && <SkeletonLayout />}
+    {detail.isError && <ErrorState message={groupError(detail.error)} onRetry={batch ? undefined : () => void detail.refetch()} />}
+    {points.isError && <ErrorState message={unifiedError(points.error)} onRetry={() => void points.refetch()} />}
+    {batch && metrics && <>
+      {readonly && <MeasurementBatchNormal key={key.join(':')} batch={batch} readonly />}
+      <section className="rg-holo-card p-4 sm:p-5">
+        <h2 className="mb-3 font-semibold">Tiến độ lô đo</h2>
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+          {metrics.map(([label, value]) => <div key={label} className="rounded-lg bg-[var(--surface-subtle)] px-3 py-2.5">
+            <dt className="text-sm text-[var(--text-secondary)]">{label}</dt>
+            <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
+          </div>)}
+        </dl>
+      </section>
+      <section className="rg-holo-card p-4 sm:p-5">
+        <h2 className="mb-2 font-semibold">Nhiệm vụ theo điểm</h2>
+        {!batch.items.length && <EmptyState embedded title="Lô đo chưa có nhiệm vụ để hiển thị" />}
+        <ul className="divide-y divide-[var(--border)]">{batch.items.map(item => {
+          const point = points.data?.get(item.fieldTaskId)
+          const referral = point?.normalReferral
+          const label = referral?.measurementAccepted ? 'PM đã xác nhận đo' : referral?.state === 'PENDING_REVIEW' ? 'Đã đo · Chờ xác nhận'
+            : referral?.state === 'SUPPLEMENT_REQUIRED' ? 'Cần bổ sung' : referral?.state === 'REJECTED' ? 'Đã từ chối số đo'
+            : point && ['ASSESSED','NORMAL_REFERRED'].includes(point.state) ? 'Đã đo' : undefined
+          return <li key={item.id}
+          className="grid items-center gap-2 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(10rem,1fr)_minmax(0,1fr)]">
+          <span className="font-semibold" title={item.defectId}>Điểm {marker(item.defectId)}
+            {item.measurementExecutionMode && <small className="block font-normal">{item.measurementExecutionMode === 'MEASURE_ONLY' ? 'Chỉ đo' : 'Đo và sửa nếu đủ điều kiện'} {item.policySetRevisionId && ' · Bộ ' + marker(item.policySetRevisionId)}</small>}
+          </span>
+          <div><StatusBadge status={label ? referral?.measurementAccepted ? 'COMPLETED' : 'SUBMITTED' : batchTaskTone[mapBackendTaskStatus(item.status)] ?? 'DRAFT'}
+            label={label ?? fieldTaskStatusLabel(item.status)} className="whitespace-nowrap shrink-0" /></div>
+          <div className="sm:justify-self-end">
+            <Link className="rg-btn gap-2" title={item.fieldTaskId} to={fieldHref(projectId, readonly, item.fieldTaskId)}
+              state={{ returnToFieldList: true }}>
+              Mở nhiệm vụ {marker(item.fieldTaskId)} <span aria-hidden="true"><Icon name="arrow_forward" size={16} /></span>
+            </Link>
+          </div>
+        </li>})}</ul>
+      </section>
+      {!readonly && <MeasurementBatchNormal key={key.join(':')} batch={batch} readonly={false} />}
+      {history && <section className="rg-holo-card space-y-3 p-4 sm:p-5">
+        <h2 className="font-semibold">Lịch sử lô đo</h2>
+        <History projectId={projectId} id={batch.id} kind="batch" />
+      </section>}
     </>}
   </div>
 }
 
 function WorkflowLinks({ group, base }: { group: DefectGroup; base: string }) {
   const repairs = group.workflowLinks?.repairLinks ?? []
-  const cases = group.workflowLinks?.caseLinks ?? []
-  if (!repairs.length && !cases.length) return null
-  return <details className="rounded-lg border border-[var(--border)] p-3 text-sm">
-    <summary className="cursor-pointer font-semibold">Hồ sơ sửa chữa và phản ánh liên quan</summary>
-    <ul className="space-y-2 pt-3">
+  const normalGroups = [...new Set(group.workflowLinks?.dispatchLinks?.map(link => link.groupId) ?? [])]
+  if (!repairs.length && !normalGroups.length) return null
+
+  return <section className="rg-holo-card space-y-2 p-4 text-sm">
+    <h3 className="font-semibold">Điều phối và sửa chữa</h3>
+    <ul className="space-y-2">
+      {normalGroups.map(normalGroupId => <li key={normalGroupId}><Link className="rg-link"
+        to={base + '/proposals?' + new URLSearchParams({ projectId: group.projectId, normalGroupId })}>
+        Nhóm điều phối NORMAL · {marker(normalGroupId)}
+      </Link></li>)}
       {repairs.map(link => <li key={link.itemId}><Link className="rg-link"
         to={base + '/proposals/' + encodeURIComponent(link.packageId) + '?' + new URLSearchParams({ projectId: group.projectId })}>
         Hồ sơ sửa chữa · Điểm {marker(link.defectId)}
       </Link></li>)}
-      {cases.map(link => <li key={link.caseId + ':' + link.defectId}><Link className="rg-link"
-        to={base + '/ai-inbox?' + new URLSearchParams({ projectId: group.projectId, caseId: link.caseId, reportId: link.reportId })}>
-        Phản ánh {marker(link.reportId)} · Điểm {marker(link.defectId)}
-      </Link></li>)}
     </ul>
-  </details>
+  </section>
 }
 
 const actionLabels: Record<string, string> = { create: 'Tạo nhóm', add: 'Thêm lỗi', remove: 'Gỡ lỗi', close: 'Đóng nhóm', dispatch: 'Giao lô đo' }

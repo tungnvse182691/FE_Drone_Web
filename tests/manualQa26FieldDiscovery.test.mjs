@@ -211,10 +211,10 @@ test('MANUAL-QA-26 architecture: uses Kho loi for field observations and preserv
   assert.match(inboxSrc, /<Navigate replace to=\{'\/pm\/defect-stock\?'/)
   assert.match(stockSrc, /Lỗi phát sinh hiện trường/)
   assert.match(stockSrc, /stockStage="pending"/)
-  assert.match(fieldSrc, /role === 'PROJECT_MANAGER' && taskOpen && <FieldObservationGrantsPanel pointExecution/)
+  assert.match(fieldSrc, /role === 'PROJECT_MANAGER' && !held && isTaskStatusEligibleForGrant\(current.task\.status\) && <FieldObservationGrantsPanel pointExecution/)
   assert.ok(fieldSrc.includes('field-discovery-backlink'))
   assert.ok(obsDetailSrc.includes('observation-fast-track-ready'))
-  assert.ok(obsDetailSrc.includes('execution-start trực tuyến'))
+  assert.ok(obsDetailSrc.includes('observation-open-child-task'))
   assert.ok(obsDetailSrc.includes('/pm/defect-stock/'))
   assert.ok(!obsDetailSrc.includes('/verify-a?project='))
 

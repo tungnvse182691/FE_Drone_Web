@@ -40,10 +40,10 @@ const gpsSources = new Map([
 
 export const drawerGpsSource = (value?: string | null) => gpsSources.get(value ?? '')
 
-export function drawerDefectType(name?: string, code?: string) {
+export function drawerDefectType(name?: string, code?: string, fallback?: string) {
   const label = defectTypes.get(name?.trim().toLowerCase() ?? '') ??
     defectTypes.get(code?.toLowerCase().replace(/_/g, ' ') ?? '')
-  return label ?? drawerName(name)
+  return label ?? fallback ?? drawerName(name)
 }
 
 export function drawerReportLabel(reports: readonly { reportId: string }[], reportId: string) {
@@ -142,9 +142,13 @@ const stopConditionLabels: Record<string, string> = {
   EXCESSIVE_DEPTH: 'Độ sâu vượt ngưỡng xử lý nhanh',
 }
 
-export function formatStopConditionLabel(key: string): string {
+export function knownStopConditionLabel(key: string): string | undefined {
   const normalized = key.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_')
-  return stopConditionLabels[normalized] || key.replace(/[_-]+/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase())
+  return stopConditionLabels[normalized]
+}
+
+export function formatStopConditionLabel(key: string): string {
+  return knownStopConditionLabel(key) || key.replace(/[_-]+/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase())
 }
 
 // Intake map: one real project label, anchored to a current route when available.

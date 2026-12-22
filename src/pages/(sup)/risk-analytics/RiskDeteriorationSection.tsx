@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { formatQuantity } from '../../../utils/formatQuantity'
+import { useFittingPageSize } from '../../../hooks/useFittingPageSize'
 import type { Rpt06RiskSegment } from './types'
 type SegmentRow = Pick<Rpt06RiskSegment, 'id' | 'section_name' | 'chainage_display' | 'start_km_num' | 'end_km_num' | 'coordinates'> & { length?: number }
-
-const KPI_SEGMENTS_PAGE_SIZE = 4
 
 export interface RiskDeteriorationSectionProps<T extends SegmentRow = Rpt06RiskSegment> {
   loading?: boolean
@@ -47,15 +46,17 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
   wrapLayerControls,
   renderLayout
 }: RiskDeteriorationSectionProps<T>) => {
-  const [segmentPage, setSegmentPage] = useState(1)
-  const pageCount = Math.max(1, Math.ceil(segments.length / KPI_SEGMENTS_PAGE_SIZE))
-  const safePage = Math.min(segmentPage, pageCount)
-  const pageStartIdx = (safePage - 1) * KPI_SEGMENTS_PAGE_SIZE
-  const visibleSegments = segments.slice(pageStartIdx, pageStartIdx + KPI_SEGMENTS_PAGE_SIZE)
+  const segmentListRef = useRef<HTMLDivElement>(null)
+  const pageSize = useFittingPageSize(segmentListRef, 3.5)
+  const [segmentOffset, setSegmentOffset] = useState(0)
+  const pageCount = Math.max(1, Math.ceil(segments.length / pageSize))
+  const safePage = Math.min(Math.floor(segmentOffset / pageSize) + 1, pageCount)
+  const pageStartIdx = (safePage - 1) * pageSize
+  const visibleSegments = segments.slice(pageStartIdx, pageStartIdx + pageSize)
 
   useEffect(() => {
-    setSegmentPage((page) => Math.min(page, pageCount))
-  }, [pageCount])
+    setSegmentOffset(offset => Math.min(offset, Math.max(0, segments.length - 1)))
+  }, [segments.length])
 
   const mapHeader = (
     <>
@@ -207,7 +208,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
       <h3 className="shrink-0 border-b border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--foreground)]">
         Danh sách phân đoạn kỹ thuật{!loading && !error && ` (${segments.length})`}
       </h3>
-      <div className="flex flex-1 min-h-0 flex-col">
+      <div ref={segmentListRef} className="flex min-h-14 flex-1 flex-col lg:[contain:size]">
         {loading ? (
           <div className="p-4" role="status"><SkeletonLayout variant="table" /></div>
         ) : error ? (
@@ -226,7 +227,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                   key={segment.id}
                   data-testid="kpi-technical-segment-row"
                   data-segment-id={segment.id}
-                  className={`flex items-center gap-3 px-4 py-2.5 transition-colors ${isSelected ? 'bg-[var(--selected-bg)]' : ''}`}
+                  className={`flex h-14 items-center gap-3 px-4 transition-colors ${isSelected ? 'bg-[var(--selected-bg)]' : ''}`}
                 >
                   <span
                     className="w-6 shrink-0 text-right font-mono text-xs font-semibold tabular-nums text-[var(--foreground)]"
@@ -271,14 +272,14 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
           {pageCount > 1 ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="tabular-nums text-[var(--text-secondary)]">
-                {pageStartIdx + 1}–{Math.min(pageStartIdx + KPI_SEGMENTS_PAGE_SIZE, segments.length)} / {segments.length}
+                {pageStartIdx + 1}–{Math.min(pageStartIdx + pageSize, segments.length)} / {segments.length}
               </span>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   data-testid="kpi-segments-prev-btn"
                   disabled={safePage === 1}
-                  onClick={() => setSegmentPage((p) => Math.max(1, p - 1))}
+                  onClick={() => setSegmentOffset(pageStartIdx - pageSize)}
                   className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-1 font-medium text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
                 >
                   Trang trước
@@ -290,7 +291,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                   type="button"
                   data-testid="kpi-segments-next-btn"
                   disabled={safePage === pageCount}
-                  onClick={() => setSegmentPage((p) => Math.min(pageCount, p + 1))}
+                  onClick={() => setSegmentOffset(pageStartIdx + pageSize)}
                   className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-1 font-medium text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
                 >
                   Trang sau

@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/ui/StateBlocks'
 import { fieldObservationService } from '@/api/services/fieldObservationService'
 import { prepareUnifiedCommand, runUnifiedCommand, unifiedError, type UnifiedCommand } from '@/api/services/unifiedFieldService'
 import { useAuthStore } from '@/store/authStore'
+import { useToastStore } from '@/store/toastStore'
 import { useBlobUrl } from '@/hooks/useBlobUrl'
 
 export function useFieldScope() {
@@ -74,10 +75,20 @@ export function FieldCommandDialog<T>({ title, path, etag, children, close, comp
       completed(result.data)
     } catch (error) {
       const status = isAxiosError(error) ? error.response?.status : undefined
-      if (status && [400, 403, 404, 409, 412, 422, 428].includes(status) && !pending) {
+      const pointWrite = path.includes('/field-repair-points/')
+      const conflict = pointWrite && (status === 409 || status === 412)
+      if (conflict || (status && [400, 403, 404, 409, 412, 422, 428].includes(status) && !pending)) {
         sessionStorage.removeItem(journal)
         setPending(null)
       }
+      if (pointWrite && refresh && mounted.current && useAuthStore.getState().authEpoch === epoch &&
+        (conflict || (isAxiosError(error) && (!status || status === 408 || status >= 500)))) {
+        close()
+        refresh()
+        useToastStore.getState().error(conflict ? unifiedError(error) : 'Chưa xác nhận được kết quả. Đang tải lại điểm để đối soát trước khi thử lại.')
+        return
+      }
+      if ((!status || status === 408 || status >= 500) && path.includes('/normal-repair-lots')) refresh?.()
       setMessage(unifiedError(error))
     } finally {
       inFlight.current = false

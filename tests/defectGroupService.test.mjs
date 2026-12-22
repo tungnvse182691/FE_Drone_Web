@@ -35,6 +35,7 @@ function load(apiClient) {
     '@/utils/taskLocationInstructions': { serializeTaskLocation: (_loc, human) => human },
     '@/utils/proposalMapChainage': { chainageReference: () => null, chainageAtStation: () => null },
     './fieldCreateCommands': {},
+    './fieldTaskReadService': { fieldTaskReadService: { detail: apiClient.detail } },
     './triageGeometryService': {},
     './fieldMeasurementTypes': {},
     './surveyService': {},
@@ -57,6 +58,28 @@ test('preview uses group precondition, returns blocked points and records no wri
   } })
   const preview = await service.preview(project, groupId, groupTag, body)
   assert.equal(preview.items[0].eligible, false)
+  assert.equal(service.pending(project), null)
+})
+
+test('R2 checks the actual task and only repeats GET after a mismatched policy or failed read', async () => {
+  const mode = { measurementExecutionMode: 'MEASURE_ONLY', policySetRevisionId: null }
+  const item = { ...mode, defectId, fieldTaskId: batchId }
+  let writes = 0, reads = 0
+  const { service } = load({
+    post: async () => { writes++; return { data: { ...outcome.data, items: [item] } } },
+    detail: async (p, id) => {
+      assert.equal(p, project)
+      assert.equal(id, item.fieldTaskId)
+      reads++
+      if (reads === 1) throw Object.assign(new Error('not found'), { response: { status: 404 } })
+      return reads === 2 ? { ...item, policySetRevisionId: groupId } : item
+    },
+  })
+  await assert.rejects(service.send(project, { ...dispatch, body: { ...body, ...mode } }), /not found/)
+  await assert.rejects(service.send(project), /không khớp/)
+  assert.equal((await service.send(project)).batchId, batchId)
+  assert.equal(writes, 1)
+  assert.equal(reads, 3)
   assert.equal(service.pending(project), null)
 })
 

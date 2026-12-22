@@ -71,6 +71,15 @@ export function confirmedProposalRange(start: Pick<ChainageSelection, 'stationMe
   return { fromMeters: String(start.stationMeters), toMeters: String(end.stationMeters) }
 }
 
+export function proposalRangeAroundStation(station: number, before: number, after: number, bounds: { min: number; max: number }) {
+  if (![station, before, after].every(Number.isFinite) || before < 0 || after < 0 || before + after <= 0) {
+    throw new Error('Nhập khoảng trước và sau điểm lỗi. Tổng hai khoảng phải lớn hơn 0.')
+  }
+  const start = station - before, end = station + after
+  confirmedProposalRange({ stationMeters: start }, { stationMeters: end }, bounds)
+  return confirmedProposalRange({ stationMeters: Number(start.toFixed(3)) }, { stationMeters: Number(end.toFixed(3)) }, bounds)
+}
+
 // Display-only: retain full station precision in selections and payloads.
 export function stationKmLabel(station: number) {
   const whole = Math.floor(station)

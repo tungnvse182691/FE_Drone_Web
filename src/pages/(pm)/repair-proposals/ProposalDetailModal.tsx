@@ -601,9 +601,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                     >
                       <Hammer className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                       <span>
-                        {isPM
-                          ? 'Điều phối xử lý nhanh có điều kiện'
-                          : 'Đọc độ phủ & điều phối xử lý nhanh'}{' '}
+                        Mở hồ sơ Fast Track cũ{' '}
                         · Hạng mục {items.findIndex((row) => row.id === item.id) + 1}
                       </span>
                     </ArcButton>

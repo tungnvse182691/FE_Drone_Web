@@ -1,7 +1,18 @@
 import { apiClient } from '../client'
 import { isAxiosError } from 'axios'
 
-export type PointRow = { id: string; parentTaskId: string; state: string; sourceState: string; createdAt: string; version: string }
+export type MeasurementScope = {
+  physicalRoadId: string; routeVersionId: string; segmentSetId: string | null; layoutRevisionId?: string | null; slabId?: string | null
+  fromMeters: number; toMeters: number; offsetFromMeters: number; offsetToMeters: number
+}
+export type PointRow = {
+  projectId?: string; flowVersion?: number; authorityMode?: string; assignmentMode?: string; subjectKind?: string
+  subjectVersion?: { kind: string; id: string; version: string }; latestReviewId?: string; startOriginId?: string; originalStartedAt?: string
+  normalReferral?: { id: string; state: string; assessmentId: string; version: string; contentHash: string; measurementAccepted: boolean }
+  measurement?: { assessmentId: string; photos: PointPhoto[]; facts: { defectTypeCode: string; observedAt: string; checklistVersion?: string
+    locationProof?: { observedChainageMeters?: number }; scope: MeasurementScope; measurements: { sampleId: string; type: string; value?: number; unit?: string }[] } }
+  evaluation?: { measurementReadiness: string; fastTrackDisposition: string; reasonCodes: string[]; executionAdmission: string; rules?: { code: string; observed?: number; unit: string; minimum: number; maximum: number; result: string }[] }
+  id: string; parentTaskId: string; state: string; sourceState: string; createdAt: string; version: string }
 export type Point = PointRow & {
   assignmentId: string; crewId: string; defectId?: string; sourceVersion?: string
   latestAssessmentId?: string; latestSubmissionId?: string; executionTimeBasis?: string
@@ -27,7 +38,7 @@ export type Group = {
 export type GroupCandidate = {
   packageId: string; itemId: string; itemVersion?: string
   grouping: { defectId: string; hasConflictingWork: boolean; locationVersion?: string | null }
-  context: null | { id: string; defectId: string; sourceSubmissionId: string; sourceHash: string; chainageMeters: number; roadPart: string; methodCode: string; physicalRoadId: string; routeVersionId: string }
+  context: null | { id: string; defectId: string; sourceSubmissionId: string | null; measuredSourceId?: string; measuredSourceVersion?: string; sourceHash: string; chainageMeters: number; roadPart: string; methodCode: string; physicalRoadId: string; routeVersionId: string }
 }
 export type GroupSuggestion = {
   fromMeters: number; toMeters: number; methodCode: string; roadPart: string; physicalRoadId: string; routeVersionId: string
@@ -47,12 +58,18 @@ export function strongVersion(value: unknown): string {
 export function unifiedError(error: unknown): string {
   if (isAxiosError(error)) {
     const status = error.response?.status
-    const detail = error.response?.data as { detail?: string; code?: string; correlationId?: string; reasonCodes?: string[] } | undefined
-    const message = status === 409 ? 'Máy chủ từ chối thao tác. Kiểm tra dữ liệu hiện hành và tải lại nếu có xung đột.'
+    const detail = error.response?.data as { detail?: string; code?: string; correlationId?: string; reasonCodes?: string[]; blockingReasons?: {memberId?: string; code: string}[] } | undefined
+    const message = detail?.code === 'feature_disabled' ? 'Máy chủ chưa bật tính năng này.'
+      : status === 409 && detail?.code === 'point_source_decision_required' ? 'Chọn “Xác minh nguồn Crew”, xử lý nguồn phát sinh rồi mở lại điểm để nghiệm thu.'
+      : status === 409 && detail?.code === 'point_admission_denied' && detail.reasonCodes?.includes('FIELD_SCOPE_CONFLICT')
+        ? 'Có xung đột phạm vi xử lý. Đối chiếu lỗi, phần việc, ảnh và lịch sử trước khi quyết định.'
+      : status === 412 ? 'Hồ sơ đã thay đổi. Đọc lại trước khi thao tác.'
+      : status === 428 ? 'Thiếu phiên bản đối chiếu. Hãy tải lại hồ sơ.'
+      : status === 409 ? 'Máy chủ từ chối thao tác. Kiểm tra dữ liệu hiện hành và tải lại nếu có xung đột.'
       : status === 403 ? 'Bạn không có quyền thực hiện thao tác này.'
         : status === 404 ? 'Không tìm thấy hồ sơ trong phạm vi hiện tại.'
           : 'Không thể hoàn thành yêu cầu.'
-    return [message, detail?.detail, detail?.code, ...(Array.isArray(detail?.reasonCodes) ? detail.reasonCodes : []), detail?.correlationId].filter(Boolean).join(' · ')
+    return [message, detail?.detail, detail?.code, ...(detail?.blockingReasons?.map(r => [r.memberId?.slice(0,8), r.code].filter(Boolean).join(' · ')) ?? []), ...(Array.isArray(detail?.reasonCodes) ? detail.reasonCodes : []), detail?.correlationId].filter(Boolean).join(' · ')
   }
   return error instanceof Error ? error.message : 'Không thể hoàn thành yêu cầu.'
 }
@@ -73,7 +90,7 @@ export function runUnifiedCommand<T>(path: string, command: UnifiedCommand, asse
   })
 }
 export const unifiedField = {
-  points(projectId: string, params: { parentTaskId?: string; state?: string; cursor?: string }, signal?: AbortSignal) {
+  points(projectId: string, params: { parentTaskId?: string; state?: string; cursor?: string; flowVersion?: 3; limit?: number }, signal?: AbortSignal) {
     return apiClient.get<{ items: PointRow[]; nextCursor?: string }>(project(projectId) + '/field-repair-points', {
       params: { limit: 30, ...params }, signal,
     }).then(result => result.data)

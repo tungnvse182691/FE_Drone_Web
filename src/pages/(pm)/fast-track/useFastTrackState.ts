@@ -10,6 +10,10 @@ import { useFastTrackDispatch } from './useFastTrackDispatch'
 
 export const useFastTrackState = (isSupervisor = false) => {
   const [params,setParams]=useSearchParams(),requestedProject=params.get('projectId') || ''
+  const requestedView = params.get('view')
+  const view = params.has('pointId') ? 'points'
+    : params.get('open') === 'prepare' || requestedView === 'legacy' ? 'legacy'
+    : requestedView === 'policy' ? 'policy' : 'points'
   const epoch=useAuthStore(s=>s.authEpoch)
   const user = useAuthStore(s => s.user)
   const show = useToastStore(state => state.show)
@@ -23,11 +27,11 @@ export const useFastTrackState = (isSupervisor = false) => {
     : missingLinkedProject ? 'Liên kết chưa xác định dự án của hạng mục.'
     : projectList.isSuccess && requestedProject && !selectedProjectId
       ? 'Dự án trong liên kết không thuộc danh sách được phép đọc.' : ''
-  const policy = useFastTrackPolicy(selectedProjectId, showToast)
-  const dispatch = useFastTrackDispatch(selectedProjectId, showToast)
+  const policy = useFastTrackPolicy(view === 'points' ? '' : selectedProjectId, showToast)
+  const dispatch = useFastTrackDispatch(view === 'legacy' ? selectedProjectId : '', showToast)
 
   useEffect(() => {
-    if (params.get('open') !== 'prepare' || !selectedProjectId ||
+    if (view !== 'legacy' || params.get('open') !== 'prepare' || !selectedProjectId ||
         selectedProjectId !== requestedProject || dispatch.dispatchLoading) return
     const defectId = params.get('defectId'), itemId = params.get('itemId')
     const matches = dispatch.defects.filter(row => row.projectId === selectedProjectId &&
@@ -38,10 +42,12 @@ export const useFastTrackState = (isSupervisor = false) => {
     else return
     const next = new URLSearchParams(params)
     next.delete('open')
+    next.set('view', 'legacy')
     setParams(next, { replace: true })
-  }, [params, selectedProjectId, requestedProject, dispatch.dispatchLoading, dispatch.defects, isSupervisor, showToast, setParams])
+  }, [params, view, selectedProjectId, requestedProject, dispatch.dispatchLoading, dispatch.defects, isSupervisor, showToast, setParams])
 
   return {
+    view, params, projectLoading: projectList.isPending,
     projectError,
     policyError: policy.policyError,
     policyReadStatus: policy.policyReadStatus,
@@ -51,6 +57,7 @@ export const useFastTrackState = (isSupervisor = false) => {
     selectedProjectId,
     showToast,
     // Policy states
+    loadPolicyData: policy.loadPolicyData,
     policyEditor: policy.policyEditor,
     handleReadHistory: policy.handleReadHistory,
     ruleSelection: policy.ruleSelection,

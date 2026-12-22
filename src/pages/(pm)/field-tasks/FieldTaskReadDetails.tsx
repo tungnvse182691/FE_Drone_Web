@@ -27,6 +27,7 @@ import {beErrorText,REPAIR_ITEM_STATE_LABEL} from '../../(sup)/evidence-closeout
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { extractServerFieldErrors } from '../../../utils/serverValidation'
 import { evaluateTaskDeadline } from '../../../utils/taskDeadline'
+import { isTaskStatusEligibleForGrant } from '../../../api/services/fieldObservationGrantService'
 import { FieldObservationGrantsPanel } from './FieldObservationGrantsPanel'
 import { FieldRepairPoints } from './FieldRepairPoints'
 
@@ -137,6 +138,7 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
   }
  },[reviewing,reviewFields])
  const current=detail.data
+ const pointOnly=role==='PROJECT_MANAGER' && !!current?.task.measurementExecutionMode && !current.submission
  const isRepairTask=!!current?.task.mode&&current.task.mode!=='MEASURE_ONLY'
  const bindingScope=current?`${scope}:${current.task.version}:${current.task.latestSubmissionId}`:''
  const rb=binding?.scope===bindingScope?binding.value:null
@@ -270,8 +272,10 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
   {!current?!error&&<p role="status" className="text-[var(--text-muted)]">Đang đọc nhiệm vụ, lịch sử và lần nộp gần nhất…</p>:<>
    <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
     <div className="space-y-2 min-w-0">
-     <h3 className="text-[11px] font-semibold text-[var(--text-muted)] tracking-wide">Hình ảnh kỹ thuật đối chứng</h3>
-     <FieldSubmissionPhotos read={current} />
+     {pointOnly ? <FieldRepairPoints key={scope} projectId={projectId} taskId={taskId} /> : <>
+      <h3 className="text-[11px] font-semibold text-[var(--text-muted)] tracking-wide">Hình ảnh kỹ thuật đối chứng</h3>
+      <FieldSubmissionPhotos read={current} />
+     </>}
      {children}
     </div>
     <div className="space-y-3 bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] min-w-0">
@@ -344,11 +348,12 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
      </div>}
     </div>
    </div>
-   {role === 'PROJECT_MANAGER' && <FieldRepairPoints key={scope} projectId={projectId} taskId={taskId} />}
-   {role === 'PROJECT_MANAGER' && taskOpen && <FieldObservationGrantsPanel pointExecution key={scope} projectId={projectId} taskId={taskId}
+   {current.task.measurementExecutionMode && <p className="text-sm">Chế độ giao · {current.task.measurementExecutionMode === 'MEASURE_ONLY' ? 'Chỉ đo' : 'Đo và sửa nếu đủ điều kiện'} {current.task.policySetRevisionId && ' · Bộ ' + current.task.policySetRevisionId.slice(0,8)}</p>}
+   {role === 'PROJECT_MANAGER' && !pointOnly && <FieldRepairPoints key={scope} projectId={projectId} taskId={taskId} />}
+   {!current.task.measurementExecutionMode && !current.task.policySetRevisionId && role === 'PROJECT_MANAGER' && !held && isTaskStatusEligibleForGrant(current.task.status) && <FieldObservationGrantsPanel pointExecution key={scope} projectId={projectId} taskId={taskId}
      taskCode={current.task.taskCode} taskStatus={current.task.status} taskDueAt={current.task.dueAt}
      taskRouteVersionId={current.task.routeVersionId} taskSegmentSetId={current.task.segmentSetId} assignments={current.history.assignments} />}
-   <FieldSubmissionSummary submission={current.submission} phase={fieldMeasurementPhase(current.task.purpose)} />
+   {current.submission && <FieldSubmissionSummary submission={current.submission} phase={fieldMeasurementPhase(current.task.purpose)} />}
    <details className="group/history rounded-lg border border-[var(--border)] p-3 space-y-2">
     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
      <span>Chỉ dẫn và lịch sử xử lý</span>

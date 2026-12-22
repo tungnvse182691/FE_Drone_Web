@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { defectEvidencePath, defectSourceGps, droneSourceGps, defectSourcesService, sourceGpsText, type DefectSourceEvidence, type DefectSourceItem } from '../../../api/services/defectSourcesService'
 import { readHandoverFile } from '../../../api/services/handoverUploadService'
@@ -59,8 +60,8 @@ function SourcePhoto({ projectId, evidence, source, inline }: {
   </div>
 }
 
-export function DefectSourcesPanel({ projectId, defectId, compare = false, inlinePhotos = false, stockLayout = false, onDroneGps }: {
-  projectId: string; defectId: string; compare?: boolean; inlinePhotos?: boolean; stockLayout?: boolean; onDroneGps?: (gps?: string) => void
+export function DefectSourcesPanel({ projectId, defectId, compare = false, inlinePhotos = false, stockLayout = false, showReportLink = false, onDroneGps }: {
+  projectId: string; defectId: string; compare?: boolean; inlinePhotos?: boolean; stockLayout?: boolean; showReportLink?: boolean; onDroneGps?: (gps?: string) => void
 }) {
   const epoch = useAuthStore(state => state.authEpoch)
   const isPm = useAuthStore(state => state.user?.role === 'PROJECT_MANAGER')
@@ -95,7 +96,8 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, inlin
   const droneGps = droneSourceGps(sources)
   useEffect(() => { onDroneGps?.(droneGps) }, [droneGps, onDroneGps])
   if (!isPm) return null
-  const gps = droneGps || (first && defectSourceGps(first.location))
+  const defectGps = first && defectSourceGps(first.location)
+  const gps = defectGps || droneGps
   const repeatedCursor = result.data && pages.at(-1)?.nextCursor && result.data.pageParams.includes(pages.at(-1)!.nextCursor!)
 
   const evidenceGrid = (count: number) => inlinePhotos
@@ -210,7 +212,7 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, inlin
       {aiApiErrorText(result.error, 'Không đọc được nguồn phát hiện')}{' '}
       <button type="button" className="underline" onClick={() => void (result.isFetchNextPageError ? result.fetchNextPage() : result.refetch())}>Thử lại</button>
     </p>}
-    {first && <p className="text-[var(--text-secondary)]">GPS khiếm khuyết · <span className="font-mono text-[var(--foreground)]">{gps ?? 'Chưa xác định'}</span></p>}
+    {first && <p className="text-[var(--text-secondary)]">{!defectGps && droneGps ? 'GPS Drone (tham khảo)' : 'GPS khiếm khuyết'} · <span className="font-mono text-[var(--foreground)]">{gps ?? 'Chưa xác định'}</span></p>}
     {!gps && first?.location.wkt && <p className="break-words text-[var(--text-secondary)]">
       Hình học khiếm khuyết{first.location.srid ? ` (SRID ${first.location.srid})` : ''} · <span className="font-mono">{first.location.wkt}</span>
     </p>}
@@ -224,6 +226,12 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false, inlin
       {source.description && <p className="whitespace-pre-wrap break-words text-[var(--text-secondary)]">{source.sourceKind === 'REPORT' || source.sourceKind === 'FIELD_OBSERVATION'
         ? source.description : formatDefectTypeLabel(source.description)}</p>}
       {source.sourceKind === 'REPORT' && formatTime(source.receivedAt) && <p className="text-[var(--text-muted)]">Tiếp nhận lúc {formatTime(source.receivedAt)}</p>}
+      {showReportLink && isPm && source.sourceKind === 'REPORT' && source.caseId && source.reportId === source.sourceId && (
+        <Link className="rg-link inline-block"
+          to={'/pm/ai-inbox?' + new URLSearchParams({ projectId, caseId: source.caseId, reportId: source.reportId })}>
+          Mở phản ánh người dân
+        </Link>
+      )}
       {source.evidenceStatus === 'SOURCE_NOT_READY' && <p className="text-[var(--text-muted)]">Ảnh phát hiện chưa sẵn sàng.</p>}
       {source.supplements?.filter(item => !source.evidence?.some(evidence => evidence.supplementId === item.id)).map(item =>
         <div key={item.id} className="border-t border-[var(--border-subtle)] pt-1.5">

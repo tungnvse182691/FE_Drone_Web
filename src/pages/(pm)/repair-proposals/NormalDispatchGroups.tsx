@@ -1,8 +1,10 @@
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/arc/button/button'
-import { EmptyState, ErrorState } from '@/components/ui/StateBlocks'
+import { EmptyState, ErrorState, SkeletonLayout } from '@/components/ui/StateBlocks'
+import { useRouteBreadcrumb } from '@/components/layout/BreadcrumbContext'
+import { projectCatalogQuery } from '@/api/services/projectQueries'
 import { RgInput, RgSelect } from '@/components/ui/FormControls'
 import { groupPath, unifiedError, unifiedField, type Group, type GroupCandidate } from '@/api/services/unifiedFieldService'
 import { fastTrackService } from '@/api/services/fastTrackService'
@@ -10,26 +12,60 @@ import { fieldTaskReadService, type FieldTaskDetail } from '@/api/services/field
 import { workflowCollection } from '@/api/services/workflowCollection'
 import { isFieldMeasurementCode } from '@/api/services/fieldMeasurementTypes'
 import { repairService } from '@/api/services/repairService'
+import { useToastStore } from '@/store/toastStore'
 import { validateFutureDueAt } from '@/utils/taskDeadline'
 import { FieldCommandDialog, fieldCommandStorageKey, fieldCode, fieldPanel, fieldText, useFieldScope } from '../field-tasks/UnifiedFieldUi'
 import { NormalGroupingContextForm } from './NormalGroupingContextForm'
 import type { ProjectChoice } from './ProjectSelect'
 
+import { RepairLots } from '../field-tasks/RepairLots'
 export function NormalDispatchGroups({ projects, initialProjectId }: { projects: ProjectChoice[]; initialProjectId?: string }) {
   const [open, setOpen] = useState(false)
   const [chosenProject, setChosenProject] = useState(initialProjectId || '')
   const scope = useFieldScope()
   const projectId = projects.some(project => project.id === chosenProject) ? chosenProject : projects.length === 1 ? projects[0].id : ''
   return <section className={fieldPanel}>
-    <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>Điều phối nhóm NORMAL</Button>
+    <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>Lô sửa chữa và điều phối nhóm NORMAL</Button>
     {open && <>
       <RgSelect label="Dự án" value={projectId} onValueChange={setChosenProject} options={projects.map(p => ({ value: p.id, label: p.name }))} />
+      {projectId && <RepairLots project={projectId} key={'lots:' + scope.join(':') + projectId} />}
       {projectId && <GroupWorkspace projectId={projectId} key={scope.join(':') + projectId} />}
     </>}
   </section>
 }
 
-export function GroupWorkspace({ projectId }: { projectId: string }) {
+export function NormalDispatchDetail({ projectId, groupId }: { projectId: string; groupId: string }) {
+  const scope = useFieldScope()
+  const client = useQueryClient()
+  const projects = useQuery(projectCatalogQuery(...scope))
+  const pm = scope[2] === 'PROJECT_MANAGER'
+  const navigate = useNavigate()
+  const trail = useMemo(() => ({
+    trailExtension: [{ label: 'Nhóm điều phối NORMAL · ' + fieldCode(groupId) }],
+    onExitTrailExtension: () => navigate((pm ? '/pm' : '/sup') + '/proposals?' + new URLSearchParams({ projectId })),
+  }), [groupId, navigate, pm, projectId])
+  useRouteBreadcrumb(trail)
+  if (!projectId || projectId === 'ALL') return <EmptyState title="Liên kết nhóm thiếu dự án" />
+  if (projects.isPending) return <SkeletonLayout />
+  if (projects.isError) return <ErrorState message="Không tải được danh mục dự án." onRetry={() => void projects.refetch()} />
+  if (!projects.data.some(project => project.id === projectId)) return <EmptyState title="Dự án không thuộc phạm vi được phép xem" />
+  return <div className="min-w-0 space-y-4">
+    <h1 className="text-2xl font-bold">Nhóm điều phối NORMAL</h1>
+    <GroupDetails key={JSON.stringify(scope)} projectId={projectId} groupId={groupId} pm={pm}
+      refresh={() => {
+        void client.invalidateQueries({ queryKey: ['normal-groups', ...scope, projectId] })
+        void client.invalidateQueries({ queryKey: ['normal-group-candidates', ...scope, projectId] })
+      }} />
+  </div>
+}
+
+export function GroupWorkspace({ projectId, batchDefects, batchReady, batchGroupIds, onBatchChange }: {
+  batchReady?: { label: string; defectId: string; taskId: string; packageId: string; itemId: string }[]
+  projectId: string
+  batchDefects?: ReadonlySet<string>
+  batchGroupIds?: readonly string[]
+  onBatchChange?: () => void
+}) {
   const scope = useFieldScope()
   const pm = scope[2] === 'PROJECT_MANAGER'
   const [cursor, setCursor] = useState<string>()
@@ -45,10 +81,16 @@ export function GroupWorkspace({ projectId }: { projectId: string }) {
   })
   const groups = useQuery({
     queryKey: ['normal-groups', ...scope, projectId, cursor],
-    queryFn: ({ signal }) => unifiedField.groups(projectId, cursor, signal), retry: false,
+    queryFn: ({ signal }) => unifiedField.groups(projectId, cursor, signal), enabled: !batchDefects, retry: false,
   })
   const source = candidates.data?.items ?? []
-  const suggestions = candidates.data?.suggestions.suggestions ?? []
+  const suggestions = (candidates.data?.suggestions.suggestions ?? []).flatMap(entry => {
+    if (!batchDefects) return [entry]
+    const members = entry.members.filter(member => batchDefects.has(member.defectId))
+    if (members.length < 2) return []
+    const stations = members.map(member => member.chainageMeters)
+    return [{ ...entry, fromMeters: Math.min(...stations), toMeters: Math.max(...stations), members }]
+  })
   const suggestion = choice == null ? undefined : suggestions[choice]
   const candidatesForSelection = suggestion?.members.flatMap(member =>
     source.filter(row => !row.grouping.hasConflictingWork && row.itemVersion === member.version &&
@@ -56,12 +98,35 @@ export function GroupWorkspace({ projectId }: { projectId: string }) {
       row.context.methodCode === suggestion.methodCode &&
       row.context.roadPart === suggestion.roadPart && row.context.physicalRoadId === suggestion.physicalRoadId &&
       row.context.routeVersionId === suggestion.routeVersionId && row.context.chainageMeters === member.chainageMeters)) ?? []
-  const refresh = () => { void groups.refetch(); void candidates.refetch() }
+  const refresh = () => {
+    if (!batchDefects) void groups.refetch()
+    if (onBatchChange) onBatchChange()
+    else void candidates.refetch()
+  }
+  const batchRows = batchReady?.map(point => {
+    const row = source.find(entry => entry.packageId === point.packageId && entry.itemId === point.itemId && entry.grouping.defectId === point.defectId)
+    return { point, row }
+  })
+  const currentPoint = batchRows?.find(entry => entry.point.itemId === contextItem?.itemId)?.point
   return <>
-    <h3 className="font-semibold">Ứng viên và đề xuất từ máy chủ</h3>
+    <h3 className="font-semibold">{batchDefects ? 'Điều kiện giao chung cho Crew' : 'Ứng viên và đề xuất từ máy chủ'}</h3>
+    {batchRows && candidates.isSuccess && batchRows.length > 0 && <div className="space-y-2 text-sm">
+      {batchRows.some(({ row }) => row && !row.context && !row.grouping.hasConflictingWork) &&
+        <p className="rounded-lg bg-[var(--surface-subtle)] p-3" role="status">{pm
+          ? 'Cần SUP khai báo phần đường và phương pháp sửa chữa từ bản đo đã xác nhận. Sau đó bấm Tải lại tiến độ để xem nhóm có thể giao.'
+          : 'Sau khi duyệt, hãy khai báo căn cứ gom nhóm cho từng điểm để PM có thể giao chung cho Crew.'}</p>}
+      {batchRows.map(({ point, row }) => <div key={point.itemId} className="flex flex-wrap items-center gap-3">
+        <strong>{point.label}</strong>
+        <span>{!row ? 'Không có trong danh sách điều phối' : row.grouping.hasConflictingWork ? 'Đang có công việc xung đột'
+          : !row.context ? 'Chờ SUP khai báo căn cứ gom nhóm' : 'Đã khai báo · ' + row.context.roadPart + ' · ' + row.context.methodCode}</span>
+        {scope[2] === 'SUPERVISOR' && row && !row.grouping.hasConflictingWork &&
+          <Button size="sm" variant="secondary" onClick={() => setContextItem(row)}>{row.context ? 'Cập nhật căn cứ' : 'Khai báo căn cứ gom nhóm'}</Button>}
+      </div>)}
+    </div>}
     {candidates.isPending && <p role="status">Đang tải đề xuất…</p>}
     {candidates.isError && <ErrorState message={unifiedError(candidates.error)} onRetry={() => void candidates.refetch()} />}
-    {candidates.data && !suggestions.length && <EmptyState title="Chưa có đề xuất grouping phù hợp" />}
+    {candidates.isSuccess && !suggestions.length && (!batchDefects ? <EmptyState title="Chưa có đề xuất gom phù hợp" /> :
+      !batchGroupIds?.length && <p className={fieldText}>Chưa có nhóm được đề xuất. Cần ít nhất 2 điểm cùng tuyến, phần đường, phương pháp và cách nhau tối đa 100 m trên tuyến.</p>)}
     {suggestions.map((entry, index) => <div key={index} className="border-t border-[var(--border)] py-2 space-y-2">
       <p>{entry.roadPart} · {entry.methodCode} · {entry.fromMeters}–{entry.toMeters} m · {entry.members.length} khiếm khuyết</p>
       <div role="img" aria-label={'Vị trí trên tuyến, từ ' + entry.fromMeters + ' đến ' + entry.toMeters + ' mét'}
@@ -80,13 +145,10 @@ export function GroupWorkspace({ projectId }: { projectId: string }) {
         <Button variant="primary" disabled={selected.length < 2 || selected.length > 100 || entry.toMeters - entry.fromMeters > 100} onClick={() => { setName(''); setCreating(true) }}>Tạo nhóm</Button>
       </fieldset>}
     </div>)}
-    {!!candidates.data?.suggestions.exclusions?.length && <details><summary>Hư hỏng bị loại trừ</summary>
-      <ul className={fieldText}>{candidates.data.suggestions.exclusions.map((row, index) =>
-        <li key={index}>Khiếm khuyết {fieldCode(row.defectId)} · {row.reason}</li>)}</ul>
-    </details>}
-    {!pm && scope[2] === 'SUPERVISOR' && source.filter(row => !row.grouping.hasConflictingWork).map(row =>
+    {!batchDefects && !pm && scope[2] === 'SUPERVISOR' && source.filter(row => !row.grouping.hasConflictingWork).map(row =>
       <Button key={row.itemId} variant="secondary" size="sm" onClick={() => setContextItem(row)}>Khai báo phạm vi hạng mục {fieldCode(row.itemId)}</Button>)}
-    {contextItem && <NormalGroupingContextForm key={contextItem.itemId} projectId={projectId} row={contextItem}
+    {contextItem && (!batchDefects || currentPoint) && <NormalGroupingContextForm key={contextItem.itemId} projectId={projectId} row={contextItem}
+      batchPoint={currentPoint}
       close={() => setContextItem(undefined)} completed={() => { setContextItem(undefined); refresh() }} />}
     {creating && <FieldCommandDialog<Group> title="Tạo nhóm điều phối" path={groupPath(projectId)} reasonRequired={false}
       close={() => setCreating(false)} refresh={refresh} completed={data => {
@@ -100,37 +162,52 @@ export function GroupWorkspace({ projectId }: { projectId: string }) {
       }}>
       <RgInput label="Tên nhóm" value={name} maxLength={160} onValueChange={setName} />
     </FieldCommandDialog>}
-    <h3 className="font-semibold">Nhóm điều phối</h3>
-    {groups.isPending && <p role="status">Đang tải nhóm…</p>}
-    {groups.isError && <ErrorState message={unifiedError(groups.error)} onRetry={() => void groups.refetch()} />}
-    {groups.data && !groups.data.items.length && <EmptyState title="Chưa có nhóm điều phối" />}
-    {groups.data?.items.map(group => <Button key={group.id} variant="secondary" size="sm" onClick={() => setGroupId(group.id)}>{group.name}</Button>)}
-    <div className="flex gap-2">
+    {(!batchDefects || !!batchGroupIds?.length || groupId) && <h3 className="font-semibold">Nhóm điều phối</h3>}
+    {!batchDefects && groups.isPending && <p role="status">Đang tải nhóm…</p>}
+    {!batchDefects && groups.isError && <ErrorState message={unifiedError(groups.error)} onRetry={() => void groups.refetch()} />}
+    {!batchDefects && groups.data && !groups.data.items.length && <EmptyState title="Chưa có nhóm điều phối" />}
+    {!batchDefects && groups.data?.items.map(group => <Button key={group.id} variant="secondary" size="sm" onClick={() => setGroupId(group.id)}>{group.name}</Button>)}
+    {batchGroupIds?.map((id, index) => <Button key={id} variant="secondary" size="sm" onClick={() => setGroupId(id)}>Mở nhóm NORMAL {batchGroupIds.length > 1 ? index + 1 : ''}</Button>)}
+    {!batchDefects && <div className="flex gap-2">
       {cursor && <Button variant="secondary" size="sm" onClick={() => setCursor(undefined)}>Trang đầu</Button>}
       {groups.data?.nextAfterGroupId && <Button variant="secondary" size="sm" onClick={() => setCursor(groups.data?.nextAfterGroupId)}>Trang sau</Button>}
-    </div>
-    {groupId && <GroupDetails key={groupId} projectId={projectId} groupId={groupId} pm={pm} refresh={refresh} />}
+    </div>}
+    {groupId && <GroupDetails key={groupId} projectId={projectId} groupId={groupId} pm={pm} refresh={refresh} batchDefects={batchDefects} />}
   </>
 }
 
-function GroupDetails({ projectId, groupId, pm, refresh }: { projectId: string; groupId: string; pm: boolean; refresh: () => void }) {
+function GroupDetails({ projectId, groupId, pm, refresh, batchDefects }: {
+  projectId: string; groupId: string; pm: boolean; refresh: () => void; batchDefects?: ReadonlySet<string>
+}) {
   const scope = useFieldScope()
   const [action, setAction] = useState<'dispatch' | 'complete' | 'cancel'>()
   const [crewId, setCrewId] = useState('')
   const [dueAt, setDueAt] = useState('')
   const intentKey = ['rg_normal_dispatch_intent', scope[1], projectId, groupId].join(':')
   const [intent, setIntent] = useState(() => sessionStorage.getItem(intentKey) || '')
+  const awaitingReceipt = useRef('')
   const dispatchPath = groupPath(projectId, groupId) + '/dispatches'
   const hasPendingDispatch = pm && sessionStorage.getItem(fieldCommandStorageKey(scope[1], dispatchPath)) !== null
   const read = useQuery({
     queryKey: ['normal-group-detail', ...scope, projectId, groupId],
-    queryFn: ({ signal }) => unifiedField.group(projectId, groupId, signal), retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await unifiedField.group(projectId, groupId, signal)
+      if (response.data?.id !== groupId) throw new Error('Máy chủ trả về sai hồ sơ nhóm điều phối.')
+      return response
+    }, retry: false,
   })
   const progress = useQuery({
     queryKey: ['normal-group-progress', ...scope, projectId, groupId, intent],
     queryFn: ({ signal }) => unifiedField.dispatchProgress(projectId, groupId, intent, signal),
     enabled: !!intent, retry: false,
   })
+  useEffect(() => {
+    if (!intent || awaitingReceipt.current !== intent || progress.isFetching || !progress.isSuccess) return
+    if (progress.data.state === 'COMMITTED') {
+      awaitingReceipt.current = ''
+      useToastStore.getState().success('Đã giao toàn bộ nhóm NORMAL cho đội thi công.')
+    }
+  }, [intent, progress.isFetching, progress.isSuccess, progress.data])
   const crews = useQuery({
     queryKey: ['normal-group-crews', ...scope, projectId],
     queryFn: ({ signal }) => fastTrackService.getCrews(projectId, signal), enabled: pm && action === 'dispatch', retry: false,
@@ -142,6 +219,8 @@ function GroupDetails({ projectId, groupId, pm, refresh }: { projectId: string; 
   }
   async function build(reason: string) {
     if (!group) throw new Error('Hồ sơ nhóm chưa sẵn sàng.')
+    if (batchDefects && group.members.some(member => !batchDefects.has(member.defectId)))
+      throw new Error('Nhóm có hạng mục ngoài lô đo. Mở hồ sơ nhóm để xử lý.')
     if (action !== 'dispatch') return { completed: action === 'complete', reason }
     const crew = crews.data?.find(row => row.id === crewId)
     if (!crew) throw new Error('Chọn đội thi công.')
@@ -201,11 +280,12 @@ function GroupDetails({ projectId, groupId, pm, refresh }: { projectId: string; 
         <ul className={fieldText}>{progress.data.steps?.map(step =>
           <li key={step.itemId}>Hạng mục {fieldCode(step.itemId)} · {step.state}{step.code && ' · ' + step.code}</li>)}</ul>
       </div>}
+      {pm && batchDefects && group.members.some(member => !batchDefects.has(member.defectId)) && <Link className="rg-link" to={'/pm/proposals?' + new URLSearchParams({ projectId, normalGroupId: groupId })}>Mở nhóm để xử lý các hạng mục ngoài lô đo</Link>}
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" size="sm" onClick={reload}>Tải lại tiến độ</Button>
-        {pm && (hasPendingDispatch || !intent && !group.members.some(member => member.taskId) && (group.recordedState ?? group.state) === 'PLANNED') &&
+        {pm && (!batchDefects || group.members.every(member => batchDefects.has(member.defectId))) && (hasPendingDispatch || !intent && !group.members.some(member => member.taskId) && (group.recordedState ?? group.state) === 'PLANNED') &&
           <Button variant="primary" size="sm" onClick={() => setAction('dispatch')}>{hasPendingDispatch ? 'Đối soát giao nhóm' : 'Giao toàn bộ nhóm'}</Button>}
-        {pm && !['COMPLETED', 'CANCELLED'].includes(group.recordedState ?? group.state) && <>
+        {pm && (!batchDefects || group.members.every(member => batchDefects.has(member.defectId))) && !['COMPLETED', 'CANCELLED'].includes(group.recordedState ?? group.state) && <>
           <Button variant="secondary" size="sm" disabled={!group.members.length || group.confirmedCount !== group.members.length} onClick={() => setAction('complete')}>Đóng nhóm</Button>
           <Button variant="secondary" size="sm" onClick={() => setAction('cancel')}>Hủy điều phối</Button>
         </>}
@@ -213,7 +293,16 @@ function GroupDetails({ projectId, groupId, pm, refresh }: { projectId: string; 
       {action && <FieldCommandDialog<{ intentId?: string }> key={action} title={action === 'dispatch' ? 'Giao toàn bộ nhóm' : action === 'complete' ? 'Đóng nhóm' : 'Hủy điều phối'}
         path={action === 'dispatch' ? dispatchPath : groupPath(projectId, groupId) + '/closure'}
         etag={read.data?.headers.etag ?? null} close={() => setAction(undefined)} payload={build} refresh={reload} completed={data => {
-          if (action === 'dispatch' && data.intentId) { sessionStorage.setItem(intentKey, data.intentId); setIntent(data.intentId) }
+          if (action === 'dispatch') {
+            if (data?.intentId) {
+              sessionStorage.setItem(intentKey, data.intentId)
+              awaitingReceipt.current = data.intentId
+              setIntent(data.intentId)
+              useToastStore.getState().info('Đã gửi yêu cầu giao nhóm, đang kiểm tra kết quả.')
+            } else {
+              useToastStore.getState().warning('Chưa có biên nhận giao nhóm. Tải lại tiến độ để kiểm tra nhiệm vụ.')
+            }
+          }
           setAction(undefined); reload()
         }}>
         {action === 'dispatch' && <>

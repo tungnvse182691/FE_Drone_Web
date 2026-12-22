@@ -284,7 +284,17 @@ test('reviseRejectedAssignment preserves accessPoint when changing operator/dueA
   assert.deepEqual(updated.input.accessPoint, accessPoint)
 })
 
-test('UI & sub-flow contract audit: 2-decimal Km, explicit AccessPoint picker, Work Package display, no unsupported fields', async () => {
+test('operator access is the first point of the full route, with no fallback to a later coordinate', () => {
+  const route = [[106.6601723, 10.7626221], [106.67, 10.77], [106.68, 10.78]]
+  assert.deepEqual(ap.routeStartAccessPoint(route), {
+    point: { longitude: 106.6601723, latitude: 10.7626221 }, source: 'DERIVED',
+  })
+  assert.equal(ap.routeStartAccessPoint([]), undefined)
+  assert.equal(ap.routeStartAccessPoint([[106, 10]]), undefined)
+  assert.equal(ap.routeStartAccessPoint([[10, 106], [106, 10]]), undefined)
+})
+
+test('UI & sub-flow contract audit: 2-decimal Km, fixed route start, Work Package display, no unsupported fields', async () => {
   const [mapSrc, formSrc, createSrc, panelSrc, actionsSrc] = await Promise.all([
     readFile(new URL('../src/pages/(pm)/create-survey/FlightCorridorMap.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/(pm)/create-survey/CreateSurveyForm.tsx', import.meta.url), 'utf8'),
@@ -296,17 +306,16 @@ test('UI & sub-flow contract audit: 2-decimal Km, explicit AccessPoint picker, W
   assert.match(mapSrc, /formatKm2\(sKm\)/)
   assert.match(mapSrc, /formatKm2\(eKm\)/)
   assert.match(mapSrc, /formatKm2\(flightDistanceKm\)/)
-  assert.match(mapSrc, /access-point-pick-toggle/)
-  assert.match(mapSrc, /access-point-clear/)
-  assert.match(mapSrc, /buildManualAccessPoint\(lng, lat\)/)
+  assert.doesNotMatch(mapSrc, /access-point-pick-toggle|access-point-clear|buildManualAccessPoint/)
   assert.doesNotMatch(mapSrc, /flightDistanceKm\.toFixed\(3\)/)
 
   assert.match(formSrc, /formatKm2\(p\.startKm\)/)
   assert.match(formSrc, /formatKm2\(s\.startStationMeters \/ 1000\)/)
   assert.doesNotMatch(formSrc, /toFixed\(3\)/)
 
-  assert.match(createSrc, /clearAccessPointOnScopeChange/)
-  assert.match(createSrc, /accessPointDisabled=\{commandBusy \|\| !!pendingCommand\}/)
+  assert.match(createSrc, /routeStartAccessPoint\(currentProject\?\.defaultCoords\)/)
+  assert.match(createSrc, /accessPoint:routeStart/)
+  assert.match(createSrc, /pendingCommand \? pendingCommand.input.accessPoint : routeStart/)
 
   assert.match(panelSrc, /work-package-access-point/)
   assert.match(panelSrc, /formatAccessPointDisplay\(workPackage\.accessPoint\)/)

@@ -184,7 +184,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                         : createApi.chainage.status}
                     </p>
                     <p className="text-[var(--rg-text-secondary)]">Độ lệch ngang xác định phạm vi ngang mặt đường, không phải sai số lý trình.</p>
-                    <ProposalChainagePicker projectId={formRouteId} defectId={picked?.id || ''} segmentSetId={formSegmentId}
+                    <ProposalChainagePicker selectedDefectOnly projectId={formRouteId} defectId={picked?.id || ''} segmentSetId={formSegmentId}
                       bounds={bounds} disabled={createApi.busy || createApi.locked}
                       onConfirm={range => {
                         createApi.onChange('fromMeters', range.fromMeters)

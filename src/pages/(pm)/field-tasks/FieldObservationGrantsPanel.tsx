@@ -621,7 +621,7 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
                   Dự án chưa có chính sách sửa nhanh đã ban hành và hỗ trợ ghi nhận lỗi phát sinh. Dữ liệu bạn đã nhập sẽ được giữ lại khi quay về.
                 </p>
                 <Link
-                  to={`/pm/fast-track?projectId=${encodeURIComponent(projectId)}`}
+                  to={`/pm/fast-track?view=policy&projectId=${encodeURIComponent(projectId)}`}
                   className="inline-block underline font-semibold text-[var(--accent-ink)]"
                 >
                   Mở cấu hình chính sách

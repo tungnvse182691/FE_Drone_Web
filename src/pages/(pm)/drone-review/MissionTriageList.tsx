@@ -2,6 +2,7 @@ import React from 'react'
 import { Button } from '../../../components/arc/button/button'
 import { surveyService } from '../../../api/services'
 import { RgSelect } from '../../../components/ui/FormControls'
+import { useFittingPageSize } from '../../../hooks/useFittingPageSize'
 import type { AIDetectionItem } from './types'
 
 const filters = [
@@ -78,13 +79,13 @@ export function MissionTriageList({
   const filtered = filterDetections(detections, statusFilter)
   const pinned = prioritySelectedItem && !detections.some(item => item.id === prioritySelectedItem.id)
     ? prioritySelectedItem : null
-  const pageSize = 3
+  const pageSize = useFittingPageSize(railRef, 3, 0.375)
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const pageScope = JSON.stringify([detectionScope, statusFilter, selectedDetectionId])
-  const [paging, setPaging] = React.useState<{ scope: string; page: number }>()
+  const [paging, setPaging] = React.useState<{ scope: string; offset: number }>()
   const selectedIndex = filtered.findIndex(item => item.id === selectedDetectionId)
   const selectionPage = Math.floor(Math.max(0, selectedIndex) / pageSize)
-  const page = Math.min(paging?.scope === pageScope ? paging.page : selectionPage, pageCount - 1)
+  const page = Math.min(paging?.scope === pageScope ? Math.floor(paging.offset / pageSize) : selectionPage, pageCount - 1)
   const visible = filtered.slice(page * pageSize, (page + 1) * pageSize)
   const visibleIds = visible.map(item => item.id).join('|')
   React.useEffect(() => {
@@ -107,7 +108,7 @@ export function MissionTriageList({
   return (
     <section
       data-testid="ai-triage-panel"
-      className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 flex flex-col gap-3 text-[var(--foreground)]"
+      className="ai-review-triage min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 flex flex-col gap-3 text-[var(--foreground)]"
       aria-label="Danh sách phát hiện AI"
     >
       <div className="flex items-center justify-between gap-2">
@@ -173,13 +174,13 @@ export function MissionTriageList({
           <strong>{pinned.code}</strong> · Phát hiện đang chọn chưa tới trang danh sách.
         </p>
       )}
-      <div ref={railRef} data-review-rail className="relative">
+      <div ref={railRef} data-review-rail className="ai-review-rail relative">
         {!filtered.length && !isLoadingDetections && (
           <p className="rg-empty text-xs">
             {statisticsComplete ? 'Không có phát hiện phù hợp.' : 'Chưa có phát hiện đã xác minh trong bộ lọc này.'}
           </p>
         )}
-        <div className="space-y-1.5">
+        <div className="grid gap-1.5">
           {visible.map(item => {
             const selected = item.id === selectedDetectionId
             const detailReady = item.detailState === 'ready'
@@ -197,7 +198,7 @@ export function MissionTriageList({
                 key={item.id}
                 data-detection-id={item.id}
                 data-playing-detection={playbackDetectionId === item.id || undefined}
-                className={`min-w-0 rounded-lg border transition-colors ${
+                className={`flex h-12 min-w-0 items-center rounded-lg border transition-colors ${
                   selected
                     ? 'border-[var(--accent)] bg-[var(--accent-subtle)]'
                     : 'border-[var(--border)] bg-[var(--surface-subtle)]'
@@ -207,19 +208,21 @@ export function MissionTriageList({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => onSelectDetection(item)}
-                  className="relative block w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-[var(--hover-bg)] focus-visible:outline-[var(--accent)]"
+                  className="relative block w-full cursor-pointer rounded-lg px-2 py-1 text-left min-w-0 hover:bg-[var(--hover-bg)] focus-visible:outline-[var(--accent)]"
                 >
-                  <strong className="block break-all text-xs text-[var(--foreground)] font-mono">{item.code}</strong>
-                  <span className="block break-words text-xs text-[var(--text-secondary)]">{label}</span>
+                  <strong className="block truncate text-xs text-[var(--foreground)] font-mono" title={item.code}>{item.code}</strong>
+                  <span className="block truncate text-xs text-[var(--text-secondary)]" title={label}>{label}</span>
                   <span className="sr-only">{[item.type, Number.isFinite(item.confidence) ? item.confidence + '%' : ''].filter(Boolean).join(' · ')}</span>
                 </button>
                 {item.detailState === 'error' && onRetryDetection && (
                   <button
                     type="button"
-                    className="mx-2 mb-2 text-xs underline text-[var(--accent-ink)]"
+                    className="rg-btn mr-1.5 shrink-0"
                     onClick={() => onRetryDetection(item)}
+                    aria-label="Thử lại chi tiết"
+                    title="Thử lại chi tiết"
                   >
-                    Thử lại chi tiết
+                    <span className="material-symbols-outlined text-base" aria-hidden="true">refresh</span>
                   </button>
                 )}
               </div>
@@ -229,9 +232,9 @@ export function MissionTriageList({
       </div>
       {pageCount > 1 && (
         <nav className="mt-auto flex flex-wrap items-center justify-between gap-1" aria-label="Phân trang phát hiện AI">
-          <Button size="sm" variant="secondary" disabled={page === 0} onClick={() => setPaging({ scope: pageScope, page: page - 1 })}>Trước</Button>
+          <Button size="sm" variant="secondary" disabled={page === 0} onClick={() => setPaging({ scope: pageScope, offset: (page - 1) * pageSize })}>Trước</Button>
           <span className="text-xs tabular-nums text-[var(--text-secondary)]" role="status">{page + 1}/{pageCount}</span>
-          <Button size="sm" variant="secondary" disabled={page + 1 === pageCount} onClick={() => setPaging({ scope: pageScope, page: page + 1 })}>Sau</Button>
+          <Button size="sm" variant="secondary" disabled={page + 1 === pageCount} onClick={() => setPaging({ scope: pageScope, offset: (page + 1) * pageSize })}>Sau</Button>
         </nav>
       )}
     </section>

@@ -40,6 +40,15 @@ test('a retry sends the preserved body, origin, assertion and idempotency key', 
   assert.deepEqual(sent[0][2].headers, { 'Idempotency-Key': pending.key, 'If-Match': '"point-v"' })
 })
 
+test('point conflicts explain source review and preserve every offline reason and correlation id', async () => {
+  const { unifiedError } = await loadFieldService({})
+  const message = data => unifiedError({ isAxiosError: true, response: { status: 409, data } })
+  assert.match(message({ code: 'point_source_decision_required' }), /Xác minh nguồn Crew/)
+  const reasons = ['FIELD_SCOPE_CONFLICT', 'FIELD_COVERAGE_UNVERIFIED']
+  const text = message({ code: 'point_admission_denied', reasonCodes: reasons, correlationId: 'qa-id' })
+  for (const value of [...reasons, 'qa-id', 'phần việc']) assert.ok(text.includes(value))
+})
+
 test('resource GETs keep each pagination protocol independent', async () => {
   const requests = []
   const { unifiedField } = await loadFieldService({

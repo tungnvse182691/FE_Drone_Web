@@ -1,10 +1,11 @@
+import type { BackendDefectDto } from '../../../api/services/surveyService'
 import { apiClient } from '../../../api/client'
 import { alignmentService } from '../../../api/services/alignmentService'
 import { publishedSetForRoute, segmentSetService } from '../../../api/services/segmentSetService'
 
 export async function readProposalMapContext(projectId: string, defectId: string, segmentSetId: string, signal: AbortSignal) {
   const [{ data: defect }, context] = await Promise.all([
-    apiClient.get<{ id: string; projectId: string; roadSectionVersionId?: string; segmentId?: string }>('/projects/' + projectId + '/defects/' + defectId, { signal }),
+    apiClient.get<{ id: string; projectId: string; roadSectionVersionId?: string; segmentId?: string; geometry?: BackendDefectDto['geometry'] }>('/projects/' + projectId + '/defects/' + defectId, { signal }),
     alignmentService.readProjectContext(projectId, signal),
   ])
   if (defect?.id !== defectId || defect.projectId !== projectId) throw new Error('Hồ sơ khiếm khuyết không thuộc phạm vi đang chọn.')
@@ -21,5 +22,5 @@ export async function readProposalMapContext(projectId: string, defectId: string
   if (segmentSetId && published?.id !== segmentSetId) throw new Error('Bộ phân đoạn đang chọn chưa công bố hoặc không thuộc tuyến của khiếm khuyết.')
   const set = published ? (await segmentSetService.read(pins, published.id, signal)).data : null
   if (set && set.status !== 'PUBLISHED') throw new Error('Bộ phân đoạn đã thay đổi trạng thái. Hãy mở lại bản đồ.')
-  return { road, geometry, segmentSetId: set?.id ?? null, segments: set?.segments ?? [], containing: set?.segments.find(s => s.id === defect.segmentId) }
+  return { road, geometry, defectGeometry: defect.geometry, segmentSetId: set?.id ?? null, segments: set?.segments ?? [], containing: set?.segments.find(s => s.id === defect.segmentId) }
 }

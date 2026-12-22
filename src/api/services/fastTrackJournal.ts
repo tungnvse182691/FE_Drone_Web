@@ -32,7 +32,7 @@ export async function fastTrackCommand<T>(project: string, operation: string, pa
     if (operation.startsWith('assign:')) {
       command.reconciled = true
       save()
-    } else if (!/^(package:|propose:|policy-create$|policy-update:|policy-publish:|policy-revoke:)/.test(operation)) {
+    } else if (!/^(package:|propose:|policy-create($|:)|policy-update:|policy-publish:|policy-revoke:)/.test(operation)) {
       localStorage.removeItem(storage)
     }
     return result

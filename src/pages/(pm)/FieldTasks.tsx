@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { Link, useSearchParams, useNavigate, useLocation } from 'react-router-dom'
-import { DefectGroupsWorkspace } from './field-tasks/DefectGroupsWorkspace'
+import { DefectGroupsWorkspace, useGroupScope } from './field-tasks/DefectGroupsWorkspace'
+import { Button } from '@/components/arc/button/button'
 import { RgSelect } from '@/components/ui/FormControls'
 import { EmptyState, ErrorState, SkeletonLayout } from '@/components/ui/StateBlocks'
 import { getMainScrollTop, scrollMainTo } from '../../utils/mainScroll'
@@ -29,6 +30,7 @@ export const FieldTasks: React.FC = () => {
   const taskReference = taskId && resourceId.test(taskId) && resourceId.test(taskProjectId)
     ? { id: taskId, projectId: taskProjectId } : null
   const detailOpen = !!taskId
+  const { key: taskGroupKey } = useGroupScope(taskReference?.projectId ?? '')
 
   const { user, authEpoch } = useAuthStore()
   const actorScope = `${authEpoch}:${user?.id}:${user?.role}`
@@ -183,12 +185,18 @@ export const FieldTasks: React.FC = () => {
   }
   if (showGroups) {
     const accessible = availableProjects.some(item => item.id === selectedProjectId)
+    const batchOpen = accessible && !!searchParams.get('groupId') && !!searchParams.get('batchId')
     return <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Nhóm lỗi và lô đo</h1>
-      <Link className="rg-link" to={'/sup/field-tasks?' + new URLSearchParams({ projectId: selectedProjectId })}>Về nhiệm vụ đo đạc</Link>
+      {!batchOpen && <>
+        <h1 className="text-2xl font-bold">Duyệt theo lô NORMAL</h1>
+        <p className="text-sm text-[var(--text-secondary)]">{searchParams.get('groupId')
+          ? 'Chọn “Xem lô đo” để kiểm tra các đề xuất sửa chữa đang chờ duyệt.'
+          : 'Chọn “Xem nhóm”, sau đó mở lô đo có đề xuất sửa chữa cần duyệt.'}</p>
+        <Link className="rg-link" to={'/sup/field-tasks?' + new URLSearchParams({ projectId: selectedProjectId })}>Về nhiệm vụ đo đạc</Link>
+      </>}
       {catalog.isPending && <SkeletonLayout />}
       {catalog.isError && <ErrorState message="Không tải được danh sách dự án." onRetry={() => void catalog.refetch()} />}
-      {catalog.isSuccess && availableProjects.length > 0 && <div className="max-w-sm">
+      {!batchOpen && catalog.isSuccess && availableProjects.length > 0 && <div className="max-w-sm">
         <RgSelect label="Dự án" value={accessible ? selectedProjectId : ''} onValueChange={value => groupView(value)}
           options={availableProjects.map(item => ({ value: item.id, label: item.name }))} />
       </div>}
@@ -202,11 +210,6 @@ export const FieldTasks: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {!detailOpen && (isSupervisor || isPM) && <button type="button" className="rg-link" onClick={() => navigate(isSupervisor
-        ? '/sup/field-tasks?' + new URLSearchParams({ projectId: selectedProjectId, tab: 'GROUPS' })
-        : '/pm/defect-stock?' + new URLSearchParams({ tab: 'measurement', ...(selectedProjectId !== 'ALL' && { projectId: selectedProjectId }) }))}>
-        Nhóm lỗi và lô đo
-      </button>}
       {/* Toast Notification */}
       {toast && (
         <div
@@ -248,6 +251,12 @@ export const FieldTasks: React.FC = () => {
 
       {/* Header & 4 Thẻ KPI Đo Đạc Hiện Trường */}
       {!detailOpen && <FieldTasksHeader
+        actions={(isSupervisor || isPM) && <Button variant="primary" size="sm" onClick={() => isSupervisor
+          ? groupView(selectedProjectId)
+          : navigate('/pm/defect-stock?' + new URLSearchParams({ tab: 'measurement', ...(selectedProjectId !== 'ALL' && { projectId: selectedProjectId }) }))}>
+          {isSupervisor ? 'Duyệt theo lô NORMAL' : 'Nhóm lỗi và lô đo'}
+          <Icon name="arrow_forward" size={16} />
+        </Button>}
         isSupervisor={isSupervisor}
         fieldTasks={fieldTasks}
         taskPageReady={!!tasks.data}
@@ -259,7 +268,14 @@ export const FieldTasks: React.FC = () => {
         fieldTasks={fieldTasks}
         taskPageReady={!!tasks.data}
         onRefreshTasks={refreshTasks}
-        onTaskChanged={refreshTasks}
+        onTaskChanged={projectId => {
+          if (useAuthStore.getState().authEpoch !== authEpoch) return
+          void refreshTasks(projectId)
+          if (projectId === taskReference?.projectId) {
+            void queryClient.invalidateQueries({ queryKey: [...taskGroupKey, 'batch'] })
+            void queryClient.invalidateQueries({ queryKey: [...taskGroupKey, 'batches'] })
+          }
+        }}
         detailOpen={detailOpen}
         taskReference={taskReference}
         openedTask={openedTask.current?.actorScope === actorScope ? openedTask.current.task : undefined}
@@ -276,7 +292,7 @@ export const FieldTasks: React.FC = () => {
         selectedProjectId={selectedProjectId}
         projects={availableProjects}
         linkedDefectId={linkedSourceReady ? linkedDefect : ''}
-        onOpenFastTrack={defectId=>navigate(`${isSupervisor?'/sup':'/pm'}/fast-track?${new URLSearchParams({projectId:selectedProjectId,...(defectId?{defectId,open:'prepare'}:{})})}`)}
+        onOpenFastTrack={isPM || isSupervisor ? () => navigate(`${isSupervisor ? '/sup' : '/pm'}/fast-track?${new URLSearchParams({ projectId: selectedProjectId })}`) : undefined}
       />
       {!detailOpen && project && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>{selectedProjectId === 'ALL' ? project.name + ' · ' : ''}{fieldTasks.length} nhiệm vụ trên trang</span>

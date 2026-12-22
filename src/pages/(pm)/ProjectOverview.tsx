@@ -42,6 +42,22 @@ export const ProjectOverview: React.FC = () => {
     enabled: !!user && !!projectId,
   })
   const project = detail.data
+  const syncSupervisors = isSupervisor && project?.id === projectId && project?.status === 'ACTIVE'
+  React.useEffect(() => {
+    if (!syncSupervisors || !user?.id) return
+    let active = true
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ['project-members', authEpoch, user.id, user.role, projectId] })
+    void personnelService.syncProjectSupervisors(projectId).then(changed => {
+      if (active && changed) void refresh()
+    }).catch(error => {
+      if (!active || useAuthStore.getState().authEpoch !== authEpoch) return
+      void refresh()
+      useToastStore.getState().error(error.response?.status === 403
+        ? 'Tài khoản không có quyền quản trị giám sát dự án.'
+        : error.response ? 'Không đồng bộ được giám sát dự án. Vui lòng tải lại trang.' : error.message)
+    })
+    return () => { active = false }
+  }, [syncSupervisors, projectId, authEpoch, user?.id, user?.role, queryClient])
   const facts = project?.server_facts
   const submission = {
     data: facts?.submission ?? null,
@@ -202,7 +218,7 @@ export const ProjectOverview: React.FC = () => {
             <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} actorNames={actorNames} />
           )}
           <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
-            <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
+            <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?view=policy&projectId=${encodeURIComponent(projectId)}`)}/>
           </aside>
         </div>
         <div className="min-w-0 space-y-3">

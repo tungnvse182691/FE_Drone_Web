@@ -218,7 +218,7 @@ test('Acceptance & Field UI removes redundant notes, hides execution pattern UI 
   // Redundant submission/task notes removed
   assert.doesNotMatch(blockSrc, /Tình trạng dữ liệu lúc tiếp nhận|Ảnh sau chưa được đối chiếu với lượt sửa chữa/)
   assert.doesNotMatch(taskSrc, /không thao tác ở đây/)
-  assert.match(taskSrc, /role === 'PROJECT_MANAGER' && taskOpen && <FieldObservationGrantsPanel pointExecution/)
+  assert.match(taskSrc, /role === 'PROJECT_MANAGER' && !held && isTaskStatusEligibleForGrant\(current.task\.status\) && <FieldObservationGrantsPanel pointExecution/)
   // Fast Track Late Claims preserved!
   assert.match(taskSrc, /RepairLateClaimsPanel/)
 })

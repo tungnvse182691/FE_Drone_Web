@@ -54,7 +54,7 @@ function MetricEntry({ metric, title, geometry, hasPeriod, compact = false, grou
         {coverage && <span className="ml-2 inline-block text-xs font-medium">{numberLabel(metric.numerator)}/{numberLabel(metric.denominator)} phân đoạn</span>}
       </p>}
     </div>
-    {(metric.availability !== 'AVAILABLE' || !!metric.reasonCodes.length) && <div className="mt-1"><Availability value={metric} /></div>}
+    {metric.availability !== 'PARTIAL' && (metric.availability !== 'AVAILABLE' || !!metric.reasonCodes.length) && <div className="mt-1"><Availability value={metric} /></div>}
   </div>
 }
 
@@ -70,11 +70,11 @@ function ReportFilter({ onApply }: {
       setError('')
     } catch (err) { setError(aiApiErrorText(err)) }
   }
-  return <form onSubmit={submit} className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 shadow-2xs" aria-label="Phạm vi báo cáo">
-    <div className="grid grid-cols-1 items-end gap-2.5 text-xs sm:flex sm:flex-wrap">
+  return <form onSubmit={submit} className="rg-holo-card space-y-2 p-3.5" aria-label="Phạm vi báo cáo">
+    <div className="grid grid-cols-1 items-end gap-3 text-sm sm:flex sm:flex-wrap">
       <span aria-hidden="true" className="material-symbols-outlined mb-2 hidden text-base text-[var(--accent-ink)] sm:inline">tune</span>
-      <label className="grid min-w-0 gap-1">Từ thời điểm<input className="rg-field min-w-0" type="datetime-local" value={from} onChange={e => setFrom(e.target.value)} /></label>
-      <label className="grid min-w-0 gap-1">Đến trước thời điểm<input className="rg-field min-w-0" type="datetime-local" value={to} onChange={e => setTo(e.target.value)} /></label>
+      <label className="grid min-w-0 gap-1 font-medium">Từ thời điểm<input className="rg-field min-w-0 font-normal" type="datetime-local" value={from} onChange={e => setFrom(e.target.value)} /></label>
+      <label className="grid min-w-0 gap-1 font-medium">Đến trước thời điểm<input className="rg-field min-w-0 font-normal" type="datetime-local" value={to} onChange={e => setTo(e.target.value)} /></label>
       <PanelButton type="submit" variant="primary" className="justify-self-start">Áp dụng bộ lọc</PanelButton>
     </div>
     <Feedback error={error} />

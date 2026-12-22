@@ -4,7 +4,7 @@ import { TriageGeometryScope } from './TriageGeometryScope'
 import { useCaseNavigationState } from './CaseNavigationGuard'
 import React, { useState, useEffect } from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { RgCheckbox, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
+import { RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
@@ -68,15 +68,15 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
   const selectedReport = caseMedia?.selected
     ? caseMedia.reports.find(report => report.reportId === caseMedia.selected?.reportId)
     : caseMedia?.reports.length === 1 ? caseMedia.reports[0] : undefined
-  const selectedReportNumber = selectedReport && caseMedia ? caseMedia.reports.indexOf(selectedReport) + 1 : undefined
   const groundsMedia = !assignedCase && isOpen && !!media && media.caseId === targetTriageCase?.id && !media.reportsLoading && !media.reportsError ? media.selected : null
   const gps = evidenceGps(groundsMedia?.evidence)
-  const [useGrounds, setUseGrounds] = useState(true), [useEval, setUseEval] = useState(false), [roadId, setRoadId] = useState('')
-  useCaseNavigationState(isOpen && !held && Boolean(reason || verificationMethod || geometryPins || useEval || !useGrounds || !assignedCase && selectedProjectId), Boolean(isOpen && busy))
-  const evalKey = groundsMedia ? `${geometryScope}:${groundsMedia.reportId}:${groundsMedia.evidence.evidenceId}:${geometryPins?.geometryVersion || ''}` : ''
-  const [evalState, setEvalState] = useState<{key: string; version?: string; complete?: boolean; candidateCount?: number; missingReasons?: string[]; error?: string; loading?: boolean}>({key: ''})
+  const [retry, setRetry] = useState(0)
+  const [roadId, setRoadId] = useState('')
+  useCaseNavigationState(isOpen && !held && Boolean(reason || verificationMethod || geometryPins || !assignedCase && selectedProjectId), Boolean(isOpen && busy))
+  const evalKey = groundsMedia && gps.located && geometryPins && !held ? `${geometryScope}:${groundsMedia.reportId}:${groundsMedia.evidence.evidenceId}:${geometryPins.routeVersionId}:${geometryPins.segmentSetId}:${geometryPins.geometryVersion}:${retry}` : ''
+  const [evalState, setEvalState] = useState<{key: string; version?: string; error?: string; loading?: boolean}>({key: ''})
   useEffect(() => {
-    if (!useGrounds || !useEval || !groundsMedia || !gps.located || !geometryPins || !targetTriageCase) { setEvalState({key: ''}); return }
+    if (!evalKey || !groundsMedia || !targetTriageCase) { setEvalState({key: ''}); return }
     const controller = new AbortController(), key = evalKey
     setEvalState({key, loading: true})
     routingMapService.readCandidates(targetTriageCase.id, groundsMedia.reportId, groundsMedia.evidence.evidenceId, controller.signal)
@@ -85,18 +85,16 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
           setEvalState({
             key,
             version: r.evaluationVersion,
-            complete: r.completeness === 'COMPLETE',
-            candidateCount: r.candidates.length,
-            missingReasons: r.missingReasons || [],
+            error: r.evaluationVersion ? undefined : 'Không có phiên bản đối chiếu tuyến.',
           })
         }
       })
       .catch(e => { if (!controller.signal.aborted) setEvalState({key, error: routingError(e)}) })
     return () => controller.abort()
-  }, [useGrounds, useEval, evalKey, gps.located, geometryPins?.geometryVersion])
+  }, [evalKey])
   const evalReady = evalState.key === evalKey && !!evalState.version && !evalState.loading
-  const evalBlocking = useGrounds && useEval && !!groundsMedia && !evalReady
-  useEffect(()=>{if(isOpen){setUseGrounds(true);setUseEval(false)}},[isOpen,targetTriageCase?.id])
+  const evalError = evalState.key === evalKey ? evalState.error : undefined
+  const evalBlocking = Boolean(!assignedCase && caseMedia?.reportsLoading || evalKey && !evalReady && !evalError)
   useEffect(()=>{if(isOpen){setVerificationMethod(initialInput?.verificationMethod as any || '');setReason(initialInput?.reason || '');setSubmitAttempted(false)}},[isOpen,targetTriageCase?.id])
   const modalBodyRef = React.useRef<HTMLDivElement>(null)
   if (!isOpen || !targetTriageCase) return null
@@ -123,7 +121,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
       return
     }
     const pins = requiresDefectScope ? geometryPins : undefined
-    const grounds: TriageGrounds | undefined = useGrounds && groundsMedia ? {reportId: groundsMedia.reportId, evidenceId: groundsMedia.evidence.evidenceId, ...(pins && roadId ? {roadSectionId: roadId} : {}), ...(useEval && evalReady ? {routingEvaluationVersion: evalState.version} : {})} : undefined
+    const grounds: TriageGrounds | undefined = groundsMedia ? {reportId: groundsMedia.reportId, evidenceId: groundsMedia.evidence.evidenceId, ...(pins && roadId ? {roadSectionId: roadId} : {}), ...(evalKey && evalReady ? {routingEvaluationVersion: evalState.version} : {})} : undefined
     onConfirmTriageProject(verificationMethod, reason, pins, grounds)
   }
 
@@ -140,16 +138,12 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
       backLabel="Quay lại"
     >
       {targetTriageCase && (
-      <div ref={modalBodyRef} className="w-full max-w-5xl rg-holo-card p-5 sm:p-6 space-y-4">
+      <div ref={modalBodyRef} className="w-full max-w-5xl mx-auto rg-holo-card p-4 sm:p-6 space-y-4">
 
         {/* Form Body */}
         <fieldset disabled={busy || held} className="space-y-4 text-xs border-0 p-0 m-0 min-w-0">
           {/* Hồ sơ phản ánh tiếp nhận gốc */}
           <div className="p-3 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="font-bold text-[var(--foreground)]">Hồ sơ phản ánh tiếp nhận:</span>
-            </div>
-
             <div className="flex gap-3">
               {/* Thumbnail ảnh hiện trường người dân gửi (nếu có) */}
               {targetTriageCase.image_url && (
@@ -184,12 +178,12 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start min-w-0">
-            {/* Cột trái: Dự án, tuyến, bộ phân đoạn và phương thức xác minh */}
+            {/* Cột trái: Dự án và phạm vi */}
             <div className="space-y-3.5 min-w-0">
               {/* 1. Chọn Dự án bảo hành phụ trách (projectId - Spec 17_10) */}
               <div className="flex flex-col gap-1">
                 <RgSelect
-                  label="1. Dự án / Tuyến đường bảo hành phụ trách:"
+                  label="1. Dự án phụ trách"
                   required
                   error={projectErr || undefined}
                   placeholder="Chọn dự án"
@@ -218,22 +212,27 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
               />
               {geometryErr && <p role="alert" data-testid="triage-err-geometry" className="text-xs text-[var(--danger)]">{geometryErr}</p>}
 
+              {evalBlocking && evalKey && <p role="status" className="text-[var(--text-muted)]">Đang đối chiếu tuyến…</p>}
+              {evalError && <p role="alert" className="text-[var(--danger)]">{evalError} Nếu tiếp tục, hồ sơ sẽ không kèm kết quả đối chiếu tuyến. <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>Thử lại</button></p>}
+            </div>
+            <div className="space-y-4 min-w-0">
               {/* 2. Định hướng phương thức xác minh (Spec 17_10 CaseTriageDto.verificationMethod) */}
               <div className="flex flex-col">
                 <label className="font-bold text-[var(--foreground)] mb-1.5">
-                  2. Định hướng phương thức xác minh: <span className="text-[var(--danger)]">*</span>
+                  2. Phương thức xác minh <span className="text-[var(--danger)]">*</span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
+                    aria-pressed={verificationMethod === 'FIELD'}
                     onClick={() => setVerificationMethod('FIELD')}
-                    className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                    className={`min-h-14 p-2.5 rounded-lg border text-left cursor-pointer transition-colors ${
                       verificationMethod === 'FIELD'
                         ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--foreground)] shadow-2xs'
                         : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
                     }`}
                   >
-                    <div className="font-bold text-[11px] flex items-center gap-1">
+                    <div className="font-semibold text-xs flex items-center gap-2">
                       <Icon name="straighten" size={13} className={verificationMethod === 'FIELD' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'} />
                       <span>Đo đạc hiện trường</span>
                     </div>
@@ -241,29 +240,31 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
 
                   <button
                     type="button"
+                    aria-pressed={verificationMethod === 'DRONE'}
                     onClick={() => setVerificationMethod('DRONE')}
-                    className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                    className={`min-h-14 p-2.5 rounded-lg border text-left cursor-pointer transition-colors ${
                       verificationMethod === 'DRONE'
                         ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--foreground)] shadow-2xs'
                         : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
                     }`}
                   >
-                    <div className="font-bold text-[11px] flex items-center gap-1">
+                    <div className="font-semibold text-xs flex items-center gap-2">
                       <Icon name="flight_takeoff" size={13} className={verificationMethod === 'DRONE' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'} />
-                      <span>Khảo sát bằng thiết bị bay</span>
+                      <span>Khảo sát bằng drone</span>
                     </div>
                   </button>
 
                   <button
                     type="button"
+                    aria-pressed={verificationMethod === 'EXISTING_EVIDENCE'}
                     onClick={() => setVerificationMethod('EXISTING_EVIDENCE')}
-                    className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                    className={`min-h-14 p-2.5 rounded-lg border text-left cursor-pointer transition-colors ${
                       verificationMethod === 'EXISTING_EVIDENCE'
                         ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--foreground)] shadow-2xs'
                         : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
                     }`}
                   >
-                    <div className="font-bold text-[11px] flex items-center gap-1">
+                    <div className="font-semibold text-xs flex items-center gap-2">
                       <Icon name="image" size={13} className={verificationMethod === 'EXISTING_EVIDENCE' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'} />
                       <span>Ảnh hiện có</span>
                     </div>
@@ -271,56 +272,19 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
                 </div>
                 {methodErr && <p role="alert" data-testid="triage-err-method" className="text-xs text-[var(--danger)] mt-1">{methodErr}</p>}
               </div>
-            </div>
-
-            {/* Cột phải: Căn cứ ảnh, đối chiếu tuyến và chỉ đạo */}
-            <div className="space-y-3.5 min-w-0">
-              {groundsMedia && <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-2 min-w-0" data-testid="triage-grounds">
-                <p className="text-[11px] font-semibold text-[var(--foreground)]">Căn cứ đối chiếu ảnh & tuyến (tùy chọn)</p>
-                <RgCheckbox
-                  checked={useGrounds}
-                  onCheckedChange={(checked) => {
-                    setUseGrounds(!!checked)
-                    if (!checked) setUseEval(false)
-                  }}
-                  label="Ghi ảnh đang xem làm căn cứ điều phối hồ sơ"
-                />
-                {selectedReportNumber && <p className="text-[var(--text-secondary)]">Ảnh đang xem của phản ánh {selectedReportNumber}</p>}
-                <p className="text-[var(--text-secondary)]">GPS ảnh: {gps.located ? `${gps.text} (${gps.source})` : 'Thiếu GPS — vẫn điều phối FIELD được nếu có dự án/lý do có căn cứ; thiếu GPS không có nghĩa là ngoài phạm vi.'}</p>
-                {useGrounds && (
-                  <RgCheckbox
-                    checked={useEval}
-                    disabled={!gps.located || !geometryPins}
-                    onCheckedChange={(checked) => setUseEval(!!checked)}
-                    label="Đính kèm kết quả đối chiếu tuyến tự động (cần ảnh có GPS + tuyến và bộ phân đoạn đã công bố)"
-                  />
-                )}
-                {useGrounds && useEval && evalState.loading && <p role="status" className="text-[var(--text-muted)]">Đang đọc kết quả đối chiếu tuyến…</p>}
-                {useGrounds && useEval && evalState.key === evalKey && evalState.error && <p role="alert" className="text-[var(--danger)]">{evalState.error}</p>}
-                {useGrounds && useEval && evalReady && (
-                  <div role="status" data-testid="triage-eval-status" className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 py-1.5 text-[11px] text-[var(--text-secondary)] flex flex-wrap items-center justify-between gap-2">
-                    <span>
-                      Đã đọc đối chiếu tuyến: <strong>{evalState.candidateCount ?? 0} tuyến ứng viên</strong>
-                    </span>
-                    <span className={evalState.complete ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'font-semibold text-amber-700 dark:text-amber-300'}>
-                      {evalState.complete ? 'Dữ liệu đầy đủ' : 'Dữ liệu chưa đầy đủ'}
-                    </span>
-                  </div>
-                )}
-              </div>}
 
               {/* 3. Chỉ đạo của Giám sát (Spec 17_10 CaseTriageDto.reason) */}
               <div className="flex flex-col">
                 <RgTextarea
-                  label={assignedCase ? '3. Lý do cập nhật phương thức/phạm vi:' : '3. Chỉ đạo / Căn cứ điều phối:'}
+                  label={assignedCase ? '3. Lý do cập nhật' : '3. Chỉ đạo điều phối'}
                   required
                   error={reasonErr || undefined}
                   maxLength={1000}
                   rows={4}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  description="Tối đa 1000 ký tự"
-                  placeholder={assignedCase ? 'Nhập lý do cập nhật phương thức/phạm vi...' : 'Nhập ghi chú chỉ đạo gửi Chỉ huy trưởng (PM) phụ trách dự án...'}
+                  description={`${reason.length}/1000 ký tự`}
+                  placeholder={assignedCase ? 'Nhập lý do cập nhật phương thức/phạm vi...' : 'Ghi rõ nội dung cần PM xác minh hoặc xử lý…'}
                 />
               </div>
             </div>

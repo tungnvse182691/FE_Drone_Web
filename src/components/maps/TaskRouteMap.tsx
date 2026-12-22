@@ -5,7 +5,7 @@ import type { SegmentGeometry } from '../../api/services/segmentSetService'
 import type { GeoJSONSource } from 'maplibre-gl'
 import { exportError } from '../../api/services/projectExportService'
 import { chainageReference, selectedMetricLine, stationKmLabel, type ChainageSelection } from '../../utils/proposalMapChainage'
-export type RouteGpsMarker = { point: [number,number]; label: string; defect?: boolean; crew?: boolean; color?: string; active?: boolean; onClick?: () => void }
+export type RouteGpsMarker = { point: [number,number]; label: string; defect?: boolean; crew?: boolean; referenceOnly?: boolean; color?: string; active?: boolean; onClick?: () => void }
 export function RouteMap({ singlePoint, coords, segments, markers, sourcesReady, reference, start, end, onPick, readOnly = false, pinOnlyMode = false, navigation }: {
   singlePoint: boolean
   coords: [number, number][]
@@ -150,7 +150,7 @@ export function RouteMap({ singlePoint, coords, segments, markers, sourcesReady,
           el.style.cssText = 'width:14px;height:14px;padding:0;border:2px solid white;background:#ef4444;box-sizing:border-box'
           element.style.position = 'relative'
           const label = document.createElement('span')
-          label.textContent = 'Khiếm khuyết'
+          label.textContent = m.referenceOnly ? 'GPS tham khảo' : 'Khiếm khuyết'
           label.className = 'absolute bottom-full left-1/2 -translate-x-1/2 mb-1 whitespace-nowrap rounded bg-[var(--surface-raised)] px-1.5 py-0.5 text-xs text-[var(--foreground)] shadow pointer-events-none'
           element.appendChild(label)
           const popup = new Popup({ offset: 10 }).setLngLat(m.point).setText(m.label)

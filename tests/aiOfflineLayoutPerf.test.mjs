@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 
 test('AI-UX-01: MissionTriageList keeps detection rows in the page scroll', async () => {
   const src = await readFile(new URL('../src/pages/(pm)/drone-review/MissionTriageList.tsx', import.meta.url), 'utf8')
-  assert.match(src, /data-review-rail\s+className="relative"/)
+  assert.match(src, /data-review-rail\s+className="ai-review-rail relative"/)
   assert.doesNotMatch(src, /overflow-y-auto|rail\.scrollTop/)
   assert.match(src, /className="relative block w-full cursor-pointer/, 'detection row button must be position: relative to contain sr-only span')
 })

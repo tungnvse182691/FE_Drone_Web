@@ -934,8 +934,8 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
               <Link to={`/pm/field-tasks?${new URLSearchParams({ projectId: defect.project_id, defectId: defect.id })}`}>
                 <ArcButton type="button" variant="secondary" size="sm">Lập phiếu hiện trường</ArcButton>
               </Link>
-              <Link to={`/pm/fast-track?${new URLSearchParams({ projectId: defect.project_id, defectId: defect.id, open: 'prepare' })}`}>
-                <ArcButton type="button" variant="primary" size="sm">Điều phối xử lý</ArcButton>
+              <Link to={`/pm/fast-track?${new URLSearchParams({ projectId: defect.project_id })}`}>
+                <ArcButton type="button" variant="secondary" size="sm">Xem điểm sửa hiện trường</ArcButton>
               </Link>
             </div>
           )}
@@ -946,7 +946,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
             {defect.project_id && (
               isStockDetail ? (
                 <div className="rg-holo-card rounded-2xl p-3.5 sm:p-4">
-                  <DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} inlinePhotos stockLayout />
+                  <DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} inlinePhotos stockLayout showReportLink />
                 </div>
               ) : (
                 <Card className="p-5">

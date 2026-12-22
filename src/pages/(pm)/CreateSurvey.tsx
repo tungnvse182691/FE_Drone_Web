@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { projectWarrantyService } from '../../api/services/projectWarrantyService'
 import { surveyScheduleIssue, surveyTimeAtVietnam, surveyTimeInput, warrantyScheduleContains } from '../../api/services/surveyWarrantySchedule'
 import { surveyCreateCommands, type SurveyCreateInput } from '../../api/services/surveyCreateCommands'
-import { formatAccessPointDisplay, validateAccessPoint, type SurveyAccessPoint } from '../../utils/accessPoint'
+import { formatAccessPointDisplay, routeStartAccessPoint } from '../../utils/accessPoint'
 import { extractServerFieldErrors, type FieldErrorMap } from '../../utils/serverValidation'
 import { toSurveyUtcIso, validateSurveyDueAt, validateSurveyPlannedAt } from '../../utils/surveyDateTimeValidation'
 import { utm48NToWgs84 } from '../../api/services/alignmentService'
@@ -97,9 +97,6 @@ const CreateSurveyContent: React.FC = () => {
 
   // Ghi chú kỹ thuật
   const [notes, setNotes] = useState('')
-  const [accessPoint, setAccessPoint] = useState<SurveyAccessPoint | null>(null)
-  const [pickingAccessPoint, setPickingAccessPoint] = useState(false)
-  const [accessPointNotice, setAccessPointNotice] = useState('')
   const [accessPointError, setAccessPointError] = useState('')
   const [submitAttempted, setSubmitAttempted] = useState(false)
   const [touchedFields, setTouchedFields] = useState<Partial<Record<'surveyType' | 'plannedAt' | 'dueAt' | 'operatorId', boolean>>>({})
@@ -108,7 +105,7 @@ const CreateSurveyContent: React.FC = () => {
   const user = useAuthStore((s) => s.user)
   const [targetBand, setTargetBand] = useState('')
   useCaseNavigationState(!pendingCommand && Boolean(
-    date || dueAt || surveyType || pilotId || notes || accessPoint || targetBand ||
+    date || dueAt || surveyType || pilotId || notes || targetBand ||
     warrantyChoice.id || frequency !== 'NONE' || presetAltitude || customAltitude ||
     overlap || customOverlapForward || customOverlapSide ||
     (startKm && startKm !== queryStartKm) || (endKm && endKm !== queryEndKm),
@@ -172,23 +169,11 @@ const CreateSurveyContent: React.FC = () => {
     setConflict(null)
     setVerified(null)
     setShowResult(false)
-    setAccessPoint(null)
-    setPickingAccessPoint(false)
-    setAccessPointNotice('')
     setAccessPointError('')
     setSubmitAttempted(false)
     setTouchedFields({})
     setServerFieldErrors({})
   }, [authEpoch, queryProject, queryStartKm, queryEndKm])
-
-  useEffect(() => {
-    if (!pickingAccessPoint) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPickingAccessPoint(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [pickingAccessPoint])
 
   useEffect(() => {
     if (!routesQuery.isSuccess || projectId) return
@@ -229,26 +214,15 @@ const CreateSurveyContent: React.FC = () => {
   useEffect(() => {
     if (operatorsQuery.error) reportSurveyCreateError('Đọc danh sách phi công', operatorsQuery.error)
   }, [operatorsQuery.error])
-  const clearAccessPointOnScopeChange = (reason: string) => {
-    setPickingAccessPoint(false)
-    setAccessPointError('')
-    setAccessPoint((prev) => {
-      if (prev) setAccessPointNotice(reason)
-      return null
-    })
-  }
-  const handleProjectChange=(id:string)=>{setProjectId(id);setStartKm('');setEndKm('');setTargetBand('');setPilotId('');clearAccessPointOnScopeChange('Đã xóa điểm tiếp cận do đổi tuyến khảo sát. Vui lòng chọn lại nếu cần.')}
+  const handleProjectChange=(id:string)=>{setProjectId(id);setStartKm('');setEndKm('');setTargetBand('');setPilotId('');setAccessPointError('')}
   const handleTargetBandChange = (value: string) => {
     setTargetBand(value)
-    if (value !== targetBand) clearAccessPointOnScopeChange('Đã xóa điểm tiếp cận do đổi dải khảo sát. Vui lòng chọn lại nếu cần.')
   }
   const handleStartKmChange = (value: string) => {
     setStartKm(value)
-    if (value !== startKm) clearAccessPointOnScopeChange('Đã xóa điểm tiếp cận do đổi phạm vi lý trình. Vui lòng chọn lại nếu cần.')
   }
   const handleEndKmChange = (value: string) => {
     setEndKm(value)
-    if (value !== endKm) clearAccessPointOnScopeChange('Đã xóa điểm tiếp cận do đổi phạm vi lý trình. Vui lòng chọn lại nếu cần.')
   }
   let scopeError='', scopeSummary='', selectedLength: number | undefined
   try {
@@ -268,6 +242,9 @@ const CreateSurveyContent: React.FC = () => {
   const flightDistanceKm = selectedLength === undefined ? undefined : selectedLength / 1000
 
   const fullRouteCoords = currentProject?.defaultCoords || []
+  const routeStart = useMemo(() => routeStartAccessPoint(currentProject?.defaultCoords), [currentProject])
+  // Retrying an existing request must preserve its original payload, including an omitted point.
+  const accessPoint = pendingCommand ? pendingCommand.input.accessPoint : routeStart
   const surveySegmentCoords = useMemo(() => {
     if (!currentProject?.serverSet) return []
     try {
@@ -365,7 +342,7 @@ const CreateSurveyContent: React.FC = () => {
         warrantyEnd: effectiveWarrantyEnd,
         nowMs,
       })
-      const apErr = accessPoint ? validateAccessPoint(accessPoint) : null
+      const apErr = routeStart ? null : 'Không xác định được tọa độ đầu tuyến. Vui lòng kiểm tra lại tim tuyến.'
       if (apErr) setAccessPointError(apErr)
       const hasClientError = Boolean(
         pendingError ||
@@ -417,7 +394,7 @@ const CreateSurveyContent: React.FC = () => {
         surveyCreateCommands.reviseRejectedAssignment(currentProject.parentProjectId, pilotId, dueAt ? toSurveyUtcIso(dueAt) : undefined)
       }
       const alreadyVerified=old?.phase==='DONE'
-      const input:SurveyCreateInput|undefined=old?undefined:{scope:[scopeForStations(currentProject,startKm,endKm,targetBand)],plannedAt:toSurveyUtcIso(date),surveyType:surveyType as SurveyCreateInput['surveyType'],operatorId:pilotId,...(dueAt?{dueAt:toSurveyUtcIso(dueAt)}:{}),...(selectedWarranty?{warrantyId:selectedWarranty.warrantyId}:{}),...(recurring?{recurrence:{frequency:frequency as 'WEEKLY'|'MONTHLY',untilWarrantyEnd:true}}:{}),...(accessPoint?{accessPoint}:{})}
+      const input:SurveyCreateInput|undefined=old?undefined:{scope:[scopeForStations(currentProject,startKm,endKm,targetBand)],plannedAt:toSurveyUtcIso(date),surveyType:surveyType as SurveyCreateInput['surveyType'],operatorId:pilotId,...(dueAt?{dueAt:toSurveyUtcIso(dueAt)}:{}),...(selectedWarranty?{warrantyId:selectedWarranty.warrantyId}:{}),...(recurring?{recurrence:{frequency:frequency as 'WEEKLY'|'MONTHLY',untilWarrantyEnd:true}}:{}),accessPoint:routeStart}
       sentScope=input?.scope??old?.input.scope
       const result=await surveyCreateCommands.run(currentProject.parentProjectId,input)
       if(selected!==submitSelection.current)return
@@ -503,7 +480,7 @@ const CreateSurveyContent: React.FC = () => {
     }
     finally{setCommandBusy(false);setCommandReload(n=>n+1)}
   }
-  useEffect(()=>{if(!currentProject)return;try{const c=surveyCreateCommands.pending(currentProject.parentProjectId);if(c){setDueAt(c.input.dueAt?surveyTimeInput(c.input.dueAt):'');setDate(surveyTimeInput(c.input.plannedAt));setSurveyType(c.input.surveyType);setFrequency(c.input.recurrence?.frequency ?? 'NONE');setWarrantyChoice({route:currentProject.id,id:c.input.warrantyId ?? ''});setPilotId(c.input.operatorId);setTargetBand(c.input.scope[0].targetBand);setAccessPoint(c.input.accessPoint ?? null);setPickingAccessPoint(false);setAccessPointNotice('');const ss=currentProject.serverSet?.segments.filter(s=>c.input.scope[0].segmentIds.includes(s.id!));if(ss?.length){setStartKm(String(ss[0].startStationMeters/1000));setEndKm(String(ss.at(-1)!.endStationMeters/1000))}}}catch(e){reportSurveyCreateError('Khôi phục yêu cầu đang chờ',e);setSubmitError('Không đọc được yêu cầu khảo sát đang chờ đối chiếu.')}},[currentProject?.id,authEpoch,commandReload])
+  useEffect(()=>{if(!currentProject)return;try{const c=surveyCreateCommands.pending(currentProject.parentProjectId);if(c){setDueAt(c.input.dueAt?surveyTimeInput(c.input.dueAt):'');setDate(surveyTimeInput(c.input.plannedAt));setSurveyType(c.input.surveyType);setFrequency(c.input.recurrence?.frequency ?? 'NONE');setWarrantyChoice({route:currentProject.id,id:c.input.warrantyId ?? ''});setPilotId(c.input.operatorId);setTargetBand(c.input.scope[0].targetBand);const ss=currentProject.serverSet?.segments.filter(s=>c.input.scope[0].segmentIds.includes(s.id!));if(ss?.length){setStartKm(String(ss[0].startStationMeters/1000));setEndKm(String(ss.at(-1)!.endStationMeters/1000))}}}catch(e){reportSurveyCreateError('Khôi phục yêu cầu đang chờ',e);setSubmitError('Không đọc được yêu cầu khảo sát đang chờ đối chiếu.')}},[currentProject?.id,authEpoch,commandReload])
   if (isLoading && !currentProject) {
     return (
       <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px]">
@@ -573,7 +550,7 @@ const CreateSurveyContent: React.FC = () => {
       {/* 1. Header */}
       <CreateSurveyHeader onBack={() => navigate('/pm/surveys')} />
       {skippedRoutes.length>0&&<p role="status" className="text-xs text-[var(--warning)] bg-amber-500/12 border border-amber-500/30 rounded-lg px-3 py-2">Một số tuyến chưa có đủ dữ liệu hình học để lập kế hoạch.</p>}
-      {pendingCommand?.phase==='DONE'&&<button type="button" onClick={()=>{surveyCreateCommands.newRequest(pendingCommand!.projectId);setCommandReload(n=>n+1);setVerified(null);setShowResult(false);setDate('');setDueAt('');setSurveyType('');setPilotId('');setTargetBand('');setStartKm('');setEndKm('');setAccessPoint(null);setPickingAccessPoint(false);setAccessPointNotice('');setAccessPointError('')}} className="text-xs underline">Tạo yêu cầu mới</button>}
+      {pendingCommand?.phase==='DONE'&&<button type="button" onClick={()=>{surveyCreateCommands.newRequest(pendingCommand!.projectId);setCommandReload(n=>n+1);setVerified(null);setShowResult(false);setDate('');setDueAt('');setSurveyType('');setPilotId('');setTargetBand('');setStartKm('');setEndKm('');setAccessPointError('')}} className="text-xs underline">Tạo yêu cầu mới</button>}
 
       <div className="min-w-0">
           <CreateSurveyForm
@@ -590,27 +567,8 @@ const CreateSurveyContent: React.FC = () => {
               eKm={eKm}
               flightDistanceKm={flightDistanceKm}
               accessPoint={accessPoint}
-              pickingAccessPoint={pickingAccessPoint}
-              onTogglePickAccessPoint={() => {
-                setAccessPointError('')
-                setAccessPointNotice('')
-                setPickingAccessPoint((v) => !v)
-              }}
-              onSelectAccessPoint={(ap) => {
-                setAccessPoint(ap)
-                setPickingAccessPoint(false)
-                setAccessPointError('')
-                setAccessPointNotice('')
-              }}
-              onClearAccessPoint={() => {
-                setAccessPoint(null)
-                setPickingAccessPoint(false)
-                setAccessPointError('')
-                setAccessPointNotice('')
-              }}
-              accessPointDisabled={commandBusy || !!pendingCommand}
+              replay={!!pendingCommand}
               accessPointError={accessPointError}
-              accessPointNotice={accessPointNotice}
             /></React.Suspense>}
             startKm={startKm}
             setStartKm={handleStartKmChange}

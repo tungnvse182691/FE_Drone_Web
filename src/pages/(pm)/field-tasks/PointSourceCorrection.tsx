@@ -10,15 +10,16 @@ export function PointSourceCorrection({ projectId, point, etag, refresh, close }
   projectId: string; point: Point; etag: unknown; refresh: () => void; close: () => void
 }) {
   const scope = useFieldScope()
+  const sourceId = point.flowVersion === 3 ? point.subjectVersion!.id : point.id
   const [action, setAction] = useState('UNLINK')
   const [targetId, setTarget] = useState('')
   const source = useQuery({
-    queryKey: ['field-observation-detail', ...scope, projectId, point.id],
-    queryFn: ({ signal }) => fieldObservationService.detail(projectId, point.id, signal), retry: false,
+    queryKey: ['field-observation-detail', ...scope, projectId, sourceId],
+    queryFn: ({ signal }) => fieldObservationService.detail(projectId, sourceId, signal), retry: false,
   })
   const candidates = useQuery({
-    queryKey: ['unified-correction-candidates', ...scope, projectId, point.id, source.data?.version],
-    queryFn: ({ signal }) => unifiedField.candidates(projectId, point.id, undefined, signal),
+    queryKey: ['unified-correction-candidates', ...scope, projectId, sourceId, source.data?.version],
+    queryFn: ({ signal }) => unifiedField.candidates(projectId, sourceId, undefined, signal),
     enabled: action === 'RELINK' && source.isSuccess, retry: false,
   })
   const choices = (candidates.data?.items ?? []).filter(candidate => candidate.defectId !== point.defectId && candidate.version)

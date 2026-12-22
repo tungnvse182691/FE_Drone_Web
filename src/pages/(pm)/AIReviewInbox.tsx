@@ -12,6 +12,7 @@ import { useAuthStore } from '../../store/authStore'
 import { useToastStore } from '../../store/toastStore'
 import { RoleCode } from '../../types/enums'
 
+import { ReportSuggestionQueue } from './ai-review/ReportSuggestionQueue'
 import { ReviewHeader } from './ai-review/ReviewHeader'
 import { ReviewFilterBar } from './ai-review/ReviewFilterBar'
 import { ReviewCasesTable } from './ai-review/ReviewCasesTable'
@@ -41,6 +42,7 @@ export const AIReviewInbox: React.FC = () => {
 
 function InboxContent() {
   const user = useAuthStore((s) => s.user)
+  const epoch = useAuthStore(s => s.authEpoch)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
 
@@ -134,6 +136,14 @@ function InboxContent() {
           />
 
           <div className="min-w-0 space-y-4">
+            {!caseId && user?.role === RoleCode.PROJECT_MANAGER && !['ALL', 'UNASSIGNED'].includes(state.intake.projectFilter) && (
+              <ReportSuggestionQueue key={epoch + ':' + user.id + ':' + state.intake.projectFilter}
+                projectId={state.intake.projectFilter} onLinked={() => {
+                  setSelectedReportIds([])
+                  state.intake.retry()
+                  showToast('Đã liên kết các phản ánh được chọn vào hồ sơ chính.')
+                }} />
+            )}
             <section aria-label="Bộ lọc hồ sơ" className="min-w-0">
               <ReviewFilterBar
                 totalCount={cases.length}

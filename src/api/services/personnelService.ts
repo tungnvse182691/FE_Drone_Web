@@ -19,6 +19,7 @@ import { userDirectory } from './userDirectory'
 import { useAuthStore } from '../../store/authStore'
 
 const memberWrites = new Set<string>()
+const supervisorSyncs = new Map<string, Promise<boolean>>()
 type ProjectMemberRole = 'OPERATOR' | 'CREW'
 type ProjectMemberSelection = { userId: string; role: ProjectMemberRole }
 
@@ -174,6 +175,79 @@ export function getRoleLabel(role: RoleCode): string {
 }
 
 export const personnelService = {
+  syncProjectSupervisors(projectId: string): Promise<boolean> {
+    const { user, authEpoch } = useAuthStore.getState()
+    if (!user || user.role !== RoleCode.SUPERVISOR || user.must_change_password) return Promise.resolve(false)
+    const scope = `${authEpoch}:${user.id}:${projectId}`
+    const pending = supervisorSyncs.get(scope)
+    if (pending) return pending
+    const sync = async () => {
+      const [directory, history] = await Promise.all([
+        this.fetchStaffDirectory({ role: 'SUPERVISOR', status: 'ACTIVE' }),
+        projectService.fetchProjectMembers(projectId, true),
+      ])
+      // Never restore a revoked, expired or otherwise historical membership automatically.
+      const known = new Set(history.map(m => m.userId))
+      const missing = new Set(directory.filter(u => u.role === 'SUPERVISOR' && u.status === 'ACTIVE' &&
+        u.userId && !known.has(u.userId)).map(u => u.userId))
+      if (!missing.size) return false
+      const current = () => {
+        const state = useAuthStore.getState()
+        if (state.authEpoch !== authEpoch || state.user?.id !== user.id || state.user.role !== RoleCode.SUPERVISOR)
+          throw new Error('Phiên làm việc đã thay đổi.')
+      }
+      for (const id of missing) {
+        current()
+        try {
+          await this.grantSupervisor(projectId, id)
+        } catch (error: any) {
+          const status = error.response?.status
+          if (status === 401 || status === 403) throw error
+          if (status !== 409 && status !== 404) throw error
+        }
+      }
+      current()
+      const members = await projectService.fetchProjectMembers(projectId, true)
+      const today = new Date().toISOString().slice(0, 10)
+      for (const m of members) {
+        if (m.role === 'SUPERVISOR' && m.status === 'ACTIVE' && m.validFrom && m.validFrom <= today &&
+          (!m.validTo || m.validTo >= today)) missing.delete(m.userId)
+      }
+      if (missing.size) throw new Error(`Chưa xác nhận được quyền của ${missing.size} giám sát. Kiểm tra trạng thái tài khoản và danh sách thành viên.`)
+      return true
+    }
+    const work = sync().finally(() => supervisorSyncs.delete(scope))
+    supervisorSyncs.set(scope, work)
+    return work
+  },
+
+  async grantSupervisor(projectId: string, userId: string): Promise<ProjectMemberDto> {
+    const { user, authEpoch } = useAuthStore.getState()
+    if (!user || user.role !== RoleCode.SUPERVISOR || user.must_change_password) {
+      throw new Error('Tài khoản không có quyền cấp quyền giám sát.')
+    }
+    const slot = `rg_sup_member_${user.id}_${projectId}_${userId}`
+    if (memberWrites.has(slot)) throw new Error('Đang cấp quyền giám sát.')
+    const key = sessionStorage.getItem(slot) || crypto.randomUUID()
+    sessionStorage.setItem(slot, key)
+    memberWrites.add(slot)
+    try {
+      const { data, status } = await apiClient.post<ProjectMemberDto>(`/projects/${projectId}/supervisor-members`,
+        { userId }, { headers: { 'Idempotency-Key': key } })
+      if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên làm việc đã thay đổi.')
+      if (status !== 201 || data?.userId !== userId || data.role !== 'SUPERVISOR' || data.status !== 'ACTIVE' || !data.membershipId) {
+        throw new Error('Chưa xác minh được kết quả cấp quyền. Hãy tải lại danh sách.')
+      }
+      sessionStorage.removeItem(slot)
+      return data
+    } catch (error: any) {
+      if ([400, 403, 404, 409, 422].includes(error.response?.status)) sessionStorage.removeItem(slot)
+      throw error
+    } finally {
+      memberWrites.delete(slot)
+    }
+  },
+
   // Directory only: choosing a PM must not depend on project/member/statistic reads.
   async fetchStaffDirectory(filters: { role?: string; status?: string; search?: string } = {}, signal?: AbortSignal): Promise<StaffUserDto[]> {
     const epoch = useAuthStore.getState().authEpoch

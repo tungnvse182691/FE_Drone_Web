@@ -14,6 +14,8 @@ export interface RepairHistory {
   reviewRequests: Array<{id: string; role: string; reason: string; at: string}>
 }
 export interface RepairDraft {
+  measuredSource?: { kind: 'POINT_MEASUREMENT'; id: string; version: string; contentHash: string }
+  layoutRevisionId?: string | null; slabId?: string | null
   defectId: string; physicalRoadId: string; routeVersionId: string; segmentSetId: string | null
   fromMeters: number; toMeters: number; offsetFromMeters: number; offsetToMeters: number
   reason: string; repairPlan: string; checklistVersion: string
@@ -192,7 +194,7 @@ export const repairWorkflowService = {
         const r = await apiClient.get(`/projects/${p}/defects/${input.defectId}`); active(s)
         if (r.data?.id !== input.defectId || r.data.projectId !== p || r.data.roadSectionVersionId !== input.routeVersionId || !verifiedVersionEtag(r.headers?.etag, r.data.version)) throw new Error('Defect/tuyến/ETag không còn khớp. Đọc lại nguồn.')
         const {reason, physicalRoadId, routeVersionId, segmentSetId, fromMeters, toMeters, offsetFromMeters, offsetToMeters} = input
-        const body = {defectId: input.defectId, defectVersion: r.data.version, obligations: [{kind: 'FORMAL_REPAIR', mandatory: true, scope: {physicalRoadId, routeVersionId, segmentSetId:segmentSetId || null, fromMeters, toMeters, offsetFromMeters, offsetToMeters}, reason}], reason}
+        const body = {defectId: input.defectId, defectVersion: r.data.version, obligations: [{kind: 'FORMAL_REPAIR', mandatory: true, scope: {physicalRoadId, routeVersionId, segmentSetId:segmentSetId || null, ...(input.measuredSource ? { layoutRevisionId: input.layoutRevisionId, slabId: input.slabId } : {}), fromMeters, toMeters, offsetFromMeters, offsetToMeters}, reason}], reason}
         await requireAvailableFormalScope(p, input.defectId, body.obligations[0].scope, preflightSignal)
         preflightSignal?.throwIfAborted(); active(s)
         held = {input, createBody: body, version: r.data.version, createKey: crypto.randomUUID(), proposeKey: crypto.randomUUID()}
@@ -218,7 +220,7 @@ export const repairWorkflowService = {
       const packages = await this.packages(p); active(s)
       if (!packages.some(row => row.id === receipt.id)) throw new Error('Đã nhận gói nhưng chưa đọc lại được trong danh mục.')
       if (!held.proposalBody) {
-        held.proposalBody = {obligationId: receipt.unresolvedMandatoryObligationIds[0], mode: 'NORMAL', repairPlan: input.repairPlan, checklistVersion: input.checklistVersion, reason: input.reason}
+        held.proposalBody = {...(input.measuredSource ? { measuredSource: input.measuredSource } : {}), obligationId: receipt.unresolvedMandatoryObligationIds[0], mode: 'NORMAL', repairPlan: input.repairPlan, checklistVersion: input.checklistVersion, reason: input.reason}
         sessionStorage.setItem(k, JSON.stringify(held))
       }
       if (!held.proposalReceived) {
@@ -280,16 +282,20 @@ export const repairWorkflowService = {
     if (c.path !== path || !c.key || !c.version || !c.body?.reason) throw new Error('Yêu cầu đang chờ sai phạm vi; giữ lại để đối chiếu.')
     return c
   },
-  async decide(p: string, pkg: string, id: string, action: 'approve' | 'final-confirmation', reason: string) {
+  async decide(p: string, pkg: string, id: string, action: 'approve' | 'final-confirmation', reason: string, reviewed?: RepairItem) {
     const s = identity(), path = `/projects/${p}/repair-packages/${pkg}/items/${id}/${action}`, storageKey = key(path)
     if (busy.has(storageKey)) throw new Error('Đang xử lý yêu cầu này.')
     busy.add(storageKey)
     try {
       let c = this.pending(p, pkg, id, action)
+      if (reviewed && (action !== 'approve' || reviewed.id !== id || reviewed.projectId !== p || !reviewed.version ||
+        (c && c.version !== reviewed.version))) throw new Error('Hồ sơ đã thay đổi. Mở lại hồ sơ để kiểm tra.')
       if (c && c.body.reason !== reason) throw new Error('Giữ nguyên lý do và yêu cầu đang chờ để đọc lại hoặc thử lại cùng key.')
       if (!c) {
         if (!reason.trim()) throw new Error('Nhập lý do quyết định.')
         const row = await this.detail(p, pkg, id); active(s)
+        if (reviewed && (row.version !== reviewed.version || row.defectId !== reviewed.defectId || row.projectId !== p))
+          throw new Error('Hồ sơ đã thay đổi. Tải lại và kiểm tra trước khi duyệt.')
         const role = useAuthStore.getState().user?.role
         if (action === 'approve' ? role !== 'SUPERVISOR' || row.mode !== 'Normal' || row.state !== 'AwaitingApproval'
           : row.state !== 'Reviewed' || role !== (row.mode === 'Normal' ? 'SUPERVISOR' : 'PROJECT_MANAGER')) throw new Error('Vai trò hoặc trạng thái không cho phép quyết định này.')

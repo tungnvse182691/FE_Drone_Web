@@ -195,11 +195,11 @@ export const fastTrackService = {
     const row=rows.find(r=>r.id===selected || r.draftId===selected) || rows[0]
     return row ? this.policyView(row) : null
   },
-  async createPolicyDraft(p: string, input: RepairPolicyDefinitionInput): Promise<RepairPolicyView> {
-    const held=fastTrackPending(p,'policy-create')
+  async createPolicyDraft(p: string, input: RepairPolicyDefinitionInput, operation = 'policy-create'): Promise<RepairPolicyView> {
+    const held=fastTrackPending(p,operation)
     if(!held?.receipt)assertPolicyRules(input.measurements)
     if(!held && !(await defectTypeCatalog.read()).some(t=>t.code===input.defectTypeCode))throw new Error('Loại hư hỏng không còn trong danh mục hệ thống.')
-    return fastTrackCommand(p,'policy-create',`/projects/${p}/repair-policies/drafts`,input,async()=>undefined,async receipt=> {
+    return fastTrackCommand(p,operation,`/projects/${p}/repair-policies/drafts`,input,async()=>undefined,async receipt=> {
       if (!receipt?.id || receipt.projectId!==p) throw new Error('Receipt chính sách sai phạm vi.')
       const row=await this.getPolicyDraft(p,receipt.id)
       if(row.version!==receipt.version || row.currentChangeId!==receipt.currentChangeId || row.defectTypeCode!==receipt.defectTypeCode || row.checklistVersion!==receipt.checklistVersion || JSON.stringify(row.measurements)!==JSON.stringify(receipt.measurements) || JSON.stringify(row.stopConditions)!==JSON.stringify(receipt.stopConditions))throw new Error('GET dự thảo không khớp receipt tạo; giữ receipt, chỉ đối chiếu lại.')

@@ -9,7 +9,7 @@ try {
   const { code } = await transform(src.replace(/^import .*$/gm, ''), { loader: 'ts', format: 'cjs' })
   new Function('module', code)(module)
 } catch (e) { if (e.code !== 'ENOENT') throw e }
-const { metricMapCoordinates, chainageReference, projectChainage, confirmedProposalRange } = module.exports
+const { metricMapCoordinates, chainageReference, projectChainage, confirmedProposalRange, proposalRangeAroundStation } = module.exports
 const geometry = () => ({ engineeringSrid: 32648, isCurrent: true, metadataStatus: 'COMPLETE', lengthMeters: 100,
   metricCenterline: { type: 'LineString', coordinates: [[500000, 1200000], [500100, 1200000]] },
   chainageCalibration: { sourceReference: 'Approved survey', controls: [
@@ -48,6 +48,22 @@ test('confirmation preserves selected stations and rejects reversed, empty or ou
   const start={stationMeters:1050},end={stationMeters:1110}, bounds={min:1000,max:1200}
   assert.deepEqual(confirmedProposalRange(start,end,bounds),{fromMeters:'1050',toMeters:'1110'})
   for (const pair of [[end,start],[start,start],[null,end],[start,{stationMeters:1201}]]) assert.throws(()=>confirmedProposalRange(...pair,bounds))
+})
+
+test('NORMAL common distances yield an individual decimal range for each calibrated point', () => {
+  const ref = chainageReference(geometry())
+  const bounds = {min: 1000, max: 1200}
+  const first = projectChainage(ref, [500025.0625, 1200003]).stationMeters
+  const second = projectChainage(ref, [500040, 1200003]).stationMeters
+  assert.deepEqual(proposalRangeAroundStation(first, 2.25, 3, bounds), {fromMeters:'1047.875', toMeters:'1053.125'})
+  assert.deepEqual(proposalRangeAroundStation(second, 2.25, 3, bounds), {fromMeters:'1077.75', toMeters:'1083'})
+})
+
+test('NORMAL common scope rejects overlap with route boundaries instead of shortening the interval', () => {
+  const bounds = {min: 1000, max: 1200}
+  for (const values of [[1001,2,4],[1199,0,2],[1000,0.0001,1],[1050,0,0],[1050,-1,2],[NaN,1,1]]) {
+    assert.throws(() => proposalRangeAroundStation(...values, bounds))
+  }
 })
 
 test('null or absent calibration uses actual origin plus metric offset, including zero and nonzero origins', () => {
