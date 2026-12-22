@@ -1,3 +1,4 @@
+import { commonPublicationDefect, readPublicationLinks } from './publicationLinks'
 import { readEligibleTriageProjects } from './triageProjectEligibility'
 import { CanceledError, isCancel } from 'axios'
 import { apiClient } from '../client'
@@ -700,7 +701,14 @@ export const triageService = {
         if (noDefect && chosenDefects.length) throw new Error('Case đã kết luận NO_DEFECT: công bố không kèm Defect.')
         if (noDefect && progressStatus) throw new Error('Case đã kết luận NO_DEFECT: không gắn mốc tiến độ sửa chữa.')
         if (!noDefect && !chosenDefects.length) throw new Error('Chọn ít nhất một Defect của Case để công bố; BE chỉ cho công bố không Defect khi Case đã kết luận NO_DEFECT.')
-        if (chosenDefects.some(id => !detail.data.defectIds?.includes(id))) throw new Error('Defect được chọn không thuộc Case theo máy chủ; chưa gửi publication.')
+        if (!noDefect) {
+          if (!detail.data.projectId || detail.data.id !== caseId) throw new Error('Không xác định được dự án của hồ sơ.')
+          const links = await readPublicationLinks(detail.data.projectId, reportIds)
+          assertCaseReadActive(session)
+          const linked = commonPublicationDefect(links, reportIds)
+          if (!linked || chosenDefects.length !== 1 || chosenDefects[0] !== linked)
+            throw new Error('Liên kết khiếm khuyết đã thay đổi hoặc không khớp người nhận. Mở lại hồ sơ để kiểm tra.')
+        }
         const body: Record<string, unknown> = {
           summary: payload.summary.trim(),
           reportIds,

@@ -1,3 +1,4 @@
+import { commonPublicationDefect, readPublicationLinks } from '../../../api/services/publicationLinks'
 import React, { useState, useEffect, useRef } from 'react'
 import { caseReportService, type CaseReportDetail } from '../../../api/services/caseReportService'
 import { apiClient } from '../../../api/client'
@@ -32,7 +33,7 @@ export interface PublishModalProps {
   }) => void | Promise<void>
 }
 
-interface DefectLabel { id: string; code?: string; status?: string; text: string; error?: string }
+interface DefectLabel { id: string; code?: string; status?: string; text: string }
 
 export const PublishModal: React.FC<PublishModalProps> = ({
   isOpen,
@@ -48,74 +49,83 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const [error, setError] = useState(''), [loading, setLoading] = useState(false), [reload, setReload] = useState(0)
   const [busy, setBusy] = useState(false)
   const [defectIds, setDefectIds] = useState<string[]>([]), [evidenceIds, setEvidenceIds] = useState<string[]>([])
-  const [serverDefectIds, setServerDefectIds] = useState<string[]>([])
+  const [links, setLinks] = useState(new Map<string, string | null>())
   const [repairProgressStatus, setRepairProgressStatus] = useState<RepairProgressStatus | ''>('')
   const [repairProfiles, setRepairProfiles] = useState<Map<string, DefectRepairProfile[]>>(new Map())
   const [defects, setDefects] = useState<DefectLabel[]>([]), [showErrors, setShowErrors] = useState(false)
   useCaseNavigationState(isOpen && Boolean(publishPublicNote || recipients.length || defectIds.length || evidenceIds.length || repairProgressStatus), isOpen && busy)
   // Nhánh công bố (contract BE): NO_DEFECT không kèm Defect; còn lại phải chọn Defect thuộc Case.
   const noDefectBranch = targetTriageCase?.conclusion === 'NO_DEFECT' && targetTriageCase.case_status !== 'OPEN'
-  const caseDefectIds = serverDefectIds.length ? serverDefectIds : (targetTriageCase?.defect_ids || [])
+  const linked = commonPublicationDefect(links, recipients)
+  const changeRecipient = (id: string, checked: boolean) => {
+    const next = checked ? [...recipients, id] : recipients.filter(r => r !== id)
+    const defect = commonPublicationDefect(links, next)
+    setError('')
+    setRecipients(next)
+    setDefectIds(defect ? [defect] : [])
+    setEvidenceIds([])
+    if (defect !== linked) {
+      setRepairProgressStatus('')
+      if (Object.values(PROGRESS_DEFAULT_SUMMARIES).includes(publishPublicNote)) setPublishPublicNote('')
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
-    setReports([]); setRecipients([]); setError(''); setBusy(false); setDefectIds([]); setServerDefectIds([]); setEvidenceIds([]); setRepairProgressStatus(''); setRepairProfiles(new Map()); setShowErrors(false)
+    setReports([]); setRecipients([]); setError(''); setBusy(false); setDefectIds([]); setLinks(new Map()); setEvidenceIds([]); setRepairProgressStatus(''); setRepairProfiles(new Map()); setShowErrors(false)
     if (!isOpen || !targetTriageCase) return () => controller.abort()
     setLoading(true)
-    Promise.all([
-      caseReportService.read(targetTriageCase.id, controller.signal),
-      apiClient.get<{ defectIds?: string[] | null }>(`/cases/${targetTriageCase.id}`, { signal: controller.signal }).then(r => r.data?.defectIds ?? []).catch(() => targetTriageCase.defect_ids || []),
-    ]).then(([rows, freshDefectIds]) => {
+    caseReportService.read(targetTriageCase.id, controller.signal).then(async rows => {
+      if (controller.signal.aborted) return
+      const project = targetTriageCase.project_id
+      if (!noDefectBranch && !project) throw new Error('Hồ sơ chưa có dự án để đối chiếu khiếm khuyết.')
+      const current = noDefectBranch ? new Map<string, string | null>()
+        : await readPublicationLinks(project!, rows.map(r => r.reportId), controller.signal)
       if (!controller.signal.aborted) {
-        const mergedDefects = [...new Set([...(freshDefectIds || []), ...(targetTriageCase.defect_ids || [])])]
-        setServerDefectIds(mergedDefects)
+        setLinks(current)
         setReports(rows)
         const held = triageService.pendingD2(targetTriageCase.id, 'publications')
-        setRecipients(held?.body.reportIds || (rows.length === 1 ? [rows[0].reportId] : []))
-        setDefectIds(held?.body.defectIds || (mergedDefects.length === 1 && !noDefectBranch ? [mergedDefects[0]] : []))
+        const selected = held?.body.reportIds || (rows.length === 1 ? [rows[0].reportId] : [])
+        const defect = commonPublicationDefect(current, selected)
+        setRecipients(selected)
+        setDefectIds(held?.body.defectIds || (defect ? [defect] : []))
         setEvidenceIds(held?.body.evidenceIds || [])
         setRepairProgressStatus((held?.body.repairProgressStatus as RepairProgressStatus | undefined) || '')
       }
     }).catch(e => { if (!controller.signal.aborted) setError(e.message || 'Không đọc được người nhận.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [isOpen, targetTriageCase?.id, epoch, reload])
+  }, [isOpen, targetTriageCase?.id, targetTriageCase?.project_id, noDefectBranch, epoch, reload])
 
   // Nhãn Defect & hồ sơ sửa chữa đọc từ máy chủ (không suy từ Case).
   useEffect(() => {
     const controller = new AbortController()
     setDefects([])
     setRepairProfiles(new Map())
-    if (!isOpen || !targetTriageCase?.project_id || !caseDefectIds.length) return () => controller.abort()
-    Promise.all([
-      Promise.all(caseDefectIds.map(async (id): Promise<DefectLabel> => {
-        try {
-          const { data } = await apiClient.get(`/projects/${targetTriageCase.project_id}/defects/${id}`, { signal: controller.signal })
-          const rawStatus = String(data?.status || '').trim().toUpperCase()
-          return {
-            id,
-            code: data?.defectCode,
-            status: rawStatus,
-            text: [
-              data?.defectTypeCode ? drawerDefectType(undefined, data.defectTypeCode) : '',
-              data?.severity ? drawerStatus(data.severity) : '',
-              rawStatus === 'CLOSED' ? 'Đã đóng' : rawStatus ? drawerStatus(rawStatus) : '',
-            ].filter(Boolean).join(' · ') || 'Chưa có dữ liệu',
-          }
-        } catch (e: any) {
-          if (controller.signal.aborted) throw e
-          return { id, text: '', error: 'Không đọc được Defect: HTTP ' + (e?.response?.status || '') + ' ' + (e?.response?.data?.code || e?.message || '') }
-        }
-      })),
-      repairWorkflowService.defectProfiles(targetTriageCase.project_id, controller.signal).catch(() => new Map<string, DefectRepairProfile[]>()),
-    ]).then(([rows, profiles]) => {
-      if (!controller.signal.aborted) {
-        setDefects(rows)
-        setRepairProfiles(profiles)
+    const project = targetTriageCase?.project_id
+    if (!isOpen || !project || !linked) return () => controller.abort()
+    const { signal } = controller
+    apiClient.get(`/projects/${project}/defects/${linked}`, { signal }).then(async ({ data }) => {
+      if (signal.aborted) return
+      if (data?.id !== linked || data.projectId !== project) throw new Error('Khiếm khuyết không khớp với phản ánh.')
+      const status = String(data.status || '').trim().toUpperCase()
+      setDefects([{
+        id: linked, code: data.defectCode, status,
+        text: [
+          data.defectTypeCode ? drawerDefectType(undefined, data.defectTypeCode) : '',
+          data.severity ? drawerStatus(data.severity) : '',
+          status === 'CLOSED' ? 'Đã đóng' : status ? drawerStatus(status) : '',
+        ].filter(Boolean).join(' · '),
+      }])
+      if (status !== 'CLOSED' && status !== 'RESOLVED') {
+        const profiles = await repairWorkflowService.defectProfiles(project, signal)
+        if (!signal.aborted) setRepairProfiles(profiles)
       }
-    }).catch(() => undefined)
+    }).catch(e => {
+      if (!signal.aborted) setError(e.message || 'Không đọc được trạng thái sửa chữa.')
+    })
     return () => controller.abort()
-  }, [isOpen, targetTriageCase?.id, caseDefectIds.join(',')])
+  }, [isOpen, targetTriageCase?.id, targetTriageCase?.project_id, linked, epoch, reload])
 
   const modalBodyRef = useRef<HTMLDivElement>(null)
   if (!isOpen || !targetTriageCase) return null
@@ -146,7 +156,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   if (!recipients.length) problems.recipients = 'Chọn ít nhất một Report nhận công bố.'
   if (!publishPublicNote.trim()) problems.note = 'Nhập nội dung công bố (bắt buộc).'
   else if (publishPublicNote.trim().length > 1000) problems.note = 'Nội dung tối đa 1.000 ký tự (đang nhập ' + publishPublicNote.trim().length + ').'
-  if (!noDefectBranch && !defectIds.length) problems.defects = caseDefectIds.length ? 'Chọn ít nhất một khiếm khuyết của hồ sơ để công bố.' : 'Hồ sơ chưa có khiếm khuyết được xác nhận và chưa có kết luận không có lỗi nên chưa đủ điều kiện công bố.'
+  if (!noDefectBranch && (!linked || defectIds.length !== 1 || defectIds[0] !== linked)) problems.defects = 'Chọn khiếm khuyết đã liên kết với tất cả phản ánh được chọn.'
   if (repairProgressStatus === 'ACCEPTED' && !canPublishAccepted) {
     problems.progress = 'Chỉ được công bố mốc Đã nghiệm thu khi toàn bộ nghĩa vụ sửa chữa đã có xác nhận cuối (Giám sát với Sửa chữa thông thường, PM với Xử lý nhanh).'
   }
@@ -205,7 +215,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
               <RgCheckbox
                 key={report.reportId}
                 checked={recipients.includes(report.reportId)}
-                onCheckedChange={(checked) => setRecipients(ids => checked ? [...ids, report.reportId] : ids.filter(id => id !== report.reportId))}
+                onCheckedChange={(checked) => changeRecipient(report.reportId, !!checked)}
                 label={`${report.reporterDisplayName || 'Chưa có tên người gửi'} · ${report.reporterPhoneNumber || 'Chưa có liên hệ'} · Phản ánh #${report.reportId.slice(0, 8).toUpperCase()}`}
               />
             ))}
@@ -214,15 +224,17 @@ export const PublishModal: React.FC<PublishModalProps> = ({
 
           <fieldset className="space-y-2 border-0 p-0 m-0" disabled={busy || loading}>
             <legend className="font-bold text-[var(--foreground)]">{noDefectBranch ? 'Nhánh công bố: Hồ sơ đã kết luận không có khiếm khuyết' : 'Khiếm khuyết của hồ sơ được công bố (bắt buộc chọn)'}</legend>
-            {!noDefectBranch && !caseDefectIds.length && <p className="text-[var(--text-muted)]">Hồ sơ chưa có khiếm khuyết đã ghi nhận.</p>}
-            {!noDefectBranch && defects.map(d => (
+            {!noDefectBranch && !loading && !error && !linked && <p className="text-[var(--text-muted)]">
+              {!recipients.length ? 'Chọn người nhận để xem khiếm khuyết liên kết.' : recipients.length === 1
+                ? 'Phản ánh này chưa liên kết với khiếm khuyết nào.' : 'Chỉ có thể công bố chung cho các phản ánh cùng liên kết với một khiếm khuyết.'}
+            </p>}
+            {!noDefectBranch && defects.filter(d => d.id === linked).map(d => (
               <div key={d.id} className="space-y-0.5">
                 <RgCheckbox
                   checked={defectIds.includes(d.id)}
                   onCheckedChange={(checked) => setDefectIds(ids => checked ? [...ids, d.id] : ids.filter(id => id !== d.id))}
                   label={`${d.code || 'Khiếm khuyết #' + d.id.slice(0, 8).toUpperCase()}${d.text ? ` · ${d.text}` : ''}`}
                 />
-                {d.error && <p role="alert" className="text-[var(--danger)] pl-7">{d.error}</p>}
               </div>
             ))}
             {fieldError('defects')}
@@ -288,7 +300,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
             size="sm"
             loading={busy}
             onClick={confirm}
-            disabled={busy || loading || !!error}
+            disabled={busy || loading || !!error || (!noDefectBranch && !defects.some(d => d.id === linked))}
             className="gap-1.5"
           >
             <Icon name="send" size={16} />
